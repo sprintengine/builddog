@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { copy } from "../../../../src/shared/copy";
+import { projectDeleteWords } from "../../../../src/shared/project-state";
 import { BottomSheet } from "../../components/BottomSheet";
 import { CircleButton } from "../../components/CircleButton";
 import { ConfirmSheet } from "../../components/ConfirmSheet";
@@ -162,9 +163,9 @@ export function ProjectsSection({
         />
       </BottomSheet>
       <ConfirmSheet
-        body={words.deleteBody(deleting?.name ?? "")}
+        body={deleting ? projectDeleteWords(deleting) : ""}
         busy={removing}
-        busyLabel={phoneWords.deleting}
+        busyLabel={words.deleting}
         confirm={words.deleteConfirm}
         error={problem}
         onCancel={() => setAsking(false)}

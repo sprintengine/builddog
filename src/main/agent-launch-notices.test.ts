@@ -117,6 +117,7 @@ function harness(
     readChild?: AgentLaunchNoticesDeps['readChild']
     awaitsPerson?: AgentLaunchNoticesDeps['awaitsPerson']
     outlastsParent?: AgentLaunchNoticesDeps['outlastsParent']
+    openParent?: AgentLaunchNoticesDeps['openParent']
     /** What happens in the turn that a chat's notice starts: its send settles after it. */
     duringTurn?: () => Promise<void>
   } = {},
@@ -175,6 +176,7 @@ function harness(
     ...(options.awaitsPerson ? { awaitsPerson: options.awaitsPerson } : {}),
     ...(options.outlastsParent ? { outlastsParent: options.outlastsParent } : {}),
     ...(options.readChild ? { readChild: options.readChild } : {}),
+    ...(options.openParent ? { openParent: options.openParent } : {}),
     now: () => clock,
   })
   const setPhase = (sessionId: string, phase: AgentPhase) => {
@@ -1360,4 +1362,84 @@ test('a chat whose sub-agents work on without its session hears of them in its n
       outlasts ? ['chat-lead-2'] : [],
     )
   }
+})
+
+// ── A project's thread on another machine ───────────────────────────────────
+
+const PROJECT_LEAD = { workspaceId: 'ws-1', agentId: 'agent-lead', sessionId: 'chat-lead' }
+const FAR = {
+  workspaceId: 'ws-1',
+  agentId: 'agent-far',
+  sessionId: 'agent-far',
+  transport: 'conversation' as const,
+  name: 'Refunds',
+  subagent: true as const,
+  elsewhere: true as const,
+}
+const leadChat = () => chat({ sessionId: 'chat-lead', agentId: 'agent-lead' })
+const farEvent = (type: 'turn_completed' | 'session_closed') =>
+  chatEvent(type, { sessionId: 'conv-far', agentId: 'agent-far' })
+
+test('a thread on another machine works on while the app is closed, and its news opens a parent that rests', async () => {
+  const storage = memoryStorage()
+  const before = harness({ storage, terminals: [], chats: [leadChat()] })
+  before.notices.link({ parent: PROJECT_LEAD, child: FAR })
+  await before.notices.freeze()
+
+  const opened: string[] = []
+  const chats: ConversationSessionSummary[] = []
+  const after = harness({
+    storage,
+    terminals: [],
+    chats,
+    readChild: () => ({ goesOn: true }) as never,
+    openParent: async ({ agentId }) => {
+      opened.push(agentId)
+      chats.push({ ...leadChat(), sessionId: 'chat-lead-2' })
+    },
+    readSubagentResult: async () => ({ text: 'Refunds work.', truncated: false }),
+  })
+  // Longer than any news of this machine's own agents is kept.
+  after.advance(3 * 24 * 60 * 60_000)
+  await after.notices.restore()
+  await settle()
+  assert.deepEqual([opened, after.turns], [[], []], 'the quit did not end it')
+  after.notices.onConversationEvent(farEvent('turn_completed'))
+  await settle()
+  await settle()
+  assert.deepEqual(opened, ['agent-lead'])
+  assert.equal(after.turns.length, 1)
+  assert.equal(after.turns[0]!.sessionId, 'chat-lead-2')
+  assert.match(after.turns[0]!.message, /Refunds work\./u)
+})
+
+test('an end that was written down as the app quit is told after the restart', async () => {
+  const storage = memoryStorage()
+  const before = harness({ storage, terminals: [], chats: [leadChat()] })
+  before.notices.link({ parent: PROJECT_LEAD, child: FAR })
+  await before.notices.freeze()
+  const after = harness({
+    storage,
+    terminals: [],
+    chats: [leadChat()],
+    readChild: () => ({ end: { at: 1, status: 'completed' } }) as never,
+  })
+  await after.notices.restore()
+  await settle()
+  await settle()
+  assert.equal(after.turns.length, 1)
+  assert.match(after.turns[0]!.message, /Refunds, which you launched, finished/u)
+})
+
+test('a thread there whose session closed is still heard when its machine sends it on', async () => {
+  const h = harness({ terminals: [], chats: [leadChat()] })
+  h.notices.link({ parent: PROJECT_LEAD, child: FAR })
+  h.notices.onConversationEvent(farEvent('session_closed'))
+  await settle()
+  assert.equal(h.notices.linkCount(), 1)
+  const { elsewhere: _here, ...near } = FAR
+  h.notices.link({ parent: PROJECT_LEAD, child: { ...near, agentId: 'agent-near', sessionId: 'conv-near' } })
+  h.notices.onConversationEvent(chatEvent('session_closed', { sessionId: 'conv-near', agentId: 'agent-near' }))
+  await settle()
+  assert.equal(h.notices.linkCount(), 1)
 })

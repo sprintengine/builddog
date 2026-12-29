@@ -5,7 +5,7 @@ import type { ConversationSessionSummary } from '../../../../shared/conversation
 import type { TerminalSessionSnapshot } from '../../../../shared/ipc/terminal'
 import { chatsWaitingOnYou, nextWaitingChat } from './nextWaitingChat'
 import type { RemoteConversation, RemoteSessionRow } from './otherMachines/remoteSessionsModel'
-import { railChats } from './sidebar/railChats'
+import { chatsWantingYou, NO_CHATS_WANTING, railChats } from './sidebar/railChats'
 import type { Workspace } from '../../../../shared/workspace'
 
 const terminal = (workspaceId: string, extra: Partial<TerminalSessionSnapshot>): TerminalSessionSnapshot =>
@@ -58,7 +58,12 @@ const there = (chatId: string, agent: Partial<RemoteSessionRow>, chat: Partial<R
     NOW,
   )
 const visiting = (input: Parameters<typeof chatsWaitingOnYou>[0]) => chatsWaitingOnYou(input).map((each) => each.key)
-const NOTHING_HERE = { activityByWorkspaceId: {}, terminalSessions: [], conversationSessions: [] }
+const NOTHING_HERE = {
+  activityByWorkspaceId: {},
+  threadsHere: new Set<string>(),
+  terminalSessions: [],
+  conversationSessions: [],
+}
 const NOW = 1_000_000
 
 test('blocked chats come first, then failed ones, each longest-waiting first', () => {
@@ -73,6 +78,7 @@ test('blocked chats come first, then failed ones, each longest-waiting first', (
       'asked-early': 'needs-input',
       'failed-late': 'failed',
     },
+    threadsHere: new Set(),
     terminalSessions: [
       terminal('asked-late', { agentState: { phase: 'awaiting_input', since: 500, source: 'hook' } }),
       terminal('failed-early', { activity: { kind: 'failed', at: 100, exitCode: 1 } }),
@@ -85,10 +91,21 @@ test('blocked chats come first, then failed ones, each longest-waiting first', (
   assert.deepEqual(waiting, ['asked-early', 'asked-late', 'failed-early', 'failed-late'])
 })
 
+test("a thread that another machine's project runs here waits only while it is blocked", () => {
+  const waiting = visiting({
+    ...NOTHING_HERE,
+    chats: here('asked', 'failed', 'own-failed'),
+    activityByWorkspaceId: { asked: 'needs-input', failed: 'failed', 'own-failed': 'failed' },
+    threadsHere: new Set(['asked', 'failed']),
+  })
+  assert.deepEqual(waiting, ['asked', 'own-failed'])
+})
+
 test('a wait with no time on it sorts after the timed ones, in sidebar order', () => {
   const waiting = visiting({
     chats: here(...['b', 'a', 'timed']),
     activityByWorkspaceId: { a: 'needs-input', b: 'needs-input', timed: 'needs-input' },
+    threadsHere: new Set(),
     terminalSessions: [terminal('timed', { agentState: { phase: 'awaiting_input', since: 5, source: 'hook' } })],
     conversationSessions: [],
   })
@@ -105,6 +122,7 @@ test("another machine's chats take their turn among this computer's, by how long
       ...there('busy', { activity: 'working', since: 10 }),
     ],
     activityByWorkspaceId: { 'asked-late': 'needs-input' },
+    threadsHere: new Set(),
     terminalSessions: [],
     conversationSessions: [chat('asked-late', { status: 'awaiting_approval', waitingSince: 300 })],
   })
@@ -155,6 +173,7 @@ test('a chat waits from when it was asked, not from a later model or permission 
   const waiting = visiting({
     chats: here(...['changed-later', 'asked-later']),
     activityByWorkspaceId: { 'changed-later': 'needs-input', 'asked-later': 'needs-input' },
+    threadsHere: new Set(),
     terminalSessions: [],
     conversationSessions: [
       // Asked first, then its permission preset was changed: `updatedAt` moved.
@@ -163,4 +182,17 @@ test('a chat waits from when it was asked, not from a later model or permission 
     ],
   })
   assert.deepEqual(waiting, ['changed-later', 'asked-later'])
+})
+
+test("a project's thread on another machine is counted and visited while it is blocked, and its end is the project's to say", () => {
+  const seen = (agent: Partial<RemoteSessionRow>, more: Partial<RemoteConversation> = {}) => {
+    const chats = there('tax', agent, more)
+    return { counted: chatsWantingYou(chats, null, NOW), visited: visiting({ chats, ...NOTHING_HERE }).length }
+  }
+  const asks = { activity: 'needs-input', since: 5 } as const
+  const failed = { phase: 'failed', lastTurnEndedAt: 5 } as const
+  const thread = { threadElsewhere: true }
+  assert.deepEqual(seen(asks, thread), { counted: { ...NO_CHATS_WANTING, needsInput: 1 }, visited: 1 })
+  assert.deepEqual(seen(failed, thread), { counted: NO_CHATS_WANTING, visited: 0 })
+  assert.deepEqual(seen(failed), { counted: { ...NO_CHATS_WANTING, failed: 1 }, visited: 1 }, 'an ordinary chat')
 })

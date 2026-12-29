@@ -10,6 +10,7 @@ import {
   environmentResting,
   environmentTargetsToFollow,
   followEnvironmentChats,
+  keepEnvironmentAwake,
   followedEnvironmentChats,
   followedEnvironmentTargets,
   movesSessionList,
@@ -175,6 +176,13 @@ test("the window's own Studio says its id with its rows, where no environment li
   await settle()
   assert.equal(own.lists(), 0, 'its sessions are the window list already')
   assert.equal(source.snapshot().environmentId, 'env-own')
+  // No session read says that it answers, so its connection does: a chat of
+  // this computer beside another machine's project must not read as away.
+  assert.equal(source.snapshot().stale, false)
+  own.move('reconnecting')
+  assert.equal(source.snapshot().stale, true)
+  own.move('open')
+  assert.equal(source.snapshot().stale, false)
   source.close()
 })
 
@@ -398,6 +406,18 @@ test("a paired desktop's chat container rests unless its chat is the one shown, 
   const client = await held.client()
   assert.equal(client.welcome?.environment?.id, CHAT)
   assert.equal(made.length, 1)
+  // It is a thread drawn beside another chat: it stays awake for as long as that lasts, whoever else asks.
+  const letGo = [keepEnvironmentAwake(route), keepEnvironmentAwake(route)]
+  followEnvironmentChats([{ ...container, resting: true }], make)
+  assert.equal(environmentResting(route), false)
+  letGo[0]!()
+  assert.equal(environmentResting(route), false)
+  letGo[1]!()
+  assert.equal(environmentResting(route), true)
+  // One that rests is woken by it.
+  const again = keepEnvironmentAwake(route)
+  assert.equal(environmentResting(route), false)
+  again()
   followEnvironmentChats([], make)
 })
 

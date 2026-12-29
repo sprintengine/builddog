@@ -58,12 +58,26 @@ export type StudioProjectRoutine = Omit<ResidentRoutine, 'residentId' | 'prompt'
   waiting?: true
 }
 
+/**
+ * A thread of the project that is a chat on another machine, by its address
+ * there. A client lists it with the project, and in no list of chats.
+ */
+export type StudioProjectThreadElsewhere = {
+  environmentId: string
+  /** The chat's id on that machine; empty until the chat is made, when only its agent's id is known. */
+  chatId: string
+  /** The thread's agent there. */
+  agentId: string
+}
+
 export type StudioProject = StudioProjectRecord & {
   /** The agent of `chatId` that a person talks to. */
   agentId?: string
   work: StudioProjectWork
   /** Its routines, the oldest first; absent when it has none. */
   routines?: StudioProjectRoutine[]
+  /** Its threads that are chats on other machines; absent when it has none. */
+  threadsElsewhere?: StudioProjectThreadElsewhere[]
 }
 
 export type StudioProjects = { projects: StudioProject[] }

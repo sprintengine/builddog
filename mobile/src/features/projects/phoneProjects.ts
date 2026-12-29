@@ -1,8 +1,10 @@
 import { STUDIO_PROJECT_REPOSITORIES_MAX, type StudioProject, type StudioProjectRoutine } from "../../../../packages/studio-protocol/src/public";
+import { projectOfThreadElsewhere, threadsElsewhereOf } from "../../../../src/shared/conversation/projectThreads";
 import { projectWorkWords } from "../../../../src/shared/project-state";
 import { copy } from "../../../../src/shared/copy";
 import type { MachineMarkView } from "../conversations/chatMarks";
-import type { PickableProject } from "../conversations/conversationListLogic";
+import { environmentOfRow } from "../conversations/containerChats";
+import type { ChatListRow, PickableProject } from "../conversations/conversationListLogic";
 import { folderName } from "../conversations/folderPickLogic";
 import { routineLine } from "../residents/routineLines";
 
@@ -59,6 +61,40 @@ export function projectOfChat(
         project.deviceId === chat.deviceId && project.chatId === chat.workspaceId && project.agentId === chat.agentId,
     ) ?? null
   );
+}
+
+/**
+ * The phone's chats, with each that is a project's thread on another machine
+ * marked as that (`threadOf`). It is an ordinary chat where it runs, so its
+ * own machine lists it; its project lists it too, and leaves nothing to settle
+ * or move from here. A project that the phone does not have, or that has no
+ * chat to open the thread over, leaves the chat as it is.
+ */
+export function withProjectThreads(
+  rows: readonly ChatListRow[],
+  projects: readonly PhoneProject[],
+): readonly ChatListRow[] {
+  if (threadsElsewhereOf(projects).size === 0) return rows;
+  return rows.map((row) => {
+    const environmentId = environmentOfRow(row);
+    // A chat whose machine is not known could be any project's, so it stays a chat.
+    const found = environmentId ? projectOfThreadElsewhere(projects, { environmentId, chatId: row.thread.workspaceId, agentId: row.thread.agentId }) : null;
+    if (!found) return row;
+    const { project } = found;
+    return {
+      ...row,
+      settleable: false,
+      snoozable: false,
+      movable: undefined,
+      transferable: undefined,
+      threadOf: {
+        agentId: project.agentId,
+        name: project.name,
+        main: true,
+        at: { deviceId: project.deviceId, workspaceId: project.chatId },
+      },
+    };
+  });
 }
 
 /** The folder that a new project starts in until the person picks another: the one that was worked in last. */

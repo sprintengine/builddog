@@ -22,7 +22,8 @@ export function chatReferences(chats: readonly ChatListRow[], open: OpenChat): R
   const listed = new Map<string, ReferenceRow>();
   const here = (row: ChatListRow) => row.deviceId === open.deviceId;
   const nearestFirst = chats
-    .filter((row) => !(here(row) && row.thread.workspaceId === open.workspaceId))
+    // A project's thread is its project's to name, whichever machine it is on.
+    .filter((row) => !row.threadOf && !(here(row) && row.thread.workspaceId === open.workspaceId))
     .sort((a, b) => Number(here(b)) - Number(here(a)) || chatRecencyAt(b) - chatRecencyAt(a));
   for (const row of nearestFirst) {
     const chatId = row.thread.workspaceId;

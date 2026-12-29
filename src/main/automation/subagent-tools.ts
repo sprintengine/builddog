@@ -1,7 +1,10 @@
+import { basename } from 'node:path'
+
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { LAUNCH_PROMPT_READS_AS_OPTION_MESSAGE, launchPromptReadsAsOption } from '../../shared/agent-launch'
-import type { AgentStarter, AgentState } from '../../shared/agent-state'
+import type { AgentStarter, AgentState, ElsewhereStart } from '../../shared/agent-state'
+import { parseStudioContainerPlace } from '../../../packages/studio-protocol/src/public'
 import {
   isMostPermissiveCliPermissionPreset,
   parseCliPermissionPreset,
@@ -64,7 +67,9 @@ import { conversationSignInName } from '../conversation-sign-in-name'
  * A project's agent (server/projects/project-agent.ts) calls its sub-agents
  * threads. Each is given the person's own words with its task and, unless it
  * is told otherwise, a worktree of its own; more of them run at once, and past
- * that they wait for their turn (subagent-start.ts).
+ * that they wait for their turn (subagent-start.ts). One may be a chat on
+ * another machine or in a container of its own (`machine`, `container`), and
+ * is a thread like any other to these tools (server/projects/elsewhere-threads.ts).
  */
 
 export const SUBAGENT_TASK_MAX_CHARS = 100_000
@@ -163,6 +168,29 @@ export type SubagentToolsDeps = {
     /** The folder that its chat runs in, which stays when the person changes the repositories. */
     chatFolder?: string | null
   } | null
+  /** A project's threads that are chats on other machines. Absent where this process reaches none. */
+  elsewhere?: {
+    /** The machine that a name or an environment id names, as this caller may reach it; null for this one. */
+    machine(
+      named: string,
+      context: McpConnectionContext | undefined,
+    ): Promise<
+      | { ok: true; machine: { environmentId: string; name: string } | null }
+      | { ok: false; code: string; message: string }
+    >
+    /** What a new container is called in the panel. */
+    containerName: string
+    /** What a thread there is told of its part, since its own server knows nothing of the project. */
+    part(project: string): string
+    /** Why this caller cannot have anything done there now, in words; null for a thread that is reached, and for one here. */
+    refused(
+      chat: { workspaceId: string; agentId: string },
+      context: McpConnectionContext | undefined,
+      toEnd?: boolean,
+    ): Promise<string | null>
+    /** The machine that a thread is on; null for one here. */
+    placeOf(chat: { workspaceId: string; agentId: string }): { machine: string; away?: true } | null
+  }
   /** What the person last wrote to an agent, for a thread that is started because of it. */
   personAsked?: (parent: LaunchedAgentLink['parent']) => Promise<string[]>
   /** The link that opens a sub-agent, for its parent to write in a reply; null where this Studio has no id yet. */
@@ -245,6 +273,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
     // Not signed in is neither a crash nor a reason to start it over.
     const signInName = conversationSignInName(cli ?? '')
     const link = deps.linkOf?.({ workspaceId, agentId })
+    const place = deps.elsewhere?.placeOf({ workspaceId, agentId })
     const next = !subagentAwaitsSignIn(agent, summary)
       ? status === 'queued'
         ? words.waitsForItsTurn
@@ -266,6 +295,14 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
       // A worktree of its own, for the parent to read and merge from.
       ...(agent?.execution?.cwd && agent.execution.branch
         ? { worktree: { path: agent.execution.cwd, branch: agent.execution.branch } }
+        : {}),
+      // On another machine its folder is out of reach: what comes here is what it pushed.
+      ...(place
+        ? {
+            machine: place.machine,
+            ...(place.away ? { machineAway: true } : {}),
+            ...(agent?.execution?.branch ? { branch: agent.execution.branch } : {}),
+          }
         : {}),
       status,
       result: result?.text ?? null,
@@ -430,6 +467,32 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
               'For the agent of a project: the threads, artifacts and pull requests that this work builds on, each ' +
               'as a Markdown link with its title. The person’s own words are added for you.',
           },
+          machine: {
+            type: 'string',
+            description:
+              'For the agent of a project: run the thread on another machine, by its `name` or `environmentId` from ' +
+              'machine.list, when the work needs that machine, such as another operating system. It works there in a ' +
+              'new worktree of the same repository, which is found there by its remote, or cloned. Only commits that ' +
+              'were pushed are there, so push what it needs first, and it pushes what it made. Its questions, status and ' +
+              'report reach you and the person here, as those of a thread here do. This machine when omitted.',
+          },
+          container: {
+            type: 'object',
+            description:
+              'For the agent of a project: run the thread in a fresh container of its own, made at `place`, one that ' +
+              'container.places lists. The repository is cloned into it from its remote. The same holds as for ' +
+              '`machine`, and the first container at a place can take several minutes. Not together with `machine`.',
+            properties: {
+              place: {
+                type: 'object',
+                properties: { kind: { type: 'string', enum: ['local', 'ssh'] }, machine: { type: 'string' } },
+                required: ['kind'],
+                additionalProperties: false,
+              },
+            },
+            required: ['place'],
+            additionalProperties: false,
+          },
           role: {
             type: 'string',
             enum: [...SUBAGENT_ROLES],
@@ -552,6 +615,37 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
         )
           return toolError('invalid_arguments', copy.main.automation.subagentTools.buildsOnIsLinks(BUILDS_ON_MAX))
 
+        const elsewhereWords = copy.server.projects.elsewhere
+        const containerPlace =
+          args.container === undefined
+            ? null
+            : parseStudioContainerPlace((args.container as { place?: unknown } | null)?.place)
+        if (args.container !== undefined && !containerPlace)
+          return toolError('invalid_arguments', elsewhereWords.badContainer)
+        if (args.machine !== undefined && (typeof args.machine !== 'string' || !args.machine.trim()))
+          return toolError('invalid_arguments', copy.main.automation.subagentTools.mustBeAStringWhen('machine'))
+        if (typeof args.machine === 'string' && containerPlace)
+          return toolError('invalid_arguments', elsewhereWords.oneOrTheOther)
+        if ((args.machine !== undefined || containerPlace) && (!project || !deps.starter || !deps.elsewhere))
+          return toolError('invalid_arguments', elsewhereWords.onlyAProject)
+        const named =
+          typeof args.machine === 'string' ? await deps.elsewhere!.machine(args.machine.trim(), context) : null
+        if (named?.ok === false) return toolError(named.code, named.message)
+        const worksIn = repository ?? project?.repositories[0]
+        const elsewhere: ElsewhereStart | null = containerPlace
+          ? {
+              container: containerPlace,
+              machine: deps.elsewhere!.containerName,
+              ...(worksIn ? { repository: worksIn } : {}),
+            }
+          : named?.machine
+            ? {
+                environmentId: named.machine.environmentId,
+                machine: named.machine.name,
+                ...(worksIn ? { repository: worksIn } : {}),
+              }
+            : null
+
         const running = starter.running(parent)
         const full = starter.mustWait(parent)
         if (full && (!project || !deps.starter || tooManyWait(chats, parent))) {
@@ -568,8 +662,8 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
           (agent) => agent?.subagentOf?.agentId === parent.agentId,
         )
         const cliModel = typeof args.cliModel === 'string' && args.cliModel.trim() ? args.cliModel.trim() : undefined
-        const worksIn = repository ?? project?.repositories[0]
-        const folder = worksIn && worksIn !== (project?.chatFolder ?? project?.repositories[0]) ? worksIn : undefined
+        const folder =
+          !elsewhere && worksIn && worksIn !== (project?.chatFolder ?? project?.repositories[0]) ? worksIn : undefined
         const titles = name ? undefined : await deps.displayNames?.(cli, cliModel ?? null)
         const title = distinctSubagentTitle(
           name ||
@@ -589,7 +683,9 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
               ? writeProjectThreadTask({
                   project: project.name,
                   asked: wordsForThread((await deps.personAsked?.(parent).catch(() => [])) ?? []),
-                  repository: worksIn ?? null,
+                  // A path here is no path there: it is told the repository's name.
+                  repository: (elsewhere && worksIn ? basename(worksIn) : worksIn) ?? null,
+                  ...(elsewhere ? { part: deps.elsewhere!.part(project.name) } : {}),
                   buildsOn: buildsOn.map((each) => each.replace(/\s+/gu, ' ').trim()).filter(Boolean),
                   task,
                 })
@@ -605,6 +701,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
             ...(limit ? { limit } : {}),
             ...(readOnlyRun?.mode ? { mode: readOnlyRun.mode } : {}),
             ...(readOnly ? { readOnly: true } : {}),
+            ...(elsewhere ? { elsewhere } : {}),
           },
         }
         // Counted again: the person's words were read meanwhile.
@@ -720,6 +817,8 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
         if (!child.ok) return child.refused
         const { workspaceId, agentId } = child
         const chat = { workspaceId, agentId }
+        const unreachable = await deps.elsewhere?.refused(chat, context)
+        if (unreachable) return toolError('unavailable', unreachable)
         const agent = chats.agentsOf(workspaceId)?.[agentId]
         const summary = chats.session(workspaceId, agentId)
         // As a person reads it: a follow-up someone typed into it is a turn
@@ -811,6 +910,8 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
         const child = namedChild(chats, context, args)
         if (!child.ok) return child.refused
         const { workspaceId, agentId } = child
+        const unreachable = await deps.elsewhere?.refused({ workspaceId, agentId }, context, true)
+        if (unreachable) return toolError('unavailable', unreachable)
         const before = statusOf(chats, workspaceId, agentId)
         if (subagentEnded(before)) {
           // It keeps its status, but background work that it left running ends.

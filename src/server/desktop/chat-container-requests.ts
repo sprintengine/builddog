@@ -80,6 +80,7 @@ export function chatOfCreate(request: StudioConversationCreate): ChatContainerCh
     ...(request.effort ? { effort: request.effort } : {}),
     ...(request.fast ? { fast: true as const } : {}),
     ...(request.mode ? { mode: request.mode } : {}),
+    ...(request.agentId ? { agentId: request.agentId } : {}),
     ...(request.openLayout ? { openLayout: request.openLayout } : {}),
   }
 }

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { readRepositoryIdentity, readRepositoryIdentityRead } from './repository-identity'
+import { readForkOf, readRepositoryIdentity, readRepositoryIdentityRead } from './repository-identity'
 import { test } from 'vitest'
 
 test('repository-identity', async () => {
@@ -214,4 +214,16 @@ test("a checkout's .git folder is not taken for a bare repository", async () => 
     const read = await readRepositoryIdentityRead(join(dir, '.git'))
     assert.deepEqual(read, { identity: null, settled: true })
   })
+})
+
+test('a fork is told apart from the repository that it was forked from', async () => {
+  const read = async (remotes: string) => {
+    const readers = { readRepoRoot: async () => '/code/app', readRemotes: async () => remotes }
+    const identity = await readRepositoryIdentity(`/code/app-${remotes.length}`, { readers })
+    return (await readForkOf('/code/app', identity!, readers))?.remoteUrl ?? null
+  }
+  const upstream = 'upstream\thttps://github.com/acme/app.git (fetch)\n'
+  assert.equal(await read(`origin\tgit@github.com:dev/app.git (fetch)\n${upstream}`), 'git@github.com:dev/app.git')
+  assert.equal(await read(`origin\tgit@github.com:acme/app.git (fetch)\n${upstream}`), null)
+  assert.equal(await read(upstream), null)
 })

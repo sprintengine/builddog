@@ -65,7 +65,7 @@ import { chatMachinesOf, type ChatMachine } from "../doors/machineDoors";
 import { chatListIdOf, containerChatRows, desktopIdOf } from "./containerChats";
 import { chatHostMark, desktopMachineMark } from "./chatMarks";
 import { machineChatSessionsOf, machineChatThreads, machineHost } from "./machineChats";
-import { orderedProjects, projectKey, type PhoneProject } from "../projects/phoneProjects";
+import { orderedProjects, projectKey, withProjectThreads, type PhoneProject } from "../projects/phoneProjects";
 import {
   keepChatHere,
   moveChatToMachine,
@@ -1423,7 +1423,7 @@ export function ChatsProvider({
 
   // The list as drawn: a mark unread wins over every reading from before it,
   // a visit the desktop just confirmed counts at once, and a chat being
-  // settled is already gone.
+  // settled is already gone. A project's thread on another machine says so.
   const listedChats = useMemo(() => {
     const drawn =
       Object.keys(visited).length || Object.keys(rewinds).length
@@ -1437,8 +1437,8 @@ export function ChatsProvider({
             return thread === row.thread ? row : { ...row, thread };
           })
         : chats;
-    return withPendingSnoozes(withoutSettling(drawn, settles), snoozes);
-  }, [chats, rewinds, settles, snoozes, visited]);
+    return withPendingSnoozes(withoutSettling([...withProjectThreads(drawn, projects)], settles), snoozes);
+  }, [chats, projects, rewinds, settles, snoozes, visited]);
 
   // A mark unread resets this phone's own readings of the chat from before
   // it to the desktop's rewound clock: a visit answer it holds, and when it

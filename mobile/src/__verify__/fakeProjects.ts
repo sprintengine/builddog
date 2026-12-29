@@ -3,7 +3,7 @@ import type { StudioProject, StudioProjectRoutine } from "../../../packages/stud
 
 // The projects of the screenshot harness's fake desktop, one in each state
 // that a row draws differently. Storefront's chat is the checkout one of
-// `fakeConversations.ts`, and Weather has no chat yet, so opening it shows the
+// `fakeConversations.ts`, Handbook's threads run on other machines, and Weather has no chat yet, so opening it shows the
 // page that starts one. What is made, changed or deleted here lasts as long
 // as the page.
 
@@ -53,7 +53,17 @@ let projects: StudioProject[] = [
       routine("deps", "Update the dependencies", "0 7 * * 1", { pausedAt: Date.now() - DAY }),
     ],
   }),
-  project("Handbook", { glyph: "book", hue: 205 }, { state: "working", working: 2 }, { sortOrder: 2 }),
+  project("Handbook", { glyph: "book", hue: 205 }, { state: "question", working: 1 }, {
+    chatId: "ws-handbook",
+    agentId: "agent-handbook",
+    sortOrder: 2,
+    // They run on other machines, where each is an ordinary chat.
+    threadsElsewhere: [
+      { environmentId: "env-mac-mini", chatId: "ws-links", agentId: "thread-links" },
+      { environmentId: "env-mac-mini", chatId: "ws-artifacts", agentId: "agent-artifacts" },
+      { environmentId: "env-build-box", chatId: "ws-installer", agentId: "thread-installer" },
+    ],
+  }),
   project("Weather", { glyph: "cloud", hue: 295 }, { state: "new", working: 0 }, { repositories: ["/Users/dev/code/mobile"], sortOrder: 3 }),
 ];
 

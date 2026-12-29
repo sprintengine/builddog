@@ -274,6 +274,15 @@ const verifyMockupConversation: ConversationThread = {
   lastTurnEndedAt: at(4 * 24 * 60 * minutes),
   lastVisitedAt: at(4 * 24 * 60 * minutes - minutes),
 };
+/** The chat of the project Handbook, whose threads run on other machines. */
+const verifyHandbookConversation: ConversationThread = {
+  ...verifyMockupConversation,
+  workspaceId: "ws-handbook",
+  agentId: "agent-handbook",
+  sessionId: "session-handbook",
+  title: "Get the handbook ready",
+  chatTitle: "Get the handbook ready",
+};
 /** What an agent made and named, saved in this chat: a page three times over, a document, a diagram and a picture. */
 const verifyArtifactsConversation: ConversationThread = {
   ...verifyMockupConversation,
@@ -542,13 +551,72 @@ const PROJECT_THREADS: ConversationSubagent[] = [
   projectThread("thread-notes", "Write the release notes", { endedAt: Date.now() - 20 * 60_000 }),
 ];
 
+// The threads of the project Handbook, each on another machine: the phone is
+// paired with the Mac mini and has never heard of build-box.
+const threadOn = (machine: string, environmentId: string, chatId: string, away = false) => ({
+  workspaceId: chatId,
+  elsewhere: { environmentId, chatId, machine, ...(away ? { away: true as const } : {}) },
+});
+const LINKS_QUESTION: ConversationQuestion[] = [
+  {
+    question: "Twelve links lead to pages that are gone. What should I do with them?",
+    multiSelect: false,
+    options: [
+      { label: "Point them at the new pages (Recommended)", description: "Ten have a page that took their place." },
+      { label: "Take them out", description: "The sentences still read well without them." },
+    ],
+  },
+];
+const FAR_THREADS: ConversationSubagent[] = [
+  projectThread("thread-links", "Check every link in the handbook", {
+    ...threadOn("Mac mini", "env-mac-mini", "ws-links"),
+    status: "needs_input",
+    waitingFor: LINKS_QUESTION[0].question,
+  }),
+  projectThread("thread-installer", "Try the install steps on Linux", {
+    ...threadOn("build-box", "env-build-box", "ws-installer", true),
+    providerId: "codex-agent",
+    status: "needs_input",
+    waitingFor: "Which version of Linux should the steps be for?",
+  }),
+  projectThread("agent-artifacts", "Redesign the checkout", {
+    ...threadOn("Mac mini", "env-mac-mini", "ws-artifacts"),
+    status: "working",
+    startedAt: Date.now() - 5 * 60_000,
+    tasks: { done: 1, total: 3, current: "Take the pictures again" },
+  }),
+  projectThread("thread-index", "Write the index", {
+    ...threadOn("build-box", "env-build-box", "", true),
+    status: "queued",
+  }),
+];
+/** Both projects' threads, which are chats of their own. */
+const ALL_THREADS = [...PROJECT_THREADS, ...FAR_THREADS.filter((thread) => thread.agentId !== ARTIFACTS_CHAT.agentId)];
+
+/** The project's own chat, which handed its work out to other machines. */
+function handbookTurns(): ConversationEvent[] {
+  const owner = verifyHandbookConversation;
+  const turn = { turnId: "turn-handbook" };
+  const text = "The handbook goes out on Friday. Check the links on the Mac mini, and try the install steps on build-box.";
+  return [
+    event("user_message", { ...turn, text }, 10 * minutes, owner),
+    event("turn_started", turn, 10 * minutes, owner),
+    event("content_delta", { ...turn, text: "Both are under way, each on the machine you named. The index waits until they are done." }, 9 * minutes, owner),
+    event("turn_completed", { ...turn, durationMs: 40_000 }, 9 * minutes, owner),
+  ];
+}
+
 /** A project's thread: the task it was handed with the person's own words, and where it is. */
 function projectThreadTurns(thread: ConversationSubagent): ConversationEvent[] {
   const owner = { ...verifyConversation, workspaceId: thread.workspaceId, agentId: thread.agentId, title: thread.title };
   const turn = { turnId: `${thread.agentId}-one` };
   const text = writeProjectThreadTask({
-    project: "Storefront",
-    asked: ["The checkout is losing people on step two. Can you look at that, and sort out the tax bug that support keeps mentioning?"],
+    project: thread.elsewhere ? "Handbook" : "Storefront",
+    asked: [
+      thread.elsewhere
+        ? "The handbook goes out on Friday. Check the links on the Mac mini, and try the install steps on build-box."
+        : "The checkout is losing people on step two. Can you look at that, and sort out the tax bug that support keeps mentioning?",
+    ],
     repository: "/Users/dev/code/multicode",
     buildsOn: [],
     task: `${thread.title}. Say what you found and what you changed.`,
@@ -558,7 +626,7 @@ function projectThreadTurns(thread: ConversationSubagent): ConversationEvent[] {
     event("turn_started", turn, 4 * minutes, owner),
     event("content_delta", { ...turn, text: "Looking at what is there first." }, 3 * minutes, owner),
     ...(thread.status === "needs_input"
-      ? [event("approval_requested", { ...turn, requestId: "provider", kind: "question", questions: PROVIDER_QUESTION }, 2 * minutes, owner)]
+      ? [event("approval_requested", { ...turn, requestId: "provider", kind: "question", questions: thread.elsewhere ? LINKS_QUESTION : PROVIDER_QUESTION }, 2 * minutes, owner)]
       : []),
     ...(thread.status === "completed" ? [event("turn_completed", { ...turn, durationMs: 60_000 }, minutes, owner)] : []),
   ];
@@ -1425,6 +1493,8 @@ function fakeChat(workspaceId: string): FakeChat {
   const made = (
     workspaceId === verifyMockupConversation.workspaceId
       ? { owner: verifyMockupConversation, history: mockupTurns(), turnOpen: false, pending: 0 }
+      : workspaceId === verifyHandbookConversation.workspaceId
+      ? { owner: verifyHandbookConversation, history: handbookTurns(), turnOpen: false, pending: 0 }
       : workspaceId === verifyArtifactsConversation.workspaceId
       ? { owner: verifyArtifactsConversation, history: artifactsTurns(), turnOpen: false, pending: 0 }
       : workspaceId === verifyArtifactLinkConversation.workspaceId
@@ -1491,6 +1561,7 @@ function fakeListed(): ConversationThread[] {
     verifySettledConversation,
     verifyRichConversation,
     verifyMockupConversation,
+    verifyHandbookConversation,
     verifyArtifactsConversation,
     verifyArtifactLinkConversation,
     verifyRichLiveConversation,
@@ -1530,11 +1601,11 @@ export const fakeConversationsApi: ConversationApi = {
   },
   open(key, _afterSeq, handlers) {
     listening.add(handlers);
-    const started = [...VERIFY_SUBAGENTS, ...PROJECT_THREADS].find((subagent) => subagent.agentId === key.agentId);
+    const started = [...VERIFY_SUBAGENTS, ...ALL_THREADS].find((subagent) => subagent.agentId === key.agentId);
     if (started && !fakeChats.has(`${key.workspaceId}/${key.agentId}`))
       fakeChats.set(`${key.workspaceId}/${key.agentId}`, {
         owner: { ...verifyConversation, workspaceId: started.workspaceId, agentId: started.agentId, title: started.title },
-        history: PROJECT_THREADS.includes(started) ? projectThreadTurns(started) : subagentTurns(started),
+        history: ALL_THREADS.includes(started) ? projectThreadTurns(started) : subagentTurns(started),
         turnOpen: started.status !== "completed",
         pending: 0,
         desktopHeld: [],
@@ -1575,8 +1646,8 @@ export const fakeConversationsApi: ConversationApi = {
       history.push(entry);
       handlers.onFrame({ type: "event", event: entry });
     };
-    if (key.agentId === verifyMockupConversation.agentId) {
-      let threads = PROJECT_THREADS;
+    if (key.agentId === verifyMockupConversation.agentId || key.agentId === verifyHandbookConversation.agentId) {
+      let threads = key.agentId === verifyHandbookConversation.agentId ? FAR_THREADS : PROJECT_THREADS;
       queueMicrotask(() => handlers.onFrame({ type: "subagents", key, subagents: threads }));
       tellProject = (asked) => {
         threads = threads.map((thread) =>
@@ -1663,7 +1734,7 @@ export const fakeConversationsApi: ConversationApi = {
                   (command.kind === "resolvePlan" ? command.decision === "approve" : command.decision !== "deny"),
               }, 0, owner),
             );
-            if (started && PROJECT_THREADS.includes(started))
+            if (started && ALL_THREADS.includes(started))
               tellProject?.({
                 subagentId: started.agentId,
                 name: started.title,

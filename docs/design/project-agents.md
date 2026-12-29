@@ -6,7 +6,7 @@ chats").
 
 A project is a name, a look, its repositories and one chat (`src/server/projects/`). The agent of that chat is the
 project's agent. The person talks to it for as long as the project lives. It keeps the overview, and **threads** do the
-work: sub-agents that it starts, each a chat of its own.
+work: sub-agents that it starts, each a chat of its own, on this machine or on another (section 10).
 
 A dog bot (`long-lived-agents.md`) is a different thing: it has a computer of its own, and speaks when it has something
 to say. A project's agent answers the person, hears from its threads, and does what its routines say (section 5).
@@ -25,7 +25,8 @@ itself and larger ones in a thread; never ask the person about a folder, a workt
 level; short summaries with links; write down what must not be lost.
 
 A thread has instructions of its own (`projectThreadInstruction`): keep a task list, because the person's view of the
-thread is made from it, and end with a short report.
+thread is made from it, and end with a short report. A thread on another machine reads them in its first message
+(`<your-part>`), since the server there does not know that it belongs to a project. A client leaves that part out.
 
 ## 3. Threads
 
@@ -61,7 +62,8 @@ The conversation is shortened from time to time, so what matters is kept outside
   characters, because they are sent with every new session. A file that somebody made longer by hand is cut there
   when it is sent, and the agent is told that it was.
 - **Where the threads stand**, with their pull requests and artifacts, written by BuildDog from its own records. The
-  agent does not have to keep it, and cannot get it wrong. A title is marked as a name and not an instruction.
+  agent does not have to keep it, and cannot get it wrong. A title is marked as a name and not an instruction. A thread on
+  another machine says which, and whether that machine is reached.
 
 Both go in front of the next message when a session starts and after the chat was shortened. The agent can read the
 same at any time with `project.status`, and finds what was said with `project.search`. These tools answer the project's
@@ -130,12 +132,38 @@ Above a project's thread stand its state, its task list, its changes and its bra
 and not the project's folder's. No machine lists a thread among its chats, so the window asks a paired machine for the
 thread's branch and changed files itself (`farSubagentCheckout.ts`).
 
+A thread on another machine than the project's opens the same way. Its row names its place (`elsewhere`: the machine and
+the chat's id there), and the window shows that chat by its address, over the same transport and in the same view as any
+chat of that machine (`threadPlaces.ts`, `ListedSubagentChat` in `AgentChatView.tsx`). So the header, the task list, the
+changes, the branch and the composer are the thread's own machine's. The project may itself be on a third machine, and
+the thread on this one.
+
+A client that does not reach the thread's machine shows the row with its last state all the same. Opened, it says which
+machine the thread is on and where it can be opened. A tab in a browser is always such a client for a thread that is not
+on the machine that served it. A thread whose chat is still to be made there says that too.
+
+A thread on another machine is a chat in that machine's own list, and it would be listed twice. The project says which
+chats those are (`StudioProject.threadsElsewhere`), and every client leaves them out of its lists of chats: the sidebar,
+the phone's list, the palette and the `@` menu (`outsideProjects`, `chatsOutsideProjects`). Whatever names one, be it a
+link, a notice, or a search that found something said in it, opens the project with the thread beside it. A machine that
+does not say hides nothing: the chat is then an ordinary one in the list. A thread is known by its agent from the moment
+it is asked for, before its chat has an id, so it is not in that list while it is being made either.
+
+The same holds once the project's machine has been away for about 10 seconds (`EnvironmentRows.away`). The project then
+opens nothing, and its thread on a machine that does answer may be waiting for the person. So the lists, the links and
+the next waiting chat (`projectsModel.ts`, `remoteSessionsModel.ts`) treat it as an ordinary chat there until the
+project's machine is back. Otherwise nobody could find or answer it.
+
 ## 8. The details card and the counts
 
 The agent's card of a project's chat (`ProjectDetails.tsx`) shows the project and its threads, in the groups that a
 person acts on: Waiting on you, Working, Ready to review, and Done, which is folded. A thread's one line is made from
 its question, its task list and its pull request (`src/shared/conversation/projectThreads.ts`). No model writes it, so
 it costs nothing and is never out of date. The desktop and the phone share these rules.
+
+A thread on another machine says which one in its line, and one whose machine is away says that it can't be reached and
+what was last seen of it. Its artifacts are read from the machine that it runs on, and open in the same dialog with the
+thread beside it.
 
 A thread is ready to review while it has an open pull request, or an artifact that is newer than the last thing the
 person wrote in the project's chat. An artifact has no state of its own that could say "seen", and a person who goes on
@@ -156,29 +184,81 @@ A question that closes by itself, because its turn was stopped or a rule answere
 
 On the desktop an approval stays above the composer, where every approval is, and leaves its row when it is answered.
 
-## 10. Threads on other machines: decided, not built
+A thread on another machine asks in the project's chat too, with its machine beside its name. The client reads the
+question from that machine and answers it there. One that does not reach the machine says where to answer instead of
+showing buttons that would do nothing. Such a thread counts for the badge, and rings the phone, only while it waits for
+the person: that it ended is news for the project's agent.
 
-A thread runs on the machine that keeps the project. A project's agent can already start a chat on another machine
-(`conversation.create` with an `environment` from `machine.list`), and link to it. That chat is an ordinary one, and no
-thread of the project: the card does not list it, its question is not asked in the project's chat, and it does not
-report back.
+Deleting a project deletes the chats of its threads where their machine is reached. Where it is not, the chat stays there
+as an ordinary chat. The dialog says so before anything is deleted (`projectDeleteWords`).
 
-No chat record may name another machine (AGENTS.md), so a chat could not say that it belongs to a project elsewhere. The
-place for it is the project's record: a list of addresses (`<environmentId>:<chatId>`) with the title that each was
-started under. A client joins them, as it joins everything else. Listing them is the small part. It is left out because
-a row that looks like a thread and does not behave like one is worse than none. It needs:
+## 10. Threads on other machines
 
-- **News from the other machine.** The server of the project has to learn that the chat ended, failed or asks something,
-  with nobody's window open, and tell the agent. Today a server hears this of its own sub-agents only, and
-  `conversation.wait` holds the agent's turn for as long as it waits. This is the piece to build first.
-- **Its question and its state in a client that reaches one of the two.** A phone may be paired with the project's
-  machine and not with the other. Either the project's server hands the state on, or the row says that it cannot tell.
-- **The rest of a thread's rules**: the limit of eight, the queue, what happens when the project is deleted, and the
-  state in the memory (section 4).
+The project's agent can give a thread to any machine that its computer reaches: a paired desktop, an SSH machine, a WSL
+distribution, or a container made for that thread alone. It names a machine from `machine.list` (`machine`) or a place
+from `container.places` (`container`) in `subagent.start`, and everything else in this document stays as it is. The
+person asks in their own words ("try it on Windows too"), and the agent does the naming.
+
+**What it is.** On its machine such a thread is an ordinary chat, made with `conversation.create` as a window makes one.
+It appears in that machine's list under the thread's name, and no window there opens it by itself.
+That machine's server knows nothing of the project. No chat record may name another machine (AGENTS.md), so the
+project's own record does: `project.json` lists each such thread by its address, with the last that was heard of it
+(`elsewhere-record.ts`). It is kept in the shape of a sub-agent's record. So the queue, the tools, the notices, the
+rows in the panel and the memory read it by the rules that they have for a thread at home, through one view of both
+(`every-subagent.ts`). There is no second set of rules.
+
+**How its news arrives.** The project's server is a client of the other machine (`elsewhere-threads.ts`), with nobody's
+window open. It follows the thread's transcript by the stream that a window uses, and hands each event to the same code
+that follows a thread at home. So its end, its failure and its question reach the record, the row and the agent the
+same way, with its report. An agent that has no session at that moment, because this server started again meanwhile, is
+opened for the news. Nothing here polls: a list is read again when that machine says that it changed.
+
+**When the machine is away.** A lost connection ends nothing. The row says `away` with what was heard last, and the
+machine is tried again, after 5 seconds at first and every 5 minutes at most, and at once when anything else on this
+computer reaches it. What happened meanwhile is read then, once, by the numbers of the events. The same holds after a
+restart of either server. A machine that keeps its connection and still does not do what it is asked (it is busy, or
+breaks over the request) is asked again after 5 seconds, then 10, five times in all, and then the thread has failed in
+that machine's words. A turn that a restart of the other machine cuts off is sent on by that machine itself, as any
+chat's there, and the agent hears only of the end.
+
+| What happens                                             | What the project does                                           |
+| -------------------------------------------------------- | --------------------------------------------------------------- |
+| The connection goes while the thread is being started    | It is asked for again under the same id, so there is one chat   |
+| It goes while the repository is looked for or cloned     | The thread waits, or its start is refused if it was just asked  |
+| It goes while the thread gets its next task              | The task is sent again under the same id                        |
+| A thread waits in the queue for a machine that is away   | The ones behind it go first, and it starts when that is back    |
+| A person deletes the thread's chat there                 | The thread failed, and says why. One that had ended is unlisted |
+| A person gives the chat another name there               | The thread has that name                                        |
+| A person writes to the chat there after the thread ended | It is their conversation, and no new report                     |
+| The machine is paired again                              | It is the same machine, by its id                               |
+| BuildDog is installed anew there, so that its id is new  | The thread stays away. It can be stopped here                   |
+| BuildDog here is closed while a container is being made  | The thread failed, and says so: made twice, there would be two  |
+
+**The limit.** Eight at once and one queue, for the threads at home and elsewhere together, because the limit is there
+for the person's plan and attention, not for one computer. A thread whose machine is away holds no place.
+
+**The repository.** A thread works in a clone of the same repository on its machine, found by its remote
+(`elsewhere-repository.ts`): the one that machine uses most, or else one that a project there names. Without one it is
+cloned there, where New chat would clone it, under a name of its own (`acme-storefront`) where another folder has the
+repository's. Of a fork, the fork is cloned, because what the agent pushed is there. A paired desktop lets only its own person clone into it, so there the agent
+is told what to do instead. A password in the remote's address is not sent, nor a name in one that is not over SSH. The thread gets a worktree of its
+own, as at home. It has only what was pushed, and the agent sees only what the thread pushes. Both are told so.
+
+**What may be done.** The thread runs no looser than the agent that started it, and the other machine holds it to that,
+beside what its pairing grants this computer. An agent in a chat that a paired device started cannot go on from here to a
+paired desktop, as with every tool that reaches one. A server that reaches no other machine says so in words.
+
+**Deleting.** A deleted project stops these chats and deletes them, where their machine is reached within 15 seconds.
+Where it is not, the chat stays there as an ordinary one. The dialog says so before. A container made for a thread is
+stopped with its chat gone and stays listed in Settings › Machines, as after any chat that is deleted from elsewhere
+(`container-chats.md`).
 
 ## 11. Limits
 
-- A question that was asked before the server restarted, and answered after it, leaves no row.
+- A question that was asked before the server restarted, and answered after it, leaves no row. One of a thread on another
+  machine does.
+- `project.search` does not find what was said in a thread on another machine.
+- A thread on another machine that waits for a usage limit to reset does not say when that is.
 - In the modes that ask before an agent is started, a project's agent asks for each thread too. Whether a project
   should start its threads unasked is not decided.
 - The width of the thread beside its chat cannot be dragged.

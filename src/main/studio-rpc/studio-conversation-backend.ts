@@ -315,6 +315,13 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
     ...(deps.chatContainers ? { chatContainers: true } : {}),
     ...(deps.chatContainers?.watchSetup ? { watchContainerSetup: deps.chatContainers.watchSetup } : {}),
     async create(request, launchCommandId, startedBy, limit, project) {
+      // An agent's id is its own in every chat, so one that is taken is refused, whoever names it.
+      if (request.agentId && deps.getWorkspaceAgents().some(({ agents }) => agents[request.agentId!]))
+        return {
+          ok: false,
+          code: 'conversation_start_failed',
+          message: copy.main.studioRpc.studioConversationBackend.thatAgentIsThere,
+        }
       if (request.container) {
         if (!deps.chatContainers)
           return {
@@ -384,6 +391,12 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
         ...(request.allowedTools?.length ? { allowedTools: request.allowedTools } : {}),
         ...(limit ? { limit } : {}),
         ...(request.openLayout ? { openLayout: request.openLayout } : {}),
+        // A caller that lists the chat before it is made lists it by its name too, so the
+        // chat is called that there, and not by its first message. It is a piece of work
+        // that nobody at this computer asked for, so it takes over no window here either.
+        ...(request.agentId
+          ? { agentId: request.agentId, background: true, ...(request.name ? { chatName: request.name } : {}) }
+          : {}),
         // Whoever made it opens it: a project started on a phone does not take
         // over the window of the computer that keeps it.
         ...(project ? { projectId: project.id, chatName: project.name, background: true } : {}),

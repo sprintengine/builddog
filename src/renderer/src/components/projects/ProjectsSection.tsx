@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState, type JSX, type ReactNode } from 'rea
 
 import { copy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
+import { projectDeleteWords } from '../../../../shared/project-state'
 import { projectsApi } from '../../studio/projects'
 import { showToast } from '../../store/toastStore'
 import { useStableCallback } from '../../hooks/useStableCallback'
@@ -65,6 +66,8 @@ export function ProjectsSection({
 }): JSX.Element {
   const [menu, setMenu] = useState<{ x: number; y: number; project: WindowProject } | null>(null)
   const [renaming, setRenaming] = useState<{ key: string; value: string } | null>(null)
+  // By their keys: one with threads on a machine that is away takes some seconds to go.
+  const [deleting, setDeleting] = useState<ReadonlySet<string>>(new Set())
   // The field's blur comes after Enter and Escape have already settled the name.
   const typing = useRef(false)
   const dialog = useConfirmDialog()
@@ -98,15 +101,18 @@ export function ProjectsSection({
   const remove = async (project: WindowProject): Promise<void> => {
     const sure = await dialog.confirm({
       title: words.deleteTitle(project.name),
-      body: words.deleteBody(project.name),
+      body: projectDeleteWords(project),
       confirmLabel: words.deleteConfirm,
       tone: 'danger',
     })
     if (!sure) return
+    setDeleting((now) => new Set(now).add(project.key))
     try {
       await projectsApi.remove(targetOfProject(project), project.id)
     } catch (error) {
       showToast({ tone: 'error', title: words.couldNotDelete(project.name), description: errorMessage(error) })
+    } finally {
+      setDeleting((now) => new Set([...now].filter((key) => key !== project.key)))
     }
   }
   const choose = (act: (project: WindowProject) => void) => () => {
@@ -136,6 +142,7 @@ export function ProjectsSection({
               key={project.key}
               project={project}
               selected={project.key === current}
+              deleting={deleting.has(project.key)}
               now={now}
               typed={renaming?.key === project.key ? renaming.value : null}
               onOpen={onOpen}
@@ -184,6 +191,7 @@ const ProjectRow = memo(
   function ProjectRow({
     project,
     selected,
+    deleting,
     now,
     typed,
     onOpen,
@@ -194,6 +202,8 @@ const ProjectRow = memo(
   }: {
     project: WindowProject
     selected: boolean
+    /** The person deleted it, and it has not gone yet. */
+    deleting: boolean
     now: number
     /** What is typed for its new name; null while it is not being renamed. */
     typed: string | null
@@ -248,7 +258,7 @@ const ProjectRow = memo(
             )}
             <span className="flex min-w-0 items-center gap-1.5 text-meta text-[color:var(--text-muted)]">
               <MachineRowGlyph machine={{ ref: project.machine, name: project.machineName }} />
-              <span className="min-w-0 truncate">{projectStateWords(project)}</span>
+              <span className="min-w-0 truncate">{deleting ? words.deleting : projectStateWords(project)}</span>
               {working ? <WorkingMark label={words.agentsWorking} /> : null}
               {project.lastKnown ? (
                 <span className="ml-auto">
@@ -270,6 +280,7 @@ const ProjectRow = memo(
   (before, after) =>
     before.project === after.project &&
     before.selected === after.selected &&
+    before.deleting === after.deleting &&
     before.typed === after.typed &&
     (after.project.lastKnown === null || before.now === after.now),
 )

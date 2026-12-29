@@ -771,6 +771,16 @@ export const en = {
       youSaidThisIn: (project: string) => `You said this in ${project}`,
       worksIn: (folder: string) => `Works in ${folder}`,
       buildsOn: 'Builds on',
+      // One that runs on another machine, where this device doesn't reach that machine.
+      onAMachineOutOfReach: (machine: string) => `This thread is on ${machine}, which this device isn't connected to.`,
+      openItThere: (machine: string) =>
+        `To read it or answer it, open this project on ${machine} or on a device that's connected to it.`,
+      lastHeard: (line: string) => `Last seen: ${line}`,
+      // A question of one, where it can't be answered.
+      answerItThere: (machine: string) =>
+        `This device can't reach ${machine}. You can answer on ${machine}, or on a device that's connected to it.`,
+      signInThere: (thread: string, machine: string) =>
+        `${thread} needs you to sign in on ${machine}, which this device isn't connected to. Sign in there to let it go on.`,
     },
     // The threads as the project's card, and its page on the phone, list them.
     threads: {
@@ -802,6 +812,9 @@ export const en = {
       failed: 'Stopped by an error',
       stopped: 'Stopped',
       done: 'Done',
+      // One that runs on another machine than its project.
+      onMachine: (machine: string, line: string) => `${machine} · ${line}`,
+      machineAway: (machine: string, line: string) => `Can't reach ${machine} right now. Last seen: ${line}`,
       // The small counts above the message box, which open the card.
       counts: {
         questions: (count: number) => (count === 1 ? '1 question' : `${count} questions`),
@@ -828,7 +841,11 @@ export const en = {
     deleteTitle: (name: string) => `Delete ${name}?`,
     deleteBody: (name: string) =>
       `This deletes ${name}, its whole chat and every thread that chat started. Anything still working there stops. You can't undo it. Your repositories and the files in them stay as they are.`,
+    // Added for a project that has threads on other machines.
+    deleteElsewhere:
+      "Its threads on your other machines are deleted there too. If one of those machines can't be reached now, its threads stay there as ordinary chats.",
     deleteConfirm: 'Delete',
+    deleting: 'Deleting…',
     couldNotDelete: (name: string) => `Couldn't delete ${name}`,
     couldNotRename: (name: string) => `Couldn't rename ${name}`,
     // The page where one is made or changed.
@@ -5370,6 +5387,7 @@ export const en = {
         thatPictureIsNotIn: 'That picture isn’t in this chat.',
         theChatsFolderCouldNot: (message: unknown) => `Couldn't make the chat's folder: ${message}`,
         thereIsNoFolderOn: (folder: unknown) => `There is no folder ${folder} on this machine.`,
+        thatAgentIsThere: 'There’s already an agent with that id on this machine.',
         thisBuildDogTakesPicturesOnly: 'This BuildDog takes pictures only on a send.',
         onlyPNGJPEGWebPAnd: 'Only PNG, JPEG, WebP and GIF images can be attached.',
         aPictureMayBeAt: (megabytes: unknown) => `Pictures can be up to ${megabytes} MB.`,
@@ -8131,6 +8149,7 @@ export const en = {
       subagentRequests: {
         isAsking: ' is asking',
         questionFrom: 'Question from',
+        onMachine: (machine: string) => `on ${machine}`,
         permissionFor: 'Permission needed for',
         planFrom: 'Plan from',
         openThread: (name: string) => `Open ${name}`,
@@ -8650,6 +8669,8 @@ export const en = {
       findInChat: 'Find in chat',
       conversation: (label: unknown) => `${label} conversation`,
       noMessagesYet: 'No messages yet',
+      messagesOutOfReach: (machine: string) =>
+        `Can't reach ${machine} right now. The messages show here once it's back.`,
       onItsWayToSends: (machineName: unknown) => `On its way to ${machineName}. Sends after this turn`,
       takeItBackIntoThe: "Move back to the message box (attachments won't be kept)",
       couldnTSendIt: (machineName: unknown) => `${machineName} couldn't send it`,
@@ -11013,7 +11034,6 @@ export const en = {
       noFoldersInside: 'There are no folders inside this one. You can still use it.',
       creating: 'Creating…',
       saving: 'Saving…',
-      deleting: 'Deleting…',
       deleted: (name: string) => `Deleted ${name}`,
       gone: 'This project was deleted.',
     },
@@ -17821,6 +17841,31 @@ export const en = {
       hasAChat: 'This project already has its chat. Open the project to see it.',
       stillStarting: 'This project is busy right now. Try again in a moment.',
       chatNotDeleted: "Couldn't delete the project's chat, so nothing was deleted. Try again.",
+      // src/server/projects/elsewhere-*.ts: a project's threads that run on another computer.
+      elsewhere: {
+        noRemote: (folder: string) =>
+          `The repository at ${folder} has no remote, so another machine can't get it. Push it somewhere first, or start the thread on this machine.`,
+        cloneItThere: (name: string, machine: string, url: string) =>
+          `${machine} doesn't have ${name} yet, and it can't be cloned there from here. Clone ${url} on ${machine}, open it in BuildDog there, and try again.`,
+        couldNotClone: (name: string, machine: string, why: string) => `Couldn't clone ${name} on ${machine}. ${why}`,
+        neverBegan: 'The thread never started working. Start it again.',
+        notReady: 'BuildDog is still starting. Try again in a moment.',
+        deletedThere: (machine: string) => `This thread's chat was deleted on ${machine}.`,
+        isAway: (machine: string) => `${machine} can't be reached right now. Try again when it is back.`,
+        aContainer: 'New container',
+        containerDidNotSay: "The new container started, but BuildDog can't reach the chat in it.",
+        containerCutShort: 'BuildDog restarted while the container was being made. Start the thread again.',
+        badContainer:
+          '"container" is { place }: { kind: "local" }, or { kind: "ssh", machine }. container.places lists the places.',
+        onlyAProject: '"machine" and "container" are only for the agent of a project.',
+        oneOrTheOther: 'Give "machine" or "container", not both.',
+        noSuchMachine: (name: string, known: string) =>
+          known ? `There is no machine called "${name}". There is: ${known}.` : `There is no machine called "${name}".`,
+        severalMachines: (name: string, ids: string) =>
+          `More than one machine is called "${name}". Give one of these ids instead: ${ids}.`,
+        cannotStartThere: (name: string) =>
+          `${name} is a container of another chat, or is only reached through another computer, so no thread can start there.`,
+      },
       // src/server/projects/project-routines.ts: the first is why a routine's last run failed.
       routines: {
         noChat: 'This project has no chat. Send it a message first.',

@@ -25,6 +25,12 @@ export type ChatSearchPlacesInput = {
   windows: () => Parameters<typeof environmentChatsNow>[0]
   /** Open another environment's chat as its row does; the id of the chat here that shows it, or null. */
   openEnvironmentChat: (spec: RemoteSessionOpenSpec) => string | null
+  /**
+   * Open one of this window's own chats beside the project that it is a thread
+   * of, on another machine; the id of the chat here that shows it, or null for
+   * every other chat.
+   */
+  openThread: (chatId: string) => string | null
 }
 
 export function chatSearchPlaces(input: ChatSearchPlacesInput): ChatSearchPlace[] {
@@ -38,7 +44,11 @@ export function chatSearchPlaces(input: ChatSearchPlacesInput): ChatSearchPlace[
       return {
         id: workspaceSwitchRowId(workspace.id),
         mark: { kind: 'chat', workspaceId: workspace.id, mode: workspace.mode },
-        open: (match) => void openConversationMatch({ workspaceRoot, workspaceId: workspace.id, ...match }),
+        open: (match) => {
+          const opened = input.openThread(workspace.id)
+          if (opened) requestConversationJump(opened, match.agentId, match.seq)
+          else void openConversationMatch({ workspaceRoot, workspaceId: workspace.id, ...match })
+        },
       }
     },
   }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
-import { delimiter, join } from 'node:path'
+import { join } from 'node:path'
 import { test } from 'vitest'
 
 import type { StudioClient } from '../../packages/client-runtime/src/public'
@@ -11,7 +11,6 @@ import { ownedServers } from './studio-server.test-helper'
 // chat runs the stand-in agent CLI of tests/docker/bin.
 
 const { withServer, scratch } = ownedServers('projects')
-const AGENTS = join(__dirname, '..', '..', 'tests', 'docker', 'bin')
 
 async function until<T>(read: () => Promise<T | null | undefined | false>): Promise<T> {
   for (const start = Date.now(); Date.now() - start < 20_000;) {
@@ -23,11 +22,10 @@ async function until<T>(read: () => Promise<T | null | undefined | false>): Prom
 }
 
 test('a project keeps one chat, over a restart, and is deleted without its repository', async () => {
-  const variables = { PATH: [AGENTS, process.env.PATH].join(delimiter) }
   const only = async (owner: StudioClient) => (await owner.request('projects.list', {})).projects[0]
   let id = ''
   let chatId = ''
-  await withServer('one', variables, async (owner) => {
+  await withServer('one', {}, async (owner) => {
     const repository = join(scratch(), 'one', 'acme')
     mkdirSync(repository)
     writeFileSync(join(repository, 'README.md'), 'Acme')
@@ -61,7 +59,7 @@ test('a project keeps one chat, over a restart, and is deleted without its repos
     const after = (await owner.request('workspaces.list', {})).workspaces.find((each) => each.id === chatId)
     assert.equal(after?.name, 'Billing', "a project's chat keeps the project's name, whatever is said in it")
   })
-  await withServer('one', variables, async (owner) => {
+  await withServer('one', {}, async (owner) => {
     const kept = await only(owner)
     assert.deepEqual([kept?.id, kept?.chatId, kept?.work.state], [id, chatId, 'idle'])
     await owner.request('projects.update', { commandId: 'name', id, name: 'Invoices' })

@@ -1,6 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  AppState,
   FlatList,
   Keyboard,
   Linking,
@@ -21,9 +20,10 @@ import {
   type ConversationListedThread as ConversationThread,
 } from "../../../../packages/conversation-protocol/src/public";
 import { PEER_MISMATCH_SENTENCE } from "../../api/tailnetTransport";
-import { holdCarriedWhileInFront } from "../../api/desktopStudio";
+import { heldForEachCall, studioTargetOf } from "../../api/desktopStudio";
 import { chatSessionOf, desktopIdOf } from "./containerChats";
-import type { ConversationApi, ConversationConnectionState } from "../../api/desktopConversations";
+import { createDesktopConversationsApi, type ConversationApi, type ConversationConnectionState } from "../../api/desktopConversations";
+import { chatOffersNow } from "../../api/chatOffers";
 import { clockTime } from "../../components/formatTimestamp";
 import { BottomSheet } from "../../components/BottomSheet";
 import { ConfirmSheet } from "../../components/ConfirmSheet";
@@ -188,9 +188,8 @@ import {
   isSubagentStart,
   parentRelation,
   subagentCounts,
-  subagentThread,
   workingLabel,
-  subagentSignedOut,
+  chatSubagentName,
   subagentSignInPlaces,
   type SubagentChatParent,
 } from "./subagentLogic";
@@ -207,6 +206,8 @@ import { useChatVisits } from "./useChatVisits";
 import { replyCopyText } from "./copyText";
 import { connectionShown, jumpMark, jumpToLatest, keepsFollowing, newRepliesSince, transcriptScrollable, type JumpMark } from "./jumpToLatest";
 import { usePhoneConversation } from "./usePhoneConversation";
+import { useHeldWhileInFront, usePhonePlaces } from "./usePhonePlaces";
+import { openedSubagent, sessionElsewhere, subagentDeviceId, type SubagentTarget } from "./threadPlaces";
 import { closeRequestDrafts, requestDraftRefused } from "./requestDrafts";
 import { withoutSentWords } from "./webLinks";
 import { heldMove, pendingLine, queuedBubbles, queuedCarryLine, queuedLine, resumeOffered, type QueuedBubble } from "./queuedSends";
@@ -355,7 +356,7 @@ export function ConversationScreen({
   /** A chat on any paired desktop, by its address: where a chat that moved away continues. */
   onOpenLinked?: (address: { environmentId: string; chatId: string }) => void;
   /** A chat this one started, opened as a chat of its own over this one. */
-  onOpenSubagent?: (target: { thread: ConversationThread; parent: SubagentChatParent }) => void;
+  onOpenSubagent?: (target: SubagentTarget) => void;
   /** The chat this one was started from, when it is a subagent: its screen links back up to it. */
   parent?: SubagentChatParent;
   /** Goes to `parent`. */
@@ -416,12 +417,8 @@ export function ConversationScreen({
   const session = chatSessionOf(sessions, deviceId);
   const container = session?.container;
   const machine = session?.machine;
-  const baseUrl = session?.baseUrl;
-  const deviceToken = session?.deviceToken;
-  useEffect(() => {
-    if ((!container && !machine) || !baseUrl || !deviceToken) return;
-    return holdCarriedWhileInFront(AppState, container ? { baseUrl, deviceToken, container } : { baseUrl, deviceToken, machine });
-  }, [baseUrl, deviceToken, container, machine]);
+  useHeldWhileInFront(session);
+  const places = usePhonePlaces();
   // The phone opens panels from the desktop itself, not from a container or
   // a machine, so such a chat offers none rather than a broken screen.
   const onOpenPanel = container || machine ? undefined : openPanel;
@@ -1383,7 +1380,9 @@ export function ConversationScreen({
   const status = CONNECTION_WORDS[connectionShown(chat.state, offline)];
   const statusShown = status !== "" && !(offline && composerShown);
   // One of a project's threads, opened from the project's chat.
-  const isThread = parent !== undefined && projectOfChat(projects, { deviceId, workspaceId: thread.workspaceId, agentId: parent.agentId }) !== null;
+  const isThread =
+    parent !== undefined &&
+    projectOfChat(projects, { deviceId, workspaceId: thread.workspaceId, ...parent.at, agentId: parent.agentId }) !== null;
   const [projectOpen, setProjectOpen] = useState(false);
   const openProject = useCallback(() => setProjectOpen(true), []);
   const projectGoing = useProjectNow({
@@ -1929,17 +1928,11 @@ export function ConversationScreen({
     () =>
       onOpenSubagent
         ? (subagent: ConversationSubagent) =>
-            onOpenSubagent({
-              thread: subagentThread(subagent, activeThread),
-              parent: {
-                agentId: thread.agentId,
-                name: chatTitleRef.current,
-                main: !parent,
-                ...(subagentSignedOut(subagent) ? { signedOut: true } : {}),
-              },
-            })
+            onOpenSubagent(
+              openedSubagent(subagent, { deviceId, thread: activeThread, name: chatTitleRef.current, main: !parent }, places),
+            )
         : undefined,
-    [onOpenSubagent, activeThread, thread.agentId, parent],
+    [onOpenSubagent, activeThread, deviceId, parent, places],
   );
   // A chat whose agent is not signed in shows the agent's own sign-in in
   // place of its latest failed turn. It runs on the machine that runs the
@@ -2022,23 +2015,40 @@ export function ConversationScreen({
   // that says it failed, or under its start until that row is there.
   // The desktop carries on with its task once the sign-in has finished, so
   // nothing is sent from here.
-  const signInSubagent = useCallback(
-    (subagent: { providerId: string; workspaceId: string; agentId: string }): PhoneChatSignIn | undefined => {
+  const signInHere = useCallback(
+    (subagent: Pick<ConversationSubagent, "providerId" | "workspaceId" | "agentId">): PhoneChatSignIn | undefined => {
       const name = agentSignInName(chatThreadCli(subagent));
       if (!chat.offers.providerSignInFlow || !canOperate || !name || !signInCalls) return undefined;
       const { providerId, workspaceId, agentId } = subagent;
+      return { name, ...signInSteps(signInCalls, { providerId, workspaceId, agentId }), onSignedIn: () => undefined };
+    },
+    [chat.offers.providerSignInFlow, canOperate, signInCalls],
+  );
+  // A thread on another machine is signed in on that machine, or says where
+  // to do it when this phone doesn't reach it.
+  const signInSubagent = useCallback(
+    (subagent: ConversationSubagent): PhoneChatSignIn | { away: string } | undefined => {
+      const { providerId, agentId, elsewhere } = subagent;
+      if (!elsewhere) return signInHere(subagent);
+      const there = sessionElsewhere(subagent, places);
+      if (!there) return { away: appCopy.projects.thread.signInThere(chatSubagentName(subagent), elsewhere.machine) };
+      const studio = studioTargetOf(there);
+      const name = agentSignInName(chatThreadCli(subagent));
+      const offers = offersOverride ?? chatOffersNow(studio);
+      const calls = (conversationsApiOverride ?? createDesktopConversationsApi(studio)).signIn;
+      if (!offers.providerSignInFlow || !offers.operate || !name || !calls) return undefined;
       return {
         name,
-        ...signInSteps(signInCalls, { providerId, workspaceId, agentId }),
+        ...signInSteps(heldForEachCall(studio, calls), { providerId, workspaceId: elsewhere.chatId, agentId }),
         onSignedIn: () => undefined,
       };
     },
-    [chat.offers.providerSignInFlow, canOperate, signInCalls],
+    [signInHere, places, offersOverride, conversationsApiOverride],
   );
   const signInPlaces = useMemo(() => subagentSignInPlaces(chat.rows, chat.subagents), [chat.rows, chat.subagents]);
   const neverStarted =
     parent?.signedOut && signInProvider
-      ? signInSubagent({ providerId: signInProvider, workspaceId: thread.workspaceId, agentId: thread.agentId })
+      ? signInHere({ providerId: signInProvider, workspaceId: thread.workspaceId, agentId: thread.agentId })
       : undefined;
   // Each row is handed only what it draws: the clock to an agent's card, the
   // thread to a turn's footer. Typing, the clock and a delta to another row
@@ -3111,14 +3121,13 @@ export function ConversationScreen({
             const { id: artifactId, title, format } = artifact;
             if (agentId === thread.agentId) return openArtifact?.({ artifactId, title, format });
             const made = chat.subagents.find((each) => each.agentId === agentId);
-            onOpenArtifact?.({
-              artifactId,
-              title,
-              format,
-              agentId,
-              under: [thread.agentId],
-              ...(made ? { workspaceId: made.workspaceId, owner: { name: maker ?? made.title, cli: cliForChatProvider(made.providerId) } } : {}),
-            });
+            if (!made) return onOpenArtifact?.({ artifactId, title, format, agentId, under: [thread.agentId] });
+            const target = { artifactId, title, format, agentId, owner: { name: maker ?? made.title, cli: cliForChatProvider(made.providerId) } };
+            if (!made.elsewhere) return onOpenArtifact?.({ ...target, workspaceId: made.workspaceId, under: [thread.agentId] });
+            const there = subagentDeviceId(made, deviceId, places);
+            // It was listed from there a moment ago, so this is a pairing that ended meanwhile: the thread says so.
+            if (!there) return openSubagent?.(made);
+            onOpenArtifact?.({ ...target, deviceId: there, workspaceId: made.elsewhere.chatId });
           }}
         />
       ) : null}

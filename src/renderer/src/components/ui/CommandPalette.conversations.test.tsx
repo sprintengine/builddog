@@ -437,6 +437,15 @@ test("this computer's chats are rows from its own Studio's list, the ones this w
   }
 })
 
+test("a thread of another machine's project has no row of its own", async () => {
+  fixtures.environmentRows = [{ ...localRow(workspaces[0]!), threadElsewhere: true }, localRow(workspaces[2]!)]
+  await render('all')
+  await type(workspaces[0]!.name)
+  expect(row(workspaces[0]!.name)).toBeUndefined()
+  await type('forecast')
+  expect(row('Forecast page')).toBeDefined()
+})
+
 test('an arrow key draws only the two chats the highlight moves between', async () => {
   await render()
   await type('o')
