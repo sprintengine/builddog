@@ -40,7 +40,7 @@ export default function ProjectsPage(): JSX.Element {
       {!openers || gone ? null : place?.kind === 'new' ? (
         <Ground>
           <ProjectMaker
-            onDone={(made, { route }) => goToProjectsPlace({ kind: 'project', route, id: made.id })}
+            onDone={(made, { route }) => goToProjectsPlace({ kind: 'project', route, id: made.id }, { inPlace: true })}
             onCancel={openers.leave}
           />
         </Ground>
@@ -65,7 +65,7 @@ export default function ProjectsPage(): JSX.Element {
 /** Back to the project where it was: its empty page, or, for one with a chat, whatever is behind this page. */
 function leaveEdit(project: WindowProject, openers: ProjectsOpeners): void {
   if (project.chatId) openers.leave()
-  else goToProjectsPlace({ kind: 'project', route: project.route, id: project.id })
+  else goToProjectsPlace({ kind: 'project', route: project.route, id: project.id }, { inPlace: true })
 }
 
 function Ground({ children }: { children?: ReactNode }): JSX.Element {

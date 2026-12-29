@@ -1,9 +1,10 @@
-import { memo, useRef, useState, type JSX, type ReactNode } from 'react'
+import { memo, useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
 
 import { copy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
 import { projectsApi } from '../../studio/projects'
 import { showToast } from '../../store/toastStore'
+import { useStableCallback } from '../../hooks/useStableCallback'
 import {
   ComposerPlusGlyph,
   ContextMenu,
@@ -71,6 +72,21 @@ export function ProjectsSection({
     typing.current = true
     setRenaming({ key: project.key, value: project.name })
   }
+
+  // F2 renames the project that the person is in, as it does an open chat.
+  const renameFromKey = useStableCallback((event: KeyboardEvent) => {
+    if (event.key !== 'F2' || renaming) return
+    const at = event.target instanceof HTMLElement ? event.target : null
+    if (at?.matches('input, textarea') || at?.isContentEditable) return
+    const project = projects.find((each) => each.key === current)
+    if (!project || project.lastKnown) return
+    event.preventDefault()
+    startRename(project)
+  })
+  useEffect(() => {
+    window.addEventListener('keydown', renameFromKey)
+    return () => window.removeEventListener('keydown', renameFromKey)
+  }, [renameFromKey])
 
   const rename = async (project: WindowProject, name: string): Promise<void> => {
     if (!name || name === project.name) return

@@ -810,6 +810,9 @@ export const en = {
     couldNotStart: (name: string) => `Couldn’t start ${name}`,
     startedWithoutMessage: 'The chat started, but your message wasn’t sent',
     couldNotOpen: (name: string) => `Couldn’t open ${name}`,
+    // Settle, Star, Snooze and the like, asked for a project's chat.
+    isAProject: (name: string) => `${name} is a project, not a chat`,
+    projectsStay: 'It stays in the sidebar until you delete it. Right-click it there to rename it or delete it.',
   },
   residents: {
     // src/renderer/src/components/residents (the long-lived agents, which people call Dog bots)

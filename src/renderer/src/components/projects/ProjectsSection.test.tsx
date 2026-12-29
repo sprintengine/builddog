@@ -89,6 +89,19 @@ test('renaming asks the machine that keeps it, once, and Escape asks nothing', a
   expect(projectsApi.update).toHaveBeenCalledWith({ route: 'tailnet:c1', name: 'mac-mini' }, 'p1', { name: 'Shop' })
 })
 
+test('F2 renames the project that the person is in, and not from a field', () => {
+  draw([working, asking])
+  press(document.body, 'F2')
+  expect(host.querySelector('input')).toBeNull()
+  draw([working, asking], asking.key)
+  const composer = document.body.appendChild(document.createElement('textarea'))
+  press(composer, 'F2')
+  composer.remove()
+  expect(host.querySelector('input')).toBeNull()
+  press(document.body, 'F2')
+  expect(row('p2').querySelector('input')?.value).toBe('Mobile app')
+})
+
 test('deleting says what goes and what stays, and a refusal is said', async () => {
   vi.mocked(projectsApi.remove).mockRejectedValueOnce(new Error('It is busy.'))
   draw([working])

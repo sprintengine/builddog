@@ -419,6 +419,9 @@ import {
 import {
   goToProjectsPlace,
   ProjectsOpenersContext,
+  projectsPlaceMovedInPlace,
+  projectsPlaceOfView,
+  projectsPlaceStands,
   useProjectsPlace,
   type ProjectsOpeners,
   type ProjectsPlace,
@@ -1268,6 +1271,7 @@ export default function WorkspaceManager() {
   // sidebar follows the page, so Back restores both.
   // A workflow's board shown in place of the window's chat is a stop of its own.
   const boardView = useBoardLocation(windowActiveWorkspaceId)
+  const projectsPlace = useProjectsPlace()
   const currentNavLocation = useMemo(
     () =>
       windowNavLocation({
@@ -1277,6 +1281,7 @@ export default function WorkspaceManager() {
           publishedView: activeSurfaceView,
           settingsSection,
           extensionsFilter,
+          projectsPlace,
         }),
         newChatOpen: newChatPanelOpen,
         workspaceId: windowActiveWorkspaceId,
@@ -1289,6 +1294,7 @@ export default function WorkspaceManager() {
       activeSurfaceView,
       settingsSection,
       extensionsFilter,
+      projectsPlace,
       newChatPanelOpen,
       windowActiveWorkspaceId,
     ],
@@ -1296,7 +1302,9 @@ export default function WorkspaceManager() {
   // A Settings section reached with the arrow keys moves the Settings entry
   // rather than adding one (settingsSlice.ts, `sectionMovedInPlace`).
   const settingsSectionInPlace = useWorkspaceStore(navMovesInPlace)
-  const stepNavigation = useWindowNavigationHistory(currentNavLocation, { inPlace: settingsSectionInPlace })
+  const stepNavigation = useWindowNavigationHistory(currentNavLocation, {
+    inPlace: settingsSectionInPlace || (activeGlobalSurface === PROJECTS_SURFACE_ID && projectsPlaceMovedInPlace()),
+  })
 
   // Resolve the active MODAL surface (doors→modals, 2026-09-01) to its
   // registered entry, gated on the owning module's live enablement. An id
@@ -3953,6 +3961,8 @@ export default function WorkspaceManager() {
         // window, or a door whose module was disabled.
         const entry = stepNavigation(commandId === 'workspace.history.back' ? -1 : 1, (candidate) => {
           if (candidate.kind === 'surface') {
+            if (candidate.id === PROJECTS_SURFACE_ID)
+              return projectsPlaceStands(projectsPlaceOfView(candidate.view), windowProjects)
             // The door's module must still be enabled and the surface
             // registered — "mirrors the mount" meaning the mount's OWN
             // resolution, not the registry alone: the Extensions page is core
@@ -4791,7 +4801,6 @@ export default function WorkspaceManager() {
     () => ({ openChat: openProjectChat, leave: closeGlobalSurface }),
     [openProjectChat, closeGlobalSurface],
   )
-  const projectsPlace = useProjectsPlace()
   const openProjectKey =
     activeGlobalSurface === PROJECTS_SURFACE_ID && projectsPlace && projectsPlace.kind !== 'new'
       ? (windowProjects.find((each) => each.route === projectsPlace.route && each.id === projectsPlace.id)?.key ?? null)
