@@ -1,13 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react'
 
-import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { normalizeAgentRuntime } from '../../../../store/slices/agentsSlice'
 import { usePaneChat } from '../../../panels/agentChat/paneChat'
 import { useCoveringSubagentViews, useSubagentBeside } from '../../../panels/agentChat/subagentViewStack'
-import { useChatProject } from '../../../projects/projectsModel'
 import { OVERLAY_SURFACE_CLASS } from '../../../ui/tokens'
 import { copy } from '../../../../../../shared/copy'
+import { useIsProjectChat } from '../useProjectSideLayout'
 import { CHAT_CARD_WIDTH, ChatPanel } from './ChatPanel'
 import { placeChat, useChatCard } from './chatCardStore'
 
@@ -54,25 +53,19 @@ export function ChatCardHost({
   const onBoard = useCoveringSubagentViews(workspaceId, agentId).at(-1)?.kind === 'workflow'
   // A subagent at the chat's right stands where the card would.
   const beside = useSubagentBeside(workspaceId, agentId)
+  // A project says all this in the Work tab at its chat's right (WorkTab.tsx), and has no card.
+  const ofProject = useIsProjectChat(workspaceId)
   const hasColumn = conversation && !onBoard && !beside
   const card = useChatCard(workspaceId)
   const floats = card.agentId === agentId && card.fits && card.shown
 
-  // A project's card is where its threads are, so a project's chat opens with
-  // it. Once: from then on the card is as the person last left it.
-  const isProject = useChatProject({ environment: chat.environment, chatId: chat.chatId }) !== null
-  const cardFits = card.agentId === agentId && card.fits
-  useLayoutEffect(() => {
-    if (!isProject || !cardFits) return
-    const state = useWorkspaceStore.getState()
-    const view = chatViewOfWorkspace(state, workspaceId)
-    if (view && !view.paneState) state.setPaneOpen(workspaceId, true)
-  }, [isProject, cardFits, workspaceId])
-
   // Before the first paint, so a chat that opens with its card never shows its text shifting.
   useLayoutEffect(() => {
     const element = ref.current
-    if (!element) return undefined
+    if (!element || ofProject) {
+      placeChat(workspaceId, agentId, null)
+      return undefined
+    }
     const measure = () => {
       // A tab behind another has no size.
       const { width } = element.getBoundingClientRect()
@@ -83,7 +76,7 @@ export function ChatCardHost({
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [agentId, hasColumn, workspaceId])
+  }, [agentId, hasColumn, ofProject, workspaceId])
   useEffect(() => () => placeChat(workspaceId, agentId, null), [agentId, workspaceId])
 
   // The turn marks down the chat's right edge start below the card.

@@ -10,7 +10,7 @@ import type { WorkspaceId, WorkspacePaneTab, WorkspacePaneTabKind } from '../../
 import { openFileSurface } from '../../../../utils/openFileSurface'
 import { readAuxWindowBounds } from '../../../auxWindows/auxWindowPlacement'
 import { defaultDiffOf } from '../defaultDiffSource'
-import type { PaneKindDefinition } from '../paneKinds'
+import { paneKindPopsOut, type PaneKindDefinition } from '../paneKinds'
 import { copy } from '../../../../../../shared/copy'
 
 // The owner window's half of the pane pop-out (shared/ipc/pane-popout.ts has
@@ -75,7 +75,9 @@ export async function popOutPaneTabs(
   options: { focus?: boolean } = {},
 ): Promise<boolean> {
   const before = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState
-  const tabs = (before?.tabs ?? []).filter((tab) => tabIds.includes(tab.id) && !tab.poppedOut)
+  const tabs = (before?.tabs ?? []).filter(
+    (tab) => tabIds.includes(tab.id) && !tab.poppedOut && paneKindPopsOut(tab.kind),
+  )
   if (tabs.length === 0) return false
   const popOutId = nanoid(10)
   // The window opens on the tab the person was looking at, when it is one of
@@ -187,7 +189,7 @@ export function isPopOutOfChat(popOutId: string, workspaceId: WorkspaceId): bool
 export function joinPanePopOut(workspaceId: WorkspaceId, tabId: string, popOutId: string): boolean {
   if (!isPopOutOfChat(popOutId, workspaceId)) return false
   const tab = paneTabs(workspaceId).find((candidate) => candidate.id === tabId)
-  if (!tab || tab.poppedOut) return false
+  if (!tab || tab.poppedOut || !paneKindPopsOut(tab.kind)) return false
   useWorkspaceStore.getState().popOutPaneTabs(workspaceId, [tabId], popOutId)
   bumpReveal(popOutId, tabId)
   requestSync?.()

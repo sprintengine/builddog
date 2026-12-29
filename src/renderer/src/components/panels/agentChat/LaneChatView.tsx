@@ -75,6 +75,8 @@ type LaneViewProps = {
   crumbs: readonly SubagentChatCrumb[]
   onCrumb: (depth: number) => void
   onBack: () => void
+  /** To the chat that runs it (`SubagentChatLayer`). */
+  onGoToParent?: () => void
 }
 
 export function LaneChatView(props: LaneViewProps): React.JSX.Element {
@@ -119,6 +121,7 @@ function LaneBody({
   crumbs,
   onCrumb,
   onBack,
+  onGoToParent = onBack,
   source,
 }: LaneViewProps & { source: ChatSource }): React.JSX.Element {
   const owner = view.ownerAgentId
@@ -229,7 +232,7 @@ function LaneBody({
                 pending={pending}
                 stop={stopShown ? stop : null}
                 workflowAgent={workflowAgent}
-                onBack={onBack}
+                onGoToParent={onGoToParent}
               />
             ) : (
               <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-meta text-[color:var(--text-muted)]">
@@ -281,7 +284,7 @@ function LaneConversation({
   pending,
   stop,
   workflowAgent,
-  onBack,
+  onGoToParent,
 }: {
   lane: TranscriptToolEntry
   entries: readonly TranscriptEntry[]
@@ -302,7 +305,7 @@ function LaneConversation({
   stop: ((laneId: string) => Promise<boolean>) | null
   /** One of a workflow's agents, which no message can reach. */
   workflowAgent: boolean
-  onBack: () => void
+  onGoToParent: () => void
 }): React.JSX.Element {
   const transport = useConversationTransport()
   const running = lane.status === 'running'
@@ -454,7 +457,7 @@ function LaneConversation({
             why={delivery.why}
             readOnly={delivery.readOnly}
             parentName={parentName}
-            onGoToParent={onBack}
+            onGoToParent={onGoToParent}
           />
         )}
       </div>

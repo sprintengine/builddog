@@ -452,8 +452,9 @@ queue) goes along each way (`handOver`). The dialog closes when the window goes
 elsewhere: to another chat or page, a fork, or a tab that comes forward in the
 chat. The keyboard then goes back to the chat's message box if nothing else
 has it. In a window too narrow for both, one shows at a time and the header
-names the other. After and Before switch between a version and the one before
-it. The version picker goes to any that is kept.
+names the other. The dialog has one close button, at its top right over the
+chat, or on the side that shows when only one does. The version picker goes to
+any version that is kept.
 
 Comment works as it does on a visual, above, and the comments go to the owning
 chat. The quote names the artifact and its version, such as "Checkout, version
@@ -2096,7 +2097,7 @@ Clicking a subagent opens it as a full chat at the right of the chat that
 started it, which stays where it is. In a tab narrower than 860 pixels there is
 no room for two, so it covers its chat, with the way back up in a band over it,
 until it is closed. A workflow's board takes the whole tab at any width. A
-project's chat has more on top: `docs/design/project-agents.md`. What a tab is showing is a
+project's threads open in its Work tab instead: `docs/design/project-agents.md`. What a tab is showing is a
 session-only stack keyed by the workspace and the chat the tab holds
 (`subagentViewStack.ts`), never a layout tab, which would be a sidebar line. The
 chat beneath stays mounted and hidden, since a queued message lives in its view.

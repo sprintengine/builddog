@@ -276,7 +276,7 @@ import { createNewChatStay, NEW_CHAT_STAY_WATCH_MS, type NewChatStay } from './n
 import { WorkspaceBand, WorkspaceBandGround } from './WorkspaceBand'
 import { CardCover } from './CardCover'
 import { isPaneTabOnScreen } from './pane/paneSlots'
-import { showChatCard, toggleChatCard } from './pane/panel/chatCardStore'
+import { toggleChatCard } from './pane/panel/chatCardStore'
 import {
   activateFocusedPaneTabset,
   closeActiveToolTab,
@@ -350,7 +350,7 @@ import {
   useWindowNavigationHistory,
   windowNavLocation,
 } from './windowNavigationHistory'
-import { openLinkedSubagent, useBoardLocation } from '../panels/agentChat/subagentViewStack'
+import { openLinkedSubagent, openSubagentList, useBoardLocation } from '../panels/agentChat/subagentViewStack'
 import {
   conversationAgentRuntimePatch,
   conversationLaunchDraftPatch,
@@ -380,7 +380,7 @@ import { type KeybindingPlatform } from '../../commands/keybindings'
 import type { CommandAvailabilityContext } from '../../commands/availability'
 import type { CommandScope, ModuleCommandContext } from '../../commands/types'
 import { basename } from '../../utils/paths'
-import { SNOOZE_COMMAND_PREFIX } from '../../utils/workspaceSnooze'
+import { isChatRowCommand } from '../../utils/chatRowCommands'
 import { dispatchPanelCommandEvent } from '../../utils/panelCommands'
 import {
   closeTerminal,
@@ -3969,13 +3969,7 @@ export default function WorkspaceManager() {
         else if (!settingsOverlayOpen) setSidebarCollapsed(!sidebarCollapsed)
         return true
       }
-      if (
-        commandId === 'chat.settle' ||
-        commandId === 'chat.star' ||
-        commandId === 'chat.regenerateTitle' ||
-        commandId === 'chat.markUnread' ||
-        commandId.startsWith(SNOOZE_COMMAND_PREFIX)
-      ) {
+      if (isChatRowCommand(commandId)) {
         // The chat on screen, which the sidebar settles, snoozes or renames the
         // way its row would: it owns the hand-off to the next chat and the remote ask.
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
@@ -4173,7 +4167,7 @@ export default function WorkspaceManager() {
       }
       if (commandId === 'panel.subagents.show' && windowActiveWorkspaceId) {
         if (newChatPanelOpen || activeGlobalSurface) return false
-        showChatCard(windowActiveWorkspaceId, 'subagents')
+        openSubagentList(windowActiveWorkspaceId)
         return true
       }
       if (commandId === 'git.worktrees.open' && windowActiveWorkspaceId) {

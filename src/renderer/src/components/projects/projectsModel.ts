@@ -41,6 +41,10 @@ export type WindowProject = StudioProject & {
   away?: true
 }
 
+/** Whether an agent of a project's chat is the project's own. The person may have added others beside it. */
+export const isProjectsAgent = (project: Pick<WindowProject, 'agentId'> | null, agentId: string): boolean =>
+  project !== null && (project.agentId ?? agentId) === agentId
+
 /** Every machine's projects, in the order a person keeps them: newest first until one is moved. */
 export function windowProjects(input: {
   sources: readonly EnvironmentChatSourceView[]

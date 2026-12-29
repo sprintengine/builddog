@@ -124,15 +124,14 @@ export function createChatArtifacts(api: ArtifactsApi, chat: ArtifactChat): Chat
 // ── What is drawn ──────────────────────────────────────────────────────────
 
 /**
- * The version on screen and the one kept before it, which Before draws. A
- * picked version that is no longer kept, or none picked, is the newest.
+ * The version on screen. A picked version that is no longer kept, or none
+ * picked, is the newest.
  */
 export function shownVersion(
   artifact: Pick<StudioArtifact, "versions">,
   picked: number | null,
-): { version: number; before: number | null } {
-  const at = Math.max(0, artifact.versions.findIndex((each) => each.version === picked));
-  return { version: artifact.versions[at]?.version ?? 1, before: artifact.versions[at + 1]?.version ?? null };
+): number {
+  return (artifact.versions.find((each) => each.version === picked) ?? artifact.versions[0])?.version ?? 1;
 }
 
 /**

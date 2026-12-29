@@ -5,15 +5,7 @@ import type { StudioArtifact } from '../../../../../../../packages/studio-protoc
 import { copy } from '../../../../../../shared/copy'
 import { ChatGlyph } from '../../../AppIcons'
 import { ResidentChatContext } from '../../../residents/residentChat'
-import {
-  CloseIconButton,
-  GhostButton,
-  IconButton,
-  OverflowMenu,
-  SegmentedControl,
-  Tooltip,
-  TruncatedText,
-} from '../../../ui'
+import { CloseIconButton, GhostButton, IconButton, OverflowMenu, Tooltip, TruncatedText } from '../../../ui'
 import { ChevronDownGlyph } from '../../../ui/CommonGlyphs'
 import { Modal } from '../../../ui/Modal'
 import { FOCUS_RING_INSET_CLASS, OVERLAY_SHELL_CLASS } from '../../../ui/tokens'
@@ -45,8 +37,16 @@ import {
 // The two are one dialog. In a window too narrow for both, one shows at a
 // time, and a button named for the other goes to it; the chat stays mounted
 // either way, since the comments are in its draft.
+//
+// The dialog has one close button, which closes the two of them. It stands at
+// the dialog's top right, over the chat and never in a header of the chat's, so
+// it is there while the chat is still coming and where it is gone. In a narrow
+// window the side that shows has it. A sub-agent's view in here covers its
+// parent's chat (SubagentChatHost) and so has no close of its own.
 
 const words = copy.panels.agentChat.artifacts
+/** Two sides at once, and so the artifact's own header needs no close (the dialog's is over the chat). */
+const ONLY_WHEN_NARROW = 'min-[900px]:hidden'
 const PANE = `${OVERLAY_SHELL_CLASS} flex min-h-0 min-w-0 flex-col overflow-hidden`
 
 export default function ArtifactDialog({ opened }: { opened: OpenedArtifact }) {
@@ -96,12 +96,13 @@ export default function ArtifactDialog({ opened }: { opened: OpenedArtifact }) {
         tabIndex={-1}
         aria-label={words.itsChat(chatName)}
         data-artifact-chat=""
-        className={`${PANE} ${FOCUS_RING_INSET_CLASS} w-[min(38%,480px)] max-[900px]:w-full ${side === 'chat' ? '' : 'max-[900px]:hidden'}`}
+        className={`${PANE} ${FOCUS_RING_INSET_CLASS} relative w-[min(38%,480px)] max-[900px]:w-full ${side === 'chat' ? '' : 'max-[900px]:hidden'}`}
       >
         <header
-          className={`flex min-h-control-lg shrink-0 items-center gap-2 px-3 ${
+          // design-tokens-allow: the room that the dialog's close button takes over the header
+          className={`flex min-h-control-lg shrink-0 items-center gap-2 pl-3 pr-12 ${
             // A sub-agent's view has a header of its own.
-            agentId === owner.rootAgentId ? '' : 'min-[900px]:hidden'
+            agentId === owner.rootAgentId ? '' : ONLY_WHEN_NARROW
           }`}
         >
           <ChatGlyph className="icon-sm shrink-0 text-[color:var(--text-muted)]" />
@@ -110,10 +111,16 @@ export default function ArtifactDialog({ opened }: { opened: OpenedArtifact }) {
             text={chatName}
             className="min-w-0 flex-1 text-body font-medium text-[color:var(--text-strong)]"
           />
-          <GhostButton size="sm" className="shrink-0 min-[900px]:hidden" onClick={() => goTo('artifact')}>
+          <GhostButton size="sm" className={`shrink-0 ${ONLY_WHEN_NARROW}`} onClick={() => goTo('artifact')}>
             {words.back}
           </GhostButton>
         </header>
+        <CloseIconButton
+          size="md"
+          aria-label={copy.ui.modal.close}
+          onClick={closeArtifact}
+          className="absolute right-2 top-1 z-[var(--z-float)]"
+        />
         <div className="min-h-0 flex-1">
           <InArtifactContext.Provider value={true}>
             <ChatViewErrorBoundary
@@ -143,7 +150,12 @@ function UnnamedHeader({ titleId }: { titleId: string }) {
       <h2 id={titleId} className="text-title font-semibold text-[color:var(--text-strong)]">
         {words.artifact}
       </h2>
-      <CloseIconButton size="md" aria-label={copy.ui.modal.close} onClick={closeArtifact} />
+      <CloseIconButton
+        size="md"
+        aria-label={copy.ui.modal.close}
+        onClick={closeArtifact}
+        className={ONLY_WHEN_NARROW}
+      />
     </header>
   )
 }
@@ -187,27 +199,20 @@ function Shown({
   const { versions, title, format } = artifact
   // The version picked; none follows the newest, so the next one shows as the agent saves it.
   const [picked, setPicked] = useState(opened.version === versions[0]?.version ? null : opened.version)
-  const [when, setWhen] = useState<'after' | 'before'>('after')
-  const at = Math.max(
-    0,
-    versions.findIndex((each) => each.version === picked),
-  )
-  const version = versions[at]!.version
-  const earlier = versions[at + 1]?.version
-  const shown = when === 'before' && earlier !== undefined ? earlier : version
-  const { read, again } = useArtifactContent(view.transport, view.key, artifact.id, shown)
+  const { version } = versions.find((each) => each.version === picked) ?? versions[0]!
+  const { read, again } = useArtifactContent(view.transport, view.key, artifact.id, version)
   const pickRef = useRef<PickOnVisual | null>(null)
   const pick = useCallback<PickOnVisual>(async (share, screen) => (await pickRef.current?.(share, screen)) ?? null, [])
   // The chat is beside it, so the artifact stays open when its comments go.
   const stay = useCallback(() => undefined, [])
   const visual = useMemo(
     () => ({
-      content: artifactContentKey(artifact.id, shown),
-      name: words.named(title, shown),
+      content: artifactContentKey(artifact.id, version),
+      name: words.named(title, version),
       kind: format === 'picture' ? ('picture' as const) : ('drawing' as const),
-      turnId: opened.version === shown ? opened.turnId : null,
+      turnId: opened.version === version ? opened.turnId : null,
     }),
-    [artifact.id, shown, title, format, opened.version, opened.turnId],
+    [artifact.id, version, title, format, opened.version, opened.turnId],
   )
   const comments = useVisualComments(visual, stay, pick)
   return (
@@ -239,23 +244,12 @@ function Shown({
         ) : (
           <span className="text-meta text-[color:var(--text-muted)]">{words.version(version)}</span>
         )}
-        {earlier !== undefined ? (
-          <SegmentedControl
-            ariaLabel={words.compare}
-            items={[
-              { value: 'after', label: words.after },
-              { value: 'before', label: words.before },
-            ]}
-            value={when}
-            onChange={setWhen}
-          />
-        ) : null}
         <div className="ml-auto flex items-center gap-1">
           <Tooltip content={words.itsChat(view.name)}>
             <IconButton
               size="sm"
               tone="subtle"
-              className="min-[900px]:hidden"
+              className={ONLY_WHEN_NARROW}
               aria-label={words.itsChat(view.name)}
               onClick={onShowChat}
             >
@@ -263,7 +257,12 @@ function Shown({
             </IconButton>
           </Tooltip>
           {read?.ok ? comments.actions : null}
-          <CloseIconButton size="md" aria-label={copy.ui.modal.close} onClick={closeArtifact} className="ml-2" />
+          <CloseIconButton
+            size="md"
+            aria-label={copy.ui.modal.close}
+            onClick={closeArtifact}
+            className={`ml-2 ${ONLY_WHEN_NARROW}`}
+          />
         </div>
       </header>
       <div className="min-h-0 flex-1 overflow-auto p-5">
@@ -283,7 +282,7 @@ function Shown({
                 workspaceRoot={view.key.workspaceRoot}
               >
                 <ArtifactBody
-                  key={`${artifact.id}@${shown}`}
+                  key={`${artifact.id}@${version}`}
                   title={title}
                   format={format}
                   read={read.read}

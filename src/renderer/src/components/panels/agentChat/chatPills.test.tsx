@@ -10,6 +10,16 @@ import type { TranscriptEntry } from './conversationProjection'
 import type { ConversationWorkflow } from '../../../../../shared/conversation-runtime'
 import { ChatPillsRow, ChatPillsShowButton, useChatPillFacts, type ChatPillsInput } from './chatPills'
 import { fitCardLeft } from '../../ui/ChatPill'
+import { ProjectAroundProvider, type WindowProject } from '../../projects/projectsModel'
+import { ConversationLinkProvider } from './conversationLinks'
+import { SubagentDepthProvider } from './subagentViewStack'
+
+// The threads of the project that a test draws in, as its Work tab's home page lists them.
+let threads: unknown[] = []
+vi.mock('./projectThreads', async (original) => ({
+  ...(await original<object>()),
+  useProjectThreads: (_: string, agentId: string | null) => (agentId ? { threads } : null),
+}))
 
 let root: Root
 let host: HTMLDivElement
@@ -600,4 +610,34 @@ test('the sub-agents card is its list alone, and a click outside it closes it', 
 
   act(() => document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
   expect(card()).toBeNull()
+})
+
+test('“Open in panel” is there only where the page it leads to lists what the card does', () => {
+  const PROJECT = { key: 'p', id: 'p', name: 'Storefront', agentId: 'main' } as WindowProject
+  const links = (project: WindowProject | null, agentId: string, depth: number) =>
+    (['pr', 'running'] as const).map((id) => {
+      act(() =>
+        root.render(
+          <ProjectAroundProvider value={project}>
+            <SubagentDepthProvider value={depth}>
+              <ConversationLinkProvider viewKey="v" workspaceId="ws-1" agentId={agentId} cwd="" workspaceRoot="">
+                <Row key={id} input={{ ...QUIET, pullRequests: [pr()], localServers: [server()] }} />
+              </ConversationLinkProvider>
+            </SubagentDepthProvider>
+          </ProjectAroundProvider>,
+        ),
+      )
+      act(() => pill(id)!.click())
+      // What the card lists is there, whether or not it leads anywhere else.
+      expect(card()?.textContent).toContain(id === 'pr' ? 'Say connection state in plain words' : 'Vite')
+      return card()!.textContent!.includes('Open in panel')
+    })
+  expect(links(null, 'main', 0)).toEqual([true, true])
+  expect(links(null, 'sub', 1)).toEqual([true, true])
+  threads = [{ agentId: 'thread', pullRequests: [{ url: pr().url }] }]
+  expect(links(PROJECT, 'thread', 1)).toEqual([false, false])
+  expect(links(PROJECT, 'second', 0)).toEqual([false, false])
+  expect(links(PROJECT, 'main', 0)).toEqual([true, false])
+  threads = []
+  expect(links(PROJECT, 'main', 0)).toEqual([false, false])
 })

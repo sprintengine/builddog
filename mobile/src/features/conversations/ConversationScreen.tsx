@@ -1414,11 +1414,13 @@ export function ConversationScreen({
   // with Studio among them.
   const subagents = useMemo(() => subagentCounts(chat.lanes, chat.subagents), [chat.lanes, chat.subagents]);
   const activity = useMemo(() => {
-    const read = phoneChatActivity(chat.rows, chat.lanes);
+    const all = phoneChatActivity(chat.rows, chat.lanes);
+    // A project's thread is about what came of it, so its page has no row for changed files. Each turn still opens its own.
+    const read = isThread ? { ...all, order: all.order.filter((kind) => kind !== "changes") } : all;
     return subagents.total && !read.order.includes("agents")
       ? { ...read, order: [...read.order.filter((kind) => kind !== "library"), "agents" as const, ...read.order.filter((kind) => kind === "library")] }
       : read;
-  }, [chat.rows, chat.lanes, subagents.total]);
+  }, [chat.rows, chat.lanes, subagents.total, isThread]);
   const hasSubagents = subagents.total > 0;
   chatTitleRef.current = chatTitle;
   const cacheState = chat.promptCache ? promptCacheState(chat.promptCache, now) : null;
@@ -1737,7 +1739,8 @@ export function ConversationScreen({
       ? `${new Date(at).toLocaleDateString([], { weekday: "short" })} ${clockTime(at)}`
       : clockTime(at);
   const pageRows: ChatPageRow[] = [
-    ...(branch
+    // Where a project's thread keeps its work is the project's to know, so its page leaves the branch out.
+    ...(branch && !isThread
       ? [
           {
             key: "branch",
@@ -3168,13 +3171,15 @@ export function ConversationScreen({
         onClose={() => setPageOpen(false)}
         title={chatTitle}
         cli={activeThread.models?.cli ?? cliForChatProvider(activeThread.providerId)}
-        // The harness and its model, as the desktop's panel heads a chat.
+        // The harness and its model, as the desktop's panel heads a chat. A project's thread goes by its name alone.
         chips={[
           project,
           machineMark?.label ?? session?.desktopName,
-          [chatThreadCli(activeThread) ? harnessName(chatThreadCli(activeThread)!) : null, shortModelLabel(activeThread)]
-            .filter(Boolean)
-            .join(" · "),
+          isThread
+            ? null
+            : [chatThreadCli(activeThread) ? harnessName(chatThreadCli(activeThread)!) : null, shortModelLabel(activeThread)]
+                .filter(Boolean)
+                .join(" · "),
         ].filter(
           (chip): chip is string => Boolean(chip),
         )}
@@ -3182,7 +3187,7 @@ export function ConversationScreen({
           machine: session?.desktopName ?? null,
           runsOn: machineMark?.label ?? null,
           address: session?.baseUrl ?? null,
-          cliModel,
+          cliModel: isThread ? null : cliModel,
         })}
         activity={activity}
         diff={changes ? { added: changes.addedLines, removed: changes.removedLines, files: changes.files } : null}

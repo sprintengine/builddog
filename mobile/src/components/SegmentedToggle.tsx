@@ -16,18 +16,15 @@ export function SegmentedToggle<TValue extends string>({
   options,
   value,
   onChange,
-  compact = false,
 }: {
   options: readonly SegmentOption<TValue>[];
   value: TValue;
   onChange: (next: TValue) => void;
-  /** As tall as the small controls it stands in a row with, and as wide as its words. */
-  compact?: boolean;
 }) {
   const styles = useThemedStyles(createStyles);
 
   return (
-    <View style={[styles.group, compact ? styles.compact : null]}>
+    <View style={styles.group}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -35,17 +32,15 @@ export function SegmentedToggle<TValue extends string>({
             accessibilityLabel={option.label}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
-            hitSlop={compact ? { top: space.sm, bottom: space.sm } : undefined}
             key={option.value}
             onPress={() => onChange(option.value)}
             style={({ pressed }) => [
               styles.segment,
-              compact ? styles.compactSegment : null,
               selected ? styles.segmentOn : null,
               pressed && !selected ? styles.segmentPressed : null,
             ]}
           >
-            <Text numberOfLines={1} style={[styles.label, compact ? styles.compactLabel : null, selected ? styles.labelOn : null]}>
+            <Text numberOfLines={1} style={[styles.label, selected ? styles.labelOn : null]}>
               {option.label}
             </Text>
           </Pressable>
@@ -71,10 +66,6 @@ const createStyles = ({ colors, depth }: Theme) =>
       justifyContent: "center",
       borderRadius: radius.chip,
     },
-    compact: { height: 34 },
-    compactSegment: { flexGrow: 0, flexShrink: 0, flexBasis: "auto", paddingHorizontal: space.lg },
-    // The group is as wide as its words, and a word that may shrink there shrinks to nothing on Android.
-    compactLabel: { fontSize: typography.meta.fontSize, flexShrink: 0 },
     segmentOn: {
       backgroundColor: colors.thumbFill,
       boxShadow: depth.thumb,

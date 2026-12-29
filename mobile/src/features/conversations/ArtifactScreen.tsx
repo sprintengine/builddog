@@ -11,7 +11,6 @@ import { BottomSheet } from "../../components/BottomSheet";
 import { ArtifactGlyph, ChevronIcon, CliLogo, CloseIcon, iconSize } from "../../components/glyphs";
 import { IconButton } from "../../components/IconButton";
 import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
-import { SegmentedToggle } from "../../components/SegmentedToggle";
 import { SheetOption } from "../../components/SheetOption";
 import { useToast } from "../../components/Toast";
 import { useSessionData } from "../../navigation/SessionDataProvider";
@@ -47,8 +46,8 @@ const QUIET_MS = 15_000;
 const HEADER_CONTROL = 34;
 
 /**
- * An artifact with the whole screen: its versions, the one before the version
- * on screen, and Comment, which is written right here (`Commenting.tsx`). It is
+ * An artifact with the whole screen: its versions, and Comment, which is
+ * written right here (`Commenting.tsx`). It is
  * read from the server of the chat that owns it, wherever that chat runs and
  * whichever chat it was opened from.
  *
@@ -101,8 +100,8 @@ export function ArtifactScreen({
     (each) => each.deviceId === deviceId && each.thread.workspaceId === workspaceId && each.thread.agentId === agentId,
   );
   const [found, setFound] = useState<ArtifactOwner | null>(null);
-  // One that names its chat may still be a sub-agent's, which opens only by its thread.
-  const looks = !row && (!target.owner || Boolean(target.under?.length));
+  // One that names its chat still opens only by its thread: a sub-agent's, or a project's on another machine.
+  const looks = !row;
   const looking = useRef<Promise<ArtifactOwner | null> | null>(null);
   const under = target.under?.join(",");
   useEffect(() => {
@@ -130,7 +129,7 @@ export function ArtifactScreen({
     return () => void (gone.current = true);
   }, []);
   const openOwner = () => {
-    if (row || found || !looks) return onOpenOwner(row ? { thread: row.thread, ...(row.threadOf ? { parent: row.threadOf } : {}) } : found);
+    if (row || found) return onOpenOwner(row ? { thread: row.thread, ...(row.threadOf ? { parent: row.threadOf } : {}) } : found);
     if (opening.current) return;
     opening.current = true;
     void ownerInTime(looking.current).then((owner) => {
@@ -141,11 +140,8 @@ export function ArtifactScreen({
 
   // Read once: it is what was newest when this was opened that counts.
   const [picked, setPicked] = useState(() => pickedAtOpen(artifact ?? undefined, target.version));
-  const [before, setBefore] = useState(false);
   const [picking, setPicking] = useState(false);
-  const versions = artifact ? shownVersion(artifact, picked) : null;
-  const showsBefore = before && versions?.before != null;
-  const shown = versions ? (showsBefore ? versions.before! : versions.version) : null;
+  const shown = artifact ? shownVersion(artifact, picked) : null;
   const canComment = offers.operate && artifacts !== null && artifact !== null;
   const { quotes } = offers;
   const box = useMemo(
@@ -196,19 +192,8 @@ export function ArtifactScreen({
           </Text>
           <ChevronIcon direction="right" size={iconSize.xs} tone="textMuted" />
         </Pressable>
-        {artifact && versions ? (
-          <VersionPicker artifact={artifact} onOpen={() => setPicking(true)} version={versions.version} />
-        ) : null}
-        {versions?.before != null ? (
-          <SegmentedToggle
-            compact
-            onChange={(side) => setBefore(side === "before")}
-            options={[
-              { value: "after", label: words.after },
-              { value: "before", label: words.before },
-            ]}
-            value={showsBefore ? "before" : "after"}
-          />
+        {artifact && shown !== null ? (
+          <VersionPicker artifact={artifact} onOpen={() => setPicking(true)} version={shown} />
         ) : null}
       </View>
       <View style={styles.stage}>
@@ -233,10 +218,9 @@ export function ArtifactScreen({
             onPress={() => {
               // The newest stays the newest when the agent saves another.
               setPicked(index === 0 ? null : version);
-              setBefore(false);
               setPicking(false);
             }}
-            selected={version === versions?.version}
+            selected={version === shown}
             sub={note}
           />
         ))}

@@ -104,6 +104,7 @@ import { isSettledWorkspace } from '../../utils/workspaceSettle'
 import { followRestAnswer, restRefusalToast, stillWorkingToast } from './sidebar/restGesture'
 import { errorMessage } from '../../../../shared/errors'
 import { PANEL_COMMAND_EVENT } from '../../utils/panelCommands'
+import { isChatRowCommand } from '../../utils/chatRowCommands'
 import { chatSettleStep } from './chatSettleCommand'
 import { remoteNewChatTarget, type RemoteNewChat } from './sidebar/remoteNewChat'
 import { waitingChatCount, waitingLabel } from './sidebar/projectWaiting'
@@ -2282,7 +2283,7 @@ function WorkspaceSidebar({
   useEffect(() => {
     const onPanelCommand = (event: Event) => {
       const detail = (event as CustomEvent<{ id?: string; workspaceId?: string }>).detail
-      if (!detail?.workspaceId) return
+      if (!detail?.workspaceId || !detail.id || !isChatRowCommand(detail.id)) return
       // These put a chat's row away or mark it. A project's chat has none: it
       // is its project, which stays where it is under its own name.
       const project = projects.find((each) => each.key === currentProjectKey)
@@ -2298,7 +2299,7 @@ function WorkspaceSidebar({
       else if (detail.id === 'chat.star') starFromCommand(detail.workspaceId)
       else if (detail.id === 'chat.regenerateTitle') regenerateTitleFromCommand(detail.workspaceId)
       else if (detail.id === 'chat.markUnread') markUnreadFromCommand(detail.workspaceId)
-      else if (detail.id?.startsWith(SNOOZE_COMMAND_PREFIX))
+      else if (detail.id.startsWith(SNOOZE_COMMAND_PREFIX))
         snoozeFromCommand(detail.workspaceId, detail.id.slice(SNOOZE_COMMAND_PREFIX.length))
     }
     window.addEventListener(PANEL_COMMAND_EVENT, onPanelCommand)

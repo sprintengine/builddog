@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 import { composePaneKinds, paneKindRetainsPanel, STATIC_PANE_KINDS } from './paneKinds'
 import type { RegisteredModalSurfaceLauncher } from '../../../modules/renderer-host'
-import { test } from 'vitest'
+import { expect, test } from 'vitest'
 
 test('paneKinds', async () => {
   // What the workspace pane offers: the shell's own kinds, then the rows modules
@@ -108,4 +108,9 @@ test('paneKinds', async () => {
   }
 
   console.log('pane kinds composition tests passed')
+})
+
+test('only a project’s chat offers the Work tab', () => {
+  expect(composePaneKinds([], () => true).map((kind) => kind.kind)).not.toContain('work')
+  expect(composePaneKinds([], () => true, [], true)[0]).toMatchObject({ kind: 'work', label: 'Work' })
 })

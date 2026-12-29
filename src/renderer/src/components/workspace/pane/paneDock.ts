@@ -33,6 +33,7 @@ export const DEFAULT_PANE_DOCKS: Record<PaneDockKind, PaneDock> = {
   document: 'beside',
   library: 'beside',
   extension: 'beside',
+  work: 'beside',
 }
 
 /** How much of the layout a new edge column takes. */
@@ -90,7 +91,7 @@ export function paneTabNodes(model: Model): Map<string, TabNode> {
   return nodes
 }
 
-function tabsets(model: Model): TabSetNode[] {
+export function tabsets(model: Model): TabSetNode[] {
   const found: TabSetNode[] = []
   model.visitNodes((node) => {
     if (node instanceof TabSetNode) found.push(node)

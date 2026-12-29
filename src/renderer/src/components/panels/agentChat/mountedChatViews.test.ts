@@ -25,7 +25,7 @@ test('with a sub-agent at a chat’s right, what no chat has the keyboard for go
   const answers = () => respondToModelPickerToggle()?.agentId
   const stops = [view('chat'), view('thread')]
   openSubagentView('ws', 'chat', { kind: 'chat', agentId: 'thread' }, 0)
-  placeSubagentViews('ws', 'chat', true)
+  placeSubagentViews('ws', 'chat', 'beside')
   expect(answers()).toBe('chat')
   focusChatComposer('ws')
   expect(composer).toHaveBeenLastCalledWith('chat')
@@ -33,7 +33,7 @@ test('with a sub-agent at a chat’s right, what no chat has the keyboard for go
   expect(answers()).toBe('thread')
   // Where it covers the chat, it is the one that the person sees.
   focused = null
-  placeSubagentViews('ws', 'chat', false)
+  placeSubagentViews('ws', 'chat', 'over')
   expect(answers()).toBe('thread')
   stops.forEach((stop) => stop())
 })

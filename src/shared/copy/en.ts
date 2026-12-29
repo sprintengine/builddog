@@ -782,7 +782,7 @@ export const en = {
       signInThere: (thread: string, machine: string) =>
         `${thread} needs you to sign in on ${machine}, which this device isn't connected to. Sign in there to let it go on.`,
     },
-    // The threads as the project's card, and its page on the phone, list them.
+    // The threads as the project's Work tab, and its sheet on the phone, list them.
     threads: {
       groups: { waiting: 'Waiting on you', working: 'Working', review: 'Ready to review', done: 'Done' },
       doneCount: (count: number) => `Done · ${count}`,
@@ -815,9 +815,10 @@ export const en = {
       // One that runs on another machine than its project.
       onMachine: (machine: string, line: string) => `${machine} · ${line}`,
       machineAway: (machine: string, line: string) => `Can't reach ${machine} right now. Last seen: ${line}`,
-      // The small counts above the message box, which open the card.
+      // The small counts above the message box, which open the Work tab.
       counts: {
         questions: (count: number) => (count === 1 ? '1 question' : `${count} questions`),
+        needYou: (count: number) => (count === 1 ? '1 needs you' : `${count} need you`),
         working: (count: number) => `${count} working`,
         review: (count: number) => `${count} to review`,
         artifacts: (count: number) => (count === 1 ? '1 artifact' : `${count} artifacts`),
@@ -827,7 +828,7 @@ export const en = {
       openThread: (name: string) => `Open ${name}`,
       madeBy: (thread: string) => `From ${thread}`,
     },
-    // What a project does at set times: its card, and the row in its chat when one starts.
+    // What a project does at set times: the Work tab, and the row in its chat when one starts.
     // The rest of its words are the dog bots' (`residents`).
     routines: {
       title: 'Routines',
@@ -7669,9 +7670,6 @@ export const en = {
         back: 'Back to it',
         versions: 'Versions',
         pickVersion: (n: number) => `Version ${n}, pick another`,
-        compare: 'Compare with the version before',
-        after: 'After',
-        before: 'Before',
         commentsGoTo: (name: string) => `Comments go to ${name}.`,
         madeIn: (name: string) => `Made in ${name}.`,
       },
@@ -8151,6 +8149,8 @@ export const en = {
         openParent: (parent: unknown) => `Open ${parent}`,
         messageWhoStartedIt: 'Message the chat that started it instead.',
         goBack: 'Go back',
+        back: 'Back',
+        actionsFor: (name: string) => `Actions for ${name}`,
         close: (name: unknown) => `Close ${name}`,
         goTo: (parentName: unknown) => `Go to ${parentName}`,
         subagent: 'Subagent',
@@ -21067,6 +21067,7 @@ export const en = {
         diff: 'Diff',
         git: 'Git',
         library: 'Library',
+        work: 'Work',
         document: 'Document',
         extension: 'Extension',
       },
@@ -21987,6 +21988,9 @@ export const en = {
     bandPanelToggle: {
       hideCard: 'Hide agent details',
       showCard: 'Show agent details',
+      // In a project's chat the button is for the whole right side.
+      hideSide: 'Hide the right side',
+      showSide: 'Show the right side',
     },
     // src/renderer/src/components/workspace/WorkspaceFolderReveal.tsx
     workspaceFolderReveal: {

@@ -79,14 +79,17 @@ import {
   pullRequestMenuGroups,
   PullRequestWatchWords,
 } from '../../workspace/PullRequestMark'
+import { useProjectAround } from '../../projects/projectsModel'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { SubagentStatusWords, type StudioSubagent } from './chatSubagents'
+import { useConversationLinkContext } from './conversationLinks'
 import type { TranscriptEntry, TranscriptToolEntry } from './conversationProjection'
 import { directAgentLanes } from './conversationTimeline'
+import { useProjectThreads } from './projectThreads'
 import { ScheduledMessageRowList, type ScheduledMessageView } from './scheduledMessages'
 import { SubagentIcon } from './subagentIcon'
-import { laneName, LaneStatus } from './subagentStatus'
-import { openSubagentList, useOpenSubagent } from './subagentViewStack'
+import { laneName, LaneStatus, useOpenSubagentsPanel } from './subagentStatus'
+import { useOpenSubagent } from './subagentViewStack'
 import { ToolKindGlyph } from './toolRows/ToolKindGlyph'
 import { formatDateTime, formatTimeOfDay } from '../../../utils/clockFormat'
 
@@ -327,9 +330,21 @@ const STEP_WORD: Readonly<Record<TodoStepStatus, string>> = {
   pending: words.stepPending,
 }
 
-function PanelLink({ workspaceId }: { workspaceId: string }): JSX.Element {
+/**
+ * To the page that lists more than the pill's card. A project's home page has
+ * its threads' pull requests and no servers, so there is a link only from the
+ * project's own chat, and only for a pull request that the page lists.
+ */
+function PanelLink({ id, facts }: { id: ChatStatusPillId; facts: ChatPillFacts }): JSX.Element | null {
+  const openList = useOpenSubagentsPanel()
+  const project = useProjectAround()
+  const agentId = useConversationLinkContext()?.agentId ?? null
+  const threads = useProjectThreads(facts.input.workspaceId, project ? agentId : null)?.threads ?? []
+  const listed = new Set(threads.flatMap((thread) => (thread.pullRequests ?? []).map(({ url }) => url)))
+  if (!openList) return null
+  if (project && !(id === 'pr' && facts.pullRequests.some(({ url }) => listed.has(url)))) return null
   return (
-    <LinkButton ink="quiet" onClick={() => openSubagentList(workspaceId)} className="shrink-0 text-meta">
+    <LinkButton ink="quiet" onClick={openList} className="shrink-0 text-meta">
       {words.openInPanel}
     </LinkButton>
   )
@@ -938,7 +953,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
             head.panel ? (
               <>
                 {open === 'running' ? <StopBackground facts={facts} /> : null}
-                <PanelLink workspaceId={facts.input.workspaceId} />
+                <PanelLink id={statusOpen} facts={facts} />
               </>
             ) : undefined
           }

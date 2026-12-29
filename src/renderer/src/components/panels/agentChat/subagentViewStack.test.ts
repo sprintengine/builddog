@@ -108,13 +108,13 @@ test('one opened from the chat takes the place of the one at its right, and one 
 test('a subagent at the chat’s right hides nothing: the chat in the middle is still the tab’s own', () => {
   openSubagentView('w', 'root', chat)
   expect(readCoveringSubagentViews('w', 'root')).toEqual([chat])
-  placeSubagentViews('w', 'root', true)
+  placeSubagentViews('w', 'root', 'beside')
   expect(readCoveringSubagentViews('w', 'root')).toEqual([])
   expect(viewedChatOf('w', 'root')).toBe('root')
   uncoverChat('w', 'root')
   expect(readSubagentViews('w', 'root')).toEqual([chat])
   // The same stack in a tab made narrower covers it, and uncovering takes it away.
-  placeSubagentViews('w', 'root', false)
+  placeSubagentViews('w', 'root', 'over')
   uncoverChat('w', 'root')
   expect(readSubagentViews('w', 'root')).toEqual([])
 })

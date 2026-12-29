@@ -114,6 +114,7 @@ let root: Root
 let place: HTMLElement
 const { followEnvironmentChats } = await import('../../../studio/environmentChats')
 const { default: AgentChatView } = await import('../AgentChatView')
+const { WorkTab } = await import('../../workspace/pane/WorkTab')
 const { openSubagentView, resetSubagentViews } = await import('./subagentViewStack')
 const { resetRemoteChats } = await import('./remoteChatRegistry')
 const { useFollowProjectThreads, useProjectThreads } = await import('./projectThreads')
@@ -139,11 +140,14 @@ function Window() {
   usePublishWindowProjects(PROJECTS)
   made = useProjectThreads('layer', PROJECT.agentId)?.artifacts ?? []
   return (
-    <AgentChatView
-      workspaceId="layer"
-      agentId={PROJECT.agentId}
-      chat={{ environment: MINI, chatId: PROJECT.workspaceId, listed: { title: 'Storefront' } }}
-    />
+    <>
+      <AgentChatView
+        workspaceId="layer"
+        agentId={PROJECT.agentId}
+        chat={{ environment: MINI, chatId: PROJECT.workspaceId, listed: { title: 'Storefront' } }}
+      />
+      <WorkTab workspaceId="layer" active />
+    </>
   )
 }
 
@@ -206,21 +210,28 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-test('a thread opens beside its project’s chat, and is read and written to on the machine that runs it', async () => {
-  await open(true, [row()])
+test('a thread opens in the Work tab like any other, and is read and written to on the machine that runs it', async () => {
+  const tasks = { done: 1, total: 3, current: 'Write a test' }
+  await open(true, [row({ tasks })])
+  const work = place.querySelector('[data-work-tab]')!
+  const home = () => work.querySelector('[data-work-home]')!.closest('.hidden') === null
+  expect(work.querySelector('[data-project-thread="agent-tax"]')!.textContent).toContain('build-box')
+  expect(home()).toBe(true)
   await openThread()
   await settle()
+  expect(home()).toBe(false)
   // By its address: build-box's own client, and the chat's ids there.
   expect(studio.follows.filter((each) => each.ref.agentId === THREAD.agentId)).toMatchObject([
     { connectionId: 'box', ref: THREAD, open: true },
   ])
-  const header = place.querySelector('[data-subagent-header]')!
-  expect(header.textContent).toContain('Fix tax')
-  expect(header.textContent).toContain('build-box')
-  expect(header.textContent).toContain('Working')
+  // Its name and nothing else: its row on the home page says where it runs and how far it is.
+  expect(work.querySelector('[data-subagent-header]')!.textContent).toBe('Fix tax')
+  expect(place.querySelector('[data-subagent-work]')).toBeNull()
   await say(question().slice(0, 2))
   expect(place.textContent).toContain('Fix the tax rounding')
   expect(place.querySelector('[data-thread-out-of-reach]')).toBeNull()
+  await act(async () => work.querySelector<HTMLElement>('[data-work-back]')!.click())
+  expect(home()).toBe(true)
 })
 
 test('its question is in the project’s chat, and the answer goes to the machine that asked', async () => {

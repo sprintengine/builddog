@@ -3,6 +3,7 @@
 // stopped. The mark says who, so the words have to say how it is doing.
 
 import { createContext, useContext, type JSX } from 'react'
+import { isProjectsAgent, useProjectAround } from '../../projects/projectsModel'
 import { TruncatedText, type AgentGlyphState } from '../../ui'
 import { useConversationLinkContext } from './conversationLinks'
 import type { TranscriptToolEntry } from './conversationProjection'
@@ -11,7 +12,7 @@ import { LiveElapsed } from './liveElapsed'
 import { formatStepDuration } from './stepDuration'
 import { SubagentIcon, useLaneParentCli } from './subagentIcon'
 import { subagentResultPreview, subagentRunsOn } from './subagentResult'
-import { openSubagentList, useOpenSubagent } from './subagentViewStack'
+import { openSubagentList, useOpenSubagent, useSubagentDepth } from './subagentViewStack'
 import { ToolKindGlyph } from './toolRows/ToolKindGlyph'
 import { formatTokenCount } from '../../../utils/tokenFormat'
 import { useSizeAttributes, type SizeAttributes } from '../../../hooks/useSizeAttributes'
@@ -271,10 +272,18 @@ export function AgentLaneSummary({ lane }: { lane: TranscriptToolEntry }): JSX.E
   )
 }
 
-/** Opens the agent's card, where this chat's subagents are listed. */
+/**
+ * Opens the list of this chat's subagents: the agent's card, or a project's
+ * home page. Null where that page does not list them: it has a project's
+ * threads and what its own agent runs, and nothing that a thread, or a second
+ * agent in its chat, runs. Going there would close the thread for nothing.
+ */
 export function useOpenSubagentsPanel(): (() => void) | null {
   const context = useConversationLinkContext()
+  const project = useProjectAround()
+  const inSubagent = (useSubagentDepth() ?? 0) > 0
   if (!context?.workspaceId) return null
+  if (project && (inSubagent || !isProjectsAgent(project, context.agentId ?? ''))) return null
   const { workspaceId } = context
   return () => openSubagentList(workspaceId)
 }

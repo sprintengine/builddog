@@ -18,6 +18,7 @@ import {
 import { paneTabLabel } from './paneTabItem'
 import { subscribePaneReveal, takePaneReveal } from './paneReveal'
 import { notifyPaneSlotsMoved } from './paneSlots'
+import { followSelectedNode, readProjectSide } from './projectSide'
 
 // Keeps a chat's layout in step with its tool tabs. The store says which tools
 // are open and what each holds; the layout says where each one is. A tool
@@ -52,6 +53,8 @@ function syncPaneTabs(model: Model, workspaceId: WorkspaceId): void {
   const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
   const tabs = pane?.tabs ?? []
   const docks = store.appSettings.paneDocks
+  // A project's tools start out in its right side, beside its Work tab.
+  const ofProject = readProjectSide(workspaceId) !== null
   const nodes = paneTabNodes(model)
   for (const tab of tabs) {
     const label = paneTabLabel(tab)
@@ -68,7 +71,10 @@ function syncPaneTabs(model: Model, workspaceId: WorkspaceId): void {
     }
     const strip = askedStrip(model, workspaceId)
     if (strip) model.doAction(Actions.addTab(paneTabJson(tab, label), strip.getId(), DockLocation.CENTER, -1, false))
-    else dockTab(model, paneTabJson(tab, label), docks[tab.kind] ?? DEFAULT_PANE_DOCKS[tab.kind], false)
+    else {
+      const dock = docks[tab.kind] ?? (ofProject ? 'beside' : DEFAULT_PANE_DOCKS[tab.kind])
+      dockTab(model, paneTabJson(tab, label), dock, false)
+    }
   }
   const open = new Set(tabs.map((tab) => tab.id))
   for (const [id, node] of nodes) if (!open.has(id)) model.doAction(Actions.deleteTab(node.getId()))
@@ -79,6 +85,17 @@ function syncPaneTabs(model: Model, workspaceId: WorkspaceId): void {
 setEditorGroupPlacer((model, json, select) =>
   dockTab(model, json, useWorkspaceStore.getState().appSettings.paneDocks.editor ?? DEFAULT_PANE_DOCKS.editor, select),
 )
+
+/** The tab or the strip that a change to the layout put in front; null for any other change. */
+function nodeBroughtForward(model: Model, action: Action): string | null {
+  const data = action.data as { tabNode?: string; tabsetNode?: string; select?: boolean }
+  if (action.type === Actions.SELECT_TAB) return data.tabNode ?? null
+  if (action.type === Actions.SET_ACTIVE_TABSET) return data.tabsetNode ?? null
+  // The strip that a tab was added to is the active one. The action does not name the tab: most are added
+  // without an id, an open file's among them, and the layout gives them one.
+  if (action.type === Actions.ADD_TAB && data.select !== false) return model.getActiveTabset()?.getId() ?? null
+  return null
+}
 
 /** The kind a tool tab's node is, for remembering where the person put it. */
 function dockKindOfNode(workspaceId: WorkspaceId, node: TabNode): PaneDockKind | null {
@@ -108,6 +125,7 @@ export function usePaneTabDocking(
     if (strip && node instanceof TabNode && node.getParent() !== strip)
       model.doAction(Actions.moveNode(nodeId, strip.getId(), DockLocation.CENTER, -1, true))
     revealNode(model, nodeId)
+    followSelectedNode(workspaceId, model, nodeId)
   }, [model, workspaceId])
 
   // Every change to the tools, made before the next paint so a tool never
@@ -130,6 +148,8 @@ export function usePaneTabDocking(
   return useCallback(
     (changed: Model, action: Action) => {
       notifyPaneSlotsMoved(workspaceId)
+      const cameForward = nodeBroughtForward(changed, action)
+      if (cameForward) followSelectedNode(workspaceId, changed, cameForward)
       if (action.type !== Actions.MOVE_NODE) return
       // A "+" brought it to its strip for this once. Only a drag teaches, or
       // one pick beside a chat would open Files over every chat.

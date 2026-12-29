@@ -171,12 +171,12 @@ test("a version is read once for every screen that draws it, and one that failed
   assert.equal(createChatArtifacts(fakeApi(), { ...chat, deviceId: "another-machine" }).held("checkout", 3), null);
 });
 
-test("the newest version is on screen until another is picked, and Before is the one kept before it", () => {
-  assert.deepEqual(shownVersion(PAGE, null), { version: 3, before: 2 });
-  assert.deepEqual(shownVersion(PAGE, 2), { version: 2, before: 1 });
-  assert.deepEqual(shownVersion(PAGE, 1), { version: 1, before: null });
+test("the newest version is on screen until another is picked", () => {
+  assert.deepEqual(shownVersion(PAGE, null), 3);
+  assert.deepEqual(shownVersion(PAGE, 2), 2);
+  assert.deepEqual(shownVersion(PAGE, 1), 1);
   // One that was let go of since the card was drawn.
-  assert.deepEqual(shownVersion(PAGE, 9), { version: 3, before: 2 });
+  assert.deepEqual(shownVersion(PAGE, 9), 3);
 });
 
 test("the newest version's card goes on to the next one as it is saved, and an older one's stays", () => {

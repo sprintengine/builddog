@@ -34,7 +34,7 @@ function settingsSections(root) {
 
 function paneKinds(root) {
   const source = read(root, `${RENDERER}/components/workspace/pane/paneKinds.tsx`)
-  return [...source.matchAll(/\{ kind: '([a-z]+)', label:/g)].map((match) => match[1])
+  return [...source.matchAll(/\{\s*kind: '([a-z]+)',\s*label:/g)].map((match) => match[1])
 }
 
 // The files that decide what a whole window shows. What they load on demand is

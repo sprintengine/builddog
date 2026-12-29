@@ -73,7 +73,7 @@ agent only. A thread is refused: two writers would each tidy away what the other
 
 A person says "every weekday at nine, check the open pull requests", and the project's agent sets that up with
 `routine.save`. It lists, pauses and deletes routines with the other `routine.*` tools. The person sees them in the
-details card and on the phone's sheet, and pauses or deletes them there. There is no form: the agent is the way to make
+Work tab and on the phone's sheet, and pauses or deletes them there. There is no form: the agent is the way to make
 or change one. Only the project's agent has these tools. A thread that asks is refused.
 
 The project's file keeps them, and `src/server/projects/project-routines.ts` runs them. The schedule, the timer, the
@@ -87,7 +87,7 @@ because the person did not.
 | What happens                                        | What the routine does                                           |
 | --------------------------------------------------- | --------------------------------------------------------------- |
 | The computer sleeps, or BuildDog is closed          | It runs once when it is back, however many times passed         |
-| The agent is in a turn, or asks something           | It waits until the chat is free, and the card says so           |
+| The agent is in a turn, or asks something           | It waits until the chat is free, and the Work tab says so       |
 | Something the person wrote waits in the chat        | It waits, so that the person is first                           |
 | The plan's usage limit is reached                   | It waits until the limit resets                                 |
 | It comes due again while it waits                   | It still runs once                                              |
@@ -97,7 +97,7 @@ because the person did not.
 | That time comes twice                               | It runs once, unless it runs every few minutes                  |
 | It is paused, or moved to another time, as it waits | The time that was due is gone, also when it is resumed          |
 | It was paused when it was due                       | Nothing, and nothing is made up when it is resumed              |
-| The project's chat was deleted                      | The run fails, and the card says why                            |
+| The project's chat was deleted                      | The run fails, and the Work tab says why                        |
 
 It never goes into a running turn, because the agent would drop what it does for the person. The message carries a
 command id made from the routine and its time, so a restart in the middle of a send cannot run it twice.
@@ -119,23 +119,33 @@ person can still read the whole history.
 
 ## 7. Where a thread opens
 
-Beside its chat, never in its place. The owner's rule is that the middle is only ever the project's chat. All chats
-work this way, because two behaviours for one click would have to be learned. `openSubagentView`
-(`subagentViewStack.ts`) is the one way in, for a card, a name in the transcript, the details card and a link.
+In the Work tab, at the right of the project's chat (section 8). The owner's rule is that the middle is only ever the
+project's chat. The thread takes the place of the tab's home page, with a Back button, so the list and what it lists are
+never on the screen twice. `openSubagentView` (`subagentViewStack.ts`) is the one way in, for a row, a card, a name in the
+transcript and a link, and each brings the right side back where the person had hidden it. A workflow's board opens there
+too. A link from another chat opens the project first (`openLinkedSubagent`).
 
-Under 860 pixels there is no room for two chats, so the thread covers its chat until it is closed. The phone always does
-that. A workflow's board still takes the whole tab, since it is a drawing and not a chat.
+An ordinary chat has no Work tab. Its sub-agents open beside it, or over it where the tab is narrow, as before. So do
+those of a second agent that the person added to a project's chat, because its work is not the project's.
 
-A link from another chat opens the project's chat with the thread beside it (`openLinkedSubagent`).
+At the top of a thread stand Back and its name. The way that it runs (its CLI, its model, how long it has been at it) is
+the project's agent's to choose, and where it works is not the person's to know, so the thread has no line for the one
+and no rows for its changes and its branch. What it changed is behind a "⋯", which is there only while there is
+something in it. The branch and the changed files of a thread on a paired machine are asked of that machine
+(`farSubagentCheckout.ts`), because no machine lists a thread among its chats. Its tasks and its pull requests are pills
+just above its message box, as in every other chat.
 
-Above a project's thread stand its state, its task list, its changes and its branch. Its changes open its own worktree's,
-and not the project's folder's. No machine lists a thread among its chats, so the window asks a paired machine for the
-thread's branch and changed files itself (`farSubagentCheckout.ts`).
+The keyboard goes along: to the thread's message box as it opens, to its row in the list on the way back, and to the
+button that brings the right side back when that is hidden.
+
+On the phone a thread has a screen of its own over the project's chat, as before, with its tasks and its pull requests as
+pills above the message box. The page behind its name leaves out the model, the branch and the changed files. The phone
+has no Work tab, because it has one column: the project's sheet is its home page.
 
 A thread on another machine than the project's opens the same way. Its row names its place (`elsewhere`: the machine and
 the chat's id there), and the window shows that chat by its address, over the same transport and in the same view as any
-chat of that machine (`threadPlaces.ts`, `ListedSubagentChat` in `AgentChatView.tsx`). So the header, the task list, the
-changes, the branch and the composer are the thread's own machine's. The project may itself be on a third machine, and
+chat of that machine (`threadPlaces.ts`, `ListedSubagentChat` in `AgentChatView.tsx`). So the name, the tasks, the
+pull requests, the changes and the composer are the thread's own machine's. The project may itself be on a third machine, and
 the thread on this one.
 
 A client that does not reach the thread's machine shows the row with its last state all the same. Opened, it says which
@@ -145,7 +155,7 @@ on the machine that served it. A thread whose chat is still to be made there say
 A thread on another machine is a chat in that machine's own list, and it would be listed twice. The project says which
 chats those are (`StudioProject.threadsElsewhere`), and every client leaves them out of its lists of chats: the sidebar,
 the phone's list, the palette and the `@` menu (`outsideProjects`, `chatsOutsideProjects`). Whatever names one, be it a
-link, a notice, or a search that found something said in it, opens the project with the thread beside it. A machine that
+link, a notice, or a search that found something said in it, opens the project with the thread in its Work tab. A machine that
 does not say hides nothing: the chat is then an ordinary one in the list. A thread is known by its agent from the moment
 it is asked for, before its chat has an id, so it is not in that list while it is being made either.
 
@@ -154,10 +164,17 @@ opens nothing, and its thread on a machine that does answer may be waiting for t
 the next waiting chat (`projectsModel.ts`, `remoteSessionsModel.ts`) treat it as an ordinary chat there until the
 project's machine is back. Otherwise nobody could find or answer it.
 
-## 8. The details card and the counts
+## 8. The Work tab and the counts
 
-The agent's card of a project's chat (`ProjectDetails.tsx`) shows the project and its threads, in the groups that a
-person acts on: Waiting on you, Working, Ready to review, and Done, which is folded. A thread's one line is made from
+A project's chat has a right side: a strip of tabs beside the chat, one of which is **Work**. The others are the tools
+that any chat has, and they open there, beside it. They are the tabs of the chat's own layout (`paneDock.ts`), so they are dragged,
+closed and reopened like any tab. Work is there the first time that a project's chat is drawn. A person who closes it
+gets it back from the "+", from the button at the top right, or by opening a thread.
+
+The home page of the Work tab (`WorkHome.tsx`, `ProjectDetails.tsx`) shows the project and its threads, in the groups
+that a person acts on: Waiting on you, Working, Ready to review, and Done, which is folded. A thread that an error
+stopped waits on the person too, because it goes no further by itself. Under the threads stand the artifacts, the
+routines and the permissions. A thread's one line is made from
 its question, its task list and its pull request (`src/shared/conversation/projectThreads.ts`). No model writes it, so
 it costs nothing and is never out of date. The desktop and the phone share these rules.
 
@@ -170,8 +187,13 @@ person wrote in the project's chat. An artifact has no state of its own that cou
 talking has moved on. In a long chat the person's last message can be further back than what is read of the chat. What
 was made before the first message that is read then counts as seen.
 
-The card is open the first time that a project's chat is shown, and after that it stays as the person leaves it. Where
-it does not fit, a row of small counts above the composer opens it.
+The button at the top right hides the whole right side and brings it back, with its tabs and the open thread as they were
+(`projectSide.ts`). Whether it is shown is kept with the chat's view (`paneState.open`), and so are its tabs, so a
+restart finds them. The open thread is not kept: after a restart the tab is on its home page. Under 860 pixels there is
+no room for the chat and its right side, so the side takes the chat's place when it is asked for, and a project always
+opens on its chat there.
+
+While the home page is not on the screen, a row of small counts above the composer says how much goes on, and opens it.
 
 ## 9. Questions
 

@@ -2,10 +2,11 @@ import { useState, type JSX } from 'react'
 import { GhostButton, RowButton, TruncatedText } from '../../ui'
 import type { AgentCli } from '../../../../../shared/workspace'
 import { studioToolName } from './chatActivity'
-import { ConversationMarkdown, useConversationLinkContext } from './conversationLinks'
+import { ConversationMarkdown } from './conversationLinks'
 import type { TranscriptToolEntry } from './conversationProjection'
 import { harnessName, SubagentIcon, useLaneParentCli } from './subagentIcon'
-import { openSubagentList, useOpenSubagent } from './subagentViewStack'
+import { useOpenSubagentsPanel } from './subagentStatus'
+import { useOpenSubagent } from './subagentViewStack'
 import { ToolKindGlyph } from './toolRows/ToolKindGlyph'
 import { asRecord } from '../../../../../shared/records'
 import { copy } from '../../../../../shared/copy'
@@ -56,7 +57,7 @@ export function subagentStartWords(tool: TranscriptToolEntry): string {
 
 export function SubagentStartRow({ tool }: { tool: TranscriptToolEntry }): JSX.Element {
   const open = useOpenSubagent()
-  const context = useConversationLinkContext()
+  const openList = useOpenSubagentsPanel()
   const [replyOpen, setReplyOpen] = useState(false)
   const input = asRecord(tool.input) ?? {}
   const { subagentId, result } = answerOf(tool)
@@ -64,21 +65,23 @@ export function SubagentStartRow({ tool }: { tool: TranscriptToolEntry }): JSX.E
   const chatCli = useLaneParentCli()
   const harness = typeof input.cli === 'string' ? (input.cli as AgentCli) : chatCli
   const words = subagentStartWords(tool)
+  const line = (
+    <span className="flex min-w-0 flex-1 items-center gap-2 text-meta text-[color:var(--text-muted)]">
+      {harness ? <SubagentIcon cli={harness} /> : <ToolKindGlyph kind="subagent" />}
+      <TruncatedText as="span" text={words} className="min-w-0" />
+    </span>
+  )
+  // Until its call has answered, which one it started is not known, only where they are listed.
+  const press = subagentId ? () => open?.({ kind: 'chat', agentId: subagentId }) : openList
   return (
     <div className="min-w-0">
-      <RowButton
-        density="row"
-        onClick={() => {
-          if (subagentId) open?.({ kind: 'chat', agentId: subagentId })
-          else if (context?.workspaceId) openSubagentList(context.workspaceId)
-        }}
-        aria-label={copy.panels.agentChat.subagentStartRow.openIt(words)}
-      >
-        <span className="flex min-w-0 flex-1 items-center gap-2 text-meta text-[color:var(--text-muted)]">
-          {harness ? <SubagentIcon cli={harness} /> : <ToolKindGlyph kind="subagent" />}
-          <TruncatedText as="span" text={words} className="min-w-0" />
-        </span>
-      </RowButton>
+      {press ? (
+        <RowButton density="row" onClick={press} aria-label={copy.panels.agentChat.subagentStartRow.openIt(words)}>
+          {line}
+        </RowButton>
+      ) : (
+        <div className="flex px-2 py-1.5">{line}</div>
+      )}
       {result ? (
         <>
           <GhostButton

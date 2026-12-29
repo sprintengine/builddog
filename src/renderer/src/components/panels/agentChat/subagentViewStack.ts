@@ -1,13 +1,16 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 
 import { showChatCard } from '../../workspace/pane/panel/chatCardStore'
+import { readProjectSide, showWork } from '../../workspace/pane/projectSide'
 import { useConversationLinkContext } from './conversationLinks'
 
 // The subagents a chat's tab shows with the chat: a stack of the ones the
 // person went into, the newest on top, keyed by the workspace and the chat the
 // tab holds. Where the tab has the room, the top one stands at the chat's
 // right and the chat stays where it is; where it does not, it covers the chat
-// until it is closed (`placeSubagentViews`, which `SubagentChatHost` says). It
+// until it is closed (`placeSubagentViews`, which `SubagentChatHost` says). A
+// project's threads stand in neither place: they open in its Work tab
+// (WorkTab.tsx), at the right side of its chat. It
 // is one stack either way, so a window that is made narrower loses nothing.
 // Back pops one level. It is never a layout tab, which would make
 // a subagent a line in the sidebar and survive a restart; nothing here is saved,
@@ -55,18 +58,43 @@ function write(workspaceId: string, rootAgentId: string, views: readonly Subagen
   for (const listener of listeners) listener()
 }
 
-/** Whether each stack stands at its chat's right. One with no word of it covers its chat. */
-let beside: ReadonlySet<string> = new Set()
+/** Where a stack is drawn: at its chat's right in the chat's own tab, in a project's Work tab, or over its chat. */
+export type SubagentPlacement = 'beside' | 'work' | 'over'
 
-/** The host's word on where a tab's stack is drawn: at the chat's right, or over it. */
-export function placeSubagentViews(workspaceId: string, rootAgentId: string, atRight: boolean): void {
+/** Where each stack stands. One with no word of it covers its chat. */
+let placements: ReadonlyMap<string, Exclude<SubagentPlacement, 'over'>> = new Map()
+
+/** The host's word on where a tab's stack is drawn. */
+export function placeSubagentViews(workspaceId: string, rootAgentId: string, at: SubagentPlacement): void {
   const key = stackKey(workspaceId, rootAgentId)
-  if (beside.has(key) === atRight) return
-  const next = new Set(beside)
-  if (atRight) next.add(key)
-  else next.delete(key)
-  beside = next
+  if ((placements.get(key) ?? 'over') === at) return
+  const next = new Map(placements)
+  if (at === 'over') next.delete(key)
+  else next.set(key, at)
+  placements = next
   for (const listener of listeners) listener()
+}
+
+/**
+ * The stacks that a person just opened something on. The host that draws one
+ * takes it, and brings a project's Work tab forward for it. It waits for a
+ * host that is not drawn yet: a link may open the project's chat first.
+ */
+const opened = new Set<string>()
+
+function noteOpened(workspaceId: string, rootAgentId: string): void {
+  opened.add(stackKey(workspaceId, rootAgentId))
+  for (const listener of listeners) listener()
+}
+
+/** Whether something was opened on this stack since it was last asked. */
+export function takeOpened(workspaceId: string, rootAgentId: string): boolean {
+  return opened.delete(stackKey(workspaceId, rootAgentId))
+}
+
+/** Follows what is opened on a stack, for its host (`takeOpened`). */
+export function useOpenedOnStack(workspaceId: string, rootAgentId: string): boolean {
+  return useSyncExternalStore(subscribe, () => opened.has(stackKey(workspaceId, rootAgentId)))
 }
 
 function sameView(a: SubagentView, b: SubagentView): boolean {
@@ -86,11 +114,11 @@ export function useSubagentViews(workspaceId: string, rootAgentId: string): read
 
 /**
  * The views that hide the chat: the stack where it covers the chat, and none
- * where it stands at its right. What asks which chat a person sees in the
+ * where it stands at its right or in the Work tab. What asks which chat a person sees in the
  * middle of the tab (its name, its card, the chat a quote goes to) asks this.
  */
 export function readCoveringSubagentViews(workspaceId: string, rootAgentId: string): readonly SubagentView[] {
-  return beside.has(stackKey(workspaceId, rootAgentId)) ? NO_VIEWS : readSubagentViews(workspaceId, rootAgentId)
+  return placements.has(stackKey(workspaceId, rootAgentId)) ? NO_VIEWS : readSubagentViews(workspaceId, rootAgentId)
 }
 
 export function useCoveringSubagentViews(workspaceId: string, rootAgentId: string): readonly SubagentView[] {
@@ -98,17 +126,18 @@ export function useCoveringSubagentViews(workspaceId: string, rootAgentId: strin
   return useSyncExternalStore(subscribe, read, read)
 }
 
-/** Whether a subagent stands at the chat's right now. */
+/** Whether a subagent stands at the chat's right now, in the chat's own tab. */
 export function useSubagentBeside(workspaceId: string, rootAgentId: string): boolean {
   const read = () =>
-    beside.has(stackKey(workspaceId, rootAgentId)) && readSubagentViews(workspaceId, rootAgentId).length > 0
+    placements.get(stackKey(workspaceId, rootAgentId)) === 'beside' &&
+    readSubagentViews(workspaceId, rootAgentId).length > 0
   return useSyncExternalStore(subscribe, read, read)
 }
 
-/** Whether this is a subagent's chat that stands at the right of the chat it works for. */
+/** Whether this is a subagent's chat that stands at the right of the chat it works for, in its tab or in Work. */
 export function standsBeside(workspaceId: string, agentId: string): boolean {
   const prefix = `${workspaceId}\0`
-  return [...beside].some(
+  return [...placements.keys()].some(
     (key) =>
       key.startsWith(prefix) && stacks.get(key)?.some((view) => view.kind === 'chat' && view.agentId === agentId),
   )
@@ -130,6 +159,7 @@ export function uncoverChat(workspaceId: string, rootAgentId: string): void {
  * already comes back to the top.
  */
 export function openSubagentView(workspaceId: string, rootAgentId: string, view: SubagentView, depth?: number): void {
+  noteOpened(workspaceId, rootAgentId)
   const views = readSubagentViews(workspaceId, rootAgentId)
   const top = views.at(-1)
   if (top && sameView(top, view)) return
@@ -152,6 +182,7 @@ export function putSubagentViews(workspaceId: string, rootAgentId: string, views
 export function openLinkedSubagent(workspaceId: string, under: readonly string[], agentId: string): void {
   const [rootAgentId, ...between] = under
   if (rootAgentId === undefined) return
+  noteOpened(workspaceId, rootAgentId)
   putSubagentViews(
     workspaceId,
     rootAgentId,
@@ -214,6 +245,7 @@ export function restoreBoardLocation(workspaceId: string, location: string | nul
       write(workspaceId, key.slice(prefix.length), views.slice(0, at))
   }
   if (!wanted) return
+  noteOpened(workspaceId, wanted.root)
   const below = readSubagentViews(workspaceId, wanted.root)
   const at = below.findIndex((view) => view.kind === 'workflow')
   write(workspaceId, wanted.root, [...(at >= 0 ? below.slice(0, at) : below), ...wanted.views])
@@ -237,7 +269,8 @@ export function viewedChatOf(workspaceId: string, rootAgentId: string): string {
 /** For tests: forget every stack. */
 export function resetSubagentViews(): void {
   stacks = new Map()
-  beside = new Set()
+  placements = new Map()
+  opened.clear()
   for (const listener of listeners) listener()
 }
 
@@ -260,9 +293,17 @@ export function useSubagentStackScope(): SubagentStackScope | null {
 
 /**
  * The list of a chat's subagents: the agent's card, at its subagents, which
- * follows the agent in view. Every "See subagents" comes through here.
+ * follows the agent in view, or, for a project, the home page of its Work tab.
+ * Every "See subagents" comes through here.
  */
 export function openSubagentList(workspaceId: string): void {
+  if (readProjectSide(workspaceId)) {
+    const prefix = `${workspaceId}\0`
+    for (const [key, at] of placements)
+      if (at === 'work' && key.startsWith(prefix)) write(workspaceId, key.slice(prefix.length), [])
+    showWork(workspaceId)
+    return
+  }
   showChatCard(workspaceId, 'subagents')
 }
 

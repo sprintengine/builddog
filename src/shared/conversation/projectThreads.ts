@@ -4,10 +4,11 @@ import type {
   ConversationWirePullRequest,
 } from '../../../packages/conversation-protocol/src/public'
 import type { TranscriptEntry } from '../../../packages/conversation-timeline/src/public'
+import { isAgentsMessage } from '../agent-message-heading'
 import { copy } from '../copy'
 
-// How a project's threads are listed, wherever they are: the project's card on
-// a computer and its page on the phone. A thread is in one of four groups, by
+// How a project's threads are listed, wherever they are: the project's Work tab
+// on a computer and its sheet on the phone. A thread is in one of four groups, by
 // what the person has to do about it, and says where it is in one line of its
 // own agent's words: what it asks, the step it is on, or its pull request.
 // Nothing here asks a model.
@@ -33,7 +34,8 @@ const signedOut = (thread: ConversationSubagent): boolean =>
   thread.status === 'failed' && thread.failure?.kind === 'auth_expired'
 
 export function projectThreadGroup(thread: ConversationSubagent, shown: ProjectThreadShown = {}): ProjectThreadGroup {
-  if (thread.status === 'needs_input' || signedOut(thread)) return 'waiting'
+  // One that an error stopped goes no further until the person says what to do.
+  if (thread.status === 'needs_input' || thread.status === 'failed') return 'waiting'
   if (thread.status === 'queued' || thread.status === 'starting' || thread.status === 'working') return 'working'
   if (openPullRequest(thread)) return 'review'
   // What it made is to be looked at until the person has said something since.
@@ -67,9 +69,9 @@ export function projectThreadState(thread: ConversationSubagent, shown: ProjectT
         : words.tasksDone(tasks.done, tasks.total)
     }
   }
+  if (thread.status === 'failed') return words.failed
   const open = openPullRequest(thread)
   if (open) return pullRequestLine(open)
-  if (thread.status === 'failed') return words.failed
   if (thread.status === 'stopped') return words.stopped
   if (thread.pullRequests?.some((each) => each.state === 'merged')) return words.merged
   return projectThreadGroup(thread, shown) === 'review' ? words.lookAtIt : words.done
@@ -122,13 +124,16 @@ const madeAt = (artifact: StudioArtifact): number => artifact.versions[0]?.at ??
 
 /**
  * When the person last wrote, by the messages of a chat that they sent
- * themselves. Where none of the messages read is theirs and there are `earlier`
+ * themselves. One that another agent sent and that waited for a turn to end
+ * says so only in its words. Where none of the messages read is theirs and there are `earlier`
  * ones, it was before the first of these, so that is the time given: threads
  * report back for days without a word from the person, and what they had seen
  * long ago must not ask to be looked at again.
  */
 export function lastPersonAt(entries: readonly TranscriptEntry[], earlier = false): number | null {
-  const last = entries.findLast((entry) => entry.kind === 'user' && entry.origin?.kind !== 'studio')
+  const last = entries.findLast(
+    (entry) => entry.kind === 'user' && entry.origin?.kind !== 'studio' && !isAgentsMessage(entry.text),
+  )
   if (last?.kind === 'user') return last.createdAt ?? null
   if (!earlier) return null
   const first = entries.find((entry) => 'createdAt' in entry && entry.createdAt !== undefined)
@@ -176,7 +181,10 @@ export function projectCountsOf(
     return first ? [{ id, label: label(groups[id].length), providerId: first.providerId }] : []
   }
   const counts: ProjectCount[] = [
-    ...of('waiting', words.counts.questions),
+    ...of(
+      'waiting',
+      groups.waiting.some((each) => each.status === 'failed') ? words.counts.needYou : words.counts.questions,
+    ),
     ...of('working', words.counts.working),
     ...of('review', words.counts.review),
     ...(artifacts.length ? [{ id: 'artifacts' as const, label: words.counts.artifacts(artifacts.length) }] : []),

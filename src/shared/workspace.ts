@@ -667,7 +667,7 @@ export const CONVERSATION_ONLY_LAYOUT_TEMPLATE_ID = 'conversation-only'
 export type PaneDockKind = WorkspacePaneTabKind | 'editor'
 
 export type WorkspacePaneTabKind =
-  'browser' | 'terminal' | 'files' | 'diff' | 'git' | 'document' | 'library' | 'extension'
+  'browser' | 'terminal' | 'files' | 'diff' | 'git' | 'document' | 'library' | 'extension' | 'work'
 
 export type WorkspacePaneTab = {
   id: string
@@ -771,7 +771,10 @@ export type WorkspacePaneTab = {
 }
 
 export type WorkspacePaneState = {
+  /** The agent's card floats over the chat, or, in a project's chat, the right side is shown (projectSide.ts). */
   open: boolean
+  /** A project's chat was given its Work tab, once: a person who closes it is not given it again. */
+  workSeeded?: true
   activeTabId: string | null
   tabs: WorkspacePaneTab[]
   // The URLs this workspace's browser tabs visited last, newest first, for the

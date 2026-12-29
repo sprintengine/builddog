@@ -1,7 +1,9 @@
 // The band's button for the agent's card, at the window's far right. Where the
 // chat has room beside its text, it opens and closes the card that floats over
 // the chat (pane/panel/ChatCardHost.tsx), and is pressed while that is open.
-// Where the chat has none, the card opens from here as a popover.
+// Where the chat has none, the card opens from here as a popover. In a
+// project's chat, which has no card, it hides and shows the right side
+// (pane/projectSide.ts).
 
 import { useCallback, useEffect } from 'react'
 
@@ -11,6 +13,7 @@ import type { WorkspaceId } from '../../../../shared/workspace'
 import { getEffectiveKeybindingLabel, platformKeybindingsFromApiPlatform } from '../../commands/effectiveKeybindings'
 import { ChatPanel } from './pane/panel/ChatPanel'
 import { dismissChatCard, toggleChatCard, useChatCard } from './pane/panel/chatCardStore'
+import { useProjectSide } from './pane/projectSide'
 import { copy } from '../../../../shared/copy'
 
 /** The chat's pill in the band toggles the card too, so a press on it is not a press outside the popover. */
@@ -22,6 +25,8 @@ const OPENS_SOMETHING = '[data-panel-row="action"]:not([aria-haspopup]), [data-c
 
 export function BandPanelToggle({ activeWorkspaceId }: { activeWorkspaceId: WorkspaceId | null }) {
   const card = useChatCard(activeWorkspaceId)
+  const side = useProjectSide(activeWorkspaceId)
+  const shown = side ? side.shown : card.shown
   const keybindingSettings = useWorkspaceStore((state) => state.appSettings.keybindings)
   const onOpenChange = useCallback(
     (open: boolean) => {
@@ -32,7 +37,8 @@ export function BandPanelToggle({ activeWorkspaceId }: { activeWorkspaceId: Work
   // A popover belongs to the view that it was opened in: another chat, or a page over this one, ends it.
   useEffect(() => () => onOpenChange(false), [onOpenChange])
   if (!activeWorkspaceId) return null
-  const label = card.shown ? copy.workspace.bandPanelToggle.hideCard : copy.workspace.bandPanelToggle.showCard
+  const words = copy.workspace.bandPanelToggle
+  const label = side ? (shown ? words.hideSide : words.showSide) : shown ? words.hideCard : words.showCard
   const shortcut = getEffectiveKeybindingLabel(
     'pane.toggle',
     keybindingSettings,
@@ -40,7 +46,7 @@ export function BandPanelToggle({ activeWorkspaceId }: { activeWorkspaceId: Work
   )
   return (
     <Popover
-      open={card.shown && !card.fits}
+      open={!side && card.shown && !card.fits}
       onOpenChange={onOpenChange}
       ariaLabel={copy.workspace.pane.panel.chatPanel.agentDetails}
       popupRole="dialog"
@@ -56,12 +62,12 @@ export function BandPanelToggle({ activeWorkspaceId }: { activeWorkspaceId: Work
               control needs in the band. */}
           <IconButton
             ref={ref}
-            pressed={card.shown}
+            pressed={shown}
             onClick={() => toggleChatCard(activeWorkspaceId)}
             aria-label={label}
             className="app-no-drag"
             data-pane-switch=""
-            {...(card.fits ? {} : triggerProps)}
+            {...(side || card.fits ? {} : triggerProps)}
           >
             {/* SidebarChrome's collapse glyph mirrored: the same rect, the same 1.5
                 stroke, the divider moved from x=6 to x=10. One idiom, both edges. */}

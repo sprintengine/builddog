@@ -4,10 +4,11 @@ import type { StudioProject } from '../../../../../packages/studio-protocol/src/
 import type { EnvironmentChatSourceView } from '../workspace/otherMachines/remoteSessionsModel'
 import { windowProjectOf } from './projects.double'
 import {
+  isProjectsAgent,
   openSpecOfProject,
   projectChatIds,
-  projectThreadToOpen,
   projectStateWords,
+  projectThreadToOpen,
   projectWantsYou,
   threadsRunHere,
   windowProjects,
@@ -170,4 +171,10 @@ test('a project opens its chat at the address of the machine that keeps it', () 
     title: 'Storefront',
     agent: { agentId: 'agent-1' },
   })
+})
+
+test('a second agent in a project’s chat is not the project’s', () => {
+  expect(isProjectsAgent({ agentId: 'main' }, 'main')).toBe(true)
+  expect(isProjectsAgent({ agentId: 'main' }, 'second')).toBe(false)
+  expect(isProjectsAgent(null, 'main')).toBe(false)
 })
