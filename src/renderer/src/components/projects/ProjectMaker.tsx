@@ -90,10 +90,7 @@ export function ProjectMaker({
           target,
         )
       } else
-        onDone(
-          await projectsApi.create(target, { ...chosen, repositories: repository ? [repository] : [] }),
-          target,
-        )
+        onDone(await projectsApi.create(target, { ...chosen, repositories: repository ? [repository] : [] }), target)
     } catch (error) {
       setProblem(plainReason(words.couldNotSave, error))
       setSaving(false)

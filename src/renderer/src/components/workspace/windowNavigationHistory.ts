@@ -22,7 +22,12 @@ import { EXTENSIONS_PAGE_SURFACE_ID } from './extensionsPage'
 import { SCHEDULED_AGENTS_SURFACE_ID } from './scheduled/scheduledAgentsPlace'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { settingsPageView } from '../settings/settingsSections'
-import { goToProjectsPlace, projectsPlaceOfView, projectsPlaceView, type ProjectsPlace } from '../projects/projectsPlace'
+import {
+  goToProjectsPlace,
+  projectsPlaceOfView,
+  projectsPlaceView,
+  type ProjectsPlace,
+} from '../projects/projectsPlace'
 import { restoreBoardLocation } from '../panels/agentChat/subagentViewStack'
 import {
   EMPTY_WORKSPACE_NAVIGATION_HISTORY,

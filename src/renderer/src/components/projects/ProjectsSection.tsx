@@ -5,6 +5,7 @@ import { errorMessage } from '../../../../shared/errors'
 import { projectsApi } from '../../studio/projects'
 import { showToast } from '../../store/toastStore'
 import { useStableCallback } from '../../hooks/useStableCallback'
+import { isEditableTarget } from '../../utils/keyboard'
 import {
   ComposerPlusGlyph,
   ContextMenu,
@@ -75,9 +76,7 @@ export function ProjectsSection({
 
   // F2 renames the project that the person is in, as it does an open chat.
   const renameFromKey = useStableCallback((event: KeyboardEvent) => {
-    if (event.key !== 'F2' || renaming) return
-    const at = event.target instanceof HTMLElement ? event.target : null
-    if (at?.matches('input, textarea') || at?.isContentEditable) return
+    if (event.key !== 'F2' || renaming || isEditableTarget(event.target)) return
     const project = projects.find((each) => each.key === current)
     if (!project || project.lastKnown) return
     event.preventDefault()
