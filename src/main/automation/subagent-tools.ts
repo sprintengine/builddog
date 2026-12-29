@@ -157,7 +157,12 @@ export type SubagentToolsDeps = {
   /** What starts them, shared with whatever starts the ones that wait. Absent, one of this tool's own, where none can wait. */
   starter?: SubagentStarter
   /** The project whose agent the caller is; null for the agent of any other chat. */
-  projectOf?: (parent: LaunchedAgentLink['parent']) => { name: string; repositories: readonly string[] } | null
+  projectOf?: (parent: LaunchedAgentLink['parent']) => {
+    name: string
+    repositories: readonly string[]
+    /** The folder that its chat runs in, which stays when the person changes the repositories. */
+    chatFolder?: string | null
+  } | null
   /** What the person last wrote to an agent, for a thread that is started because of it. */
   personAsked?: (parent: LaunchedAgentLink['parent']) => Promise<string[]>
   /** The link that opens a sub-agent, for its parent to write in a reply; null where this Studio has no id yet. */
@@ -563,7 +568,8 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
           (agent) => agent?.subagentOf?.agentId === parent.agentId,
         )
         const cliModel = typeof args.cliModel === 'string' && args.cliModel.trim() ? args.cliModel.trim() : undefined
-        const folder = project && repository && repository !== project.repositories[0] ? repository : undefined
+        const worksIn = repository ?? project?.repositories[0]
+        const folder = worksIn && worksIn !== (project?.chatFolder ?? project?.repositories[0]) ? worksIn : undefined
         const titles = name ? undefined : await deps.displayNames?.(cli, cliModel ?? null)
         const title = distinctSubagentTitle(
           name ||
@@ -583,7 +589,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
               ? writeProjectThreadTask({
                   project: project.name,
                   asked: wordsForThread((await deps.personAsked?.(parent).catch(() => [])) ?? []),
-                  repository: repository ?? project.repositories[0] ?? null,
+                  repository: worksIn ?? null,
                   buildsOn: buildsOn.map((each) => each.replace(/\s+/gu, ' ').trim()).filter(Boolean),
                   task,
                 })

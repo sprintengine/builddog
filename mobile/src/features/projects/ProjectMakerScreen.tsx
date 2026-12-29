@@ -36,7 +36,7 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { floatingControl, radius, raisedCard, space, typography, type Theme } from "../../theme/tokens";
 import { useChats, type ProjectPlace } from "../conversations/ChatsContext";
 import { pickableProjects } from "../conversations/conversationListLogic";
-import { firstFolder, projectFolders, type PhoneProject } from "./phoneProjects";
+import { firstFolder, foldersAfterTap, projectFolders, type PhoneProject } from "./phoneProjects";
 import { ProjectTile } from "./ProjectTile";
 
 const words = copy.projects;
@@ -84,23 +84,15 @@ export function ProjectMakerScreen({
   const [glyph, setGlyph] = useState<string | null>(editing?.glyph ?? null);
   const [hue, setHue] = useState<number | null>(editing?.hue ?? null);
   const [tab, setTab] = useState<Tab>("glyph");
-  const [picked, setPicked] = useState<{ deviceId: string; folder: string } | null>(
-    editing?.repositories[0] ? { deviceId: editing.deviceId, folder: editing.repositories[0] } : null,
+  const [picked, setPicked] = useState<{ deviceId: string; folders: readonly string[] } | null>(
+    editing?.repositories.length ? { deviceId: editing.deviceId, folders: editing.repositories } : null,
   );
+  // Most projects work in one repository, and a tap picks it. With this on, a tap adds or takes away.
+  const [several, setSeveral] = useState((editing?.repositories.length ?? 0) > 1);
   const [placeId, setPlaceId] = useState<string | null>(editing?.deviceId ?? null);
   const [choosingPlace, setChoosingPlace] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<PhoneProject | null>(null);
-
-  // A folder that was walked to is picked once, when the walk comes back.
-  const walkedOn = walkedTo?.deviceId;
-  const walkedPath = walkedTo?.path;
-  useEffect(() => {
-    if (!walkedOn || !walkedPath) return;
-    setPicked({ deviceId: walkedOn, folder: walkedPath });
-    setPlaceId(walkedOn);
-    setTab("repository");
-  }, [walkedOn, walkedPath]);
 
   const place =
     projectPlaces.find((entry) => entry.deviceId === placeId) ?? (editing ? { ...editing, folders: false } : projectPlaces[0]);
@@ -123,9 +115,25 @@ export function ProjectMakerScreen({
   useEffect(() => readFolders(), [readFolders]);
   const listing = read?.deviceId === deviceId ? read : null;
   const known = useMemo(() => pickableProjects(listing?.workspaces ?? []), [listing]);
-  const repository =
-    picked && picked.deviceId === deviceId ? picked.folder : editing ? null : firstFolder(known);
-  const folders = projectFolders(known, repository);
+  const firstKnown = editing ? null : firstFolder(known);
+  const repositories = picked && picked.deviceId === deviceId ? picked.folders : firstKnown ? [firstKnown] : [];
+  const folders = projectFolders(known, repositories);
+
+  // A folder that was walked to is picked once, when the walk comes back.
+  const walkedOn = walkedTo?.deviceId;
+  const walkedPath = walkedTo?.path;
+  const now = useRef({ several, repositories });
+  now.current = { several, repositories };
+  useEffect(() => {
+    if (!walkedOn || !walkedPath) return;
+    const has = now.current.repositories;
+    setPicked({
+      deviceId: walkedOn,
+      folders: has.includes(walkedPath) ? has : foldersAfterTap(has, walkedPath, now.current.several),
+    });
+    setPlaceId(walkedOn);
+    setTab("repository");
+  }, [walkedOn, walkedPath]);
 
   const suggested = projectLookOf(name);
   const look = { glyph: glyph ?? suggested.glyph, hue: hue ?? suggested.hue };
@@ -144,14 +152,14 @@ export function ProjectMakerScreen({
 
   const save = async () => {
     if (saving || !deviceId || !name.trim()) return;
-    const chosen = { name: name.trim(), ...look };
-    const changes = editing && opened ? changedProjectChoices(opened, editing, { ...chosen, repository }) : null;
+    const chosen = { name: name.trim(), ...look, repositories: [...repositories] };
+    const changes = editing && opened ? changedProjectChoices(opened, editing, chosen) : null;
     if (editing && changes && Object.keys(changes).length === 0) return setSaved(editing);
     setSaving(true);
     const answer =
       editing && changes
         ? await updateProject(editing, changes)
-        : await createProject(deviceId, { ...chosen, repositories: repository ? [repository] : [] });
+        : await createProject(deviceId, chosen);
     setSaving(false);
     if (answer.ok && answer.data) setSaved(answer.data);
     else toast.show({ title: words.couldNotSave, message: answer.message, tone: "error" });
@@ -167,7 +175,7 @@ export function ProjectMakerScreen({
     (name.trim() !== (opened?.name ?? "") ||
       glyph !== (opened?.glyph ?? null) ||
       hue !== (opened?.hue ?? null) ||
-      (picked?.folder ?? null) !== (opened?.repositories[0] ?? null));
+      (picked?.folders ?? []).join("\n") !== (opened?.repositories ?? []).join("\n"));
 
   const tile = typing ? 72 : Math.max(88, Math.min(148, height * 0.17));
   return (
@@ -252,8 +260,10 @@ export function ProjectMakerScreen({
                         icon={<FolderGlyph size={iconSize.sm} />}
                         key={folder.path}
                         label={folder.name}
-                        onPress={() => deviceId && setPicked({ deviceId, folder: folder.path })}
-                        selected={folder.path === repository}
+                        onPress={() =>
+                          deviceId && setPicked({ deviceId, folders: foldersAfterTap(repositories, folder.path, several) })
+                        }
+                        selected={repositories.includes(folder.path)}
                         sub={folder.path}
                       />
                     ))
@@ -264,6 +274,17 @@ export function ProjectMakerScreen({
                       label={phoneWords.anotherFolder}
                       onPress={() => onChooseFolder(place)}
                       opens
+                    />
+                  ) : null}
+                  {repositories.length > 0 ? (
+                    <SheetOption
+                      label={phoneWords.severalRepositories}
+                      onPress={() => {
+                        // Back to one: the first, which is where the project's chat works.
+                        if (several && deviceId) setPicked({ deviceId, folders: repositories.slice(0, 1) });
+                        setSeveral(!several);
+                      }}
+                      switchedOn={several}
                     />
                   ) : null}
                 </View>

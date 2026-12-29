@@ -123,6 +123,47 @@ test('changing a project opens on what it has, and sends what was changed and no
   expect(projectsApi.update).toHaveBeenCalledWith(expect.objectContaining({ route: 'tailnet:c1' }), 'p1', { hue: 175 })
 })
 
+const more = () => host.querySelectorAll('[data-project-repositories] [data-project-trigger]')
+const pick = (name: string) =>
+  act(async () =>
+    [...document.querySelectorAll<HTMLElement>('[data-menu-item]')]
+      .find((each) => each.textContent?.includes(name))!
+      .click(),
+  )
+
+test('one repository has nothing to take away, and another is added and removed', async () => {
+  vi.mocked(projectsApi.create).mockResolvedValue(windowProjectOf())
+  await draw()
+  await type('Storefront')
+  await press('Repository')
+  expect(more()).toHaveLength(1)
+  expect(button('Remove storefront')).toBeUndefined()
+  await press('Add another repository')
+  // Its menu opens with it.
+  await pick('app')
+  expect(more()).toHaveLength(2)
+  expect(button('Remove storefront')).toBeDefined()
+  await press('Create')
+  expect(projectsApi.create).toHaveBeenLastCalledWith(
+    expect.anything(),
+    expect.objectContaining({ repositories: ['/Users/dev/storefront', '/Users/dev/app'] }),
+  )
+})
+
+test('a repository is taken away from a project, and the others stay', async () => {
+  const project = windowProjectOf({ repositories: ['/srv/app', '/srv/docs', '/srv/api'] })
+  vi.mocked(projectsApi.update).mockResolvedValue(project)
+  await draw(project)
+  await press('Repository')
+  await press('Remove docs')
+  // Another device adds one meanwhile.
+  await draw({ ...project, repositories: [...project.repositories, '/srv/site'] })
+  await press('Save')
+  expect(projectsApi.update).toHaveBeenCalledWith(expect.anything(), 'p1', {
+    repositories: ['/srv/app', '/srv/api', '/srv/site'],
+  })
+})
+
 test('a machine with no chats yet gives no folder', () => {
   expect(lastUsedFolder({ ...BROWSE, workspaces: [] })).toBeNull()
   expect(lastUsedFolder(null)).toBeNull()

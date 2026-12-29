@@ -36,13 +36,17 @@ export type ProjectAgent = ReturnType<typeof createProjectAgent>
 
 // not-copy-block: what the agent of a project reads as its standing instructions; no person reads it.
 export function projectInstruction(project: Pick<StudioProjectRecord, 'name' | 'repositories'>): string {
-  const [first, ...more] = project.repositories
+  const { repositories } = project
   return [
     `You are the agent of the project "${project.name}" in BuildDog. The person talks to you in one chat for as long ` +
       'as the project lives. You keep the overview, and threads do the work.',
-    first
-      ? `The project works in ${first}${more.length > 0 ? `, and in ${more.join(', ')}` : ''}.`
-      : 'The project has no repository yet. Your own folder is there for its files.',
+    repositories.length > 1
+      ? `The project works in more than one repository:\n${repositories.map((path) => `- ${path}`).join('\n')}\n` +
+        'Say in `repository` of subagent.start which one a thread works in: it is started there, with its worktree of ' +
+        'that repository. Work that needs two of them is a thread for each.'
+      : repositories[0]
+        ? `The project works in ${repositories[0]}.`
+        : 'The project has no repository yet. Your own folder is there for its files.',
     'Do small things yourself: answer a question, look something up, change a line. Hand anything larger to a ' +
       'thread with subagent.start, one for each piece of work, with a short `name` that says what it is about, ' +
       'because the person sees it in a list. BuildDog gives the thread the person’s own words, its repository and a ' +

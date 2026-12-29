@@ -845,6 +845,8 @@ export const en = {
       'Pink',
     ],
     repositoryHint: 'Where the agents in this project work.',
+    addRepository: 'Add another repository',
+    removeRepository: (folder: string) => `Remove ${folder}`,
     machineOfProject: 'Computer this project is on',
     // As it stands inside a sentence: 'A folder on this computer'.
     thisComputer: 'this computer',
@@ -10998,6 +11000,7 @@ export const en = {
       back: 'Back',
       readingFolders: 'Reading the folders',
       anotherFolder: 'Another folder',
+      severalRepositories: 'More than one repository',
       useThisFolder: 'Use this folder',
       noFoldersInside: 'There are no folders inside this one. You can still use it.',
       creating: 'Creating…',

@@ -446,7 +446,10 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         agentsOf: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
       },
       starter: subagentStarter,
-      projectOf,
+      projectOf: (parent) => {
+        const project = projectOf(parent)
+        return project && { ...project, chatFolder: core.workspaceRegistry.getRecord(parent.workspaceId)?.folderPath }
+      },
       personAsked: (parent) => personAskedOf(core, parent),
     }),
     // What a project's agent keeps outside its chat, and how it finds what was said.

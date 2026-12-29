@@ -386,8 +386,12 @@ async function prompt({ sessionId, prompt: blocks }) {
   } else if (command === '!thread') {
     const links = []
     for (const each of text.slice('!thread'.length).split(';;')) {
-      const [name, task = 'Say hello'] = each.split('::').map((part) => part.trim())
-      const started = await studioTool(sessionId, 'subagent.start', { name, task })
+      const [title, task = 'Say hello'] = each.split('::').map((part) => part.trim())
+      // "Fix the login @api" is started in the project's repository of that name.
+      const [, name, folder] = /^(.*?)(?:\s+@(\S+))?$/u.exec(title)
+      const { repositories = [] } = folder ? await studioTool(sessionId, 'project.status', {}) : {}
+      const repository = repositories.find((path) => path.split('/').at(-1) === folder)
+      const started = await studioTool(sessionId, 'subagent.start', { name, task, ...(repository ? { repository } : {}) })
       links.push(started.subagentId ? `[${name}](${started.link})` : `${name}: ${started.error?.message}`)
     }
     await say(sessionId, `I handed this out: ${links.join(', ')}.`, 10)

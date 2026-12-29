@@ -108,7 +108,7 @@ export function ProjectDetails({
         />
         {project?.repositories.length ? (
           <p
-            className="mt-0.5 max-w-full truncate text-meta text-[color:var(--text-muted)]"
+            className="mt-0.5 line-clamp-2 max-w-full text-meta text-[color:var(--text-muted)]"
             title={project.repositories.join('\n')}
           >
             {project.repositories.map(folderName).join(', ')}

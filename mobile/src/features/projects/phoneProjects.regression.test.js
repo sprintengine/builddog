@@ -6,6 +6,7 @@ const { test } = require("node:test");
 const build = path.resolve(__dirname, "../../../.mobile-test-build/mobile/src");
 const {
   firstFolder,
+  foldersAfterTap,
   matchesProjectSearch,
   orderedProjects,
   projectFolders,
@@ -92,8 +93,17 @@ test("a new project starts in the folder worked in last, and its own folder is l
   ]);
   assert.equal(firstFolder(known), "/Users/dev/docs");
   assert.equal(firstFolder([]), null);
-  assert.deepEqual(projectFolders(known, "/Users/dev/acme").map(({ name }) => name), ["acme", "docs"]);
-  assert.deepEqual(projectFolders(known, "/Users/dev/new")[0], { path: "/Users/dev/new", name: "new" });
+  assert.deepEqual(projectFolders(known, ["/Users/dev/acme"]).map(({ name }) => name), ["acme", "docs"]);
+  assert.deepEqual(projectFolders(known, ["/Users/dev/acme", "/Users/dev/new"])[0], { path: "/Users/dev/new", name: "new" });
+});
+
+test("a tap moves a project to another repository, or adds and takes away when it has several", () => {
+  assert.deepEqual(foldersAfterTap(["/a"], "/b", false), ["/b"]);
+  assert.deepEqual(foldersAfterTap(["/a"], "/b", true), ["/a", "/b"]);
+  assert.deepEqual(foldersAfterTap(["/a", "/b"], "/a", true), ["/b"]);
+  assert.deepEqual(foldersAfterTap(["/a"], "/a", true), ["/a"], "the last one stays");
+  const full = Array.from({ length: 20 }, (_, index) => `/r${index}`);
+  assert.deepEqual(foldersAfterTap(full, "/one-more", true), full, "a server takes no more");
 });
 
 test("saved projects come back as an old reading, and a file that is not one holds none", () => {
