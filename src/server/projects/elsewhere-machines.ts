@@ -41,8 +41,6 @@ type Machine = {
   hold: { route: string; release: () => void } | null
 }
 
-export type ElsewhereMachines = ReturnType<typeof createElsewhereMachines>
-
 export function createElsewhereMachines(deps: ElsewhereMachinesDeps) {
   const machines = new Map<string, Machine>()
   /** The ones to stay connected to, and whether one that rests is started for it. */
