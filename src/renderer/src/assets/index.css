@@ -3641,7 +3641,9 @@ body[data-selection-pane-focused]
    their room to the rest of the layout. In a layout too narrow for both, the
    side takes the chat's place instead, and then it is the other strips that go.
    A row goes with the last strip in it, and a splitter with what it moved.
-   Everything stays in the layout, so it all comes back as it was. */
+   Everything stays in the layout, so it all comes back as it was. No :has()
+   stands inside another here: that is not valid, and one such selector drops
+   every rule that the build joins with it. */
 [data-project-side='hidden'] .flexlayout__tabset_container:has([data-side-strip]),
 [data-project-side='hidden'] .flexlayout__row:has([data-side-strip]):not(:has([data-main-strip])),
 [data-project-side='over'] .flexlayout__tabset_container:has([data-main-strip]),
@@ -3653,15 +3655,15 @@ body[data-selection-pane-focused]
   :is(.flexlayout__tabset_container, .flexlayout__row):has([data-side-strip]):not(:has([data-main-strip]))
   + .flexlayout__splitter,
 [data-project-side='hidden']
-  .flexlayout__splitter:has(
-    + :is(.flexlayout__tabset_container, .flexlayout__row):has([data-side-strip]):not(:has([data-main-strip]))
+  .flexlayout__splitter:has(+ :is(.flexlayout__tabset_container, .flexlayout__row) [data-side-strip]):not(
+    :has(+ :is(.flexlayout__tabset_container, .flexlayout__row) [data-main-strip])
   ),
 [data-project-side='over']
   :is(.flexlayout__tabset_container, .flexlayout__row):has([data-main-strip]):not(:has([data-side-strip]))
   + .flexlayout__splitter,
 [data-project-side='over']
-  .flexlayout__splitter:has(
-    + :is(.flexlayout__tabset_container, .flexlayout__row):has([data-main-strip]):not(:has([data-side-strip]))
+  .flexlayout__splitter:has(+ :is(.flexlayout__tabset_container, .flexlayout__row) [data-main-strip]):not(
+    :has(+ :is(.flexlayout__tabset_container, .flexlayout__row) [data-side-strip])
   ) {
   display: none !important;
 }

@@ -184,7 +184,12 @@ type SubagentViewHeaderProps = {
 
 /** What stands over a subagent's chat. */
 export function SubagentViewHeader(props: SubagentViewHeaderProps): JSX.Element {
-  return useContext(InWorkTabContext) ? <WorkViewHeader {...props} /> : <SubagentBand {...props} />
+  const inWorkTab = useContext(InWorkTabContext)
+  // Beside its artifact too, a project's thread goes by its name alone.
+  const ofProject = useProjectAround() !== null
+  const besideArtifact = useContext(InArtifactContext)
+  if (inWorkTab) return <WorkViewHeader {...props} />
+  return <SubagentBand {...props} {...(ofProject && besideArtifact ? { facts: undefined, status: null } : {})} />
 }
 
 /** In the Work tab: back, whose thread it is, and what can be done with it. */
