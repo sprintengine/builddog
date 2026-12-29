@@ -25,6 +25,24 @@ export async function attachFiles(ui) {
   await ui.waitFor(ui.button('Remove lexer.log'))
 }
 
+/** Sends pictures of the shapes that people paste: a window, a phone's screen, a strip and an icon. */
+async function sendPictures(ui) {
+  const shapes = { window: [1440, 900], phone: [390, 844], strip: [900, 120], icon: [24, 24] }
+  const paths = Object.entries(shapes).map(([name, [width, height]]) => {
+    const path = join(ui.world.home, `${name}.png`)
+    writeFileSync(path, stripes(width, height))
+    return path
+  })
+  // New chat keeps a file field of its own, out of sight, behind the chat it began.
+  await ui.page.locator(':has(> input[type=file]):visible').last().locator('> input[type=file]').setInputFiles(paths)
+  await ui.waitFor(ui.button('Remove icon.png'))
+  await ui.typeInComposer('What do these show?')
+  await ui.page.keyboard.press('Enter')
+  await ui.waitFor(ui.page.locator('[data-sent-pictures] img').nth(3))
+  await ui.waitFor(ui.page.getByText('you said "What do these show?'))
+  await ui.moveMouseAway()
+}
+
 /** A PNG of blue and white stripes, written here so that no picture has to be kept in the tree. */
 function stripes(width, height) {
   const chunk = (type, data) => {
@@ -269,6 +287,20 @@ export default [
     },
     after: removeAttachments,
   },
+  ownChat({
+    name: 'chat-sent-pictures',
+    message: 'Pictures are next',
+    until: 'Turn 1.',
+    show: sendPictures,
+  }),
+  ownChat({
+    // An agent that reads pictures is sent them whole, rather than by their paths.
+    name: 'chat-sent-pictures-claude',
+    ...withClaude,
+    message: 'More pictures are next',
+    until: 'you said "More pictures',
+    show: sendPictures,
+  }),
   {
     name: 'chat-details',
     group: 'Chat',

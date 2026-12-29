@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { TranscriptEntry, TranscriptToolEntry } from './conversationProjection'
 import { formatMessageDateTime } from './liveElapsed'
+import { ConversationTransportProvider, localConversationTransport } from './conversationTransport'
+import { pngHeader } from '../../../../../../tests/image-headers'
 import {
   AssistantTurnBlock,
   StopAgentButton,
@@ -246,6 +248,76 @@ test('a right-click on a sent picture copies that picture, not the message aroun
   expect(menuItem('Copy message')).toBeUndefined()
   await click(menuItem('Copy image'))
   expect(images).toEqual([{ pngBase64: 'iVBORw0KGgo=' }])
+})
+
+// A header is all that the size is read from.
+const png = (width: number, height: number) => btoa(String.fromCharCode(...pngHeader(width, height)))
+
+test('a sent picture stands above the card in its own proportions, and pictures alone draw no card', async () => {
+  const attachments = [{ ...PICTURE, dataBase64: png(1920, 1080), name: 'shot.png' }]
+  const view = await mount(<UserTimelineRow entry={user({ text: 'What is this?', attachments })} />)
+  const picture = button(view, 'Open shot.png')!
+  expect(picture.style.width).toBe('240px')
+  expect(picture.style.aspectRatio).toBe('240 / 135')
+  const card = view.querySelector('[data-quote-chip-holder]')!
+  expect(card.contains(picture)).toBe(false)
+  expect(picture.compareDocumentPosition(card)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  await act(async () => root!.render(<UserTimelineRow entry={user({ text: '', attachments })} />))
+  expect(button(view, 'Open shot.png')).toBeDefined()
+  expect(view.querySelector('[data-quote-chip-holder]')).toBeNull()
+})
+
+test('a picture sent by its path is read from the machine the chat runs on, and named where it cannot be', async () => {
+  const asked: string[] = []
+  const far = {
+    ...localConversationTransport,
+    environment: { ...localConversationTransport.environment, id: 'mac-mini', route: 'tailnet:mac-mini' },
+    services: {
+      ...localConversationTransport.services,
+      files: {
+        ...localConversationTransport.services.files,
+        stat: async () => ({ isFile: true, sizeBytes: 1, modifiedAtMs: 1 }) as never,
+        readImage: async (path: string) => {
+          asked.push(path)
+          if (path.endsWith('gone.png')) throw new Error('That path is not there.')
+          return `data:image/png;base64,${png(390, 844)}`
+        },
+      },
+    },
+  }
+  const files = ['shot.png', 'gone.png', 'notes.pdf'].map((name) => ({ path: `/Users/dev/pasted/${name}` }))
+  const view = await mount(
+    <ConversationTransportProvider value={far}>
+      <UserTimelineRow entry={user({ text: 'Look', files })} />
+    </ConversationTransportProvider>,
+  )
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+  expect(asked.sort()).toEqual(['/Users/dev/pasted/gone.png', '/Users/dev/pasted/shot.png'])
+  expect(button(view, 'Open shot.png')!.style.aspectRatio).toBe('74 / 160')
+  expect(view.querySelector('[data-sent-pictures]')!.textContent).toBe('gone.png')
+  expect(view.querySelector('[data-quote-chip-holder]')!.textContent).toContain('notes.pdf')
+  // Its right-click is the picture's own, and a copy of the message carries it.
+  await rightClick(view.querySelector('img'))
+  await click(menuItem('Copy image'))
+  expect(images).toEqual([{ pngBase64: png(390, 844) }])
+  await click(button(view, 'Copy message'))
+  expect(images[1]).toMatchObject({ pngBase64: png(390, 844), text: 'Look' })
+  // Bytes that turn out to be no picture leave the file's name, not a broken frame.
+  await act(async () => view.querySelector('img')!.dispatchEvent(new Event('error')))
+  expect(view.querySelector('img')).toBeNull()
+  expect(view.querySelector('[data-sent-pictures]')!.textContent).toContain('shot.png')
+})
+
+test('a photo that is turned on its side keeps the size it was drawn at when its row comes back', async () => {
+  const attachments = [{ ...PICTURE, id: 'turned', dataBase64: png(4032, 3024), name: 'photo.png' }]
+  const view = await mount(<UserTimelineRow entry={user({ text: '', attachments })} />)
+  const image = view.querySelector('img')!
+  Object.defineProperties(image, { naturalWidth: { value: 3024 }, naturalHeight: { value: 4032 } })
+  await act(async () => image.dispatchEvent(new Event('load')))
+  expect(button(view, 'Open photo.png')!.style.aspectRatio).toBe('120 / 160')
+  await act(async () => root!.render(<div />))
+  await act(async () => root!.render(<UserTimelineRow entry={user({ text: '', attachments })} />))
+  expect(button(view, 'Open photo.png')!.style.aspectRatio).toBe('120 / 160')
 })
 
 const steppedReply = () =>

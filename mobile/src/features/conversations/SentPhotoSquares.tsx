@@ -17,16 +17,22 @@ import {
   subscribeSentPhotos,
   type SentImage,
 } from "./sentPhotos";
+import type { ImageDimensions } from "../../../../src/shared/image-dimensions";
+import { SENT_PICTURE, thumbnailSize, type ThumbnailBox } from "../../../../src/shared/thumbnail-size";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
 // The pictures a person sent with a message, in their bubble above the words:
-// a small rounded square of each, the size the desktop's sent bubble draws
-// them, and a tap to see one whole. Each comes from the phone's own copy when
+// each in its own proportions and as big as the desktop draws them (two side by
+// side when there are several), and a tap to see one whole. Each comes from the phone's own copy when
 // this phone sent it, else from the desktop where it serves them; a picture
 // neither has is named instead (`sentPhotos.ts`).
 
-/** The desktop's sent thumbnail: 64 points square. */
-const SQUARE = 64;
+/** One of several in a message, where two then stand side by side. */
+const SENT_PICTURE_OF_SEVERAL: ThumbnailBox = { maxWidth: 130, maxHeight: 110, minSide: SENT_PICTURE.minSide };
+
+// What each picture's size turned out to be. A transcript's rows mount and
+// unmount as it scrolls, and one that comes back holds its room at once.
+const knownSizes = new Map<string, ImageDimensions>();
 
 export const SentPhotoSquares = memo(function SentPhotoSquares({
   images,
@@ -40,17 +46,19 @@ export const SentPhotoSquares = memo(function SentPhotoSquares({
   return (
     <View accessibilityLabel={images.length > 1 ? appCopy.phone.conversations.sentPhotoSquares.sentPictures : appCopy.phone.conversations.sentPhotoSquares.sentPicture} style={styles.squares}>
       {images.map((image, index) => (
-        <SentPhotoSquare key={image.id} image={image} label={sentImageLabel(image, index, images.length)} sent={sent} />
+        <SentPhotoSquare key={image.id} box={images.length > 1 ? SENT_PICTURE_OF_SEVERAL : SENT_PICTURE} image={image} label={sentImageLabel(image, index, images.length)} sent={sent} />
       ))}
     </View>
   );
 });
 
-function SentPhotoSquare({ image, label, sent }: { image: SentImage; label: string; sent: SentImages | null }) {
+function SentPhotoSquare({ box, image, label, sent }: { box: ThumbnailBox; image: SentImage; label: string; sent: SentImages | null }) {
   const styles = useThemedStyles(createStyles);
   const [failed, setFailed] = useState<ReadonlySet<"local" | "desktop">>(() => new Set());
   const [loaded, setLoaded] = useState(false);
   const [viewing, setViewing] = useState(false);
+  const [natural, setNatural] = useState(() => knownSizes.get(image.id) ?? null);
+  const size = thumbnailSize(natural, box);
   // The phone's copies are restored after start; a square drawn before that
   // takes its photo up when they land.
   useSyncExternalStore(subscribeSentPhotos, sentPhotosVersion);
@@ -69,7 +77,7 @@ function SentPhotoSquare({ image, label, sent }: { image: SentImage; label: stri
     [showKey, desktopUri],
   );
   if (show.kind === "desktop" && !source && !fromDesktop.problem)
-    return <View accessibilityLabel={label} style={styles.square}><SkeletonBlock label={appCopy.phone.conversations.sentPhotoSquares.loadingImage} style={StyleSheet.absoluteFill} /></View>;
+    return <View accessibilityLabel={label} style={[styles.square, size]}><SkeletonBlock label={appCopy.phone.conversations.sentPhotoSquares.loadingImage} style={StyleSheet.absoluteFill} /></View>;
   if (!source) return <NamedPhoto label={label} />;
   return (
     <Pressable
@@ -79,7 +87,7 @@ function SentPhotoSquare({ image, label, sent }: { image: SentImage; label: stri
       accessibilityState={{ disabled: !loaded, busy: !loaded }}
       disabled={!loaded}
       onPress={() => setViewing(true)}
-      style={({ pressed }) => [styles.square, pressed ? styles.pressed : null]}
+      style={({ pressed }) => [styles.square, size, pressed ? styles.pressed : null]}
     >
       <Image
         key={showKey}
@@ -93,7 +101,12 @@ function SentPhotoSquare({ image, label, sent }: { image: SentImage; label: stri
           setLoaded(false);
           setFailed((previous) => new Set([...previous, show.kind === "local" ? "local" : "desktop"]));
         }}
-        onLoad={() => setLoaded(true)}
+        onLoad={(event) => {
+          const { width, height } = event.nativeEvent.source;
+          knownSizes.set(image.id, { width, height });
+          setNatural({ width, height });
+          setLoaded(true);
+        }}
         resizeMode="cover"
         source={source}
         style={[StyleSheet.absoluteFill, loaded ? null : styles.hidden]}
@@ -105,7 +118,7 @@ function SentPhotoSquare({ image, label, sent }: { image: SentImage; label: stri
 }
 
 /**
- * A picture the phone cannot show, in the square it would have filled: its
+ * A picture the phone cannot show, in a small square: its
  * kind's page and its name, as the desktop draws a picture it no longer has.
  * A long press says the whole name.
  */
@@ -122,7 +135,7 @@ function NamedPhoto({ label }: { label: string }) {
         if (event.nativeEvent.actionName === "longpress") showName();
       }}
       onLongPress={showName}
-      style={({ pressed }) => [styles.square, styles.named, pressed ? styles.namedPressed : null]}
+      style={({ pressed }) => [styles.square, styles.namedSquare, styles.named, pressed ? styles.namedPressed : null]}
     >
       <FileTypeGlyph kind={type.kind} size={iconSize.md} />
       <Text ellipsizeMode="middle" numberOfLines={1} style={styles.name}>
@@ -136,10 +149,10 @@ const createStyles = (theme: Theme) => {
   const { colors } = theme;
   return StyleSheet.create({
     // On the person's side, as their words are.
-    squares: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: space.xs },
+    squares: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "flex-end", gap: space.xs },
+    namedSquare: { width: SENT_PICTURE.minSide, height: SENT_PICTURE.minSide },
     square: {
-      width: SQUARE,
-      height: SQUARE,
+      maxWidth: "100%",
       ...raisedControl(theme),
       borderRadius: radius.control,
       overflow: "hidden",
