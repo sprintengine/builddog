@@ -262,6 +262,9 @@ test('the desktop server composes, serves a window over its listener and the she
   assert.equal(legs[0], 'stopped work')
   assert.ok(legs.indexOf('stopped work') < legs.indexOf('chats'), legs.join(', '))
   assert.equal(legs[1], 'modules (begin)')
+  // A project's routine that waits for its chat is let go first, so that it is still due at the next start.
+  assert.ok(legs.includes('project routines') && legs.indexOf('project routines') < legs.indexOf('chats'))
+  assert.ok(legs.indexOf('projects') > legs.indexOf('chats') && legs.indexOf('projects') < legs.indexOf('database'))
   // The ptys end after the chats' transcripts are flushed and before the directory goes.
   assert.ok(legs.indexOf('terminals') > legs.indexOf('chat transcripts'), legs.join(', '))
   assert.ok(legs.indexOf('terminals') < legs.indexOf('data directory'))

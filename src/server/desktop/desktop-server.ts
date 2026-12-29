@@ -934,6 +934,9 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
         // the quit cuts short are written down, to be sent on after the restart.
         ['stopped work', () => core.usageLimitResumes.recordRestart()],
         ['modules (begin)', () => modules.shutdownBegin()],
+        // Before the chats end: a routine that waits for its chat would take the
+        // end of the turn for its moment, fail, and count as run. It stays due.
+        ['project routines', () => core.projects?.routines.close()],
         // A child's notices are kept for the next run.
         ['launch notices', () => terminals?.launchNotices.freeze()],
         ['terminal pull requests', () => terminalPullRequests?.stop()],
@@ -983,6 +986,8 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
         ['command lists', () => domains.conversationCommands.dispose()],
         ['workspace registry (final)', () => workspaceSyncService.flush()],
         ['modules', () => modules.shutdown()],
+        // What a project last changed is on disk before the process goes.
+        ['projects', () => core.projects?.dispose()],
         // Last of the stores: what they queued is committed, and its close
         // folds the WAL back into the database.
         ['database', () => core.database.close()],
@@ -992,12 +997,14 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       // not-copy: The names of shutdown legs, which code matches against the legs above.
       const urgent = new Set([
         'stopped work',
+        'project routines',
         'dependency installs',
         'chat transcripts',
         'terminals',
         'pull requests',
         'local servers',
         'workspace registry (final)',
+        'projects',
         'database',
         'data directory',
       ])
