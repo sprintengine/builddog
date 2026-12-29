@@ -53,6 +53,28 @@ nothing to do with these. Tests: `src/server/projects/projects.test.ts`, `src/se
 `mobile/src/features/projects/phoneProjects.regression.test.js`,
 `mobile/src/features/conversations/chatsContext.regression.test.js`.
 
+**A project's agent and its threads** (the agent of a project's one chat, and the sub-agents that do its work). On the
+server: what each is told, and the memory that goes back to the agent, in `src/server/projects/project-agent.ts`; its
+notes in `src/server/projects/project-notes.ts`; `project.note`, `project.status` and `project.search` in
+`src/server/projects/project-tools.ts`; a thread's first message, written and read, in `src/shared/project-thread.ts`;
+the limit of eight and the queue in `src/main/automation/subagent-tools.ts`, `src/main/subagent-start.ts` and
+`src/main/subagent-lifecycle.ts`; what the person answered a thread, kept in the project's chat as `subagent_answered`,
+in `src/main/subagent-answers.ts`. The groups and the one line of a thread, for the window and the phone, are in
+`src/shared/conversation/projectThreads.ts`. In the window: the details card is
+`src/renderer/src/components/workspace/pane/panel/ProjectDetails.tsx`, the counts above the composer
+`src/renderer/src/components/panels/agentChat/projectCounts.tsx`, a thread's task as the project gave it
+`src/renderer/src/components/panels/agentChat/projectThreadTaskRow.tsx`, its state, tasks, changes and branch
+`src/renderer/src/components/panels/agentChat/subagentWork.tsx`, its question
+`src/renderer/src/components/panels/agentChat/subagentRequests.tsx` and the answer that stays
+`src/renderer/src/components/panels/agentChat/subagentAnswerRow.tsx`. On the phone, in
+`mobile/src/features/conversations/`: `ProjectSheet.tsx`, `ThreadQuestions.tsx`, `ProjectTaskRow.tsx` and
+`useProjectNow.ts`. Doc: `docs/design/project-agents.md`. Tests: `src/server/studio-server.project-agent.test.ts` (end
+to end, with the stand-in agent in `tests/docker/bin/opencode`), `src/server/projects/project-agent.test.ts`,
+`src/server/projects/project-notes.test.ts`, `src/main/subagent-answers.test.ts`,
+`src/shared/conversation/projectThreads.test.ts`, `packages/conversation-timeline/test/subagentAnswer.test.ts`,
+`src/renderer/src/components/workspace/pane/panel/ProjectDetails.test.tsx`,
+`src/renderer/src/components/panels/agentChat/projectThreadTaskRow.test.tsx`.
+
 **Chat view** (the transcript of one chat): `src/renderer/src/components/panels/AgentChatView.tsx`,
 the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx` (a long message of the person's
 folds by `src/shared/user-message-fold.ts`, on the phone in `mobile/src/features/conversations/SentWordsFold.tsx`), the height the list guesses for a row
@@ -580,7 +602,8 @@ folds are in `src/renderer/src/components/workspace/sidebar/connectionSections.t
 **Auto compact and self-compaction**: `src/main/conversation-auto-compact.ts` wired in
 `src/server/core/studio-auto-compact.ts`; a compaction that is due keeps a WSL or SSH server up
 (`src/server/core/background-work.ts`); an agent's own `conversation.compact` in
-`src/main/automation/conversation-self-compact.ts`. The default for chats left unset is Settings ▸ Chats
+`src/main/automation/conversation-self-compact.ts`. A project's chat always compacts by itself, by rules of its own
+(`docs/design/project-agents.md`). The default for chats left unset is Settings ▸ Chats
 (`src/renderer/src/components/settings/AutoCompactChatsSetting.tsx`); a chat's own switch is in its menu
 (`src/renderer/src/components/workspace/sidebar/contextMenus.tsx`). Whether a chat compacts by itself, which turns
 its prompt cache mark blue (`src/renderer/src/components/workspace/PromptCacheMark.tsx`) and its cache notice calm,
@@ -627,7 +650,9 @@ Tests: `src/server/agent-secrets/agent-secrets.test.ts`, `src/main/conversation-
 
 **Sub-agents** (a chat's agents as chats of their own): `src/main/subagent-lifecycle.ts`,
 `src/main/automation/subagent-tools.ts`; in the view `src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx`
-and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. With `worktree: true` it works in a worktree of
+and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. One opens beside its chat, or over it where the tab is
+narrow, always through `openSubagentView` in
+`src/renderer/src/components/panels/agentChat/subagentViewStack.ts` (tests: `subagentBeside.test.tsx` there). With `worktree: true` it works in a worktree of
 its own, cut by `src/main/conversation-launch-service.ts` and brought back by
 `src/main/worktree-pool/chat-folder-guard.ts`. A finished one is given another
 task in its same CLI session with `subagent.resume`, and its row counts the rounds. One that a usage limit stopped is
@@ -1355,7 +1380,8 @@ contents are `src/renderer/src/components/workspace/pane/panel/ChatPanel.tsx`. W
 wide, `src/renderer/src/components/workspace/pane/panel/ChatCardHost.tsx` floats it over the chat's top right corner,
 and the text column shifts left only as far as it has to (`--chat-card-reserve` and `.chat-column-gutter` in
 `src/renderer/src/assets/index.css`). It stays open until the person closes it, and `paneState.open` keeps that with the
-chat's view for as long as the window has it. Where the chat is narrower, or has no text column (a terminal, or a workflow's board), the same card opens
+chat's view for as long as the window has it. A project's chat opens with it the first time, and shows the project's
+details there. Where the chat is narrower, or has no text column (a terminal, or a workflow's board), the same card opens
 from the button as a popover (`src/renderer/src/components/workspace/BandPanelToggle.tsx`), which a press elsewhere or
 Escape closes and nothing remembers. `src/renderer/src/components/workspace/pane/panel/chatCardStore.ts` decides which
 chat the card is about and which of the two it is. The card used to be a tab of the layout: a layout that was saved then

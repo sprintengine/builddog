@@ -1257,6 +1257,16 @@ Codex · gpt-5.5 · Read-only", with that harness's logo and the subagent's
 status), stays out of the turn's fold as an agent's card does, and opens the
 subagent, or the Subagents list where the desktop has not named it yet.
 
+The chat of a project calls its sub-agents threads. The small counts above its
+message box ("1 waiting", "2 working", "3 artifacts") open a sheet with the
+threads in the groups that the desktop's card has, then what the project made
+(`ProjectSheet.tsx`, over `src/shared/conversation/projectThreads.ts`, which
+the desktop uses too). What a thread asks, a question or an approval, stands at
+the end of the project's chat (`ThreadQuestions.tsx`), and its answer stays
+there as a row. A thread opens over the chat, with the task as the project
+wrote it on top (`ProjectTaskRow.tsx`). `docs/design/project-agents.md` says
+why it works this way.
+
 An agent the CLI spawned opens on its own screen, as before, now with a card
 up to its parent ("Main chat", or "Parent agent" for one between) and its own
 subagents listed under its steps.

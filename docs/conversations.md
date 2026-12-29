@@ -2014,8 +2014,11 @@ that this device holds on the desktop.
 
 ## Subagents as full chats
 
-Clicking a subagent opens it as a full chat in the main pane, in the chat's
-place, with the way back up in a band over it. What a tab is showing is a
+Clicking a subagent opens it as a full chat at the right of the chat that
+started it, which stays where it is. In a tab narrower than 860 pixels there is
+no room for two, so it covers its chat, with the way back up in a band over it,
+until it is closed. A workflow's board takes the whole tab at any width. A
+project's chat has more on top: `docs/design/project-agents.md`. What a tab is showing is a
 session-only stack keyed by the workspace and the chat the tab holds
 (`subagentViewStack.ts`), never a layout tab, which would be a sidebar line. The
 chat beneath stays mounted and hidden, since a queued message lives in its view.
@@ -2047,7 +2050,8 @@ chat beneath stays mounted and hidden, since a queued message lives in its view.
   `subagent.status` answers that round's result. One still working or waiting
   on the person is refused `subagent_busy`, and one on a CLI whose chats cannot
   resume their session `resume_unsupported`. It counts toward its parent's four
-  running sub-agents only while its round runs.
+  running sub-agents only while its round runs. A project's chat may run
+  eight, and what is more waits for its turn instead of being refused.
 - One whose CLI is not signed in keeps the kind of its failure
   (`subagentEnd.failure`, `failure` on the `conversation-subagents` row), and
   one whose CLI could not even start keeps its record and the task that never
@@ -2066,6 +2070,10 @@ chat beneath stays mounted and hidden, since a queued message lives in its view.
   does not start the sub-agent again. A CLI with no such sign-in keeps the
   terminal or the command in words, and its parent is told to ask the person and
   then resume the sub-agent.
+- What it asks the person stands at the end of its parent's conversation, with
+  its name, and is answered there. An approval is above the parent's composer.
+  Once answered, either stays as a row of that conversation (`subagent_answered`,
+  `src/main/subagent-answers.ts`). One that closed by itself leaves nothing.
 - An agent a chat's CLI spawned is a lane, read through its owner's session as a
   conversation (`laneTranscript`). What it asks the person is answered in the
   normal dock. One whose launch is on a page not read yet, but whose statuses,
