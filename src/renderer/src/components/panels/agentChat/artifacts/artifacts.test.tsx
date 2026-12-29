@@ -16,6 +16,7 @@ import { requestPaneReveal } from '../../../workspace/pane/paneReveal'
 import { ConversationLinkProvider } from '../conversationLinks'
 import type { TranscriptToolEntry } from '../conversationProjection'
 import { ConversationTransportProvider, type ConversationTransport } from '../conversationTransport'
+import { registerMountedChatView } from '../mountedChatViews'
 import { putSubagentViews, readSubagentViews } from '../subagentViewStack'
 import { ArtifactCard } from './ArtifactCard'
 import ArtifactDialog from './ArtifactDialog'
@@ -292,6 +293,25 @@ test('in a narrow window the keyboard goes along to the side that is shown', asy
   await press('Back to it')
   expect(document.activeElement).toBe(document.querySelector('[data-artifact-open]'))
   act(giveBack)
+})
+
+test('the keyboard goes to the chat’s message box when the artifact closes, once the box is drawn', async () => {
+  await show(<ArtifactHost />)
+  await act(async () => openArtifact({ owner, agentId: 'agent-1', artifactId: 'plan', version: null, turnId: null }))
+  await act(async () => closeArtifact())
+  const box = host.appendChild(document.createElement('textarea'))
+  let drawn = false
+  const unregister = registerMountedChatView({
+    workspaceId: 'view-1',
+    agentId: 'agent-1',
+    isFocused: () => false,
+    toggleModelPicker: () => undefined,
+    focusComposer: () => void (drawn && box.focus()),
+  })
+  await new Promise((resolve) => setTimeout(resolve, 40))
+  drawn = true
+  await vi.waitFor(() => expect(document.activeElement).toBe(box))
+  unregister()
 })
 
 test('an open artifact closes when a tab comes forward in its chat, and stays when one does elsewhere', async () => {

@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { selectActiveWorkspaceId } from '../../../../store/windowChatViews'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { subscribePaneReveal } from '../../../workspace/pane/paneReveal'
-import { whenChatViewMounted } from '../mountedChatViews'
+import { mountedChatViewFor } from '../mountedChatViews'
 import { readSubagentViews } from '../subagentViewStack'
 import { closeArtifact, useOpenedArtifact, type ArtifactOwner } from './openArtifact'
 
@@ -18,7 +18,7 @@ export function ArtifactHost() {
     const stop = closeAsTheWindowGoesElsewhere(owner)
     return () => {
       stop()
-      void focusChatAgain(owner)
+      focusChatAgain(owner)
     }
   }, [owner])
   if (!opened) return null
@@ -63,11 +63,17 @@ const BACK_MS = 1_000
 
 /**
  * The card that opened the artifact went while the chat was beside it, so the
- * keyboard has nowhere to go back to. It goes to the chat's message box.
+ * keyboard has nowhere to go back to. It goes to the chat's message box, once
+ * the chat is back in its place and its box is drawn, unless something else
+ * has taken the keyboard by then.
  */
-async function focusChatAgain({ workspaceId, rootAgentId }: ArtifactOwner): Promise<void> {
-  const closedAt = Date.now()
+function focusChatAgain({ workspaceId, rootAgentId }: ArtifactOwner): void {
+  const until = Date.now() + BACK_MS
   const shown = readSubagentViews(workspaceId, rootAgentId).findLast((view) => view.kind === 'chat')
-  const view = await whenChatViewMounted(workspaceId, shown?.agentId ?? rootAgentId)
-  if (Date.now() - closedAt < BACK_MS && document.activeElement === document.body) view?.focusComposer?.()
+  const tryIt = () => {
+    if (document.activeElement !== document.body || Date.now() > until) return
+    mountedChatViewFor(workspaceId, shown?.agentId ?? rootAgentId)?.focusComposer?.()
+    requestAnimationFrame(tryIt)
+  }
+  requestAnimationFrame(tryIt)
 }
