@@ -266,7 +266,11 @@ changed with `projects.create`, `projects.update` (`workspaces:operate`) and
 `projects.delete` (`conversation:operate`, since the project's chat goes with
 it). `conversation.create` takes `projectId` for the first message of one, and
 refuses a second chat `conflict`. A connection that is not an owner's names as a
-project's folder only one that the BuildDog knows.
+project's folder only one that the BuildDog knows. A project's threads may be
+chats on other machines (2026-12-29): `StudioProject.threadsElsewhere` lists
+them, their rows among the chat's sub-agents say where they are (`elsewhere`),
+and `conversation.create` takes the `agentId` that such a chat's agent gets, with
+no capability of its own, since every peer is the same build.
 
 A chat is named again on its own BuildDog with `conversation.regenerateTitle`
 (capability `chat-regenerate-title`, 2026-12-23; `conversation:operate`): an

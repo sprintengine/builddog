@@ -99,6 +99,15 @@ server, and that server's agents do the work. A client may keep a small cache
 of what it last saw, so that it can draw it while that machine is away.
 (Record 0001.)
 
+A project is the one place where a server keeps a list of chats on other
+machines. Its agent may start a thread there, and has to hear how it ends with
+nobody's window open. So the project's own record names those threads, by
+address, with the last that was heard of each. The thread itself is an ordinary
+chat on its machine, whose server knows nothing of the project. The project's
+server is then a client of that machine like any other: it takes the same
+route, asks with the same calls, and follows the chat by the same stream as a
+window does. (`docs/design/project-agents.md`, section 10.)
+
 ## Settings that belong to the person
 
 A window's Settings writes to the desktop's own server. Some of those settings
