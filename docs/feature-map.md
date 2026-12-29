@@ -1833,6 +1833,17 @@ Doc: `docs/conversations.md` ("Commenting on a mock-up, a diagram or a picture")
 `src/shared/sealed-visual-host.test.ts`, `src/renderer/src/components/ui/SealedVisualFrame.test.tsx`,
 `mobile/src/components/document/rich/visualFrame.regression.test.js`.
 
+**Artifacts** (what an agent made and named: a card where it was saved, a link, a list in the agent's card, and a dialog
+with its versions, Before and Comment, and the chat that owns it beside it): the tools and what is kept, in
+`src/server/artifacts/artifact-tools.ts` and `src/server/artifacts/artifacts.ts`; the wire, in
+`packages/studio-protocol/src/artifacts.ts` and `packages/studio-protocol/src/chat-link.ts`; the window, in
+`src/renderer/src/components/panels/agentChat/artifacts/` and
+`src/renderer/src/components/workspace/pane/panel/ChatPanelArtifacts.tsx`; what the agent is told, in
+`src/main/providers/visuals-guidance.ts`. Doc: `docs/conversations.md` ("Artifacts"). Tests:
+`src/server/artifacts/artifacts.test.ts`, `packages/studio-protocol/test/artifacts.test.ts`,
+`src/renderer/src/components/panels/agentChat/artifacts/artifacts.test.tsx`,
+`src/renderer/src/components/workspace/pane/panel/ChatPanelArtifacts.test.tsx`.
+
 **Artifacts on the phone** (what an agent made and named, as a card, a link, a row on the chat's page and a full view
 with its versions and Comment): the list and the reads, through the chat's own server, in `mobile/src/api/artifacts.ts`;
 what is held of them, which version is drawn, a comment's name and the chat that owns one in

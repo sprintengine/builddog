@@ -7463,6 +7463,8 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/artifacts: what an agent made and named, its card, its link and its dialog
       artifacts: {
         artifact: 'Artifact',
+        artifacts: 'Artifacts',
+        showAll: (count: number) => `Show all ${count}`,
         version: (n: number) => `Version ${n}`,
         versionWithNote: (n: number, note: string) => `Version ${n}: ${note}`,
         named: (title: string, n: number) => `${title}, version ${n}`,

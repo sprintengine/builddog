@@ -31,7 +31,8 @@ artifactId, version? }`) answers one version's content. Both need
   `conversation:read` and are offered as `artifacts`.
 - `parseArtifactLink` and `artifactLinkFor` read and write
   `builddog://artifact/<environmentId>/<chatId>/<agentId>/<artifactId>`, which
-  a client opens from a chat. `parseStudioLink` does not read it, so the OS
+  a client opens from a chat. A sub-agent's names the agents over it, its
+  chat's own first, in `?under=`. `parseStudioLink` does not read it, so the OS
   hands none over.
 
 ### Added (a conflict's answer never overwrites a newer conflict)

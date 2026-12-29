@@ -17,6 +17,7 @@ import { DiffStatPill, FrontTruncatedText, MachineGlyph, TruncatedText, Worktree
 import { useScrollEdges } from '../../../ui/useScrollEdges'
 import { DiffGlyph } from '../paneKinds'
 import { PermissionsRow, PullRequestRow, ServerRow, TokensRow } from './ChatPanelFactRows'
+import { ChatPanelArtifacts } from './ChatPanelArtifacts'
 import { ChatPanelParentLink, ChatPanelSubagents } from './ChatPanelSubagents'
 import { laneFacts } from './chatPanelLaneFacts'
 import { subagentsShown, useSubagentsAsked } from './chatCardStore'
@@ -180,6 +181,9 @@ export function ChatPanel({ workspaceId, agentId: tabAgentId }: { workspaceId: s
         <div ref={subagentsRef}>
           <ChatPanelSubagents family={family} />
         </div>
+      ) : null}
+      {tabAgentId && agentId && !onLane ? (
+        <ChatPanelArtifacts workspaceId={workspaceId} rootAgentId={tabAgentId} agentId={agentId} />
       ) : null}
       {showsChanges || branchName || facts ? (
         <PanelGroup>
