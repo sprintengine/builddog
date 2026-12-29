@@ -1,4 +1,4 @@
-import type { StudioArtifact } from '../../../packages/studio-protocol/src/public'
+import type { StudioArtifact, StudioProject } from '../../../packages/studio-protocol/src/public'
 import type {
   ConversationSubagent,
   ConversationWirePullRequest,
@@ -49,8 +49,8 @@ function pullRequestLine(pullRequest: ConversationWirePullRequest): string {
   return words.pullRequest[watch.waitingOn]
 }
 
-/** Where a thread is, in one line. */
-export function projectThreadLine(thread: ConversationSubagent, shown: ProjectThreadShown = {}): string {
+/** What a thread is at, whichever machine it is on. */
+export function projectThreadState(thread: ConversationSubagent, shown: ProjectThreadShown = {}): string {
   if (signedOut(thread)) return words.signIn
   switch (thread.status) {
     case 'needs_input':
@@ -73,6 +73,17 @@ export function projectThreadLine(thread: ConversationSubagent, shown: ProjectTh
   if (thread.status === 'stopped') return words.stopped
   if (thread.pullRequests?.some((each) => each.state === 'merged')) return words.merged
   return projectThreadGroup(thread, shown) === 'review' ? words.lookAtIt : words.done
+}
+
+/**
+ * Where a thread is, in one line. One on another machine says which, and when
+ * the project's server can't reach that machine, that this is what it last heard.
+ */
+export function projectThreadLine(thread: ConversationSubagent, shown: ProjectThreadShown = {}): string {
+  const state = projectThreadState(thread, shown)
+  const { elsewhere } = thread
+  if (!elsewhere) return state
+  return (elsewhere.away ? words.machineAway : words.onMachine)(elsewhere.machine, state)
 }
 
 /** The threads by group, those that moved last first within one. Those that wait their turn come after, in turn. */
@@ -171,4 +182,45 @@ export function projectCountsOf(
     ...(artifacts.length ? [{ id: 'artifacts' as const, label: words.counts.artifacts(artifacts.length) }] : []),
   ]
   return counts.length || !routines ? counts : [{ id: 'routines', label: words.counts.routines(routines) }]
+}
+
+/** A project as a client lists it, with the way that the client reaches its server. */
+type ProjectWithThreads = Pick<StudioProject, 'chatId' | 'agentId' | 'threadsElsewhere'>
+
+/** A chat's address among a project's threads on other machines, as a set of them holds it. */
+export const threadAddress = (environmentId: string, chatId: string): string => `${environmentId}:${chatId}`
+
+/**
+ * The chats that are threads of these projects on another machine, by
+ * address. Each is an ordinary chat where it runs, so whatever joins the
+ * machines' chats into one list leaves these out: their project lists them.
+ */
+export function threadsElsewhereOf(
+  projects: readonly Pick<StudioProject, 'threadsElsewhere'>[] | undefined,
+): ReadonlySet<string> {
+  const addresses = new Set<string>()
+  for (const project of projects ?? [])
+    for (const { environmentId, chatId } of project.threadsElsewhere ?? [])
+      if (chatId) addresses.add(threadAddress(environmentId, chatId))
+  return addresses
+}
+
+/**
+ * The project that has a chat of another machine among its threads, and the
+ * thread's agent. Null for any other chat, and for a project that has no chat
+ * to open the thread beside.
+ */
+export function projectOfThreadElsewhere<P extends ProjectWithThreads>(
+  projects: readonly P[],
+  chat: { environmentId: string | null; chatId: string },
+): { project: P & { chatId: string; agentId: string }; agentId: string } | null {
+  for (const project of projects) {
+    const thread = project.threadsElsewhere?.find(
+      (each) =>
+        each.chatId === chat.chatId && (chat.environmentId === null || each.environmentId === chat.environmentId),
+    )
+    if (thread && project.chatId && project.agentId)
+      return { project: { ...project, chatId: project.chatId, agentId: project.agentId }, agentId: thread.agentId }
+  }
+  return null
 }

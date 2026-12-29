@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState, type JSX, type ReactNode } from 'rea
 
 import { copy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
+import { projectDeleteWords } from '../../../../shared/project-state'
 import { projectsApi } from '../../studio/projects'
 import { showToast } from '../../store/toastStore'
 import { useStableCallback } from '../../hooks/useStableCallback'
@@ -98,7 +99,7 @@ export function ProjectsSection({
   const remove = async (project: WindowProject): Promise<void> => {
     const sure = await dialog.confirm({
       title: words.deleteTitle(project.name),
-      body: words.deleteBody(project.name),
+      body: projectDeleteWords(project),
       confirmLabel: words.deleteConfirm,
       tone: 'danger',
     })

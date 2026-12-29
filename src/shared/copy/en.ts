@@ -771,6 +771,14 @@ export const en = {
       youSaidThisIn: (project: string) => `You said this in ${project}`,
       worksIn: (folder: string) => `Works in ${folder}`,
       buildsOn: 'Builds on',
+      // One that runs on another machine, where this device doesn't reach that machine.
+      onAMachineOutOfReach: (machine: string) => `This thread is on ${machine}, which this device isn't connected to.`,
+      openItThere: (machine: string) =>
+        `To read it or answer it, open this project on ${machine} or on a device that's connected to it.`,
+      lastHeard: (line: string) => `Last seen: ${line}`,
+      // A question of one, where it can't be answered.
+      answerItThere: (machine: string) =>
+        `This device can't reach ${machine}. You can answer on ${machine}, or on a device that's connected to it.`,
     },
     // The threads as the project's card, and its page on the phone, list them.
     threads: {
@@ -802,6 +810,9 @@ export const en = {
       failed: 'Stopped by an error',
       stopped: 'Stopped',
       done: 'Done',
+      // One that runs on another machine than its project.
+      onMachine: (machine: string, line: string) => `${machine} · ${line}`,
+      machineAway: (machine: string, line: string) => `Can't reach ${machine} right now. Last seen: ${line}`,
       // The small counts above the message box, which open the card.
       counts: {
         questions: (count: number) => (count === 1 ? '1 question' : `${count} questions`),
@@ -828,6 +839,9 @@ export const en = {
     deleteTitle: (name: string) => `Delete ${name}?`,
     deleteBody: (name: string) =>
       `This deletes ${name}, its whole chat and every thread that chat started. Anything still working there stops. You can't undo it. Your repositories and the files in them stay as they are.`,
+    // Added for a project that has threads on other machines.
+    deleteElsewhere:
+      "Its threads on your other machines are deleted there too. If one of those machines can't be reached now, its threads stay there as ordinary chats.",
     deleteConfirm: 'Delete',
     couldNotDelete: (name: string) => `Couldn't delete ${name}`,
     couldNotRename: (name: string) => `Couldn't rename ${name}`,
