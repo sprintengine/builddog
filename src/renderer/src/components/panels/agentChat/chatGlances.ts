@@ -18,7 +18,7 @@ import type { EnvironmentChatSourceView } from '../../workspace/otherMachines/re
 
 /** How often an open preview asks again. */
 const LIVE_MS = 2_500
-/** The most chats whose last answer is kept. */
+/** The most chats whose last answer is kept once nothing draws them. */
 const MAX_KEPT = 200
 
 export type ChatGlanceRead = {
@@ -32,13 +32,27 @@ const NOTHING_READ: ChatGlanceRead = { glance: null }
 const reads = new Map<string, ChatGlanceRead>()
 const asking = new Set<string>()
 const listeners = new Set<() => void>()
+/** How many links to each chat are drawn: what a drawn one reads is never let go, or it would be asked for again. */
+const drawn = new Map<string, number>()
+
+function draw(address: string): () => void {
+  drawn.set(address, (drawn.get(address) ?? 0) + 1)
+  return () => {
+    const left = drawn.get(address)! - 1
+    if (left > 0) drawn.set(address, left)
+    else drawn.delete(address)
+  }
+}
 
 const addressOf = (link: ChatLink) => JSON.stringify([link.environmentId, link.chatId, link.agentId])
 
 function keep(address: string, read: ChatGlanceRead): void {
   reads.delete(address)
   reads.set(address, read)
-  if (reads.size > MAX_KEPT) reads.delete(reads.keys().next().value!)
+  if (reads.size > MAX_KEPT) {
+    const idle = [...reads.keys()].find((kept) => kept !== address && !drawn.has(kept))
+    if (idle) reads.delete(idle)
+  }
   for (const listener of [...listeners]) listener()
 }
 
@@ -128,11 +142,12 @@ export function useLinkedHarness(link: ChatLink): AgentCli | null {
     subscribeWithLists,
     () => listedProvider(stable) ?? reads.get(address)?.glance?.providerId ?? null,
   )
-  // Asked once a machine that has it is followed, which can be after the message is drawn.
-  const askable = useSyncExternalStore(
-    subscribeWithLists,
-    () => provider === null && !reads.has(address) && sourceOfLink(stable)?.live === true,
-  )
+  // Asked once a machine that has it is reached, which can be after the message is drawn, and again when it is back.
+  const askable = useSyncExternalStore(subscribeWithLists, () => {
+    const read = reads.get(address)
+    return provider === null && !read?.glance && read?.missing !== 'gone' && sourceOfLink(stable)?.live === true
+  })
+  useEffect(() => draw(address), [address])
   useEffect(() => {
     if (askable) void ask(stable)
   }, [askable, stable])
