@@ -1,4 +1,4 @@
-// The components of the catalogue builddog/catalog/10, as builder functions for a
+// The components of the catalogue builddog/catalog/11, as builder functions for a
 // layout that a worker writes (layout.ts), and the arguments of each of its
 // functions. Generated from the catalogue's A2UI document by
 // test/surface-builders.codegen.ts: never edit it by hand. Run
@@ -650,6 +650,7 @@ export type ChartProps = SurfaceCommonProps & {
   series: Dynamic<ReadonlyArray<{ key: string; label: string }>>
   unit?: Dynamic<string>
   height?: Dynamic<'sm' | 'md' | 'lg'>
+  scaleGroup?: Dynamic<string>
 }
 /** Since catalogue 8. */
 export const Chart: SurfaceBuilder<ChartProps> = component('Chart')

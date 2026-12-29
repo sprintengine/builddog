@@ -7,6 +7,7 @@ import { createContext, useContext, type ReactNode } from 'react'
 import type { ComponentChild, ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
 import type { CliRuntimeOption } from '../../ui/cliRuntimeCatalog'
 import { TONE_COLOR_VAR, TONE_SOFT_VAR, type Tone } from '../../ui/tokens'
+import type { ChartRange } from './chartRanges'
 import type { ComponentsSaveSecret } from './componentsViewTypes'
 import {
   ComponentGesturesContext,
@@ -48,6 +49,8 @@ export type ComponentsContextValue = {
    * overlay that opens then was opened by the person, so it may take focus.
    */
   pressedRecently(): boolean
+  /** The lowest and highest value over the charts of each `scaleGroup`, by `chartGroup`. */
+  chartRanges: ReadonlyMap<string, ChartRange>
   /** Draw one node's children. */
   renderChildren(children: ComponentChild[], path: string): ReactNode
   /** Whether an edit that the view sent is still drawn ahead of the worker; absent where the host does not say. */

@@ -51,7 +51,7 @@ Stack({
 
 `definePanel` checks the layout against the catalogue and throws a
 `SurfaceLayoutError` that names the first component that is wrong. The
-catalogue's id is `builddog/catalog/10` (`COMPONENT_CATALOG_ID`), and its A2UI
+catalogue's id is `builddog/catalog/11` (`COMPONENT_CATALOG_ID`), and its A2UI
 document ships as `@builddog/extension-sdk/components.catalog.json`. The types
 of the builders' props are the authority on each prop.
 
@@ -138,7 +138,7 @@ component writes itself as the person opens and closes it.
 | `DateTimeInput` | 6 | nothing | `label: string` · `labelHidden?: boolean` · `value?: number \| null` · `defaultValue?: number \| null` · `min?: number` · `max?: number` · `invalid?: boolean` · `disabled?: boolean` · `onChange?: action` |
 | `Menu` | 6 | MenuItem, and one Button or IconButton | `label: string` · `open?: binding under /view` · `onOpenChange?: action` |
 | `MenuItem` | 6 | nothing | `label: string` · `icon?: IconName` · `tone?: 'neutral' \| 'danger'` · `disabled?: boolean` · `onSelect?: action` |
-| `Chart` | 8 | nothing | `label: string` · `kind?: 'line' \| 'area' \| 'bar'` · `stacked?: boolean` · `data: ChartRecord[]` · `x: string` · `series: ChartSeries[]` · `unit?: string` · `height?: 'sm' \| 'md' \| 'lg'` |
+| `Chart` | 8 | nothing | `label: string` · `kind?: 'line' \| 'area' \| 'bar'` · `stacked?: boolean` · `data: ChartRecord[]` · `x: string` · `series: ChartSeries[]` · `unit?: string` · `height?: 'sm' \| 'md' \| 'lg'` · `scaleGroup?: string` |
 | `Stat` | 8 | nothing | `label: string` · `value: string \| number` · `unit?: string` · `change?: number \| string` · `tone?: Tone` · `caption?: string` |
 | `Sparkline` | 8 | nothing | `label: string` · `values: (number \| null)[]` · `area?: boolean` · `tone?: Tone` |
 | `Steps` | 8 | nothing | `label: string` · `steps: Step[]` · `orientation?: 'vertical' \| 'horizontal'` |
@@ -271,6 +271,10 @@ with a model such as `{ week: [{ day: 'Mon', opened: 4, merged: 2 }, { day:
   and each line ends in a marker of its own shape, so no series is told apart
   by colour alone. A single series has no legend: say what it is in a
   `Heading` or a `Text` above it.
+- Each chart picks a scale that fits its own values. To compare charts that
+  stand side by side, give them the same `scaleGroup` and the same `unit`: all
+  of them are then drawn on the scale that fits the largest. That holds across
+  the machines that a door joins too, where no worker sees another's values.
 - A pointer over the chart, or the arrow keys once it has focus, shows every
   series at that record. A screen reader reads `label` and a table of the same
   records.

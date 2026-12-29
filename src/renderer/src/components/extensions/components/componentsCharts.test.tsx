@@ -67,6 +67,34 @@ test('stacked bars draw one path for each series, and the readout adds a total',
   expect(drawn.host.querySelector('[role="status"]')!.textContent).toContain('11Total')
 })
 
+test('charts of one scaleGroup and unit share the scale that fits the largest, and the others keep their own', () => {
+  const chart = (label: string, top: number, more: object = {}) =>
+    n('Chart', {
+      label,
+      data: [{ x: 1, v: top }],
+      x: 'x',
+      series: [{ key: 'v', label }],
+      unit: '%',
+      height: 'sm',
+      ...more,
+    })
+  const group = { scaleGroup: 'cpu' }
+  drawn = draw(
+    n('Stack', {}, [
+      n('Stack', {}, [chart('First machine', 80, group)]),
+      chart('Second machine', 4, group),
+      chart('Another unit', 4, { ...group, unit: 'MB' }),
+      chart('No group', 4),
+    ]),
+  )
+  const top = [...drawn.host.querySelectorAll('[aria-roledescription="chart"]')].map((plot) =>
+    plot.querySelector('svg path[stroke]')!.getAttribute('d'),
+  )
+  expect(top[1]).not.toBe(top[2])
+  expect(top[2]).toBe(top[3])
+  expect(drawn.host.textContent!.match(/80/gu)!.length).toBeGreaterThanOrEqual(2)
+})
+
 test('records that do not fit the series draw a placeholder, with a sentence that says what to change', () => {
   const missing = parseComponentTree(n('Chart', { label: 'L', data: [{ opened: 1 }], x: 'day', series }))
   expect(missing.ok && missing.tree?.type).toBe('Unsupported')

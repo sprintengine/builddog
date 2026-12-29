@@ -13,6 +13,7 @@
 import { useLayoutEffect, useMemo, useRef, type JSX, type ReactNode } from 'react'
 
 import type { ComponentChild, ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
+import { chartRangesOf } from './chartRanges'
 import {
   COMPONENT_SETTLE_MS,
   createComponentGestureGeometry,
@@ -214,6 +215,8 @@ export function ComponentsView({
     return () => clearInterval(timer)
   }, [gestures])
 
+  const chartRanges = useMemo(() => chartRangesOf(tree), [tree])
+
   const value = useMemo<ComponentsContextValue>(
     () => ({
       send: (callback, args, edit) => {
@@ -236,6 +239,7 @@ export function ComponentsView({
       overlayRoot,
       besideRoot,
       pressedRecently: () => performance.now() - lastPress.current < PRESS_OPENS_OVERLAY_MS,
+      chartRanges,
       renderChildren,
       ...(pendingEdits ? { editPending: (edit: number) => pendingEdits.includes(edit) } : {}),
     }),
@@ -252,6 +256,7 @@ export function ComponentsView({
       agentRuntimes,
       overlayRoot,
       besideRoot,
+      chartRanges,
       pendingEdits,
     ],
   )

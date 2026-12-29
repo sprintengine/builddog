@@ -86,7 +86,7 @@ export const EXTENSION_MANIFEST_SINCE = '0.13.0'
  * The newest `since` this Studio reads. An extension whose `engines.studio`
  * asks for more is refused by name rather than loaded half-understood.
  */
-export const BUILDDOG_EXTENSION_VERSION = '0.15.0'
+export const BUILDDOG_EXTENSION_VERSION = '0.17.0'
 
 const V1 = EXTENSION_MANIFEST_SINCE
 /** The BuildDog that first merges a door across machines (a door's `merge`). */
