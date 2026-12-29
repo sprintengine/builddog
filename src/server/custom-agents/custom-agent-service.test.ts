@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, test } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, test } from 'vitest'
 
 import { __resetPluginRegistryForTest, listPluginRegistryEntries } from '../../main/plugin-registry-instance'
 import { ConversationRuntime } from '../../main/conversation-runtime'
@@ -14,6 +14,7 @@ import { createConversationService } from '../../main/conversation-service'
 import type { ConversationEvent } from '../../shared/conversation-runtime'
 import type { CustomAgentInput } from '../../shared/custom-agents'
 import { emptyAgentLaunchSettings } from '../../shared/launch-settings'
+import { standInPrograms } from '../../../tests/stand-in-programs'
 import { createSecretMask } from '../agent-secrets/secret-mask'
 import { setMachinePolicyForTests } from '../policy/machine-policy'
 import { createNodeStudioPlatform, installStudioPlatform, resetStudioPlatform } from '../platform/platform'
@@ -149,6 +150,19 @@ function build(timeoutMs = 5_000) {
     }),
   })
 }
+
+// Listing the providers asks every agent CLI that it finds for its version, so
+// the ones that are installed on this machine are out of its reach.
+const saved = { PATH: process.env.PATH, SHELL: process.env.SHELL ?? '' }
+let programs = ''
+beforeAll(async () => {
+  programs = await mkdtemp(join(tmpdir(), 'custom-agents-programs-'))
+  Object.assign(process.env, standInPrograms(programs))
+})
+afterAll(async () => {
+  Object.assign(process.env, saved)
+  await rm(programs, { recursive: true, force: true })
+})
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'custom-agents-'))

@@ -161,7 +161,9 @@ test('a project’s agent hands work out, hears back, and is told of it again in
     })
 
     // One more than run at once: the ninth waits, and starts as one of them ends.
-    const many = Array.from({ length: 9 }, (_, n) => `Part ${n + 1} :: !work ${n === 0 ? 6 : 12}`)
+    // They are handed out one after another, each once its worktree is cut, so the
+    // first works long enough to be at it still when the ninth is handed out.
+    const many = Array.from({ length: 9 }, (_, n) => `Part ${n + 1} :: !work 20`)
     await say(owner, key, `!thread ${many.join(' ;; ')}`)
     await until('the ninth waits', async () => standing(threads()).includes('Part 9: queued'))
     assert.equal(standing(threads()).filter((each) => /Part .*: (working|starting)/u.test(each)).length, 8)

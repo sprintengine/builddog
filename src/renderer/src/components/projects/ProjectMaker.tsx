@@ -1,4 +1,4 @@
-import { useMemo, useState, type JSX } from 'react'
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 
 import {
   PROJECT_GLYPHS,
@@ -9,15 +9,31 @@ import {
 } from '../../../../../packages/conversation-timeline/src/projectLook'
 import { STUDIO_PROJECT_NAME_MAX_CHARS, type StudioProject } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { changedProjectChoices } from '../../../../shared/project-state'
 import { WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../studio/environmentStudio'
 import { projectsApi } from '../../studio/projects'
 import { isImeKey } from '../../utils/imeKey'
 import { projectColorStyle } from '../../utils/projectColor'
 import { plainReason } from '../../utils/reportFailure'
-import { CardButton, GhostButton, InlineNotice, Input, OutlineButton, PrimaryButton, SegmentedControl } from '../ui'
+import {
+  CardButton,
+  GhostButton,
+  InlineNotice,
+  Input,
+  LoadingLine,
+  OutlineButton,
+  PrimaryButton,
+  SegmentedControl,
+} from '../ui'
 import { SkillGlyphDrawing } from '../ui/SkillMark'
-import { lastUsedFolder, ProjectRepository, useMachineBrowse } from './ProjectRepository'
+import {
+  lastUsedFolder,
+  ProjectRepository,
+  useMachineBrowse,
+  type FolderAnswer,
+  type RepositoryRow,
+} from './ProjectRepository'
 import { ProjectTile } from './ProjectTile'
 import { targetOfProject, type WindowProject } from './projectsModel'
 
@@ -51,17 +67,83 @@ export function ProjectMaker({
   const [hue, setHue] = useState<number | null>(project?.hue ?? null)
   const [tab, setTab] = useState<Tab>('glyph')
   const [machine, setMachine] = useState<EnvironmentTarget | null>(project ? targetOfProject(project) : null)
-  // Which folders were picked, and on which machine: another machine has its own.
-  const [folders, setFolders] = useState<{ route: string; paths: readonly string[] } | null>(
-    project?.repositories.length ? { route: project.route, paths: project.repositories } : null,
+  // Which repositories were picked, and on which machine: another machine has its own.
+  const [picked, setPicked] = useState<{ route: string; rows: readonly RepositoryRow[] } | null>(
+    project?.repositories.length
+      ? { route: project.route, rows: project.repositories.map((path, key) => ({ key, path, coming: null })) }
+      : null,
   )
   const [saving, setSaving] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
+  // Create was pressed while a repository was still on its way.
+  const [waiting, setWaiting] = useState(false)
+  const [problem, setProblem] = useState<{ title: string; why?: string } | null>(null)
 
   const target = machine ?? { route: WINDOW_STUDIO_ROUTE, name: words.thisComputer }
   const browse = useMachineBrowse(target)
   const suggestedFolder = project ? null : lastUsedFolder(browse)
-  const repositories = folders?.route === target.route ? folders.paths : suggestedFolder ? [suggestedFolder] : []
+  const rows: readonly RepositoryRow[] =
+    picked?.route === target.route ? picked.rows : [{ key: 0, path: suggestedFolder, coming: null, suggested: true }]
+  const coming = rows.find((row) => row.coming)?.coming ?? null
+
+  // A clone answers long after it was started, and maybe from another tab of
+  // this page, so what it asks is asked of the page as it is by then.
+  const here = { route: target.route, rows, waiting }
+  const now = useRef(here)
+  now.current = here
+  const ids = useRef(project?.repositories.length ?? 0)
+  const changeRows = (change: (rows: readonly RepositoryRow[]) => readonly RepositoryRow[]): void => {
+    const { route, rows: shown } = now.current
+    setPicked((current) => ({ route, rows: change(current?.route === route ? current.rows : shown) }))
+    setProblem(null)
+  }
+  /**
+   * Hold a row for the folder that `answer` brings. The folder lands only while
+   * the row still waits for it: a row that was taken away or given another
+   * folder has let it go.
+   */
+  const awaitFolder = async (
+    route: string,
+    key: number,
+    { name: folderName, how }: Pick<NonNullable<RepositoryRow['coming']>, 'name' | 'how'>,
+    answer: Promise<FolderAnswer>,
+  ): Promise<void> => {
+    const id = ++ids.current
+    const waits = (row: RepositoryRow): boolean => row.coming?.id === id
+    if (now.current.route !== route || !now.current.rows.some((row) => row.key === key)) return
+    // The folder that was only suggested is not what the person wants, so it does not come back if this fails.
+    changeRows((all) =>
+      all.map((row) =>
+        row.key === key
+          ? { ...row, path: row.suggested ? null : row.path, coming: { id, name: folderName, how } }
+          : row,
+      ),
+    )
+    const ended = await answer.catch((error: unknown): FolderAnswer => ({ ok: false, message: errorMessage(error) }))
+    const wanted = now.current.route === route && now.current.rows.some(waits)
+    setPicked(
+      (current) =>
+        current && {
+          ...current,
+          rows: current.rows.flatMap((row) => {
+            if (!waits(row)) return [row]
+            if (!ended.ok) return [{ ...row, coming: null }]
+            // One that is there already is not listed twice.
+            return current.rows.some((other) => !other.coming && other.path === ended.path)
+              ? []
+              : [{ key: row.key, path: ended.path, coming: null }]
+          }),
+        },
+    )
+    if (ended.ok || !wanted) return
+    setWaiting(false)
+    if (ended.reason === 'cancelled') {
+      // The person's own doing, and news only when Create was waiting for it.
+      if (now.current.waiting) setProblem({ title: words.coming[how].cancelled(folderName) })
+    } else {
+      const title = words.coming[how].failed(folderName)
+      setProblem({ title, why: plainReason(title, ended.message) })
+    }
+  }
 
   const suggested = projectLookOf(name)
   const look = { glyph: glyph ?? suggested.glyph, hue: hue ?? suggested.hue }
@@ -83,7 +165,7 @@ export function ProjectMaker({
     setSaving(true)
     setProblem(null)
     try {
-      const chosen = { name: called, ...look, repositories: [...repositories] }
+      const chosen = { name: called, ...look, repositories: [...new Set(rows.flatMap((row) => row.path ?? []))] }
       if (project && opened) {
         const changes = changedProjectChoices(opened, project, chosen)
         onDone(
@@ -92,17 +174,35 @@ export function ProjectMaker({
         )
       } else onDone(await projectsApi.create(target, chosen), target)
     } catch (error) {
-      setProblem(plainReason(words.couldNotSave, error))
+      setProblem({ title: words.couldNotSave, why: plainReason(words.couldNotSave, error) })
       setSaving(false)
     }
   }
+
+  const submit = (): void => {
+    if (!coming) return void save()
+    if (!called) return
+    setProblem(null)
+    setWaiting(true)
+  }
+  // The last repository is in, or is no longer wanted: what was asked for goes through.
+  const ready = waiting && !coming
+  useEffect(() => {
+    if (!ready) return
+    setWaiting(false)
+    void save()
+    // It is `ready` that starts it, once, with the page as it is then.
+  }, [ready])
 
   return (
     <form
       className="project-maker"
       onSubmit={(event) => {
+        // The Import from Git page is a form too, in a menu that this form holds.
+        // Its submit comes up here, and starts a clone rather than making the project.
+        if (event.target !== event.currentTarget) return
         event.preventDefault()
-        void save()
+        submit()
       }}
     >
       <div className="flex min-w-0 flex-col items-center justify-center gap-6">
@@ -173,17 +273,24 @@ export function ProjectMaker({
             <ProjectRepository
               target={target}
               browse={browse}
-              folders={repositories}
+              rows={rows}
               fixedMachine={project !== undefined}
               hasChat={Boolean(project?.chatId)}
-              onMachine={setMachine}
-              onFolders={(paths) => setFolders({ route: target.route, paths })}
+              onMachine={(next) => {
+                setMachine(next)
+                setWaiting(false)
+                setProblem(null)
+              }}
+              onRows={changeRows}
+              onComing={(key, what, answer) => void awaitFolder(target.route, key, what, answer)}
+              nextKey={() => ++ids.current}
             />
           )}
         </div>
         {problem ? (
-          <InlineNotice noAction="control-beside" tone="error" title={words.couldNotSave} hint={problem} />
+          <InlineNotice noAction="control-beside" tone="error" title={problem.title} hint={problem.why} />
         ) : null}
+        {waiting && coming ? <LoadingLine place="bare" label={words.coming[coming.how].waiting(coming.name)} /> : null}
         <div className="flex items-center gap-2">
           <OutlineButton size="md" onClick={surprise}>
             {words.surpriseMe}
@@ -192,7 +299,7 @@ export function ProjectMaker({
           <GhostButton size="md" onClick={onCancel}>
             {words.cancel}
           </GhostButton>
-          <PrimaryButton size="md" type="submit" disabled={!called} busy={saving}>
+          <PrimaryButton size="md" type="submit" disabled={!called} busy={saving || waiting}>
             {project ? words.save : words.create}
           </PrimaryButton>
         </div>
