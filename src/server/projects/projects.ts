@@ -269,6 +269,8 @@ export function createProjects(deps: ProjectsDeps) {
         routines.moved(id)
       } finally {
         deleting.delete(id)
+        // Still here, because its chat would not go: what came due meanwhile was held back.
+        if (projects.has(id)) routines.wokeUp()
       }
       tell()
       return { ok: true, result: {} }

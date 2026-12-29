@@ -31,6 +31,7 @@ async function setUp(root = join(mkdtempSync(join(tmpdir(), 'routines-')), 'proj
   const sent: { message: string; commandId: string }[] = []
   let busy = false
   let refusal: { code?: string; message: string } | null = null
+  let kept = false
   const chats = new Map([
     ['ws', { id: 'ws', createdAt: 1, agents: { lead: defaultAgent('lead'), helper: defaultAgent('helper') } }],
   ])
@@ -43,7 +44,11 @@ async function setUp(root = join(mkdtempSync(join(tmpdir(), 'routines-')), 'proj
       deleted: (id) => deleted.has(id),
       sessions: () => [],
       rename: () => undefined,
-      delete: async () => ({ ok: true }),
+      delete: async () => {
+        if (!kept) return { ok: true }
+        await pass(HOUR)
+        return { ok: false, message: 'It is still working' }
+      },
     },
     routines: {
       busy: () => busy,
@@ -112,6 +117,7 @@ async function setUp(root = join(mkdtempSync(join(tmpdir(), 'routines-')), 'proj
     routine,
     listed,
     deleted,
+    keepChat: () => (kept = true),
     setBusy: (value: boolean) => (busy = value),
     refuse: (value: { code?: string; message: string }) => (refusal = value),
     sleep: (ms: number) => (now += ms),
@@ -228,6 +234,56 @@ test('a pause and a delete hold back even one that waits, and a pause makes noth
   await it.pass(48 * HOUR)
   assert.deepEqual([it.sent, it.listed()], [[], []])
   assert.equal((await it.projects.routines.deleteRoutine(id, routineId)).ok, false)
+})
+
+test('a pause takes back the time that was due, though it is resumed before the chat is free', async () => {
+  const it = await setUp()
+  it.projects.routines.start()
+  const id = await it.project()
+  await it.routine(id, '0 9 * * *', 'First')
+  const second = await it.routine(id, '0 9 * * *', 'Second')
+  it.setBusy(true)
+  await it.pass(HOUR)
+  await it.projects.routines.pauseRoutine(id, second, true)
+  await it.projects.routines.pauseRoutine(id, second, false)
+  it.setBusy(false)
+  await it.pass(2 * MINUTE)
+  assert.deepEqual(
+    it.sent.map(({ message }) => message.split('\n')[0]),
+    ['[Routine: First]'],
+  )
+  assert.deepEqual([it.listed()[1]!.lastRun, it.listed()[1]!.nextAt], [null, FRIDAY + 25 * HOUR])
+})
+
+test('one that is moved to a later time while it waits runs at that time only', async () => {
+  const it = await setUp()
+  it.projects.routines.start()
+  const id = await it.project()
+  const routineId = await it.routine(id)
+  it.setBusy(true)
+  await it.pass(HOUR)
+  const schedule = { cron: '30 9 * * *', timezone: 'UTC' }
+  await it.projects.routines.saveRoutine(id, { id: routineId, title: 'Review', prompt: 'Look', schedule })
+  // The new time comes while the chat is still busy, and is not lost with the old one.
+  await it.pass(HOUR)
+  assert.deepEqual(it.sent, [])
+  it.setBusy(false)
+  await it.pass(2 * MINUTE)
+  assert.deepEqual(
+    it.sent.map(({ commandId }) => commandId),
+    [`routine:${routineId}:${FRIDAY + 90 * MINUTE}`],
+  )
+})
+
+test('one that comes due while its project could not be deleted still runs', async () => {
+  const it = await setUp()
+  it.projects.routines.start()
+  const id = await it.project()
+  await it.routine(id)
+  it.keepChat()
+  assert.equal((await it.projects.delete(id)).ok, false)
+  await settle()
+  assert.equal(it.sent.length, 1)
 })
 
 test('one that cannot be said keeps why, and one of a project that lost its chat says so', async () => {

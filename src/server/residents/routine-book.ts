@@ -59,10 +59,13 @@ export function createRoutineBook<R extends KeptRoutine>(deps: RoutineBookDeps<R
   async function run(routine: R, commandId: string, asked: boolean): Promise<void> {
     running.add(routine.id)
     const at = clock.now()
+    const due = routine.nextAt
     const problem = await deps
       .deliver(routine, commandId, () => {
         const current = byId(routine.id)
-        return current && (asked || current.pausedAt === null)
+        // A pause or another schedule takes away the time that was due, even
+        // when the routine was resumed again before the chat was free.
+        return current && (asked || (current.pausedAt === null && current.nextAt === due))
           ? residentRoutineMessage(current.title, current.prompt)
           : undefined
       })
@@ -71,9 +74,9 @@ export function createRoutineBook<R extends KeptRoutine>(deps: RoutineBookDeps<R
     // A quit in the middle records nothing, so the run is still due at the next start.
     if (deps.closed()) return
     const current = byId(routine.id)
-    if (current) {
-      if (problem !== undefined)
-        current.lastRun = { at, ok: problem === null, ...(problem === null ? {} : { message: problem }) }
+    // One that was no longer wanted did not run, and a new time of its own may have come meanwhile.
+    if (current && problem !== undefined) {
+      current.lastRun = { at, ok: problem === null, ...(problem === null ? {} : { message: problem }) }
       // Every time that passed until now is covered by this one run.
       const now = clock.now()
       if (current.nextAt !== null && current.nextAt <= now) current.nextAt = nextRoutineRun(current.schedule, now)
