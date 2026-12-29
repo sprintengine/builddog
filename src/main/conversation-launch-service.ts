@@ -1031,14 +1031,14 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       // title when one is on. A chat made with no prompt (a phone's New chat
       // with pictures, whose first message follows through its ordinary send)
       // is named by the titler from that message instead.
-      // A name an extension's hook gave is kept, so the titler does not replace it.
+      // A name an extension's hook or the caller gave is kept, so the titler does not replace it.
       const hooked = { name: hookedName }
       const renamed = hooked.name !== null && hooked.name !== derivedName
       // Born with its agent, in one event, so a window never shows the
       // template's tab with no agent behind it.
       const created = deps.createWorkspace({
         name: renamed ? hooked.name! : derivedName,
-        ...(firstTitle && !renamed ? { titleOpen: true } : {}),
+        ...(firstTitle && !renamed && !request.chatName?.trim() ? { titleOpen: true } : {}),
         folderPath: chatFolder,
         templateId: SOLO_CHAT_TEMPLATE_ID,
         ...(workspace.hostId ? { hostId: workspace.hostId } : {}),

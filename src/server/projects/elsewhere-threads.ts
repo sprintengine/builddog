@@ -14,7 +14,7 @@ import {
   type SubagentLifecycle,
   type SubagentResult,
 } from '../../main/subagent-lifecycle'
-import { taskLineOf } from '../../main/subagent-start'
+import { subagentWorktreeName, taskLineOf } from '../../main/subagent-start'
 import { defaultAgent, type AgentState, type QueuedSubagentStart } from '../../shared/agent-state'
 import type { ConversationEvent, ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { copy } from '../../shared/copy'
@@ -782,7 +782,9 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
       name: thread.agent.name,
       ...(start.cliModel ? { cliModel: start.cliModel } : {}),
       ...(start.effort ? { reasoningEffort: start.effort } : {}),
-      ...(start.worktree && found.folder !== null ? { newWorktree: true } : {}),
+      ...(start.worktree && found.folder !== null
+        ? { newWorktree: true, worktreeName: subagentWorktreeName(thread.agent.name) }
+        : {}),
       ...(start.permissionPreset ? { permissionPreset: start.permissionPreset } : {}),
       ...(start.limit ? { limit: start.limit } : {}),
       ...(start.mode ? { mode: start.mode } : {}),

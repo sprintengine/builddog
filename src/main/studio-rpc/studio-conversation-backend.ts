@@ -391,7 +391,9 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
         ...(request.allowedTools?.length ? { allowedTools: request.allowedTools } : {}),
         ...(limit ? { limit } : {}),
         ...(request.openLayout ? { openLayout: request.openLayout } : {}),
-        ...(request.agentId ? { agentId: request.agentId } : {}),
+        // A caller that lists the chat before it is made lists it by its name too, so the
+        // chat is called that there, and not by its first message.
+        ...(request.agentId ? { agentId: request.agentId, ...(request.name ? { chatName: request.name } : {}) } : {}),
         // Whoever made it opens it: a project started on a phone does not take
         // over the window of the computer that keeps it.
         ...(project ? { projectId: project.id, chatName: project.name, background: true } : {}),

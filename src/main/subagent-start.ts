@@ -98,6 +98,9 @@ export function taskLineOf(task: string): string {
   return line.trim().slice(0, TASK_LINE_MAX_CHARS)
 }
 
+/** What the worktree of its own that a task runs in is called, so that its branch says which task it is. */
+export const subagentWorktreeName = (name: string): string => slugifyWorktreeName(name).slice(0, 40) || 'subagent'
+
 // A refusal that the caller can act on stays itself.
 const NAMED_REFUSALS = ['unsupported_effort', 'cli_not_conversational', 'worktree_unavailable']
 
@@ -172,7 +175,7 @@ export function createSubagentStarter(deps: SubagentStarterDeps) {
       ...(start.cliModel ? { cliModel: start.cliModel } : {}),
       ...(start.effort ? { reasoningEffort: start.effort } : {}),
       // One of its own, or where the parent works when that is a worktree.
-      ...(ownWorktree ? { newWorktree: true, worktreeName: slugifyWorktreeName(name).slice(0, 40) || 'subagent' } : {}),
+      ...(ownWorktree ? { newWorktree: true, worktreeName: subagentWorktreeName(name) } : {}),
       ...(ownWorktree && start.folder ? { worktreeOf: start.folder } : {}),
       ...(!ownWorktree && folder ? { worktreePath: folder } : {}),
       ...(start.permissionPreset ? { permissionPreset: start.permissionPreset } : {}),
