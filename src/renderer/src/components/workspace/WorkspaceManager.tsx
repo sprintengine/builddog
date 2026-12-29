@@ -3783,6 +3783,9 @@ export default function WorkspaceManager() {
   const railChatsNow = useStableCallback(() =>
     railChats(railChatWorkspaces, outsideProjects(environmentChatsRef.current), Date.now()),
   )
+  // The same with the projects' chats, for what goes to a chat because it wants
+  // the person: a project's chat counts on the Home badge like any other.
+  const everyChatNow = useStableCallback(() => railChats(railWorkspaces, environmentChatsRef.current, Date.now()))
   // One chat of the sidebar brought to the front, whichever machine it is on, as a click on its row opens it.
   const openRailChat = useStableCallback((chat: RailChat) => {
     if (chat.conversation) openRemoteSession(openSpecOfConversation(chat.conversation))
@@ -3792,7 +3795,7 @@ export default function WorkspaceManager() {
   // Open the log, unless the chat on screen already shows it (utils/logEntries.ts).
   const openLog = useStableCallback(() => openSettings(false, 'log'))
   const openChatById = useStableCallback((workspaceId: string) => {
-    const chat = railChatsNow().find(
+    const chat = everyChatNow().find(
       (each) => !each.passedOver && (each.conversation?.workspaceId ?? each.key) === workspaceId,
     )
     return chat ? () => openRailChat(chat) : null
@@ -3986,7 +3989,7 @@ export default function WorkspaceManager() {
         // The chat on screen, or none while New chat or a door covers it.
         const onScreen = newChatPanelOpen || activeGlobalSurface ? null : windowActiveWorkspaceId
         const waiting = chatsWaitingOnYou({
-          chats: railChatsNow(),
+          chats: everyChatNow(),
           activityByWorkspaceId,
           terminalSessions,
           conversationSessions,
