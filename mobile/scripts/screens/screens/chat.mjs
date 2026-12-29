@@ -105,7 +105,7 @@ export default [
       await phone.tap('Comment')
     },
   }),
-  listed('chat-mockup-comment', 'ws-mockup', 'Comment on quote 1', {
+  listed('chat-mockup-comment', 'ws-mockup', 'Add a comment', {
     run: async (phone) => {
       await phone.scrollTo('top')
       await phone.tap('Open the visual full screen')
@@ -115,7 +115,7 @@ export default [
   }),
   listed('chat-artifacts', 'ws-artifacts', 'Open Checkout, version 3', { run: (phone) => phone.scrollTo('top') }),
   listed('chat-artifacts-end', 'ws-artifacts', 'Open Launch plan, version 1'),
-  listed('chat-artifacts-list', 'ws-artifacts', 'How an order is placed, Version 1', {
+  listed('chat-artifacts-list', 'ws-artifacts', /^Diagram/, {
     run: async (phone) => {
       await phone.tap('Redesign the checkout, chat details')
       await phone.tap(/^Artifacts, 4/)
@@ -155,14 +155,14 @@ export default [
     run: async (phone) => {
       await phone.tap('Redesign the checkout, chat details')
       await phone.tap(/^Artifacts, 4/)
-      await phone.tap('Launch plan, Version 1')
+      await phone.tap(/^Launch plan/)
     },
   }),
-  listed('artifact-document-comment', 'ws-artifacts', 'Comment on quote 1', {
+  listed('artifact-document-comment', 'ws-artifacts', 'Add a comment', {
     run: async (phone) => {
       await phone.tap('Redesign the checkout, chat details')
       await phone.tap(/^Artifacts, 4/)
-      await phone.tap('Launch plan, Version 1')
+      await phone.tap(/^Launch plan/)
       await phone.tap('Comment')
       await phone.tapMiddle()
     },
@@ -178,8 +178,31 @@ export default [
   listed('chat-link-subagent', 'ws-artifacts?agent=agent-tax&under=agent-artifacts', 'Check the tax'),
   // What @ offers: the other chats, each with its harness's logo.
   listed('chat-mention', 'ws-artifact-link', 'Redesign the checkout', { run: (phone) => phone.type('Message', 'Do it as in @check') }),
-  // A comment made on it from another chat is written in the chat that owns it.
-  listed('artifact-comment', 'ws-artifact-link', 'Comment on quote 1', {
+  // One that was kept waits with its pin, and a tap on the pin opens it again.
+  listed('artifact-comment-kept', 'ws-artifacts', '1 comment waits for your next message', {
+    run: async (phone) => {
+      await phone.tap('Redesign the checkout, chat details')
+      await phone.tap(/^Artifacts, 4/)
+      await phone.tap(/^Launch plan/)
+      await phone.tap('Comment')
+      await phone.tapMiddle()
+      await phone.type('Add a comment', 'Can this be a week earlier?')
+      await phone.tap(/^Send to Redesign the checkout/)
+      await phone.tap('Keep comment')
+    },
+  }),
+  // Sent, it is on its way and the person is still on the artifact.
+  listed('artifact-comment-sent', 'ws-artifact-link', 'On its way to Redesign the checkout', {
+    run: async (phone) => {
+      await phone.tap('the checkout')
+      await phone.tap('Comment')
+      await phone.tapMiddle()
+      await phone.type('Add a comment', 'Ask for the postcode first')
+      await phone.tap('Send comment')
+    },
+  }),
+  // A comment made on it from another chat goes to the chat that owns it.
+  listed('artifact-comment', 'ws-artifact-link', 'Add a comment', {
     run: async (phone) => {
       await phone.tap('the checkout')
       await phone.tap('Comment')
@@ -197,7 +220,7 @@ export default [
       await phone.tap('Comment')
       await phone.tapMiddle()
     },
-    shows: 'Comment on quote 1',
+    shows: 'Add a comment',
   },
   listed('chat-diagrams-end', 'ws-rich', 'Diagrams and math in a reply', { run: (phone) => phone.scrollTo('end') }),
   listed('chat-notices', 'ws-notices', 'Audit the pairing flow'),

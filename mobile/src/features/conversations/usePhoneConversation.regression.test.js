@@ -229,6 +229,8 @@ function fixture(options = {}) {
   };
   return {
     render,
+    sendToClosedChat: (message, agentId) =>
+      module.exports.sendToClosedChat({ deviceId: session.deviceId, workspaceId: "w", agentId }, api, message),
     connections,
     commands,
     store,
@@ -382,6 +384,20 @@ test("a message the desktop refuses after its chat closed waits in the cache for
   assert.equal(carried.closed, true);
   assert.deepEqual((await h.store.load("a")).pending.map((item) => [item.commandId, item.failed]), [[id, "This chat has stopped."]]);
   h.unmount();
+});
+test("a comment for a chat that no screen has open is kept with its unsent messages and goes by itself", async () => {
+  const h = fixture();
+  await h.sendToClosedChat("Make this green", "b");
+  await settle();
+  const [carried] = streamsFor(h, "b");
+  const [sent] = carried.options.pendingSends;
+  assert.equal(sent.command.message, "Make this green");
+  assert.equal((await h.store.load("b")).pending.length, 1);
+  carried.handlers.onFrame({ type: "commandResult", commandId: sent.commandId, ok: false, message: "This chat has stopped." });
+  await settle();
+  // Its screen says so when it is next opened.
+  assert.equal((await h.store.load("b")).pending[0].failed, "This chat has stopped.");
+  assert.equal(carried.closed, true);
 });
 test("a chat closed with nothing queued opens no stream behind it", async () => {
   const h = fixture();

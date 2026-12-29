@@ -87,7 +87,8 @@ in `src/main/subagent-answers.ts`. A thread that is a chat on another machine: t
 `src/renderer/src/components/panels/agentChat/farSubagentCheckout.ts`), its question
 `src/renderer/src/components/panels/agentChat/subagentRequests.tsx` and the answer that stays
 `src/renderer/src/components/panels/agentChat/subagentAnswerRow.tsx`. On the phone, in
-`mobile/src/features/conversations/`: `ProjectSheet.tsx`, `ThreadQuestions.tsx`, `ProjectTaskRow.tsx` and
+`mobile/src/features/conversations/`: `ProjectSheet.tsx`, `OutputCard.tsx`, `projectOutputs.ts`, `ThreadQuestions.tsx`,
+`ProjectTaskRow.tsx` and
 `useProjectNow.ts`, and the routines in `mobile/src/features/projects/ProjectRoutines.tsx`. A thread on another machine than
 the project's: its place on the row is `elsewhere` (`packages/conversation-protocol/src/serverFrames.ts`), and the chats
 to leave out of the lists are `StudioProject.threadsElsewhere`. The window finds the machine and reads the thread there
@@ -1929,12 +1930,17 @@ file's line and column, are checked in `src/renderer/src/modules/extension-frame
 app can read) and `src/shared/visual-pick.ts` (one it cannot, asked by message); the page that a visual with a script
 runs in, `src/shared/sealed-visual-host.ts`, served by the shell and by `src/server/web/visual-host-route.ts`; an
 element's description, shared with the browser pane, in `src/shared/element-describe.ts`; the quote is the chat's own
-(`src/shared/chat-quotes.ts`, `visual`). The phone: `mobile/src/components/document/visualComments.ts`,
+(`src/shared/chat-quotes.ts`, `visual`). The phone: the pins and the comment's box in
+`mobile/src/components/document/Commenting.tsx`, where a comment goes in
+`mobile/src/features/conversations/commentBox.ts` and `commentLogic.ts` beside it,
+`mobile/src/components/document/visualComments.ts`,
 `mobile/src/components/document/rich/VisualBlock.tsx` and `mobile/src/features/conversations/ConversationImage.tsx`.
 Doc: `docs/conversations.md` ("Commenting on a mock-up, a diagram or a picture"). Tests:
 `src/renderer/src/components/panels/agentChat/visualComments.test.tsx`, `src/shared/visual-pick.test.ts`,
 `src/shared/sealed-visual-host.test.ts`, `src/renderer/src/components/ui/SealedVisualFrame.test.tsx`,
-`mobile/src/components/document/rich/visualFrame.regression.test.js`.
+`mobile/src/components/document/rich/visualFrame.regression.test.js`,
+`mobile/src/features/conversations/comments.regression.test.js`,
+`mobile/src/features/conversations/commentBox.regression.test.js`.
 
 **Links to a chat, a sub-agent or an artifact** (the mark before the words, the preview while the pointer rests on one,
 and what a press opens): the grammar, in `packages/studio-protocol/src/chat-link.ts`; the links that the tools answer
@@ -1971,7 +1977,7 @@ what is held of them, which version is drawn, a comment's name and the chat that
 `mobile/src/features/conversations/chatArtifacts.ts`; the card, the link, the drawing and the full view in
 `ArtifactCard.tsx`, `ArtifactLinkText.tsx`, `ArtifactBody.tsx` and `ArtifactScreen.tsx` beside it; the parts of a document
 that a tap picks in `mobile/src/components/document/markdownParts.ts`; the comment's way to the owning chat in
-`mobile/src/features/conversations/chatRequests.ts` and `useChatRequest.ts`. Doc: `mobile/docs/conversations.md` ("What an
+`mobile/src/features/conversations/commentBox.ts`. Doc: `mobile/docs/conversations.md` ("What an
 agent made and named"). Tests: `mobile/src/features/conversations/chatArtifacts.regression.test.js`,
 `mobile/src/features/conversations/shownSteps.regression.test.js`,
 `mobile/src/features/conversations/chatPlaceLogic.regression.test.js`,

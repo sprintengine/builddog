@@ -407,8 +407,9 @@ at `/visual-frame` to a browser tab and an embedded chat
 It works the same in a chat on a paired machine and in a browser tab: the
 comments are part of the message, and nothing about them is kept elsewhere. An
 embedded chat is read-only, so it has no Comment button. On the phone, Comment
-is in the visual's full view and the picture viewer: a tap on a part opens the
-quote's sheet (`mobile/docs/conversations.md`). The phone has no larger view of
+is in the visual's full view, the picture viewer and an open artifact: a tap on
+a part puts a pin there and opens the comment's box over it, and the comment is
+sent at once or kept for the next message (`mobile/docs/conversations.md`). The phone has no larger view of
 a diagram, so a diagram is commented on from a window.
 
 ### Artifacts

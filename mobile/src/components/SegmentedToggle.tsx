@@ -72,8 +72,9 @@ const createStyles = ({ colors, depth }: Theme) =>
       borderRadius: radius.chip,
     },
     compact: { height: 34 },
-    compactSegment: { flexGrow: 0, flexBasis: "auto", paddingHorizontal: space.lg },
-    compactLabel: { fontSize: typography.meta.fontSize },
+    compactSegment: { flexGrow: 0, flexShrink: 0, flexBasis: "auto", paddingHorizontal: space.lg },
+    // The group is as wide as its words, and a word that may shrink there shrinks to nothing on Android.
+    compactLabel: { fontSize: typography.meta.fontSize, flexShrink: 0 },
     segmentOn: {
       backgroundColor: colors.thumbFill,
       boxShadow: depth.thumb,
