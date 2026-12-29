@@ -84,7 +84,9 @@ export const NO_CHATS_WANTING: ChatsWanting = { needsInput: 0, failed: 0, finish
  * badge, by what each one's row says: blocked on an answer, stopped by a
  * failed turn, or finished with nobody looking. The chat on screen is not
  * counted, and neither is one that is passed over: a number that opening the
- * chat cannot clear is a number that never goes away.
+ * chat cannot clear is a number that never goes away. A project's thread
+ * counts only while it is blocked: no list has a row for it, and how it ended
+ * is its project's to say, as for a thread beside the project.
  */
 export function chatsWantingYou(chats: readonly RailChat[], onScreenLayerId: string | null, now: number): ChatsWanting {
   const wanting = { ...NO_CHATS_WANTING }
@@ -92,6 +94,7 @@ export function chatsWantingYou(chats: readonly RailChat[], onScreenLayerId: str
     if (!conversation || passedOver || (layerId !== null && layerId === onScreenLayerId)) continue
     const activity = remoteRowActivity(conversation)
     if (activity === 'needs-input') wanting.needsInput += 1
+    else if (conversation.threadElsewhere) continue
     else if (activity === 'failed') wanting.failed += 1
     else if (remoteRowFinishUnseen(conversation, now)) wanting.finished += 1
   }

@@ -5,7 +5,7 @@ import type { ConversationSessionSummary } from '../../../../shared/conversation
 import type { TerminalSessionSnapshot } from '../../../../shared/ipc/terminal'
 import { chatsWaitingOnYou, nextWaitingChat } from './nextWaitingChat'
 import type { RemoteConversation, RemoteSessionRow } from './otherMachines/remoteSessionsModel'
-import { railChats } from './sidebar/railChats'
+import { chatsWantingYou, NO_CHATS_WANTING, railChats } from './sidebar/railChats'
 import type { Workspace } from '../../../../shared/workspace'
 
 const terminal = (workspaceId: string, extra: Partial<TerminalSessionSnapshot>): TerminalSessionSnapshot =>
@@ -163,4 +163,17 @@ test('a chat waits from when it was asked, not from a later model or permission 
     ],
   })
   assert.deepEqual(waiting, ['changed-later', 'asked-later'])
+})
+
+test("a project's thread on another machine is counted and visited while it is blocked, and its end is the project's to say", () => {
+  const seen = (agent: Partial<RemoteSessionRow>, more: Partial<RemoteConversation> = {}) => {
+    const chats = there('tax', agent, more)
+    return { counted: chatsWantingYou(chats, null, NOW), visited: visiting({ chats, ...NOTHING_HERE }).length }
+  }
+  const asks = { activity: 'needs-input', since: 5 } as const
+  const failed = { phase: 'failed', lastTurnEndedAt: 5 } as const
+  const thread = { threadElsewhere: true }
+  assert.deepEqual(seen(asks, thread), { counted: { ...NO_CHATS_WANTING, needsInput: 1 }, visited: 1 })
+  assert.deepEqual(seen(failed, thread), { counted: NO_CHATS_WANTING, visited: 0 })
+  assert.deepEqual(seen(failed), { counted: { ...NO_CHATS_WANTING, failed: 1 }, visited: 1 }, 'an ordinary chat')
 })
