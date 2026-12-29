@@ -1063,6 +1063,8 @@ samp,
 @media (max-width: 1000px) {
   .project-maker {
     grid-template-columns: minmax(0, 1fr);
+    /* As tall as they are: the page scrolls, and the card never covers the name. */
+    grid-auto-rows: max-content;
     align-content: start;
     justify-items: center;
     overflow-y: auto;
@@ -1071,6 +1073,7 @@ samp,
     width: 100%;
     max-width: 352px;
     max-height: none;
+    min-height: max-content;
   }
 }
 
