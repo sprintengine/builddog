@@ -9,7 +9,7 @@ import { launchingAgentOf } from '../../main/agent-launch-notices'
 import { copy } from '../../shared/copy'
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { createRoutineBook, type KeptRoutine } from '../residents/routine-book'
-import type { RoutineTimerClock } from '../residents/routine-schedule'
+import { REAL_CLOCK, type RoutineTimerClock } from '../residents/routine-schedule'
 import { ROUTINE_TOOLSET, routineTools, type RoutineToolsDeps } from '../residents/routine-tools'
 import type { KeptProject } from './projects-store'
 
@@ -56,16 +56,6 @@ export type ProjectRoutines = ReturnType<typeof createProjectRoutines>
 const SETTLE_MS = 1_500
 /** A chat that says nothing is looked at again after this: a plan's limit ends without a word. */
 const LOOK_AGAIN_MS = 60_000
-
-const REAL_CLOCK: RoutineTimerClock = {
-  now: Date.now,
-  setTimer: (callback, ms) => {
-    const timer = setTimeout(callback, ms)
-    timer.unref?.()
-    return timer
-  },
-  clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
-}
 
 export function createProjectRoutines(deps: ProjectRoutinesDeps) {
   const words = copy.server.projects.routines
