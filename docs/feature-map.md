@@ -2615,7 +2615,8 @@ machine's one source, which fails closed, by `src/server/policy/policy-source.ts
 `src/server/policy/machine-policy.ts`. Main reads it in `src/main/app-lifecycle.ts` and the server in
 `src/server/studio-server.ts` and `src/server/desktop/desktop-server.ts`, each before anything that it governs. A
 client learns it from the server's welcome (`policy` in `packages/studio-protocol/src/envelope.ts`), read by
-`src/renderer/src/studio/managedPolicy.ts` and `src/renderer/src/studio/policyFeatures.ts`. Where each key is held:
+`src/renderer/src/studio/managedPolicy.ts` and `src/renderer/src/studio/policyFeatures.ts`. The line under a locked
+setting, with its link to the support page, is `src/renderer/src/components/settings/ManagedByLine.tsx`. Where each key is held:
 updates in `src/main/update-service.ts`; the spellchecker in `src/main/spellcheck-policy.ts`; the browser in
 `src/main/window-factory.ts` and `src/main/automation/browser-tools.ts`; containers in
 `src/main/environments/container/container-policy.ts`; SSH machines in `src/main/environments/ssh/ssh-policy.ts`; agent launches, their environment and their permission cap

@@ -346,6 +346,9 @@ their names travel. A client uses the policy to lock settings and to leave out
 what the policy switches off. A chat on a paired machine is governed by the
 policy of the machine that it runs on.
 
+In Settings, the line under a locked setting names your organisation. When the
+policy has a `supportUrl`, that line is a link to it.
+
 ## The limits of the design
 
 - The desktop's policy reaches every BuildDog server that the desktop starts:
