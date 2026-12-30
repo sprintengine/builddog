@@ -40,13 +40,12 @@ export function RemoveFolderDialog({
   onRemove: (folderPath: string, chats: readonly Workspace[]) => void
 }): React.JSX.Element {
   const workspaces = useWorkspaceStore((state) => state.workspaces)
-  const moduleOverrides = useWorkspaceStore((state) => state.appSettings.modules)
   const ownEnvironmentId = useOwnEnvironmentId()
   const projectsKnown =
     useRemoteSessions().sources.find((source) => source.route === WINDOW_STUDIO_ROUTE)?.entry.projectsHeard === true
   const projectChats = projectChatIds(workspaces, projects, ownEnvironmentId)
   const chats = workspacesFiledUnder(workspaces, folderPath).filter(
-    (workspace) => !projectChats.has(workspace.id) && !isHiddenFromRail(workspace, moduleOverrides),
+    (workspace) => !projectChats.has(workspace.id) && !isHiddenFromRail(workspace),
   )
   // Removing the folder ends the chats, so the ones at work are named first.
   const atWork = chats.filter((workspace) => activityByWorkspaceId[workspace.id] === 'working')
