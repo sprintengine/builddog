@@ -305,10 +305,6 @@ export const en = {
         theQuestionWasNotSent: 'Your question wasn’t sent.',
         newTourReady: 'New tour ready →',
       },
-      // src/renderer/src/components/auxWindows/tours/tourModel.ts
-      tourModel: {
-        stepOf: (step: number, count: number) => `Step ${step} of ${count}`,
-      },
     },
     // src/renderer/src/components/auxWindows/RibbonDiffEditor.tsx
     ribbonDiffEditor: {
@@ -10090,7 +10086,6 @@ export const en = {
         rewindBody:
           'This message and everything after it are removed from the chat, and the message goes back in the message box. Your files don’t change.',
         rewind: 'Rewind',
-        cancel: 'Cancel',
         forked: (name: string) => `Forked as ${name}`,
       },
       // mobile/src/features/conversations/ComposerTray.tsx
@@ -10742,7 +10737,6 @@ export const en = {
         empty: 'Empty file',
         lines: (from: unknown, to: unknown, total: unknown) => `Lines ${from}–${to} of ${total}`,
         pointedAt: (from: number, to: number) => (from === to ? `Line ${from}` : `Lines ${from}–${to}`),
-        showLess: 'Show less',
         gone: 'This file is no longer on the desktop.',
         tooLarge: 'This file is too large to show here.',
         couldNotOpen: 'Couldn’t open this file.',
@@ -11089,7 +11083,6 @@ export const en = {
         delete: 'Delete',
         deleteTitle: (name: string) => `Delete ${name}?`,
         deleteWhat: 'This deletes its chat, its files and its routines. You can’t undo it.',
-        cancel: 'Cancel',
         deleted: (name: string) => `Deleted ${name}`,
         // Why a new one can't be made on the home machine, which is where they are made.
         turnedOff: (computer: string) =>
@@ -11677,7 +11670,6 @@ export const en = {
         forgetPlace: (name: string) => `Forget ${name}?`,
         itLeavesEveryDevice: 'This removes it from the list on all your devices. You can add it again later.',
         forget: 'Forget',
-        cancel: 'Cancel',
       },
       // mobile/src/features/settings/SettingsScreen.tsx
       settingsScreen: {
@@ -12151,7 +12143,6 @@ export const en = {
       refresh: 'Refresh',
       agentCLIs: 'Agent CLIs',
       agentCLIsOn: (label: unknown) => `Agent CLIs on ${label}`,
-      install: 'Install',
       updateAvailable: (displayName: unknown, latestVersion: unknown) =>
         `${displayName} update available: ${latestVersion}`,
       update: 'Update now',
@@ -12464,7 +12455,6 @@ export const en = {
       } as Readonly<Record<string, string>>,
       installing: 'Getting ready to install…',
       installingWith: (installer: string) => `Installing with ${installer}`,
-      installed: 'Installed',
       didNotInstall: 'Not installed',
       // The line under a running install, until the installer says something itself.
       starting: 'Starting the installer…',
@@ -12511,7 +12501,6 @@ export const en = {
       runItYourself: 'Or run this in a terminal, then check again:',
       copyCommand: (name: string) => `Copy the command that installs ${name}`,
       checkAgain: 'Check again',
-      checking: 'Checking…',
       stillNotFound: 'BuildDog looked again and still can’t find it.',
       stillDoesNotStart: 'BuildDog checked again, and it still doesn’t start.',
       couldNotCheck: (why: string) => `BuildDog couldn’t check for it. ${why}`,
@@ -12546,7 +12535,6 @@ export const en = {
       hiddenCount: (count: number) => `${count} hidden`,
       needUpdateCount: (count: number) => (count === 1 ? '1 needs an update' : `${count} need an update`),
       refresh: 'Refresh',
-      refreshing: 'Refreshing…',
       filter: 'Filter',
       filterModels: (name: unknown) => `Filter ${name} models`,
       customModel: '+ Custom model',
@@ -13135,7 +13123,6 @@ export const en = {
       extensions: 'Extensions',
       searchExtensions: 'Search extensions',
       show: 'Only show',
-      typeToSearch: 'Type to start searching.',
       nothingMatches: (query: string) => `Nothing matches “${query}”`,
       installed: 'Installed',
       builtIn: 'Built in',
@@ -13586,7 +13573,6 @@ export const en = {
         count === 1
           ? `${list} is working in a terminal. It stops, and won’t carry on by itself.`
           : `${list} are working in terminals. They stop, and won’t carry on by themselves.`,
-      retry: 'Try again',
       starting: 'Starting',
       running: 'Running',
       reconnecting: 'Reconnecting',
@@ -20009,7 +19995,6 @@ export const en = {
         nothingWasWrittenToThe: 'The server wasn’t added to this CLI’s settings.',
         unableToAddTheMCP: 'Couldn’t add the MCP server.',
         skillsMCPs: 'Skills & MCPs',
-        typeToSearch: 'Type to start searching.',
         nothingMatches: (query: unknown) => `Nothing matches “${query}”`,
         noMCPServersYet: 'No MCP servers yet',
         noSkillsYet: 'No skills yet.',
@@ -20301,7 +20286,6 @@ export const en = {
           // src/renderer/src/components/workspace/globalSurface/extensions/catalogue/cataloguePaging.ts
           cataloguePaging: {
             item: 'item',
-            typeToSearch: 'Type to start searching.',
             nothingMatches: (query: string) => `Nothing matches “${query}”`,
             noneHere: (noun: string) => `No ${noun}s here`,
             showingRange: (rangeStart: number, rangeEnd: number, total: number) =>
@@ -20576,7 +20560,6 @@ export const en = {
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/skillsSurfaceModel.ts
           skillsSurfaceModel: {
             skills: 'Skills',
-            skillCount: (count: number) => `${count} ${count === 1 ? 'skill' : 'skills'}`,
             newSkills: (count: number) => `${count} new ${count === 1 ? 'skill' : 'skills'}`,
             removedUpstream: (count: number) => `${count} removed from the source`,
             noNewSkills: 'no new skills',
