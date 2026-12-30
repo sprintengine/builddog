@@ -2,6 +2,7 @@ import React from 'react'
 import { CloseGlyph } from './CommonGlyphs'
 import { Spinner } from './Spinner'
 import { FOCUS_RING_CLASS, FOCUS_RING_INSET_CLASS } from './tokens'
+import { wordRuns } from './wordRuns'
 
 type ButtonBase = React.ButtonHTMLAttributes<HTMLButtonElement>
 
@@ -95,40 +96,11 @@ function nameWhenCut(event: React.PointerEvent<HTMLElement>): void {
   else label.removeAttribute('title')
 }
 
-/**
- * The words of a label in a box that can shrink. Text put straight into a flex
- * box cannot, so a long name ran over the control's own edge. Neighbouring
- * pieces of text are one label (`{count} left`), and what is not text, such as a
- * glyph, is left as it is.
- */
-function labelParts(children: React.ReactNode): React.ReactNode {
-  const parts: React.ReactNode[] = []
-  let words: Array<string | number> = []
-  const flush = (): void => {
-    if (words.length === 0) return
-    parts.push(
-      <span key={`label-${parts.length}`} className="min-w-0 truncate" onPointerEnter={nameWhenCut}>
-        {words.join('')}
-      </span>,
-    )
-    words = []
-  }
-  for (const child of React.Children.toArray(children)) {
-    if (typeof child === 'string' || typeof child === 'number') words.push(child)
-    else {
-      flush()
-      parts.push(child)
-    }
-  }
-  flush()
-  return parts
-}
-
 function buttonContent(children: React.ReactNode, busy: boolean | undefined, size: ButtonSize): React.ReactNode {
   return (
     <>
       {/* A control in running text wraps with it, so its words are left alone. */}
-      {size === 'inline' && !busy ? children : labelParts(children)}
+      {size === 'inline' && !busy ? children : wordRuns(children, nameWhenCut)}
       {busy ? <BusyMark small={size === 'inline' || size === 'xs'} /> : null}
     </>
   )
