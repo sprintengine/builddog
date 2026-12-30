@@ -13,48 +13,12 @@
 // The reading is derived from events and a clock and never stored, so a chat
 // whose desktop went quiet still goes cold on time.
 
-import type { PromptCacheReading, PromptCacheTtl } from "../../../../packages/conversation-protocol/src/public";
+import type { PromptCacheReading } from "../../../../packages/conversation-protocol/src/public";
 import { autoCompactCoversReading, type CompactsByItself } from "../../../../packages/conversation-timeline/src/promptCache";
+import type { PromptCacheState } from "../../../../src/shared/prompt-cache-state";
 import { copy } from "../../../../src/shared/copy";
 
-export type PromptCacheState =
-  | { kind: "warm"; remainingMs: number; recacheTokens: number | null }
-  | { kind: "expiring"; remainingMs: number; recacheTokens: number | null }
-  | { kind: "cold"; expiredAt: number | null; recacheTokens: number | null };
-
-// Long enough before it goes cold to act on: a five-minute cache would be
-// "expiring" for most of its life, so only its last two minutes count.
-const EXPIRING_WITHIN_MS: Readonly<Record<PromptCacheTtl, number>> = {
-  "5m": 2 * 60_000,
-  "1h": 10 * 60_000,
-};
-/** Below this, re-caching is cheap enough not to mention. */
-export const PROMPT_CACHE_NOTICE_TOKENS = 50_000;
-
-export function promptCacheState(
-  reading: PromptCacheReading | null | undefined,
-  now: number,
-): PromptCacheState | null {
-  if (!reading) return null;
-  const { expiresAt, recacheTokens } = reading;
-  if (expiresAt !== null && expiresAt > now) {
-    const remainingMs = expiresAt - now;
-    const window = EXPIRING_WITHIN_MS[reading.ttl ?? "1h"];
-    return { kind: remainingMs <= window ? "expiring" : "warm", remainingMs, recacheTokens };
-  }
-  return { kind: "cold", expiredAt: expiresAt, recacheTokens };
-}
-
-/** Going or gone, and big enough that re-caching matters. An unknown size is not assumed big. */
-export function promptCacheNeedsAttention(
-  state: PromptCacheState | null,
-): state is Exclude<PromptCacheState, { kind: "warm" }> {
-  return (
-    state !== null &&
-    state.kind !== "warm" &&
-    (state.recacheTokens ?? 0) >= PROMPT_CACHE_NOTICE_TOKENS
-  );
-}
+export { promptCacheNeedsAttention, promptCacheState } from "../../../../src/shared/prompt-cache-state";
 
 // 950 → "950", 12_345 → "12.3k", 412_000 → "412k", 1_200_000 → "1.2M".
 export function formatTokenCount(count: number): string {
