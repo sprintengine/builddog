@@ -534,29 +534,33 @@ as SVG draws them. It turns a fixed angle 180° further than written, so one
 is written 180° less, and it draws a marker outside a `defs` where it
 stands, so each is put in one.
 
-Each turn's work rests behind one line, as on the desktop: "Worked for 2m 14s
-· 12 steps", "Working · 3 steps" while it runs, "Failed after…" or "You
-stopped after…", with how many steps went wrong in error ink. Tapping it opens
-the turn as it happened: each run of steps, and what the agent said between
-them. The agents a turn sent off stay cards of their own under it, the reply
-after the last step stays as written, and what the agent made for you to look
-at stays in view and is not counted as a step: a picture it generated (or
-prose that shows one), the files it showed you and a plugin it offered you
-(below). A finished turn that changed files says
+Everything that the agent thought and did between two pieces of its own words
+rests behind one closed line, as on the desktop (owner ruling 2026-12-30). The
+line says what the run did, "Read 4 files · 1 search", with the lines that its
+edits added and removed. While the agent is at work in the run the line says
+what it does now, "Reading parser.ts…" or "Thinking…", and nothing under it
+moves. How many of its steps went wrong stands on the line in error ink, open or
+closed. Tapping it opens the thoughts and the steps in the order they happened,
+each of which opens on its own, and a run that you opened stays open as the turn
+goes on (`WorkRunFold`). A run of one settled step is that step's own row, and a
+run of nothing but thinking says how long it took. The agent's words between its
+runs, the agents it sent off, its use of the knowledge base and what it made for
+you to look at all stay in view beside the runs, and the last of these are not
+counted as steps: a picture it generated, the files it showed you and a plugin
+it offered you (below). A finished turn that changed files says
 how many and the lines in and out ("3 files changed · +42 −7"), from the
 desktop's checkpoint summary, and opens them when the desktop kept a
 checkpoint; a checkpoint that changed nothing leaves no row. Where a desktop
 reports the files a step changed (`fileChanges` on a finished step) and kept
 no summary, the count is taken from those: each step once, however often it
-is reported, and never from a partial output. A turn whose only steps made
-pictures or showed you something has no fold, as on the desktop.
+is reported, and never from a partial output.
 
 The rows are not the phone's own reading of the events. A chat's events are
 folded by the projection every client folds (`projectConversation` in
 `packages/conversation-timeline`), and the phone lays its entries out with
 that package's narrow layout (`deriveConversationRows`, `conversationRows.ts`):
-the person's message, the turn's thinking, prose and steps in the order they
-came, its agents as cards, its decisions, the reply, then its footer and
+the person's message, the turn's words and its runs of thinking and steps
+(`workRuns.ts`, which the desktop reads too) in the order they came, its agents as cards, its decisions, the reply, then its footer and
 changed files. `conversationLogic.ts` says only where the phone asks for
 something the window does not, as options: a session's end settles the work it
 was doing (`sessionEndSettlesWork`); durations on the phone's clock ("2m", not
@@ -748,25 +752,15 @@ A web address in your own message opens on a tap, and a long press says where
 it goes, as in a reply (`webLinks.ts`: only an address with its `http://` or
 `https://`, without the punctuation of the sentence around it).
 
-What the model thought on its way to a reply (`reasoning_delta`) is out in
-the open while its turn works (owner ruling 2026-11-20): an agent's thinking
-often says what it is about to do, and its later words assume you read it.
-Every stretch of the working turn's thinking so far is one box, "Reasoning",
-just after the turn's line, drawn open with each stretch as Markdown in the
-muted ink, a rule between them (`ReasoningBox`). It follows the newest words
-down unless you have scrolled up inside it to read, and a tap closes it to its
-heading and the first line of the latest thought. It stands where it was
-first drawn, so the reply starting does not move it.
-
-Once the turn settles the box goes, and each stretch is a quiet row of its
-own, where in the turn it thought it: a bulb, "Thinking" and the first line of
-the thought, closed until tapped, then the thought on the steps' rail. One
-stretch is one row however many deltas it came in; a step after it starts the
-next, and thinking either side of words with no step between is one row,
-ahead of the words. Thinking before the turn's last step folds with the turn's
-work, as its prose does, and the thinking after it stays in view above the
-reply. A stretch that never says anything leaves no row. The thought is never
-part of a copied reply.
+What the model thought on its way to a reply (`reasoning_delta`) is in the run
+of steps that it happened in (above), closed until you open the run. This holds
+while the turn works too: the box that used to keep the newest thinking open is
+gone (owner ruling 2026-12-30). In an opened run a stretch of thinking is a row,
+a bulb with "Thinking" and the first line of the thought, which opens to the
+whole of it as Markdown in the muted ink. A run that holds only one thought
+opens straight to its words. One stretch is one row however many deltas it came
+in, and one that never says anything leaves no row. The thought is never part of
+a copied reply.
 
 While the provider waits to retry a failed model call (`turn_retrying`), the
 working line says why and how far along it is ("Couldn't authenticate ·

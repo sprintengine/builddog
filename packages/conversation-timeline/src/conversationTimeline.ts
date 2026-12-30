@@ -8,8 +8,7 @@ import {
   type TranscriptEntry,
   type TurnRetry,
 } from './conversationProjection.js'
-import { presentToolItem, toolActionVerb } from './protocol.js'
-import { toolPresentationInput } from './stepOutcome.js'
+import { toolActionVerb } from './protocol.js'
 
 // Every call in a lane subtree, lane headers included, in start order.
 export function flattenToolEntries(tools: TranscriptToolEntry[]): TranscriptToolEntry[] {
@@ -222,11 +221,6 @@ export type ConversationTimelineRow =
       agents?: number
       // The turn running now, whose fold the line sits under.
       turnId?: string
-      // The first sentence of what the agent last thought or said between its
-      // steps, while the turn is folded and those steps are out of sight: the
-      // line says what it is doing, this says why. Absent while it replies,
-      // when the reply itself is on screen.
-      latestThought?: string
     }
 
 // ── Presentation vocabulary (pure, unit-tested) ─────────────────────────────
@@ -254,36 +248,6 @@ export function reasoningPreview(text: string): string {
     .replace(/(\*\*|__|`)/gu, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/gu, '$1')
     .trim()
-}
-
-// The first sentence of that line: a thought is shown in a single muted line,
-// and a sentence is the unit that reads as one. A full stop inside a word
-// (`a.ts`, `1.5`) does not end it; one followed by a space or the end does.
-export function firstThoughtSentence(text: string): string {
-  const line = reasoningPreview(text)
-  const sentence = /^.*?[.!?…](?=\s|$)/u.exec(line)
-  return (sentence ? sentence[0] : line).trim()
-}
-
-// What the turn last thought: the thinking since its last step, else the
-// stretch before its latest step that had one. Only thinking: what the agent
-// said between its steps is drawn in the turn as its own words, so the
-// working line never repeats it as a thought.
-export function latestTurnThought(
-  entry: Pick<Extract<TranscriptEntry, { kind: 'assistant' }>, 'reasoning' | 'reasoningSegments'>,
-  tools: readonly TranscriptToolEntry[],
-): string | undefined {
-  const trailing = firstThoughtSentence(entry.reasoning)
-  if (trailing) return trailing
-  const order = new Map(tools.map((tool, index) => [tool.id, index]))
-  let best: { at: number; text: string } | undefined
-  for (const segment of entry.reasoningSegments ?? []) {
-    const at = order.get(segment.beforeToolUseId)
-    const sentence = firstThoughtSentence(segment.text)
-    if (at === undefined || !sentence) continue
-    if (!best || at >= best.at) best = { at, text: sentence }
-  }
-  return best?.text
 }
 
 // The live line while the provider retries a failed call: what went wrong,
@@ -499,9 +463,6 @@ export function deriveConversationTimelineRows(
   }
 
   if (stage !== 'idle' && !pendingApproval) {
-    const runningTool = entries.findLast(
-      (entry): entry is TranscriptToolEntry => entry.kind === 'tool' && entry.status === 'running',
-    )
     // Fan-out is the headline: while background agents run, the live line
     // counts them instead of naming whichever tool happened to start last.
     const runningLanes = entries.filter(
@@ -516,25 +477,25 @@ export function deriveConversationTimelineRows(
           : undefined
     const retry = latestAssistant?.status === 'streaming' ? latestAssistant.retry : undefined
     const compacting = latestAssistant?.status === 'streaming' && latestAssistant.compacting === true
+    // What the agent is doing now is said by its run of work, in the turn
+    // (`workRuns.ts`), so this line never names a step or repeats a thought
+    // (owner ruling 2026-12-30). Until the turn has any work it says that the
+    // agent is thinking.
+    const atWork =
+      latestAssistant !== undefined &&
+      (Boolean(latestAssistant.reasoning.trim()) ||
+        entries.some((entry) => entry.kind === 'tool' && entry.turnId === latestAssistant.turnId))
     const label = retry
       ? retryLabel(retry)
       : compacting
         ? 'Compacting…'
         : stage === 'tool' && laneLabel
           ? laneLabel
-          : stage === 'tool' && runningTool
-            ? `${presentToolItem(toolPresentationInput(runningTool)).title.replace(/…$/, '')}…`
-            : stage === 'responding'
-              ? 'Replying…'
+          : stage === 'responding'
+            ? 'Replying…'
+            : stage === 'tool' || atWork
+              ? 'Working…'
               : 'Thinking…'
-    const turnTools =
-      latestAssistant && stage !== 'responding' && !retry
-        ? entries.filter(
-            (entry): entry is TranscriptToolEntry => entry.kind === 'tool' && entry.turnId === latestAssistant.turnId,
-          )
-        : null
-    const latestThought =
-      latestAssistant?.status === 'streaming' && turnTools ? latestTurnThought(latestAssistant, turnTools) : undefined
     rows.push({
       kind: 'working',
       id: 'working-indicator-row',
@@ -543,7 +504,6 @@ export function deriveConversationTimelineRows(
       startedAt: latestAssistant?.startedAt,
       ...(stage === 'tool' && runningLanes.length > 0 ? { agents: runningLanes.length } : {}),
       ...(latestAssistant ? { turnId: latestAssistant.turnId } : {}),
-      ...(latestThought ? { latestThought } : {}),
     })
   }
 
@@ -575,8 +535,7 @@ export function deriveConversationTimelineRows(
       row.stage === previous.stage &&
       row.label === previous.label &&
       row.startedAt === previous.startedAt &&
-      row.turnId === previous.turnId &&
-      row.latestThought === previous.latestThought
+      row.turnId === previous.turnId
     )
       return previous
     return row

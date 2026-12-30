@@ -28,13 +28,13 @@ function wentWrong(tool: RowTool): boolean {
 
 // A read that failed or was declined took nothing from the knowledge base:
 // it stays a step of its own, which says what went wrong.
-function readMissed(tool: RowTool): boolean {
+export function knowledgeReadMissed(tool: RowTool): boolean {
   return tool.status === "declined" || tool.status === "stopped" || wentWrong(tool);
 }
 
 /** A run of steps cut where the knowledge base was used; null when none of them used it. */
 export function knowledgeStepRuns(tools: RowTool[]): KnowledgeRun<RowTool>[] | null {
-  return usesKnowledge(tools) ? splitKnowledgeRuns(tools, readMissed) : null;
+  return usesKnowledge(tools) ? splitKnowledgeRuns(tools, knowledgeReadMissed) : null;
 }
 
 /** A run of reads as its row says it: how many files, the files, and whether one is still being read. */

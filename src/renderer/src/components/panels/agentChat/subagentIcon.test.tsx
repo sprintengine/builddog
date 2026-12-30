@@ -5,7 +5,8 @@ import { ConversationLinkProvider } from './conversationLinks'
 import type { TranscriptToolEntry } from './conversationProjection'
 import { SubagentIcon } from './subagentIcon'
 import { LaneGlyph } from './subagentStatus'
-import { isSubagentStart, SubagentStartRow, subagentStartWords } from './subagentStartRow'
+import { SubagentStartRow, subagentStartWords } from './subagentStartRow'
+import { isSubagentStart } from './turnFolds'
 
 const start = (overrides: Partial<TranscriptToolEntry> = {}) =>
   ({

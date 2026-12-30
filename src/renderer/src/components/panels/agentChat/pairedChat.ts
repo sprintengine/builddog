@@ -214,6 +214,7 @@ export function createPairedChatTransport(input: {
     // Every call that names the chat by its key goes as any chat's does (`chatRef`);
     // below are the ones that a paired chat asks in another way.
     ...parts,
+    keptUnder: source,
     get capabilities() {
       const now = welcome()
       if (said?.welcome !== now) {

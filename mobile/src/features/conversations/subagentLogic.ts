@@ -10,9 +10,22 @@ import {
   type ConversationSubagentStatus,
   type ConversationListedThread as ConversationThread,
 } from "../../../../packages/conversation-protocol/src/public";
-import { formatStepDuration, type AgentLane, type ConversationRow } from "../../../../packages/conversation-timeline/src/public";
+import {
+  foldWork,
+  formatStepDuration,
+  isSubagentStart,
+  knowledgePlace,
+  workingRunId,
+  type AgentLane,
+  type ConversationRow,
+  type RowTool,
+  type WorkBlock,
+  type WorkItem,
+  type WorkWords,
+} from "../../../../packages/conversation-timeline/src/public";
 import { customAgentNameFromId, isCustomAgentCli } from "../../../../packages/studio-protocol/src/custom-agents";
 import { clockTime } from "../../components/formatTimestamp";
+import { knowledgeReadMissed } from "./knowledgeStepLogic";
 import { formatTokenCount } from "./promptCache";
 import { copy } from "../../../../src/shared/copy";
 import { isRecord } from "../../../../src/shared/records";
@@ -89,7 +102,7 @@ export function subagentSignInPlaces(
     rows.flatMap((row): SubagentMention[] => {
       if (row.kind === "tools")
         return row.tools
-          .filter(isSubagentStart)
+          .filter((tool) => isSubagentStart(tool) && tool.status !== "error")
           .map((tool) => ({ step: tool.id, subagentId: subagentStartFacts(tool, null).subagentId }));
       return row.kind === "studio" && row.notices?.length ? [{ row: row.id, notices: row.notices }] : [];
     }),
@@ -279,12 +292,6 @@ export function harnessName(cli: string): string {
   return HARNESS_NAMES[cli] ?? (isCustomAgentCli(cli) ? customAgentNameFromId(cli) : cli);
 }
 
-/** Whether a step is Studio's `subagent.start`, which the transcript draws as the subagent it started. */
-export function isSubagentStart(tool: { name: string; serverName?: string }): boolean {
-  const own = tool.serverName === "builddog" || tool.name.includes("builddog");
-  return (own && tool.name.split(/__|[./]/u).at(-1) === "subagent_start") || tool.name.endsWith("subagent.start");
-}
-
 /**
  * What a `subagent.start` step says of what it started: the chat's id where
  * its answer came back (a long answer reaches the transcript cut, so the id is
@@ -425,6 +432,34 @@ export function placeAgentMessages(lane: AgentLane): {
   const last = afterSteps.at(-1)?.trim()
   if (lane.status !== 'running' && report && last && report.startsWith(last.slice(0, 200))) afterSteps.pop()
   return { beforeSteps, afterSteps }
+}
+
+/**
+ * An agent's own steps as its thread lays them out: runs cut by its words, as
+ * a chat's are, with the words after its last step kept apart, and the run that
+ * it is at work in now. It is in none while it only waits for one of
+ * `children`, the agents that it sent off itself.
+ */
+export function agentWork(
+  lane: AgentLane,
+  children: readonly AgentLane[],
+  standsApart: (tool: RowTool) => boolean,
+): { blocks: WorkBlock<RowTool>[]; afterSteps: string[]; liveRun: string | null } {
+  const { beforeSteps, afterSteps } = placeAgentMessages(lane)
+  const parts = lane.steps.flatMap((step): (WorkItem<RowTool> | WorkWords)[] => [
+    ...beforeSteps
+      .filter((message) => message.beforeToolUseId === step.id)
+      .map((message, index) => ({ kind: 'words' as const, id: `${step.id}:${index}`, text: message.text })),
+    { kind: 'step', id: step.id, step },
+  ])
+  const blocks = foldWork(parts, (tool) => {
+    if ((tool.name === 'GenerateImage' && tool.status !== 'error') || standsApart(tool)) return 'apart'
+    const place = knowledgePlace(tool, knowledgeReadMissed(tool))
+    return place === 'steps' ? 'run' : place
+  })
+  const agents = children.map(({ status, agent }) => ({ subagentLane: true, status, agent }))
+  const liveRun = lane.status === 'running' && !afterSteps.length ? workingRunId(blocks, agents) : null
+  return { blocks, afterSteps, liveRun }
 }
 
 /** The working line's words: "2 subagents working" while they run, else "Working". */

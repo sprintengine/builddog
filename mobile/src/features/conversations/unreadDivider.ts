@@ -74,8 +74,6 @@ function replyTurn(row: ConversationRow): string | undefined {
   switch (row.kind) {
     case "tools":
       return row.turn;
-    case "reasoning":
-      return row.turn;
     case "agent":
       return row.lane.turn || undefined;
     case "message":

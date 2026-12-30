@@ -2,6 +2,20 @@
 
 ## 0.1.0 (unreleased)
 
+### Changed (thoughts and steps are one run)
+
+- `workRuns.ts` groups what a turn thought and did between two pieces of its own
+  words into one run, with what stands in view beside it (`turnWork`,
+  `foldWork`, `placeOfWork`, `workingRunId`, `thinkingTime`).
+- `deriveConversationRows` has no `reasoning` row any more. A `tools` row is a
+  whole run: `items` holds its thinking and steps in order when it has any
+  thinking, `tools` is empty when it has nothing else, and `live` marks the run
+  that the agent is at work in.
+- The working row no longer carries `latestThought` or names the running step,
+  because the line of the run says it. `firstThoughtSentence` and
+  `latestTurnThought` are removed.
+- `runningStepWords` says what a running step does now.
+
 ### Added (what a sub-agent asked)
 
 - A `subagentAnswer` entry and row: what a sub-agent of the chat asked, with

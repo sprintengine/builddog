@@ -23,8 +23,14 @@ vi.mock('../../workspace/otherMachines/environmentChatsNow', async (original) =>
 }))
 
 const { SubagentChatHost, SubagentViewHeader } = await import('./SubagentChatHost')
-const { openSubagentView, readCoveringSubagentViews, readSubagentViews, resetSubagentViews, useOpenSubagent } =
-  await import('./subagentViewStack')
+const {
+  KEPT_THREADS,
+  openSubagentView,
+  readCoveringSubagentViews,
+  readSubagentViews,
+  resetSubagentViews,
+  useOpenSubagent,
+} = await import('./subagentViewStack')
 const { ChatLinkText } = await import('./ChatLinkText')
 const { WorkTab } = await import('../../workspace/pane/WorkTab')
 const { ArtifactOwnerContext, InArtifactContext } = await import('./artifacts/openArtifact')
@@ -183,6 +189,98 @@ test('a thread keeps what it holds while the Work tab is closed', () => {
   drawIn = inWorkTab
   draw(PROJECT)
   expect(work().contains(thread)).toBe(true)
+})
+
+const threadView = (name: string) =>
+  [...work().querySelectorAll<HTMLElement>('[data-work-view]')].find((view) => view.textContent?.includes(name))
+
+test('a thread that is left stays drawn out of sight, and is the same one in the same place when it is opened again', () => {
+  drawIn = inWorkTab
+  draw(PROJECT)
+  press('open a')
+  const a = threadView('Thread a')!
+  back()
+  expect(homeShown()).toBe(true)
+  expect(a.isConnected).toBe(true)
+  expect(a.className).toBe('hidden')
+  press('open b')
+  const b = threadView('Thread b')!
+  // One that moved in the page would lose its place in its scroll.
+  const moved = vi.spyOn(Node.prototype, 'insertBefore')
+  back()
+  press('open a')
+  expect(threadView('Thread a')).toBe(a)
+  expect(a.dataset.workView).toBe('top')
+  back()
+  press('open b')
+  expect(threadView('Thread b')).toBe(b)
+  expect(moved.mock.calls.filter(([node]) => node === a || node === b)).toEqual([])
+})
+
+test('the threads that were left are drawn anew once the Work tab was closed, which loses their place', () => {
+  const withTab = (open: boolean) => {
+    drawIn = open ? inWorkTab : (tab) => <>{tab}</>
+    draw(PROJECT)
+  }
+  withTab(true)
+  press('open a')
+  const a = threadView('Thread a')!
+  back()
+  press('open b')
+  const b = threadView('Thread b')!
+  // Closed with one thread open and one kept: the open one holds what is written in it.
+  withTab(false)
+  withTab(true)
+  expect(threadView('Thread a')).toBeUndefined()
+  expect(threadView('Thread b')).toBe(b)
+  back()
+  expect(threadView('Thread b')).toBeUndefined()
+  press('open a')
+  expect(threadView('Thread a')).not.toBe(a)
+  back()
+  // One that is left while the tab is closed is not kept either.
+  press('open b')
+  const again = threadView('Thread b')!
+  expect(again).not.toBe(b)
+  withTab(false)
+  press('open a')
+  withTab(true)
+  back()
+  press('open b')
+  expect(threadView('Thread b')).not.toBe(again)
+})
+
+test('a thread that is left stays drawn while the side is hidden or another tab is in front', () => {
+  drawIn = inWorkTab
+  draw(PROJECT)
+  press('open a')
+  const a = threadView('Thread a')!
+  back()
+  for (const active of [false, true]) {
+    drawIn = (tab) => (
+      <>
+        {tab}
+        <WorkTab workspaceId="w" active={active} />
+      </>
+    )
+    draw(PROJECT)
+  }
+  press('open a')
+  expect(threadView('Thread a')).toBe(a)
+})
+
+test('only the threads that were left last stay drawn, and none once the chat is no project’s', () => {
+  drawIn = inWorkTab
+  draw(PROJECT)
+  const open = (agentId: string) => act(() => openSubagentView('w', 'main', { kind: 'chat', agentId }, 0))
+  const ids = Array.from({ length: KEPT_THREADS + 1 }, (_, index) => `t${index}`)
+  for (const id of ids) open(id)
+  back()
+  expect(work().querySelectorAll('[data-work-view]')).toHaveLength(KEPT_THREADS)
+  expect(threadView('Thread t0')).toBeUndefined()
+  expect(threadView(`Thread ${ids.at(-1)}`)).toBeDefined()
+  draw({ ...PROJECT, agentId: 'the-project' })
+  expect(place.textContent).not.toContain('Thread t')
 })
 
 test('a second agent in a project’s chat has its subagents beside it, and not in the project’s tab', () => {

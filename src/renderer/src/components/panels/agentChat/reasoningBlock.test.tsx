@@ -40,7 +40,7 @@ test('settled reasoning rests closed under "Thought for", live reasoning shimmer
   expect(live).toContain('Thinking')
 })
 
-test('reasoning splits the work timeline where it happened, ahead of the prose there', () => {
+test('thinking rests inside the run of its steps, and the agent’s words cut the runs', () => {
   const tools = [tool('a'), tool('b'), tool('c', 'Bash')]
   const reasoning = [
     { text: 'Start with the config.', beforeToolUseId: 'a', durationMs: 2000 },
@@ -54,14 +54,21 @@ test('reasoning splits the work timeline where it happened, ahead of the prose t
   const html = renderToStaticMarkup(
     <WorkTimeline tools={tools} live={false} intermediateText={intermediateText} reasoning={reasoning} turnId="t1" />,
   )
-  const first = html.indexOf('Thought for 2s')
+  // The first thought shares its line with the two reads; the second thought led
+  // to the words, so it is with the reads too.
   const group = html.indexOf('Read 2 files')
-  const second = html.indexOf('Thought for 5s')
   const prose = html.indexOf('Running the suite.')
-  expect(first).toBeGreaterThan(-1)
-  expect(first).toBeLessThan(group)
-  expect(group).toBeLessThan(second)
-  expect(second).toBeLessThan(prose)
+  expect(group).toBeGreaterThan(-1)
+  expect(group).toBeLessThan(prose)
+  expect(html).not.toContain('Thought for')
+  expect(html).not.toContain('Start with the config.')
+  expect(html).not.toContain('Now run it.')
+})
+
+test('the only thought of a run is drawn bare: its words, with no header that the run’s line already is', () => {
+  const html = renderToStaticMarkup(<ReasoningBlock text="Hmm" live bare disclosureId="bare" />)
+  expect(html).toContain('Hmm')
+  expect(html).not.toContain('<button')
 })
 
 let root: Root | null = null

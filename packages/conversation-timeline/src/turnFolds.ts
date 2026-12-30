@@ -3,14 +3,12 @@ import { flattenToolEntries } from './conversationTimeline.js'
 import { isRecord } from './records.js'
 import { stepWentWrong } from './stepOutcome.js'
 
-// A turn reads in the order it happened: what the agent said and thought
-// between its steps is drawn where it said it, and each run of steps between
-// two of those rests folded behind its own line (owner ruling 2026-11-29: the
-// words between steps often carry the answer, and a fold over the whole turn
-// hid them). Two things are never folded with a run: the agents a turn sent
-// off, which are cards of their own (`turnAgentLanes`), and whatever the agent
-// made for the person to look at (`stepShownToUser`), which a fold would hide
-// from the one it was made for (owner ruling 2026-10-02).
+// What a turn's steps are to the person: work, which folds into runs
+// (`workRuns.ts`), or something to look at, which never does. The agents that a
+// turn sent off are cards of their own (`turnAgentLanes`), and whatever the
+// agent made for the person to look at (`stepShownToUser`) stays in view,
+// because a fold would hide it from the one it was made for (owner ruling
+// 2026-10-02).
 
 /**
  * A step whose result is for the person to look at, not for the agent to work
@@ -70,6 +68,14 @@ export function isPluginOffer(tool: Pick<TranscriptToolEntry, 'name' | 'serverNa
  */
 export function isCliToolOffer(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): boolean {
   return studioCall(tool, /(?:^|[_./])plugin[._]offer_tool$/u) !== null
+}
+
+/**
+ * Studio's `subagent.start`, under any runtime's spelling of it: the
+ * transcript draws it as the sub-agent that it started.
+ */
+export function isSubagentStart(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): boolean {
+  return studioCall(tool, /(?:^|[_./])subagent[._]start$/u) !== null || tool.name.endsWith('subagent.start')
 }
 
 /**
@@ -165,9 +171,11 @@ export function turnAgentLanes(tools: readonly TranscriptToolEntry[]): Transcrip
   return tools.filter((tool) => tool.subagentLane)
 }
 
-/** The turn's steps its runs' folds hold: everything but its agents and what it showed. */
+/** The turn's steps of work: everything but its agents, the sub-agents that it started and what it showed. */
 export function turnFoldedSteps(tools: readonly TranscriptToolEntry[]): TranscriptToolEntry[] {
-  return tools.filter((tool) => !tool.subagentLane && !stepShownToUser(tool))
+  return tools.filter(
+    (tool) => !tool.subagentLane && !stepShownToUser(tool) && !(isSubagentStart(tool) && tool.outputStatus !== 'error'),
+  )
 }
 
 /**

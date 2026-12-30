@@ -39,22 +39,31 @@ import {
 } from '../../ui'
 import { ConversationFileLink, ConversationMarkdown, useConversationLinkContext } from './conversationLinks'
 import { openFileSurface } from '../../../utils/openFileSurface'
-import { stepWentWrong, ToolRow, toolGlyphInk, toolPresentationInput } from './toolRows/ToolRow'
+import { stepWentWrong, toolDisclosure, ToolRow, toolGlyphInk, toolPresentationInput } from './toolRows/ToolRow'
 import { picturesOfSteps, StepPictures } from './toolRows/StepPictures'
 import { KnowledgeReadsRow, KnowledgeSearchRow } from './toolRows/KnowledgeRows'
-import { splitKnowledgeRuns, usesKnowledge } from './knowledgeRuns'
-import { useConversationDisclosure } from './conversationViewState'
+import { setConversationDisclosures, useConversationDisclosure } from './conversationViewState'
 import { ProjectRoutineRow, projectRoutineOf } from './projectRoutineRow'
 import { ProjectThreadTaskRow, projectThreadTaskOf } from './projectThreadTaskRow'
 import { UserMessageBody } from './userMessageBody'
 import { AgentNoticeRows } from './agentNoticeRow'
 import { AnsweredQuestion } from './answeredQuestion'
 import { CHAT_FIND_SEGMENT_ATTRIBUTE, chatFindSegmentKey } from './chatFindSegment'
-import { presentToolItem, summarizeToolGroup } from '../../../../../shared/conversation/presentation'
+import { countToolKinds, presentToolItem, summarizeToolGroup } from '../../../../../shared/conversation/presentation'
 import { lineCountedStep, stepsLineCounts } from '../../../../../../packages/conversation-timeline/src/editLineCounts'
-import { partitionWorkTimeline } from '../../../../../../packages/conversation-timeline/src/workParts'
+import {
+  atWork,
+  foldWork,
+  placeOfWork,
+  thinkingTime,
+  turnWork,
+  workingRunId,
+  type WorkBlock,
+  type WorkRun,
+} from '../../../../../../packages/conversation-timeline/src/workRuns'
+import { runningStepWords } from '../../../../../../packages/conversation-timeline/src/stepOutcome'
 import type { ConversationToolKind } from '../../../../../shared/conversation-runtime'
-import { stepShownToUser, turnAgentLanes, turnFoldedSteps, turnFoldFailures } from './turnFolds'
+import { isSubagentStart, turnAgentLanes, turnFoldedSteps, turnFoldFailures } from './turnFolds'
 import { formatStepDuration } from './stepDuration'
 import { useLiveRowMotion } from './liveVisibility'
 import { transcriptCardOf } from './transcriptCards'
@@ -63,7 +72,7 @@ import { useClockFormat } from '../../../utils/clockFormat'
 import { showCodexFollowupLabels } from '../../../utils/markdownCodexFollowups'
 import { markdownClipboardHtml } from '../../../utils/markdownClipboardHtml'
 import { useMessageCopyMenu } from './messageCopyMenu'
-import { ReasoningBlock, ReasoningBox } from './reasoningBlock'
+import { ReasoningBlock } from './reasoningBlock'
 import { SubagentAnswerRow } from './subagentAnswerRow'
 import { SideQuestionMarker, type KeptSideQuestion } from './sideQuestion'
 import { CompactionDivider, HandoffDivider, MESSAGE_ACTION_REVEAL, TurnMeta } from './turnMeta'
@@ -76,7 +85,7 @@ import { ForkMessageAction, ForkReplyAction, type ForkFromHereTarget } from './f
 import { settledRequestParts, settledRequestText } from './pendingDock'
 import { ResolvedPlanCard } from './planCard'
 import { SubagentLaneResult, subagentRunsOn } from './subagentResult'
-import { isSubagentStart, SubagentStartRow } from './subagentStartRow'
+import { SubagentStartRow } from './subagentStartRow'
 import {
   AgentCardContent,
   AgentLaneSummary,
@@ -106,6 +115,7 @@ import { quotesToReadableMarkdown } from '../../../../../shared/chat-quotes'
 import { copy as appCopy } from '../../../../../shared/copy'
 
 const words = appCopy.panels.agentChat.timelineRows
+const thoughtWords = appCopy.panels.agentChat.reasoningBlock
 
 // What a failure means — its title, the sentence of what to do and the
 // actions that help — is read once for every client (presentAgentFailure).
@@ -516,10 +526,9 @@ function MessageAuthorHeading({ children }: { children: string }) {
   return <h3 className="sr-only select-none">{children}</h3>
 }
 
-// One assistant turn, in the order it happened: what the agent thought and
-// said between its steps, each run of steps folded behind its own line, the
-// agents it sent off, the thinking since its last step → decisions → the reply
-// → meta line. Glyph-led, no avatar bubble; the reading text gets real size,
+// One assistant turn, in the order it happened: what the agent said between its
+// steps, each run of thinking and steps folded behind its own line, the agents
+// it sent off → decisions → the reply → meta line. Glyph-led, no avatar bubble; the reading text gets real size,
 // chrome stays small and quiet.
 export function AssistantTurnBlock({
   entry,
@@ -539,15 +548,6 @@ export function AssistantTurnBlock({
   const failed = useMemo(() => turnFoldFailures(tools), [tools])
   const steps = useMemo(() => turnFoldedSteps(tools).length, [tools])
   const settledReply = entry.status !== 'streaming' && hasReply(entry)
-  const working = entry.status === 'streaming'
-  // While the turn works, its newest stretch of thinking is open in a box
-  // where it happened (owner ruling 2026-11-20): it often says what the agent
-  // is about to do, and what follows assumes the person read it. That is the
-  // thinking since the last step, else the stretch before the latest step that
-  // had one, with the steps after it below. Once the turn settles every stretch
-  // rests closed as "Thought for …".
-  const trailing = entry.reasoning.trim() ? entry.reasoning : ''
-  const boxedSegment = working && !trailing ? latestThoughtBefore(entry.reasoningSegments) : undefined
   const copy = useMessageCopyMenu(
     settledReply
       ? {
@@ -564,28 +564,21 @@ export function AssistantTurnBlock({
       {/* No byline: the tab already says which agent this is, as it does for a
           terminal agent, and the model is on the composer's engine chip. The
           meta line under the reply names it again only after a switch. */}
-      {tools.length ? (
+      {tools.length || entry.reasoning.trim() ? (
         <WorkTimeline
           tools={tools}
-          live={working}
+          live={atWork(entry)}
           intermediateText={entry.intermediateText}
           reasoning={entry.reasoningSegments}
+          latestThought={entry.reasoning}
+          latestThoughtMs={entry.reasoningDurationMs}
+          thinking={entry.reasoningLive}
+          startedAt={entry.startedAt}
           turnId={entry.turnId}
-          boxedThought={boxedSegment}
         />
       ) : null}
       {lanes.length > 0 ? <AgentLaneCards lanes={lanes} /> : null}
       <SubagentSignInsAt places={tools.map((tool) => tool.id)} />
-      {/* Thinking since the last step: the whole turn's when it ran none. */}
-      {trailing && working ? (
-        <ReasoningBox texts={[trailing]} live={entry.reasoningLive === true} disclosureId={entry.turnId} />
-      ) : trailing ? (
-        <ReasoningBlock
-          text={entry.reasoning}
-          duration={entry.reasoningDurationMs !== undefined ? formatStepDuration(entry.reasoningDurationMs) : undefined}
-          disclosureId={entry.turnId}
-        />
-      ) : null}
       <ResolvedDecisions rows={decisions} className={entry.text.trim() ? 'mb-3' : undefined} />
       {entry.text.trim() ? (
         // The pane's full width, as the composer below it: the column's edges
@@ -686,15 +679,6 @@ export function AssistantTurnBlock({
   )
 }
 
-// The step before which the turn's newest stretch of thinking came, when it
-// has one with words in it.
-function latestThoughtBefore(segments: readonly ReasoningSegment[] | undefined): string | undefined {
-  for (let index = (segments?.length ?? 0) - 1; index >= 0; index--) {
-    if (segments![index].text.trim()) return segments![index].beforeToolUseId
-  }
-  return undefined
-}
-
 // The reply is what a copy of the turn takes: the prose after the turn's last
 // step. The prose between steps is drawn in place, where the agent said it,
 // and copied as any text on the page is; a turn that ran no steps is all
@@ -716,96 +700,99 @@ function replyHtml(entry: Extract<TranscriptEntry, { kind: 'assistant' }>): stri
   return markdownClipboardHtml(replyText(entry))
 }
 
-// A stretch of work, in order: the thinking and the words before each run of
-// steps, then the run. Memoized, as are the groups, steps, lanes and reasoning blocks under it:
-// the turn streaming now re-renders on every token, and its steps only change
-// when a step does. The projection keeps a step's identity until it changes.
+// A turn's work as it is drawn. Its agents are left out: they are cards under
+// the turn, and do not cut the run that they were sent off from.
+function turnBlocks(
+  entry: Parameters<typeof turnWork>[0],
+  tools: readonly TranscriptToolEntry[],
+  working: boolean,
+): WorkBlock<TranscriptToolEntry>[] {
+  const parts = turnWork(entry, tools, working).filter((part) => part.kind !== 'step' || !part.step.subagentLane)
+  return foldWork(parts, (tool) => placeOfWork(tool))
+}
+
+// A turn's work, in order: the agent's own words, and between them each run of
+// thinking and steps, with whatever stands in view beside the runs. Memoized,
+// as are the runs, steps, lanes and reasoning blocks under it: the turn
+// streaming now re-renders on every token, and its steps only change when a
+// step does. The projection keeps a step's identity until it changes.
 export const WorkTimeline = memo(function WorkTimeline({
   tools,
   live,
   intermediateText,
   reasoning,
+  latestThought = '',
+  latestThoughtMs,
+  thinking,
+  startedAt,
   turnId = '',
-  boxedThought,
 }: {
   tools: TranscriptToolEntry[]
+  // The turn is at work, and none of its reply has come yet.
   live: boolean
   intermediateText?: { text: string; beforeToolUseId: string }[]
   reasoning?: ReasoningSegment[]
-  // Scopes each reasoning block's open state to its turn, whose prose this is
-  // when a passage of it is quoted.
+  // The thinking since the last step, and how long it took.
+  latestThought?: string
+  latestThoughtMs?: number
+  // The agent is thinking now.
+  thinking?: boolean
+  // When the turn began; absent where its beginning is not loaded.
+  startedAt?: number
+  // Scopes each run's open state to its turn, whose prose this is when a
+  // passage of it is quoted.
   turnId?: string
-  // The step before which the stretch of thinking drawn as the working turn's
-  // open Reasoning box came.
-  boxedThought?: string
 }) {
-  const parts = useMemo(
-    () => partitionWorkTimeline(tools, intermediateText, reasoning),
-    [tools, intermediateText, reasoning],
+  const blocks = useMemo(
+    () =>
+      turnBlocks(
+        {
+          turnId,
+          startedAt,
+          intermediateText,
+          reasoningSegments: reasoning,
+          reasoning: latestThought,
+          reasoningDurationMs: latestThoughtMs,
+          reasoningLive: thinking,
+        },
+        tools,
+        live,
+      ),
+    [tools, live, intermediateText, reasoning, latestThought, latestThoughtMs, thinking, startedAt, turnId],
   )
+  const working = live ? workingRunId(blocks, tools) : null
   return (
     <div className="mb-2" aria-busy={live}>
-      {parts.map((part) => (
-        <React.Fragment key={part.tools[0].id}>
-          {part.reasoning?.map((segment) =>
-            segment.beforeToolUseId === boxedThought ? (
-              <ReasoningBox key={`thought:${segment.beforeToolUseId}`} texts={[segment.text]} disclosureId={turnId} />
-            ) : (
-              <ReasoningBlock
-                key={`thought:${segment.beforeToolUseId}`}
-                text={segment.text}
-                duration={segment.durationMs !== undefined ? formatStepDuration(segment.durationMs) : undefined}
-                disclosureId={`${turnId}:${segment.beforeToolUseId}`}
-              />
-            ),
-          )}
-          {part.text.map((text, index) => (
-            <div key={index} className="mb-2 min-w-0" {...{ [QUOTE_SOURCE_ATTRIBUTE]: turnId }}>
-              <ConversationMarkdown text={text} />
-            </div>
-          ))}
-          {turnRuns(part.tools).map((run) =>
-            run.shown ? (
-              <WorkTimelineStep key={run.shown.id} tool={run.shown} />
-            ) : (
-              <WorkTimelineSteps key={run.tools[0].id} tools={run.tools} />
-            ),
-          )}
-        </React.Fragment>
-      ))}
+      {blocks.map((block) => {
+        switch (block.kind) {
+          case 'words':
+            return (
+              <div key={block.id} className="mb-2 min-w-0" {...{ [QUOTE_SOURCE_ATTRIBUTE]: turnId }}>
+                <ConversationMarkdown text={block.text} />
+              </div>
+            )
+          case 'run':
+            return <WorkRunRow key={block.id} run={block} live={block.id === working} />
+          // Using the knowledge base is never folded out of sight (owner ruling 2026-12-03).
+          case 'reads':
+            return (
+              <div key={block.id} data-chat-item={block.id}>
+                <KnowledgeReadsRow tools={block.steps} />
+              </div>
+            )
+          case 'search':
+            return (
+              <div key={block.id} data-chat-item={block.id}>
+                <KnowledgeSearchRow tool={block.step} />
+              </div>
+            )
+          default:
+            return <WorkTimelineStep key={block.id} tool={block.step} />
+        }
+      })}
     </div>
   )
 })
-
-// A part of a turn's steps as it is drawn: its agents left out (they are
-// cards under the turn), and what it showed the person standing on its own
-// between the runs folded around it.
-type TurnRun = { shown: TranscriptToolEntry; tools?: never } | { shown?: never; tools: TranscriptToolEntry[] }
-
-function turnRuns(tools: readonly TranscriptToolEntry[]): TurnRun[] {
-  const runs: TurnRun[] = []
-  for (const tool of tools) {
-    if (tool.subagentLane) continue
-    if (stepShownToUser(tool)) {
-      runs.push({ shown: tool })
-      continue
-    }
-    const last = runs.at(-1)
-    if (last?.tools) last.tools.push(tool)
-    else runs.push({ tools: [tool] })
-  }
-  return runs
-}
-
-// A read that failed or was declined took nothing from the knowledge base.
-function readMissed(tool: TranscriptToolEntry): boolean {
-  return tool.outputStatus === 'declined' || tool.outputStatus === 'stopped' || stepWentWrong(tool)
-}
-
-/** The runs that `WorkTimelineSteps` draws: folds of steps, and the knowledge base's own rows between them. */
-function stepRuns(tools: TranscriptToolEntry[]) {
-  return usesKnowledge(tools) ? splitKnowledgeRuns(tools, readMissed) : null
-}
 
 /**
  * Where a turn's own step is drawn, by the same runs that draw it: the id that
@@ -816,155 +803,171 @@ export function placeOfStep(
   row: Extract<ConversationTimelineRow, { kind: 'assistant' }>,
   step: TranscriptToolEntry,
 ): { mark: string; folds: string[] } {
-  const here = { mark: step.id, folds: [] }
-  if (step.subagentLane || stepShownToUser(step)) return here
-  for (const part of partitionWorkTimeline(row.tools, row.entry.intermediateText, row.entry.reasoningSegments))
-    for (const { tools } of turnRuns(part.tools)) {
-      if (!tools?.includes(step)) continue
-      const run = stepRuns(tools)?.find((each) => each.tools.includes(step))
-      if (run?.kind === 'reads') return { mark: run.tools[0].id, folds: [] }
-      if (run?.kind === 'search') return here
-      const group = run?.tools ?? tools
-      // `WorkTimelineGroup` folds its settled steps once there are two of them.
-      const folded = step.status !== 'running' && group.filter((tool) => tool.status !== 'running').length > 1
-      return folded ? { mark: step.id, folds: [groupDisclosure(group)] } : here
-    }
-  return here
+  const working = atWork(row.entry)
+  const blocks = turnBlocks(row.entry, row.tools, working)
+  const now = working ? workingRunId(blocks, row.tools) : null
+  for (const block of blocks) {
+    if (block.kind === 'reads' && block.steps.includes(step)) return { mark: block.id, folds: [] }
+    if (block.kind !== 'run' || !block.steps.includes(step)) continue
+    // A run of one step is that step's own row, unless the turn is in it now.
+    const folded = block.items.length > 1 || block.id === now
+    return { mark: step.id, folds: folded ? [block.id] : [] }
+  }
+  return { mark: step.id, folds: [] }
 }
 
-/** The id that a group of steps keeps its fold under. */
-function groupDisclosure(tools: readonly TranscriptToolEntry[]): string {
-  return `group:${tools[0]?.id ?? ''}`
-}
-
-// A part's steps are a new list whenever its turn's entry is, so a run
-// compares them by the steps themselves.
-function sameSteps(previous: { tools: TranscriptToolEntry[] }, next: { tools: TranscriptToolEntry[] }): boolean {
+// A turn's runs are built anew whenever its entry is, so a run compares what it holds.
+function sameRun(
+  previous: { run: WorkRun<TranscriptToolEntry>; live: boolean },
+  next: { run: WorkRun<TranscriptToolEntry>; live: boolean },
+): boolean {
+  const [before, after] = [previous.run.items, next.run.items]
   return (
-    previous.tools === next.tools ||
-    (previous.tools.length === next.tools.length && previous.tools.every((tool, index) => tool === next.tools[index]))
+    previous.live === next.live &&
+    before.length === after.length &&
+    before.every((item, index) => {
+      const other = after[index]!
+      if (item.kind === 'step') return other.kind === 'step' && item.step === other.step
+      return (
+        other.kind === 'thought' &&
+        item.thought.text === other.thought.text &&
+        item.thought.durationMs === other.thought.durationMs &&
+        item.thought.live === other.thought.live
+      )
+    })
   )
 }
-
-// A run of steps as it is drawn: the reads from the chat's knowledge base and
-// its searches stand as rows of their own between the folds of the rest, so
-// using the knowledge base is never folded out of sight (owner ruling
-// 2026-12-03). A run that never used it is the one fold it always was.
-const WorkTimelineSteps = memo(function WorkTimelineSteps({ tools }: { tools: TranscriptToolEntry[] }) {
-  const runs = useMemo(() => stepRuns(tools), [tools])
-  if (!runs) return <WorkTimelineGroup tools={tools} />
-  return (
-    <>
-      {runs.map((run) =>
-        run.kind === 'reads' ? (
-          <div key={run.tools[0].id} data-chat-item={run.tools[0].id}>
-            <KnowledgeReadsRow tools={run.tools} />
-          </div>
-        ) : run.kind === 'search' ? (
-          <div key={run.tools[0].id} data-chat-item={run.tools[0].id}>
-            <KnowledgeSearchRow tool={run.tools[0]} />
-          </div>
-        ) : (
-          <WorkTimelineGroup key={run.tools[0].id} tools={run.tools} />
-        ),
-      )}
-    </>
-  )
-}, sameSteps)
 
 // What a collapsed group says about itself: the kind of step it is mostly made
 // of (its glyph) and how many of its steps went wrong, a lane's own steps and a
 // command that exited non-zero included. Collapsed is the resting state, so a
 // failure inside has to surface on the header or it is hidden.
 export function describeToolGroup(tools: TranscriptToolEntry[]): { kind: ConversationToolKind; failed: number } {
-  const counts = new Map<ConversationToolKind, number>()
-  for (const tool of tools) {
-    const kind = presentToolItem(toolPresentationInput(tool)).icon
-    counts.set(kind, (counts.get(kind) ?? 0) + 1)
-  }
-  const kind = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'other'
+  const kind = countToolKinds(tools.map(toolPresentationInput))[0]?.[0] ?? 'other'
   const failed = flattenToolEntries(tools).filter(stepWentWrong).length
   return { kind, failed }
 }
 
-// Settled steps fold behind one quiet summary line, closed until asked for:
-// they are how the answer was reached, not the answer, and the prose between
-// groups already says what each run of steps was for. Live work stays outside
-// the fold so what is happening now is always on screen. A failure inside a
-// closed group is the one thing that must not fold away, so the header carries
-// it. Opened, the rail is as tall as its steps: each step is one line, and what
-// a step opens is bounded by its own panel, so a cap here only nested a second
-// scroll inside the transcript's and cut steps off with nothing to say more
-// were below.
+// A run of work rests behind one quiet line, closed until asked for: it is how
+// the answer was reached, not the answer. The line says what the run did, or,
+// while the turn is in it, what the agent does now (owner ruling 2026-12-30).
+// It is one line high either way, so nothing below it moves as the turn works.
+// A failure inside a closed run is the one thing that must not fold away, so
+// the line carries it. Thinking has no part in the words, unless the run holds
+// nothing else. Opened, the run is its thoughts and steps in the order they
+// happened, each a row that opens by itself; the rail is as tall as they are,
+// because a cap only nested a second scroll inside the transcript's. A run of a
+// single step is that step's own row, and the only thing in a run opens with
+// it, so nothing is ever two presses away behind two lines that say the same.
 //
-// Steps are how the reply was reached, so the whole group is chrome to a copied
+// The work is how the reply was reached, so the whole run is chrome to a copied
 // transcript; a selection made inside one step's output is still the browser's
 // to copy, as it is.
-const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: TranscriptToolEntry[] }) {
+const WorkRunRow = memo(function WorkRunRow({ run, live }: { run: WorkRun<TranscriptToolEntry>; live: boolean }) {
   const context = useConversationLinkContext()
-  const { settled, running, kind, failed, summary, lines, pictures } = useMemo(() => {
-    const settled = tools.filter((tool) => tool.status !== 'running')
+  const ref = useRef<HTMLDivElement>(null)
+  const key = context?.viewKey ?? ''
+  const [open] = useConversationDisclosure(key, run.id, false)
+  const railId = useId()
+  const { items, steps } = run
+  const { now, kind, failed, summary, lines, pictures } = useMemo(() => {
+    const settled = steps.filter((step) => step.status !== 'running')
+    const now = steps.findLast((step) => step.status === 'running')
+    const inputs = settled.map(toolPresentationInput)
     return {
-      settled,
-      running: tools.filter((tool) => tool.status === 'running'),
+      now,
       ...describeToolGroup(settled),
-      summary: summarizeToolGroup(settled.map(toolPresentationInput)),
+      summary: inputs.length === 1 ? presentToolItem(inputs[0]!).title : summarizeToolGroup(inputs),
       // The lines that the run's file edits added and removed, as the pill
       // after its words shows them; absent when none of its steps edited one.
       lines: stepsLineCounts(settled.map(lineCountedStep)),
       pictures: picturesOfSteps(settled),
     }
-  }, [tools])
-  const linesWords = lines ? words.linesAddedRemoved(lines.added, lines.removed) : undefined
-  const named = linesWords ? words.summaryWithLines(summary, linesWords) : summary
-  const key = context?.viewKey ?? ''
-  const [open, setOpen] = useConversationDisclosure(key, groupDisclosure(tools), false)
-  const step = (tool: TranscriptToolEntry) => <WorkTimelineStep key={tool.id} tool={tool} />
-  const railId = useId()
-  if (!tools.length) return null
+  }, [steps])
+  useLiveRowMotion(ref, live || now !== undefined)
+  const only = items.length === 1 ? items[0]! : null
+  if (only?.kind === 'step' && !live && !open)
+    return (
+      <div data-copy-exclude="">
+        <WorkTimelineStep tool={only.step} />
+        {pictures.length ? <StepPictures pictures={pictures} /> : null}
+      </div>
+    )
+  const thinking = steps.length === 0 || (live && !now)
+  const time = thinkingTime(items)
+  const label = now
+    ? runningStepWords(toolPresentationInput(now))
+    : live
+      ? words.thinking
+      : steps.length
+        ? summary
+        : time === undefined
+          ? thoughtWords.thought
+          : thoughtWords.thoughtFor(formatStepDuration(time))
+  const shownLines = live || now ? undefined : lines
+  const linesWords = shownLines ? words.linesAddedRemoved(shownLines.added, shownLines.removed) : undefined
+  const named = linesWords ? words.summaryWithLines(label, linesWords) : label
+  const toggle = () =>
+    setConversationDisclosures(
+      key,
+      only ? [run.id, only.kind === 'step' ? toolDisclosure(only.id) : only.id] : [run.id],
+      !open,
+    )
   return (
-    <div data-copy-exclude="">
-      {settled.length > 1 ? (
-        <>
-          <RowButton
-            density="row"
-            className="group/tool-row text-meta"
-            aria-expanded={open}
-            // Named only while the rail is drawn: a closed group renders none.
-            aria-controls={open ? railId : undefined}
-            aria-label={failed ? words.failed2(named, failed) : undefined}
-            onClick={() => setOpen(!open)}
-          >
-            <span className={`flex shrink-0 ${toolGlyphInk(failed ? 'error' : 'neutral')}`}>
-              <ToolKindGlyph kind={kind} />
-            </span>
-            <span className="min-w-0 truncate text-[color:var(--text-subtle)] group-hover/tool-row:text-[color:var(--text-muted)]">
-              {summary}
-            </span>
-            {failed ? (
-              <span className="shrink-0 text-[color:var(--tone-error)]">· {words.failedCount(failed)}</span>
-            ) : null}
-            {lines && linesWords ? (
-              <DiffStatPill added={lines.added} removed={lines.removed} ariaLabel={linesWords} bothHalves />
-            ) : null}
-            <ChevronRightGlyph
-              className={`icon-xs ml-auto shrink-0 text-[color:var(--text-disabled)] transition-transform group-hover/tool-row:text-[color:var(--text-subtle)] ${open ? 'rotate-90' : ''}`}
-            />
-          </RowButton>
-          {open ? (
-            <div id={railId} className="ml-3 border-l border-[color:var(--border-subtle)] pl-1.5">
-              {settled.map(step)}
-            </div>
-          ) : null}
-        </>
-      ) : (
-        settled.map(step)
-      )}
+    <div ref={ref} data-copy-exclude="" data-work-run="">
+      <RowButton
+        density="row"
+        className="group/tool-row text-meta"
+        aria-expanded={open}
+        // Named only while the rail is drawn: a closed run renders none.
+        aria-controls={open ? railId : undefined}
+        aria-label={failed ? words.failed2(named, failed) : undefined}
+        onClick={toggle}
+      >
+        <span className={`flex shrink-0 ${toolGlyphInk(now ? 'running' : failed && !live ? 'error' : 'neutral')}`}>
+          {thinking ? (
+            <ThoughtGlyph />
+          ) : (
+            <ToolKindGlyph kind={now ? presentToolItem(toolPresentationInput(now)).icon : kind} />
+          )}
+        </span>
+        <span
+          className={`min-w-0 truncate ${live || now ? 'text-[color:var(--text-muted)]' : 'text-[color:var(--text-subtle)] group-hover/tool-row:text-[color:var(--text-muted)]'}`}
+        >
+          {label}
+        </span>
+        {failed ? <span className="shrink-0 text-[color:var(--tone-error)]">· {words.failedCount(failed)}</span> : null}
+        {shownLines && linesWords ? (
+          <DiffStatPill added={shownLines.added} removed={shownLines.removed} ariaLabel={linesWords} bothHalves />
+        ) : null}
+        <ChevronRightGlyph
+          className={`icon-xs ml-auto shrink-0 text-[color:var(--text-disabled)] transition-transform group-hover/tool-row:text-[color:var(--text-subtle)] ${open ? 'rotate-90' : ''}`}
+        />
+      </RowButton>
+      {open ? (
+        <div id={railId} className="ml-3 border-l border-[color:var(--border-subtle)] pl-1.5">
+          {items.map((item) =>
+            item.kind === 'step' ? (
+              <WorkTimelineStep key={item.id} tool={item.step} />
+            ) : (
+              <ReasoningBlock
+                key={item.id}
+                text={item.thought.text}
+                duration={
+                  item.thought.durationMs !== undefined ? formatStepDuration(item.thought.durationMs) : undefined
+                }
+                live={item.thought.live}
+                bare={only !== null}
+                disclosureId={item.id}
+              />
+            ),
+          )}
+        </div>
+      ) : null}
       {pictures.length ? <StepPictures pictures={pictures} /> : null}
-      {running.map(step)}
     </div>
   )
-}, sameSteps)
+}, sameRun)
 
 const WorkTimelineStep = memo(function WorkTimelineStep({ tool }: { tool: TranscriptToolEntry }) {
   // Named, so that a jump to this step finds it (`chatItems.ts`).
@@ -981,7 +984,7 @@ function StepRow({ tool }: { tool: TranscriptToolEntry }) {
   if (tool.name === 'Workflow' && !tool.subagentLane)
     return <WorkflowRow tool={tool} fallback={<ToolRow tool={tool} />} />
   if (tool.subagentLane) return <SubagentLane tool={tool} />
-  if (isSubagentStart(tool)) return <SubagentStartRow tool={tool} />
+  if (isSubagentStart(tool) && tool.outputStatus !== 'error') return <SubagentStartRow tool={tool} />
   // A plugin the agent offered, files it showed and a surface it drew are
   // cards for the person, not steps of its work (transcriptCards.tsx).
   const Card = transcriptCardOf(tool)
@@ -1525,8 +1528,9 @@ export function ResolvedDecisionRow({ entry }: { entry: Extract<TranscriptEntry,
   )
 }
 
-// Live status line while a turn streams: the latest step verb shimmers quietly
-// (plain muted text under prefers-reduced-motion).
+// Live status line while a turn streams: that it works, for how long, and
+// whatever no run in the turn says (agents at work, a call tried again). The
+// words shimmer quietly (plain muted text under prefers-reduced-motion).
 export function WorkingTimelineRow({
   row,
   details,
@@ -1544,9 +1548,6 @@ export function WorkingTimelineRow({
   const detailsId = useId()
   useLiveRowMotion(ref, true)
   const openSubagents = useOpenSubagentsPanel()
-  // Only ever the agent's thinking: what it said between its steps is in the
-  // turn above, in its own words.
-  const thought = row.latestThought
   return (
     <div ref={ref} data-working-line="" className="pb-2 pl-0.5 text-meta text-[color:var(--text-muted)]">
       <div className="flex items-baseline gap-2">
@@ -1579,20 +1580,6 @@ export function WorkingTimelineRow({
           </LinkButton>
         ) : null}
       </div>
-      {/* Why, under what: the agent's latest thought while its steps are
-          folded away. One line, quieter than the label, and never the reply,
-          which is on screen by the time the label says "Replying". */}
-      {thought ? (
-        <div
-          className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[color:var(--text-subtle)]"
-          data-latest-thought=""
-        >
-          <span className="flex shrink-0 text-[color:var(--text-disabled)]">
-            <ThoughtGlyph />
-          </span>
-          <span className="min-w-0 truncate">{thought}</span>
-        </div>
-      ) : null}
       {details ? (
         <div id={detailsId} hidden={!detailsOpen} className="mt-1" data-working-details="">
           {detailsOpen ? details : null}

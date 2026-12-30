@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { CliLogo } from "../../components/glyphs/CliLogo";
@@ -21,12 +21,13 @@ import {
   laneNow,
   laneStatus,
   laneStepCount,
-  placeAgentMessages,
+  agentWork,
   directLanes,
   parentRelation,
   type SubagentParent,
 } from "./subagentLogic";
-import { AgentListRow, ToolStepRow, type StepDetailSource } from "./conversationParts";
+import { AgentListRow, WorkRunRow, type StepDetailSource } from "./conversationParts";
+import { drawsAsCard } from "./ShownStepCards";
 import { PlaceLightProvider, usePlaceLight } from "./placeLight";
 import { ParentLink } from "./ParentLink";
 import { toolDetailChat } from "./toolOutput";
@@ -109,12 +110,15 @@ export function ConversationAgentScreen({
   const status = laneStatus(lane, now + live.clockOffset());
   const failure = !running && status.tone === "failed" ? (lane.agent?.error ?? null) : null;
   const description = agentTypeDescription(lane.subagentType, live.agentTypes);
-  const current = laneNow(lane);
   const steps = laneStepCount(lane);
   const tokens = lane.agent?.usage?.totalTokens;
   const took =
     !running && lane.completedAt !== undefined ? formatDuration(lane.completedAt - lane.startedAt) : "";
-  const { beforeSteps, afterSteps } = placeAgentMessages(lane);
+  // Its own subagents, never theirs: those are read by going into each.
+  const children = directLanes(live.lanes, lane.id);
+  const { blocks, afterSteps, liveRun } = agentWork(lane, children, (tool) => drawsAsCard(tool, source));
+  // Only where no line of its steps says what it does now already.
+  const current = liveRun ? "" : laneNow(lane);
   // One of a workflow's agents: no message reaches it and it has no Stop of
   // its own; the workflow's board stops the whole run.
   const workflowAgent = (live.pills.workflows ?? []).some((workflow) =>
@@ -142,8 +146,6 @@ export function ConversationAgentScreen({
   const parent: SubagentParent = parentLane
     ? { kind: "lane", laneId: parentLane.id, name: parentLane.task.trim() || laneLabel(parentLane) }
     : { kind: "chat", agentId: conversation.agentId, name: live.effectiveThread.title, main: true };
-  // Its own subagents, never theirs: those are read by going into each.
-  const children = directLanes(live.lanes, lane.id);
   // Each arrives whole, so its text tells it from the agent's others.
   const said = (text: string, key: string | number) => (
     <View key={key} style={styles.said}>
@@ -226,16 +228,20 @@ export function ConversationAgentScreen({
       {failure ? <StateBlock body={failure} failed title={copy.phone.conversations.conversationAgentScreen.failedTitle} /> : null}
       {!running && !failure && lane.agent?.error ? <Text style={styles.meta}>{lane.agent.error}</Text> : null}
       <Text accessibilityRole="header" style={styles.group}>{copy.phone.conversations.conversationAgentScreen.steps}</Text>
-      {lane.steps.length ? (
+      {blocks.length ? (
         <View>
-          {lane.steps.map((step) => (
-            <Fragment key={step.id}>
-              {beforeSteps
-                .filter((message) => message.beforeToolUseId === step.id)
-                .map((message, index) => said(message.text, `${step.id}:${index}`))}
-              <ToolStepRow tool={step} source={source} />
-            </Fragment>
-          ))}
+          {blocks.map((block) =>
+            block.kind === "words" ? (
+              said(block.text, block.id)
+            ) : (
+              <WorkRunRow
+                key={block.id}
+                tools={block.kind === "run" || block.kind === "reads" ? block.steps : [block.step]}
+                live={block.id === liveRun}
+                source={source}
+              />
+            ),
+          )}
         </View>
       ) : afterSteps.length ? null : (
         <Text style={styles.meta}>

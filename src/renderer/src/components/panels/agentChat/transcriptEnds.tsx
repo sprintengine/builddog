@@ -43,6 +43,11 @@ export function TranscriptHead({ children }: { children?: React.ReactNode }): Re
   )
 }
 
+/** How tall the head is now, in pixels. */
+export function transcriptHeadHeight(transcript: HTMLElement | null): number {
+  return transcript?.querySelector<HTMLElement>('[data-transcript-head]')?.offsetHeight ?? 0
+}
+
 /** Below the last row: the gap, and room for whatever floats over the foot. */
 export const TRANSCRIPT_FOOT = (
   <div aria-hidden="true" data-transcript-foot="" className="pb-[calc(var(--float-clearance,0px)+1rem)]" />

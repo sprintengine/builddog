@@ -55,6 +55,20 @@ vi.mock('../../../studio/environmentChatSnapshots', async (importOriginal) => ({
   windowEnvironmentChatSnapshots: () => null,
 }))
 
+// A microphone, and a machine that turns what it heard into text once `heard` is called.
+const speech = vi.hoisted(() => ({
+  reach: null as unknown,
+  opened: (_recording: unknown) => undefined as void,
+}))
+vi.mock('./dictation/dictationReach', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./dictation/dictationReach')>()),
+  dictationUnsupportedReason: () => null,
+  useDictationReach: () => speech.reach,
+}))
+vi.mock('./dictation/dictationRecorder', () => ({
+  startDictationRecording: () => new Promise((resolve) => (speech.opened = resolve)),
+}))
+
 const PROJECT = { workspaceId: 'chat-store', agentId: 'agent-lead' }
 const THREAD = { workspaceId: 'chat-tax', agentId: 'agent-tax' }
 const MINI = { route: 'tailnet:mini', name: 'mac-mini' }
@@ -187,6 +201,8 @@ beforeEach(() => {
   const api = { platform: 'darwin' }
   Object.assign(window, { api, matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) })
   Element.prototype.scrollIntoView = () => undefined
+  // The message box measures its words, which jsdom cannot.
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList
   studio = fakePairedStudios(api, {
     'conversation.list': (_params, machine) => ({
       conversations:
@@ -207,6 +223,7 @@ afterEach(async () => {
   place.remove()
   resetSubagentViews()
   resetRemoteChats()
+  speech.reach = null
   vi.unstubAllGlobals()
 })
 
@@ -233,6 +250,91 @@ test('a thread opens in the Work tab like any other, and is read and written to 
   await act(async () => work.querySelector<HTMLElement>('[data-work-back]')!.click())
   expect(home()).toBe(true)
 })
+
+test('a thread that is opened again shows its messages at once, and is not read again', async () => {
+  await open(true, [row()])
+  const work = () => place.querySelector('[data-work-tab]')!
+  const reads = () => studio.follows.filter((each) => each.ref.agentId === THREAD.agentId)
+  const leave = () => act(async () => work().querySelector<HTMLElement>('[data-work-back]')!.click())
+  await openThread()
+  await settle()
+  // Nothing has been read of it yet, which is not an empty chat.
+  expect(work().textContent).not.toContain('No messages yet')
+  await say(question().slice(0, 2))
+  await leave()
+  // What it gets while nobody sees it is in it when it is opened.
+  await act(async () =>
+    studio.frame(
+      { type: 'event', event: event('user_message', { turnId: 'later', text: 'And the gift cards' }) },
+      THREAD.agentId,
+    ),
+  )
+  act(() => openSubagentView('layer', PROJECT.agentId, { kind: 'chat', agentId: THREAD.agentId }))
+  const top = work().querySelector('[data-work-view="top"]')!
+  expect(top.textContent).toContain('Fix the tax rounding')
+  expect(top.textContent).toContain('And the gift cards')
+  expect(reads()).toHaveLength(1)
+})
+
+test('a thread that was left long ago is drawn from what the window kept, and only what is new is read', async () => {
+  await open(true, [row()])
+  const reads = () => studio.follows.filter((each) => each.ref.agentId === THREAD.agentId)
+  await openThread()
+  await settle()
+  await say(question().slice(0, 2))
+  // The Work tab draws it no more.
+  act(() => resetSubagentViews())
+  await settle()
+  expect(reads()).toMatchObject([{ open: false }])
+  act(() => openSubagentView('layer', PROJECT.agentId, { kind: 'chat', agentId: THREAD.agentId }))
+  expect(place.querySelector('[data-work-tab]')!.textContent).toContain('Fix the tax rounding')
+  await settle()
+  expect(reads()).toHaveLength(2)
+  expect(reads()[1]!.options).toMatchObject({ generation: 'g' })
+})
+
+test.each(['is recording', 'is still starting', 'has a message waiting for its words'])(
+  'a thread that is left while its microphone %s stops it, and sends nothing',
+  async (phase) => {
+    let heard = (_answer: unknown) => undefined as void
+    const source = {
+      stage: async () => 'upload',
+      transcribe: () => new Promise((resolve) => (heard = resolve)),
+      discard: async () => undefined,
+    }
+    speech.reach = { source, status: { providers: [{}], selected: null } }
+    const recording = { stop: vi.fn(async () => ({ wav: new Uint8Array(), durationMs: 1000 })), cancel: vi.fn() }
+    await open(true, [row()])
+    await openThread()
+    await settle()
+    await say([...question().slice(0, 2), event('turn_completed', { turnId: 't' })])
+    const view = place.querySelector('[data-work-view]')!
+    const microphone = () => view.querySelector<HTMLElement>('[data-dictation]')!
+    await act(async () => microphone().click())
+    await vi.waitFor(() => expect(microphone().dataset.dictation).toBe('starting'))
+    await settle()
+    if (phase !== 'is still starting') {
+      await act(async () => speech.opened(recording))
+      expect(microphone().dataset.dictation).toBe('recording')
+    }
+    if (phase === 'has a message waiting for its words') {
+      const box = view.querySelector('[data-composer-field]')!
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      await act(async () => (box.querySelector('[contenteditable], textarea') ?? box).dispatchEvent(enter))
+      expect(microphone().dataset.dictation).toBe('transcribing')
+    }
+    await act(async () => view.querySelector<HTMLElement>('[data-work-back]')!.click())
+    if (phase === 'is still starting') await act(async () => speech.opened(recording))
+    await settle()
+    expect((view as HTMLElement).dataset.workView).toBe('kept')
+    expect(recording.stop).toHaveBeenCalledOnce()
+    // What was said waits in the message box.
+    await act(async () => heard({ ok: true, result: { text: 'Round each line' } }))
+    await settle()
+    expect(view.querySelector('[data-composer-field]')!.textContent).toContain('Round each line')
+    expect(studio.writes().filter((each) => each.method === 'conversation.send')).toEqual([])
+  },
+)
 
 test('its question is in the project’s chat, and the answer goes to the machine that asked', async () => {
   await open(true, [asking])

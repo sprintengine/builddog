@@ -40,6 +40,8 @@ test('groups largest counts first with natural plurals', () => {
       { name: 'Edit' },
     ]),
   ).toBe('Read 3 files, ran 2 commands and edited 1 file')
+  // A call to a server's tool and one to any other tool are one kind to a person.
+  expect(summarizeToolGroup([{ name: 'mcp__board__get' }, { name: 'Lookup' }])).toBe('Called 2 tools')
   expect(summarizeToolGroup([{ name: 'ls' }, { name: 'ls' }])).toBe('Listed 2 directories')
   expect(summarizeToolGroup([{ name: 'Grep' }, { name: 'Grep' }])).toBe('Searched 2 queries')
 })
