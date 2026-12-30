@@ -73,31 +73,8 @@ function minutes(ms: number): string {
   return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
 }
 
-/** The notice's words: the desktop's, so both surfaces say the same thing. */
-export function promptCacheCopy(
-  state: Exclude<PromptCacheState, { kind: "warm" }>,
-  now: number,
-): { label: string; detail: string } {
-  const tokens =
-    state.recacheTokens !== null
-      ? `~${formatTokenCount(state.recacheTokens)} tokens`
-      : copy.phone.conversations.promptCache.theWholeConversation;
-  if (state.kind === "expiring")
-    return {
-      label: copy.phone.conversations.promptCache.cacheExpiresIn(minutes(state.remainingMs)),
-      detail: copy.phone.conversations.promptCache.thenTheNextMessageRe(tokens),
-    };
-  const ago = state.expiredAt !== null && now - state.expiredAt >= 60_000 ? minutes(now - state.expiredAt) : "";
-  return {
-    label: ago ? copy.phone.conversations.promptCache.cacheExpiredAgo(ago) : copy.phone.conversations.promptCache.cacheCold,
-    // Compacting a cold cache re-reads the conversation uncached too; what it
-    // buys is every message after it.
-    detail: copy.phone.conversations.promptCache.theNextMessageReSends(tokens),
-  };
-}
-
 /**
- * The same reading as one line, for the composer's tray, whose one action is
+ * The reading as one line, for the composer's tray, whose one action is
  * Compact: what happens to the price of the next message, and what compacting
  * does about it. A tray has no room for the card's explanation, and "cache"
  * alone says nothing to somebody who has not met the word.

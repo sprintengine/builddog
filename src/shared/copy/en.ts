@@ -10690,20 +10690,12 @@ export const en = {
       },
       // mobile/src/features/conversations/promptCache.ts
       promptCache: {
-        cacheExpiresIn: (minutes: unknown) => `Cache expires in ${minutes}`,
-        thenTheNextMessageRe: (tokens: unknown) =>
-          `After that, your next message re-reads ${tokens} at full price. Compacting now costs less.`,
-        cacheExpiredAgo: (ago: unknown) => `Cache expired ${ago} ago`,
-        cacheCold: 'Cache cold',
-        theNextMessageReSends: (tokens: unknown) =>
-          `Your next message re-reads ${tokens} at full price, even if you compact now. Compacting makes later messages cheaper.`,
         soonCostsMore: (minutes: string, tokens: string | null) =>
           `In ${minutes}, this long chat${tokens ? ` (~${tokens} tokens)` : ''} costs more to continue. Compact it now to pay less.`,
         nowCostsMore: (tokens: string | null) =>
           `Your next message in this long chat${tokens ? ` (~${tokens} tokens)` : ''} costs more. Compact it to make later ones cheaper.`,
         compactsByItselfLine: (minutes: unknown) => `Auto compact will run in ${minutes} at most`,
         underAMinute: 'under a minute',
-        theWholeConversation: 'the whole conversation',
       },
       // mobile/src/features/conversations/questionStepLogic.ts
       questionStepLogic: {
