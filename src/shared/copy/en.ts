@@ -12126,6 +12126,7 @@ export const en = {
       retry: 'Try again',
       noAgentPluginsAreInstalled: 'No agent plugins are installed.',
       refresh: 'Refresh',
+      notAllowed: (organization: string) => `${organization} doesn’t allow this agent on this computer.`,
       agentCLIs: 'Agent CLIs',
       agentCLIsOn: (label: unknown) => `Agent CLIs on ${label}`,
       updateAvailable: (displayName: unknown, latestVersion: unknown) =>

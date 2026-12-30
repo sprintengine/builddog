@@ -16,6 +16,17 @@ vi.mock('../settings/cliInstalls', async (original) => ({
 }))
 vi.mock('../settings/agentSignIns', () => ({ PasteCode: () => null, useAgentSignIns: () => ({ flows: {} }) }))
 
+const policy = vi.hoisted(() => ({ allow: null as string[] | null }))
+vi.mock('../../studio/managedPolicy', async (original) => ({
+  ...(await original<typeof import('../../studio/managedPolicy')>()),
+  useManagedPolicy: () =>
+    policy.allow && {
+      policy: { version: 1, organization: 'Acme', limits: { agents: { allow: policy.allow } } },
+      organization: 'Acme',
+      supportUrl: null,
+    },
+}))
+
 const { default: FirstRunCliCard } = await import('./FirstRunCliCard')
 
 const entry = (id: string, displayName: string) => ({ id, displayName, binary: id, installed: true })
@@ -29,6 +40,7 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   vi.clearAllMocks()
   runs.clear()
+  policy.allow = null
   useWorkspaceStore.setState({
     pluginCatalogEntries: [
       entry('antigravity', 'Antigravity'),
@@ -79,4 +91,12 @@ test('an install holds the card, and its end is the way on to a chat', async () 
   await draw()
   await act(async () => button('Start a chat')!.click())
   expect(onDismiss).toHaveBeenCalled()
+})
+
+test('it offers no agent that the policy refuses', async () => {
+  policy.allow = ['codex']
+  await draw()
+  expect(button('Install Codex')).toBeTruthy()
+  expect(button('Install Claude Code')).toBeFalsy()
+  expect(button('Show one more agent')).toBeFalsy()
 })

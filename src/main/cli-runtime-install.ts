@@ -9,6 +9,7 @@ import type {
 import type { StudioCliProbeAnswer } from '../../packages/studio-protocol/src/environment-access'
 import type { PluginInstallMethod, PluginInstallPlatform, PluginManifest } from '../shared/plugin-manifest'
 import { getPluginManifest } from './plugin-registry-instance'
+import { agentPolicyRefusal } from './agent-policy'
 import {
   chooseCliUpdateCommand,
   fetchNpmLatestVersion,
@@ -946,6 +947,9 @@ export async function installCli(
   onData?: (chunk: string) => void,
   options: { signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<CliInstallResult> {
+  // Asked here rather than where a client's call arrives, so that no way in goes around it.
+  const refused = agentPolicyRefusal(input.cli)
+  if (refused) return notRun(input.cli, refused)
   const manifest = getPluginManifest(input.cli)
   if (!manifest) return notRun(input.cli, copy.main.cliRuntimeInstall.noPluginManifestFoundFor(input.cli))
   const target = resolveInstallPlatform(process.platform, runtime?.hostId)
@@ -1101,6 +1105,8 @@ export async function updateCli(
   onData?: (chunk: string) => void,
   deps: { latestVersion?: (packageName: string) => Promise<string | null> } = {},
 ): Promise<CliInstallResult> {
+  const refused = agentPolicyRefusal(cli)
+  if (refused) return { ...notRun(cli, refused), outcome: 'failed' }
   const manifest = getPluginManifest(cli)
   if (!manifest) {
     return { ...notRun(cli, copy.main.cliRuntimeInstall.noPluginManifestFoundFor(cli)), outcome: 'failed' }

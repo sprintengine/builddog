@@ -11,6 +11,7 @@ import {
   withPolicyPermissionCap,
 } from './agent-policy'
 import { cliProbeEnv } from './cli-probe-env'
+import { installCli, updateCli } from './cli-runtime-install'
 
 function manage(limits: ManagedPolicy['limits']): void {
   setMachinePolicyForTests({
@@ -84,4 +85,18 @@ test('a terminal launch is held to the cap, and its own modes by the level that 
   assert.equal(capTerminalPermissionSetting('yolo', manifest), 'auto')
   assert.equal(capTerminalPermissionSetting('odd', manifest), 'manual')
   assert.deepEqual(withPolicyPermissionCap({ permissionPreset: 'none' as const }), { permissionPreset: 'manual' })
+})
+
+test('a CLI that the policy refuses is neither installed nor updated, whoever asks', async () => {
+  manage({ agents: { allow: ['claude-code'] } })
+  const words = /Acme manages BuildDog on this computer and doesn’t allow codex/u
+  // Neither of these calls could change this machine without the refusal: no
+  // installer has that id, and no version is older than 0.0.0.
+  const installed = await installCli({ cli: 'codex', methodId: 'no-such-installer' }, undefined)
+  assert.equal(installed.ok, false)
+  assert.match(installed.error ?? '', words)
+  const updated = await updateCli('codex', undefined, undefined, { latestVersion: async () => '0.0.0' })
+  assert.equal(updated.ok, false)
+  assert.equal(updated.outcome, 'failed')
+  assert.match(updated.error ?? '', words)
 })

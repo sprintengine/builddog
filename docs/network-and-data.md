@@ -107,8 +107,8 @@ for them. Each goes only where the person pointed it.
 - **Installing and updating agent CLIs.** On the person's request, BuildDog
   runs the CLI's own installer or `npm install -g`, or `brew`. Several vendors
   publish an installer script, which is downloaded and run, as the vendor
-  documents. The policy's allow list keeps a CLI from being installed in a
-  container or started.
+  documents. BuildDog installs, updates and starts only the CLIs that
+  the policy's `limits.agents.allow` lists.
 - **Container chats.** The container image comes from
   `ghcr.io/sprintengine/builddog-container`, or is built on this machine from a
   Node image pinned by digest. On a Mac that has Homebrew and no Docker,

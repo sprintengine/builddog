@@ -463,3 +463,22 @@ test('a managed policy that only suggests a value leaves the switch to the perso
     setMachinePolicyForTests({ state: 'unmanaged' })
   }
 })
+
+test('a CLI that the policy refuses is not asked about, and is no part of Update everything', async () => {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { agents: { allow: ['claude-code'] } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    configure(BOTH)
+    setCliVersionChecksEnabled(true)
+    await detectCliMachines()
+    // Codex on the distribution is behind its registry.
+    assert.deepEqual(await outdatedCliTargets(), { ok: true, targets: [] })
+    assert.deepEqual(fetched, ['@anthropic-ai/claude-code'])
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+})
