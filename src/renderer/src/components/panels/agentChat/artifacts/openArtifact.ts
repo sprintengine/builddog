@@ -121,11 +121,15 @@ export function useHeldByArtifact(chat: PaneChat, rootAgentId: string): boolean 
 
 // ── What goes with a chat from its place to the dialog, and back ────────────
 
+/** The time that the person picked for the draft to be sent at. */
+export type PickedSendTime = { at: number; atLimitReset: boolean }
+
 /** What a chat view holds that its draft on disk does not. */
 export type HandedOver = {
   attachments: ConversationImageAttachment[]
   queuedTurns: QueuedTurn[]
   queueHeld: boolean
+  sendTime: PickedSendTime | null
 }
 
 /** The view that takes it is drawn next. One that never comes leaves the chat as any closed view does. */
