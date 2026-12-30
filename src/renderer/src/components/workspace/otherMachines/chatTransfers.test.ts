@@ -7,6 +7,7 @@ import { afterEach, test } from 'vitest'
 import { followEnvironmentChats, followedEnvironmentChats } from '../../../studio/environmentChats'
 import { fakePairedStudios, PAIRED_STUDIO_CAPABILITIES } from '../../../studio/environmentStudio.double'
 import { StudioError } from '../../../../../../packages/client-runtime/src/public'
+import { copy } from '../../../../../shared/copy'
 import { useToastStore } from '../../../store/toastStore'
 import { subscribeChatLinkOpenRequest } from './environmentChatOpenRequest'
 import { ConfirmActionHost } from '../../actions/confirmAction'
@@ -138,6 +139,28 @@ test('files that did not come along are named, also when the chat opens at once'
   const [toast] = useToastStore.getState().toasts
   assert.equal(toast?.tone, 'warn')
   assert.match(toast?.description ?? '', /did not come along: a\.pdf, b\.mov, c\.zip and 1 more\. .*25 MB each/u)
+})
+
+test('artifacts that did not come along are named, beside the files', async () => {
+  const studio = await setup()
+  const [machine] = chatTransferMachines(chat)!
+  studio.answers['chatTransfer.arrive'] = () => ({
+    workspaceId: 'new',
+    agentId: 'agent-new',
+    branch: null,
+    missingArtifacts: ['Checkout'],
+  })
+  const gone = noteChatInFront(chatTransferKey(chat), () => true)
+  await moveChatToMachine(chat, 'Fix it', machine!)
+  gone()
+  const [toast] = useToastStore.getState().toasts
+  assert.equal(toast?.tone, 'warn')
+  assert.match(toast?.description ?? '', /^This artifact did not come along: Checkout\. /u)
+  const words = copy.panels.agentChat.chatTransfer
+  assert.match(
+    words.leftBehind({ missingFiles: ['a.pdf'], missingArtifacts: ['A', 'B', 'C', 'D'] }),
+    /^This attached file did not come along: a\.pdf\. .* These artifacts did not come along: A, B, C and 1 more\. /u,
+  )
 })
 
 test('a refusal says why and gives the chat back, and a move that was cut short can go on or be ended', async () => {

@@ -8100,10 +8100,28 @@ export const en = {
         tryAgain: 'Try again',
         keepItHere: 'Keep it here',
         moved: (title: string, machine: string) => `“${title}” continues on ${machine}`,
-        missingFiles: (names: readonly string[]) => {
-          const shown = names.slice(0, 3).join(', ')
-          const more = names.length - 3
-          return `${names.length === 1 ? 'This attached file' : 'These attached files'} did not come along: ${shown}${more > 0 ? ` and ${more} more` : ''}. A chat takes files of up to 25 MB each and 100 MB in all. Folders, and files that were moved or deleted, stay behind.`
+        /** What did not come along with the chat; empty when all of it did. */
+        leftBehind: ({
+          missingFiles: files = [],
+          missingArtifacts: artifacts = [],
+        }: {
+          missingFiles?: readonly string[]
+          missingArtifacts?: readonly string[]
+        }) => {
+          const listed = (names: readonly string[]) =>
+            `${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`
+          return [
+            ...(files.length
+              ? [
+                  `${files.length === 1 ? 'This attached file' : 'These attached files'} did not come along: ${listed(files)}. A chat takes files of up to 25 MB each and 100 MB in all. Folders, and files that were moved or deleted, stay behind.`,
+                ]
+              : []),
+            ...(artifacts.length
+              ? [
+                  `${artifacts.length === 1 ? 'This artifact' : 'These artifacts'} did not come along: ${listed(artifacts)}. The chat’s artifacts are too large to move all of them. You can still open ${artifacts.length === 1 ? 'it' : 'them'} in the chat on the machine that it left.`,
+                ]
+              : []),
+          ].join(' ')
         },
         askTitle: (title: string, machine: string) => `Continue “${title}” on ${machine}?`,
         whatMoves: (machine: string) =>

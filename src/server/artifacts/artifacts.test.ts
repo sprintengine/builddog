@@ -227,19 +227,22 @@ test('a moved chat’s artifacts are packed newest first, and only what a save c
   await call('artifact.save', page)
   await call('artifact.save', { ...page, content: '<p>2</p>', note: 'Two' })
   await call('artifact.save', { artifactId: 'shot', title: 'After', path: 'after.png' })
-  const packed = parseMovedArtifacts(JSON.parse(JSON.stringify(await artifacts.pack(CHAT))))
+  const packed = parseMovedArtifacts(JSON.parse(JSON.stringify((await artifacts.pack(CHAT)).packed)))
   const there = { workspaceId: 'ws-9', agentId: 'agent-9' }
   await artifacts.unpack(there, packed)
   assert.deepEqual(await artifacts.list(there), await artifacts.list(CHAT))
   assert.deepEqual(await artifacts.read(there, 'shot'), await artifacts.read(CHAT, 'shot'))
   const newestOnly = await artifacts.pack(CHAT, '<p>2</p>'.length + PNG.toString('base64').length)
   assert.deepEqual(
-    newestOnly.map(({ id, version }) => [id, version]),
+    newestOnly.packed.map(({ id, version }) => [id, version]),
     [
       ['checkout', 2],
       ['shot', 1],
     ],
   )
+  assert.deepEqual(newestOnly.missing, [])
+  const oneOnly = await artifacts.pack(CHAT, PNG.toString('base64').length)
+  assert.deepEqual([oneOnly.packed.map(({ id }) => id), oneOnly.missing], [['shot'], ['Checkout']])
   const [good] = packed
   for (const bad of [{ id: '../x' }, { format: 'pdf' }, { version: 0 }, { content: 1 }, { mediaType: 'image/png' }])
     assert.deepEqual(parseMovedArtifacts([{ ...good, ...bad }]), [], JSON.stringify(bad))
@@ -350,7 +353,7 @@ test('a secret that was saved after an artifact goes to no fork and no other mac
     content: `KEY=${SECRET}`,
   })
   await artifacts.save(CHAT, { id: 'shot', title: 'Shot', format: 'picture', mediaType: 'image/png', content: SECRET })
-  const sentBefore = await artifacts.pack(CHAT)
+  const { packed: sentBefore } = await artifacts.pack(CHAT)
   mask.add(SECRET)
 
   const isClean = async (chat: typeof CHAT) => {
@@ -366,7 +369,7 @@ test('a secret that was saved after an artifact goes to no fork and no other mac
   await artifacts.fork(CHAT, fork, 2000)
   await isClean(fork)
 
-  const sent = (await artifacts.pack(CHAT)).find(({ id }) => id === 'setup')!
+  const sent = (await artifacts.pack(CHAT)).packed.find(({ id }) => id === 'setup')!
   assert.deepEqual([sent.title, sent.note, sent.content], ['Setup [redacted]', 'With [redacted]', 'KEY=[redacted]'])
 
   // A machine that sent it as it was, to one that knows the secret.

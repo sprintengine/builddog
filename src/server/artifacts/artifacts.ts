@@ -391,8 +391,15 @@ export function createArtifacts(deps: {
       tell(to)
     },
 
-    /** All that a chat has, for the machine that it moves to: the newest versions first, up to `maxBytes`. */
-    async pack(chat: ArtifactChat, maxBytes = MAX_MOVED_ARTIFACT_BYTES): Promise<MovedArtifact[]> {
+    /**
+     * All that a chat has, for the machine that it moves to: the newest version
+     * of every artifact first, up to `maxBytes`. `missing` has the titles of the
+     * artifacts that are not among them in any version.
+     */
+    async pack(
+      chat: ArtifactChat,
+      maxBytes = MAX_MOVED_ARTIFACT_BYTES,
+    ): Promise<{ packed: MovedArtifact[]; missing: string[] }> {
       const rows = await deps.database.all<MovedRow>(
         `SELECT artifact_id, title, format, updated_at, version, at, note, media_type, content FROM (
            SELECT *, SUM(octet_length(content)) OVER (ORDER BY rank, at DESC) AS held FROM (
@@ -403,9 +410,12 @@ export function createArtifacts(deps: {
         [chat.workspaceId, chat.agentId, maxBytes],
       )
       // The other machine does not know this one's secrets, so they are taken out before it is sent.
-      return rows.map(({ artifact_id: id, updated_at: updatedAt, media_type: mediaType, ...row }) =>
+      const packed = rows.map(({ artifact_id: id, updated_at: updatedAt, media_type: mediaType, ...row }) =>
         cleaned({ ...row, id, updatedAt, mediaType }),
       )
+      const going = new Set(packed.map(({ id }) => id))
+      const missing = (await list(chat)).filter(({ id }) => !going.has(id)).map(({ title }) => masked(title))
+      return { packed, missing }
     },
 
     /** Keep what came with a chat that moved here. */

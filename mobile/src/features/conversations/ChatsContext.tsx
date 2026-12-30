@@ -1383,11 +1383,11 @@ export function ChatsProvider({
         return;
       }
       const link = chatLinkFor({ environmentId: to.environmentId, chatId: result.arrival.workspaceId });
-      const missing = result.arrival.missingFiles;
+      const leftBehind = words.leftBehind(result.arrival);
       toastRef.current.show({
         title: words.moved(chat.title, to.name),
-        ...(missing?.length ? { message: words.missingFiles(missing) } : {}),
-        tone: missing?.length ? "warn" : "success",
+        ...(leftBehind ? { message: leftBehind } : {}),
+        tone: leftBehind ? "warn" : "success",
         ...(link ? { action: { label: words.open, onPress: () => void Linking.openURL(link).catch(() => undefined) } } : {}),
       });
     },

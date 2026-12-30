@@ -22,6 +22,13 @@ New beside them: `cliRuntimes.cancelInstall` with `CliInstallResult.problem`
 with the `actionId` that a push, fetch or pull may carry, `create` on
 `git.switchBranch`, and `residents.computer.check`.
 
+### Added (a moved chat says which artifacts stayed behind)
+
+- The result of `chatTransfer.arrive`, and `arrived` in the result of
+  `chatTransfer.check`, have `missingArtifacts`: the titles of the artifacts that
+  were too large to come along. It is left out when there are none. The package
+  that `chatTransfer.read` gives carries the same list.
+
 ### Added (a project's threads on other machines)
 
 - `StudioProject.threadsElsewhere` lists the project's threads that are chats on

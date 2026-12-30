@@ -95,7 +95,7 @@ async function machine(dir: string, name: string, origin: string) {
   const sent: Sent[] = []
   const hold: { until?: Promise<void> } = {}
   const told: string[] = []
-  const flags = { installed: true, failCreate: false, scheduled: false, project: false }
+  const flags = { installed: true, failCreate: false, scheduled: false, project: false, artifactBytes: 1024 * 1024 }
   const dataDir = join(dir, `${name}-data`)
   await mkdir(dataDir)
   const database = openTestDatabase(await mkdtemp(join(dir, `${name}-db-`)))
@@ -118,7 +118,7 @@ async function machine(dir: string, name: string, origin: string) {
     runtime,
     readPictures: (events) => readChatPictures(runtime, events),
     environmentId: () => `env-${name}`,
-    packArtifacts: (chat) => artifacts.pack(chat),
+    packArtifacts: (chat) => artifacts.pack(chat, flags.artifactBytes),
     keepArtifacts: (chat, moved) => artifacts.unpack(chat, moved),
     messageWaiting: () => false,
     messageScheduled: () => flags.scheduled,
@@ -250,7 +250,7 @@ async function move(from: Machine, to: Machine, chat: { workspaceId: string; age
   assert.ok(arrived.ok, JSON.stringify(arrived))
   const there = { workspaceId: arrived.value.workspaceId, agentId: arrived.value.agentId }
   assert.ok((await from.transfers.finish(transferId, { ...to.place, ...there })).ok)
-  return { transferId, bytes, chat: there, missing: arrived.value.missingFiles }
+  return { transferId, bytes, chat: there, missing: arrived.value.missingFiles, arrived: arrived.value }
 }
 const settledTurns = (on: Machine, count: number) =>
   assert.doesNotReject(async () => {
@@ -273,6 +273,31 @@ test('a chat’s artifacts go with it, and the links to them name the chat that 
   const said = JSON.stringify(await desk.read(out.chat))
   assert.ok(said.includes(`builddog://artifact/env-desk/${workspaceId}/${agentId}/plan`))
   assert.ok(!said.includes('builddog://artifact/env-laptop'))
+})
+
+test('artifacts that are too large to go with a chat are named to the person and the agent', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  await laptop.artifacts.save(chat, { id: 'big', title: 'Big "plan"', format: 'document', content: 'x'.repeat(50) })
+  await laptop.artifacts.save(chat, { id: 'small', title: 'Small', format: 'document', content: 'small' })
+  laptop.flags.artifactBytes = 20
+  assert.ok((await laptop.say(chat, 'Look at these'))?.ok)
+
+  const out = await move(laptop, desk, chat)
+  await settledTurns(desk, 1)
+  assert.deepEqual(out.arrived.missingArtifacts, ['Big "plan"'])
+  assert.deepEqual((await desk.transfers.check(out.transferId)).arrived, out.arrived)
+  assert.deepEqual(
+    (await desk.artifacts.list(out.chat)).map(({ id }) => id),
+    ['small'],
+  )
+  assert.match(desk.told[0]!, /artifacts were too large to come along.*: "Big \\"plan\\""\. /u)
+
+  // On its way back all of them fit, so nothing is said.
+  const back = await move(desk, laptop, out.chat)
+  await settledTurns(laptop, 2)
+  assert.ok(!('missingArtifacts' in back.arrived))
+  assert.doesNotMatch(laptop.told[0]!, /too large/u)
 })
 
 test('a chat goes on on the other machine with its messages, picture and work, and comes back to where it was', async () => {
