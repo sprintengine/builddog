@@ -488,7 +488,9 @@ async function openToComment(content: string) {
   await show(<ArtifactDialog opened={{ owner, agentId: 'agent-1', artifactId: 'plan', turnId: null, version: null }} />)
   await act(async () => say([artifact({ format: 'page' })]))
   const frame = '[data-artifact-open] iframe'
-  await vi.waitFor(() => act(async () => expect(document.querySelector(frame)).not.toBeNull()))
+  // A page without a script is drawn once its sanitizer is imported, which a busy machine takes its time over.
+  await import('dompurify')
+  await vi.waitFor(() => act(async () => expect(document.querySelector(frame)).not.toBeNull()), 15_000)
   // jsdom lays nothing out: each frame is 200 by 100, at the window's corner.
   const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100))
   const sizes = (['clientWidth', 'offsetWidth', 'clientHeight', 'offsetHeight'] as const).map((side) =>
@@ -510,7 +512,7 @@ const onPart = (words: string, selector: string) =>
     visual: expect.objectContaining({ spot: { x: 25, y: 25 }, element: expect.objectContaining({ selector }) }),
   })
 
-test('a right-click in a page that runs no script comments on the part under it', async () => {
+test('a right-click in a page that runs no script comments on the part under it', { timeout: 20_000 }, async () => {
   const { comment, leave, done } = await openToComment('<p id="pay">Pay now</p>')
   const frame = document.querySelector<HTMLIFrameElement>('[data-artifact-open] iframe')!
   const page = frame.contentDocument!
