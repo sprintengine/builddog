@@ -10,6 +10,12 @@
   `package.json` and every import; nothing else changes. The other BuildDog
   packages that it depends on are named under `@builddog` too.
 
+### Fixed
+
+- `summarizeToolGroup` counts a call to a server's tool and one to any other tool
+  together, so a run says "Called 2 tools" and never "Called 1 tool and called 1
+  tool". `countToolKinds` is the count that it reads.
+
 ### Added
 
 - **A sub-agent whose chat is on another machine.** `elsewhere` on a sub-agent's
