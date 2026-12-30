@@ -9,6 +9,9 @@ import type { TailnetRemoteStatus, TailnetScope } from '../../../../../shared/ta
 import { mergeMachines, relativeSeen } from '../../../../../shared/tailnet-machines'
 import type { TailnetPeerScan } from '../../../../../shared/tailnet-peers'
 import { sshMachineRef, useMachineNamer } from '../../../hooks/useMachineIdentity'
+import { policyAllows } from '../../../../../shared/policy/policy-limits'
+import { useManagedPolicy } from '../../../studio/managedPolicy'
+import { ManagedByLine } from '../../settings/ManagedByLine'
 import { windowPolicyAllows } from '../../../studio/policyFeatures'
 import { tailnetApi } from '../../../studio/tailnet'
 import { isImeKey } from '../../../utils/imeKey'
@@ -89,6 +92,8 @@ function Wrapped({ children }: { children: React.ReactNode }) {
 function MachinesBody() {
   const sshApi = window.api?.containersEnabled === true ? window.api : null
   const sshOn = sshApi !== null && windowPolicyAllows('sshMachines')
+  const managed = useManagedPolicy()
+  const heldBy = managed && !policyAllows(managed.policy, 'remoteControl') ? managed : null
 
   const [status, setStatus] = useState<TailnetRemoteStatus | null>(null)
   const [scan, setScan] = useState<TailnetPeerScan | null>(null)
@@ -133,7 +138,7 @@ function MachinesBody() {
 
   // Until Tailscale is there and signed in, look again every few seconds, so
   // that the step carries on by itself once it has been installed.
-  const watching = stage.stage === 'missing' || stage.stage === 'signed-out'
+  const watching = !heldBy && (stage.stage === 'missing' || stage.stage === 'signed-out')
   useEffect(() => {
     if (!watching) return
     const timer = setInterval(() => void look().catch(() => undefined), TAILSCALE_WATCH_MS)
@@ -293,37 +298,49 @@ function MachinesBody() {
   return (
     <>
       <SetupCard>
-        <TailscaleRows
-          stage={stage}
-          turningOn={turningOn}
-          problem={problem}
-          onTurnOn={() => void turnOn()}
-          onLook={() => void lookAgain()}
-        >
-          {tailnet.map((row) => {
-            const key = row.machine.key
-            const address = peerOf(row.machine, scan)?.address ?? null
-            const request = waitingRequest(presence.meshRequests, asked[key] ?? null, row.machine, address)
-            const outbound = row.machine.outbound
-            const reach = outbound ? presence.meshReachability.get(outbound.connectionId) : undefined
-            return (
-              <TailnetMachineRow
-                key={key}
-                row={row}
-                now={now}
-                up={pairedUp(row.machine, reach)}
-                upDetail={reach?.detail ?? null}
-                busy={busyRows.has(key)}
-                error={rowErrors[key] ?? null}
-                waiting={request ? <OutboundPairRequestCard request={request} now={now} variant="row" /> : null}
-                onPair={() => setPairTarget(pairable.find((each) => each.endpoint === row.endpoint) ?? null)}
-                onInstall={() =>
-                  void install(key, row.destination ?? row.ssh?.destination ?? '', row.machine.name, row.ssh)
-                }
-              />
-            )
-          })}
-        </TailscaleRows>
+        {heldBy ? (
+          // Turn on and Pair would only be refused, so the row says who switched them off.
+          <SetupRow
+            glyph={MACHINE_GLYPH}
+            title={
+              <ManagedByLine managed={heldBy}>
+                {copy.server.policy.pairedMachinesOff(heldBy.organization)}
+              </ManagedByLine>
+            }
+          />
+        ) : (
+          <TailscaleRows
+            stage={stage}
+            turningOn={turningOn}
+            problem={problem}
+            onTurnOn={() => void turnOn()}
+            onLook={() => void lookAgain()}
+          >
+            {tailnet.map((row) => {
+              const key = row.machine.key
+              const address = peerOf(row.machine, scan)?.address ?? null
+              const request = waitingRequest(presence.meshRequests, asked[key] ?? null, row.machine, address)
+              const outbound = row.machine.outbound
+              const reach = outbound ? presence.meshReachability.get(outbound.connectionId) : undefined
+              return (
+                <TailnetMachineRow
+                  key={key}
+                  row={row}
+                  now={now}
+                  up={pairedUp(row.machine, reach)}
+                  upDetail={reach?.detail ?? null}
+                  busy={busyRows.has(key)}
+                  error={rowErrors[key] ?? null}
+                  waiting={request ? <OutboundPairRequestCard request={request} now={now} variant="row" /> : null}
+                  onPair={() => setPairTarget(pairable.find((each) => each.endpoint === row.endpoint) ?? null)}
+                  onInstall={() =>
+                    void install(key, row.destination ?? row.ssh?.destination ?? '', row.machine.name, row.ssh)
+                  }
+                />
+              )
+            })}
+          </TailscaleRows>
+        )}
       </SetupCard>
 
       {ssh.length > 0 ? (

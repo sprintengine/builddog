@@ -28,6 +28,9 @@ import { ConnectMcpClient } from './AutomationServerSettings'
 import { useLocalApps } from './LocalAppsSettings'
 import { useMcpHttpClients } from './McpHttpSettings'
 import { McpClientRow, ResetRegistrationsRow, TailnetMcpRows } from './RemoteMcpSection'
+import { policyAllows } from '../../../../shared/policy/policy-limits'
+import { useManagedPolicy } from '../../studio/managedPolicy'
+import { ManagedByLine } from './ManagedByLine'
 import { useTailnetPresence } from '../workspace/topbar/useTailnetPresence'
 import { hostPlatform } from '../../clientCapabilities'
 import { isImeKey } from '../../utils/imeKey'
@@ -128,7 +131,11 @@ export function RemoteTailnetSettingsTab() {
   }, [offer, outstandingPairing, pendingRequestCount, askingCount])
 
   const readiness = tailnetReadiness(status)
-  const enabled = status?.enabled ?? false
+  // The organisation's managed policy may switch remote control off. The server
+  // then refuses to turn it on, to pair and to look for machines.
+  const managed = useManagedPolicy()
+  const heldBy = managed && !policyAllows(managed.policy, 'remoteControl') ? managed : null
+  const enabled = !heldBy && (status?.enabled ?? false)
   const pairRequests = status?.pairRequests ?? []
 
   // The scan is not a button any more. It was one because it shells out to
@@ -165,7 +172,8 @@ export function RemoteTailnetSettingsTab() {
 
   // Someone who went off to install Tailscale or to sign in to it comes back
   // to this window, and the page has looked again by the time they read it.
-  const offTailnet = readiness.state === 'no-tailnet'
+  // Under a policy that forbids remote control, Tailscale would change nothing.
+  const offTailnet = !heldBy && readiness.state === 'no-tailnet'
   const checkTailscale = useCallback(() => {
     retry()
     void lookForMachines()
@@ -388,11 +396,13 @@ export function RemoteTailnetSettingsTab() {
   const others = machines.filter((machine) => machine.inbound === null)
   const mcpDevices = devices.filter((device) => device.origin.kind === 'oauth')
   // Nothing can be paired with no tailnet to pair over, and the card above says how to get on one.
-  const cannotPair = offTailnet
-    ? { held: words.needsTailscale }
-    : readiness.state === 'loading'
-      ? { held: appCopy.actions.checking }
-      : {}
+  const cannotPair = heldBy
+    ? { held: appCopy.settings.settingsPanel.managedBy(heldBy.organization) }
+    : offTailnet
+      ? { held: words.needsTailscale }
+      : readiness.state === 'loading'
+        ? { held: appCopy.actions.checking }
+        : {}
   const machineRow = (machine: TailnetMachine) => {
     const waiting = machine.isSelf ? null : requestFor(machine)
     return (
@@ -437,7 +447,9 @@ export function RemoteTailnetSettingsTab() {
             // `label` on the dot: it sits beside text saying the same thing,
             // which is exactly when the primitive asks to stay decorative.
             description={
-              readiness.state === 'listening' || readiness.state === 'not-listening' ? (
+              heldBy ? (
+                <ManagedByLine managed={heldBy} />
+              ) : readiness.state === 'listening' || readiness.state === 'not-listening' ? (
                 <span className="inline-flex items-center gap-1.5">
                   <StatusDot tone={readiness.tone} />
                   {readiness.label}
@@ -449,7 +461,7 @@ export function RemoteTailnetSettingsTab() {
             onChange={(next) => (next ? turnOn() : turnOff())}
             // Turning it OFF stays available whatever the state; only turning it
             // ON is refused, and only when there is no tailnet to bind to.
-            disabled={action.busy('enabled') || (!enabled && !readiness.canTurnOn)}
+            disabled={heldBy !== null || action.busy('enabled') || (!enabled && !readiness.canTurnOn)}
             requirement={offTailnet ? words.needsTailscale : undefined}
           />
         )}
@@ -579,7 +591,7 @@ export function RemoteTailnetSettingsTab() {
             already paired — so the reason cannot wait for an empty list. Shown
             that way, a scan that broke read exactly like a tailnet with no
             other Studio on it. */}
-        {!offTailnet && (scanError || (machines.length > 0 && scan?.unavailableReason)) ? (
+        {!offTailnet && !heldBy && (scanError || (machines.length > 0 && scan?.unavailableReason)) ? (
           <p role="status" className="flex flex-wrap items-center gap-2 text-body text-[color:var(--text-muted)]">
             {scanError ? `${words.couldNotLook} ${scanError.text}` : scan?.unavailableReason}
             <LinkButton onClick={() => void lookForMachines()} disabled={scanning}>
