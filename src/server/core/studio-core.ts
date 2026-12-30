@@ -1446,6 +1446,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     environmentId: () => ownEnvironmentId,
     packArtifacts: (chat) => artifacts.pack(chat),
     keepArtifacts: (chat, moved) => artifacts.unpack(chat, moved),
+    packPullRequests: (chat) => pullRequests.record.pack(chat),
+    keepPullRequests: (chat, moved, left) => pullRequests.record.receive(chat, moved, left),
     messageWaiting: (workspaceId) => messageWaitingIn(workspaceId),
     messageScheduled: (chat) =>
       scheduledMessages
@@ -1466,6 +1468,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const sent = key && (await host.command(key, 'studio-chat-transfer', commandId, { kind: 'send', message }))
       // not-copy: it goes to the diagnostics log.
       if (!sent?.ok) throw new Error(sent ? sent.message : 'the chat has no folder')
+      // News of its pull requests that came along with it goes after this message.
+      pullRequests.pruneWatches()
     },
     name: () =>
       agentLaunchSettings.get().machineMarks?.[LOCAL_MACHINE_MARK_ID]?.name?.trim() || shortHostName(readHostName()),

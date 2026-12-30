@@ -111,7 +111,7 @@ import {
   type PullRequestState,
 } from '../../shared/git/pull-request'
 import { isRecord } from '../../shared/records'
-import { createPullRequestUntoldWakes, type PullRequestWakeMessage } from './pull-request-untold'
+import { createPullRequestUntoldWakes, parsePullRequestWake, type PullRequestWakeMessage } from './pull-request-untold'
 import type { StudioDatabase } from '../db/database'
 import { createRecordTable, type RecordRow } from '../db/record-table'
 import {
@@ -339,6 +339,16 @@ export type NoteOpenedOutcome =
   | { ok: true; pullRequest: BranchPullRequest; recorded: boolean }
   | { ok: false; code: 'not_a_pull_request' | 'opened_by_another_conversation'; message: string }
 
+/**
+ * A chat's pull request, as it goes with the chat to another machine: its last
+ * reading, the watch on it, and the news of it that the chat was not told yet.
+ */
+export type MovedPullRequest = {
+  entry: BranchPullRequest
+  watch: PullRequestWatchState | null
+  untold: PullRequestWake[]
+}
+
 export type PullRequestRecord = {
   /**
    * This conversation's agent opened this pull request. Recorded under the
@@ -389,6 +399,19 @@ export type PullRequestRecord = {
   unwatch(key: PullRequestConversationKey, url: string): boolean
   /** Every watch on the record: the conversation that asked, and the pull request. */
   watches(): Array<{ conversation: PullRequestConversationKey; url: string }>
+  /** What the conversation has here, to go with it to another machine. */
+  pack(key: PullRequestConversationKey): Promise<MovedPullRequest[]>
+  /**
+   * Take in the pull requests of a conversation that came from another
+   * machine. A watch goes on from what the chat was last told. One that
+   * another conversation here has stays with it, unless `left` says that this
+   * one went away. Answers those, which the conversation does not get.
+   */
+  receive(
+    key: PullRequestConversationKey,
+    moved: readonly MovedPullRequest[],
+    left: (owner: PullRequestConversationKey) => Promise<boolean>,
+  ): Promise<BranchPullRequest[]>
   /** URLs holding a live watch timer. Introspection for diagnostics and tests. */
   watchedUrls(): string[]
   /**
@@ -1516,6 +1539,51 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
     return true
   }
 
+  async function pack(key: PullRequestConversationKey): Promise<MovedPullRequest[]> {
+    await whenLoaded()
+    return entriesAt(byConversation.get(conversationId(key))).map((entry) => {
+      const { openedByWorkspaceId: _workspace, openedByAgentId: _agent, ...unclaimed } = entry
+      const news = untold.of(entry.url).filter((item) => conversationId(item.conversation) === conversationId(key))
+      return { entry: unclaimed, watch: watches.get(entry.url) ?? null, untold: news.map((item) => item.wake) }
+    })
+  }
+
+  async function receive(
+    key: PullRequestConversationKey,
+    moved: readonly MovedPullRequest[],
+    left: (owner: PullRequestConversationKey) => Promise<boolean>,
+  ): Promise<BranchPullRequest[]> {
+    await whenLoaded()
+    const kept: BranchPullRequest[] = []
+    for (const { entry, watch: watched, untold: news } of moved) {
+      const owned = entries.get(entry.url)?.openedByWorkspaceId ? entries.get(entry.url)! : null
+      const owner = owned && ownerOf(owned)
+      if (disposed || (owned && !(owner && (await left(owner))))) {
+        kept.push(entry)
+        continue
+      }
+      // What the chat that went away had of it goes: this chat brings its own.
+      const known = entries.get(entry.url)
+      if (known) drop(known)
+      const mine = { ...entry, openedByWorkspaceId: key.workspaceId, openedByAgentId: key.agentId }
+      put(mine)
+      if (watched && entry.state === 'open' && !entry.forge) watches.set(entry.url, watched)
+      // The chat hears of these after its first message here (`pruneWatches`).
+      if (options.onWatchNews) for (const wake of news) untold.add(key, wake)
+      if (owned) emitFor(owned)
+      emitFor(mine)
+      if (isWatchable(mine)) watch.arm(entry.url)
+      // One that is watched is read by its watch, so that no news of it comes before that first message.
+      if (!watched && !entry.forge && entry.state === 'open') void refresh(entry.url)
+    }
+    if (moved.length > kept.length) {
+      keepLatest(openedAt, conversationId(key), now())
+      trim()
+      persist()
+    }
+    return kept
+  }
+
   /** An entry as a reader sees it: with what its watch waits on, while it is watched. */
   function decorate(entry: BranchPullRequest): BranchPullRequest {
     const watched = watches.get(entry.url)
@@ -1610,6 +1678,8 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
         .map(([id]) => keyOfId(id))
     },
     whenLoaded,
+    pack,
+    receive,
     watch: startWatch,
     unwatch: stopWatch,
     watches() {
@@ -1790,6 +1860,24 @@ function parseStoredRow(row: unknown): StoredRow | null {
   const entry = parseEntry(row)
   if (!entry || !isRecord(row)) return null
   return { entry, watch: parsePullRequestWatchState(row.watch), untold: row.untold }
+}
+
+/** The pull requests that came in a chat's package from another machine; what is not in shape is left out. */
+export function parseMovedPullRequests(value: unknown): MovedPullRequest[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((each): MovedPullRequest[] => {
+    const read = isRecord(each) ? parseEntry(each.entry) : null
+    if (!read || !isRecord(each)) return []
+    const { openedByWorkspaceId: _workspace, openedByAgentId: _agent, ...entry } = read
+    const news = Array.isArray(each.untold) ? each.untold : []
+    return [
+      {
+        entry,
+        watch: parsePullRequestWatchState(each.watch),
+        untold: news.flatMap((wake) => parsePullRequestWake(wake, entry.url) ?? []),
+      },
+    ]
+  })
 }
 
 /**

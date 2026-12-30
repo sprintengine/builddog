@@ -17,6 +17,7 @@ import type { WorkspaceHighlight } from '../../shared/workspace'
 import { copy } from '../../shared/copy'
 import { ChatTransferError, type PackedWork } from './transfer-git'
 import { MAX_CHAT_ARTIFACTS, parseMovedArtifacts, type MovedArtifact } from '../artifacts/artifacts'
+import { parseMovedPullRequests, type MovedPullRequest } from '../pull-requests/pull-request-record'
 import { isRecord } from '../../shared/records'
 
 // What travels between two machines, as one file: the length of the
@@ -52,6 +53,8 @@ export type TransferManifest = {
   artifacts?: MovedArtifact[]
   /** The titles of the artifacts that were too large to go with it; absent when there are none. */
   missingArtifacts?: string[]
+  /** The pull requests that the chat opened, with the watches on them. */
+  pullRequests: MovedPullRequest[]
   /** The attached files whose bytes are in the package, in their order there, by the path that a message names. */
   files: Array<{ path: string; bytes: number }>
   /** The attached files that the work holds, with their place in it, with forward slashes. */
@@ -214,6 +217,7 @@ function parseManifest(value: unknown): TransferManifest | null {
     attachments: pictures,
     artifacts: parseMovedArtifacts(value.artifacts),
     ...(missingArtifacts.length ? { missingArtifacts } : {}),
+    pullRequests: parseMovedPullRequests(value.pullRequests),
     files,
     inWork: value.inWork.flatMap((file) =>
       isRecord(file) && isText(file.path, 4_096) && isText(file.place, 4_096)

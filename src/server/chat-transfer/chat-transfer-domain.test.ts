@@ -20,6 +20,7 @@ import { defaultAgent, type AgentState } from '../../shared/agent-state'
 import type { ConversationEvent } from '../../shared/conversation-runtime'
 import { openTestDatabase } from '../../../tests/studio-database'
 import { createArtifacts } from '../artifacts/artifacts'
+import { createPullRequestRecord } from '../pull-requests/pull-request-record'
 import { setMachinePolicyForTests } from '../policy/machine-policy'
 import { uploadOwnerDir } from '../web/web-uploads'
 import { createChatTransferDomain, type ChatTransferChatRecord } from './chat-transfer-domain'
@@ -119,6 +120,15 @@ async function machine(dir: string, name: string, origin: string) {
   runtimes.push(runtime)
   let made = 0
   const artifacts = createArtifacts({ database })
+  const pullRequests = createPullRequestRecord({
+    database,
+    reads: {
+      readPullRequestState: async () => ({ settled: false, reason: 'gh-missing' }),
+      readPullRequestWatch: async () => ({ settled: false, reason: 'gh-missing' }),
+      readRateLimitReset: async () => null,
+    },
+    logWarning: () => undefined,
+  })
   const transfers = createChatTransferDomain({
     database,
     dataDir: () => dataDir,
@@ -128,6 +138,8 @@ async function machine(dir: string, name: string, origin: string) {
     environmentId: () => `env-${name}`,
     packArtifacts: (chat) => artifacts.pack(chat, flags.artifactBytes),
     keepArtifacts: (chat, moved) => artifacts.unpack(chat, moved),
+    packPullRequests: (chat) => pullRequests.pack(chat),
+    keepPullRequests: (chat, moved, left) => pullRequests.receive(chat, moved, left),
     messageWaiting: () => false,
     messageScheduled: () => flags.scheduled,
     ofProject: () => flags.project,
@@ -201,6 +213,7 @@ async function machine(dir: string, name: string, origin: string) {
     runtime,
     transfers,
     artifacts,
+    pullRequests,
     say,
     place: { environmentId: `env-${name}`, name } as StudioChatTransferPlace,
     newChat: (folderPath = root) => {
@@ -306,6 +319,51 @@ test('artifacts that are too large to go with a chat are named to the person and
   await settledTurns(laptop, 2)
   assert.ok(!('missingArtifacts' in back.arrived))
   assert.doesNotMatch(laptop.told[0]!, /too large/u)
+})
+
+test('a chat’s pull requests and the watches on them go with it, and come back with it', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  const url = (number: number) => `https://github.com/acme/app/pull/${number}`
+  assert.ok((await laptop.say(chat, 'Look after these'))?.ok)
+  await laptop.pullRequests.noteOpened(chat, { url: url(1), title: 'First' })
+  assert.ok((await laptop.pullRequests.watch(chat, { url: url(2) })).ok)
+
+  const out = await move(laptop, desk, chat)
+  await settledTurns(desk, 1)
+  const here = (on: Machine, of: typeof chat) =>
+    on.pullRequests
+      .forConversation(of)
+      .map((entry) => [entry.number, entry.title, Boolean(entry.watch)])
+      .sort()
+  assert.deepEqual(here(desk, out.chat), [
+    [1, 'First', false],
+    [2, '', true],
+  ])
+  assert.ok(!('missingPullRequests' in out.arrived))
+
+  // The chat that it left still has them, and the one that comes back is another: it gets them.
+  const back = await move(desk, laptop, out.chat)
+  await settledTurns(laptop, 2)
+  assert.equal(here(laptop, back.chat).length, 2)
+  assert.deepEqual(laptop.pullRequests.watches(), [{ conversation: back.chat, url: url(2) }])
+  assert.ok(!('missingPullRequests' in back.arrived))
+})
+
+test('a pull request that another chat there has does not stop a move, and is named', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  const url = 'https://github.com/acme/app/pull/1'
+  assert.ok((await laptop.say(chat, 'Look after this'))?.ok)
+  assert.ok((await laptop.pullRequests.watch(chat, { url })).ok)
+  const other = desk.newChat()
+  assert.ok((await desk.pullRequests.noteOpened(other, { url })).ok)
+
+  const out = await move(laptop, desk, chat)
+  await settledTurns(desk, 1)
+  assert.deepEqual(out.arrived.missingPullRequests, ['acme/app#1'])
+  assert.match(desk.told[0]!, /pull requests are not linked to this chat here.*"acme\/app#1"/u)
+  assert.equal(desk.pullRequests.forConversation(other).length, 1)
 })
 
 test('a chat goes on on the other machine with its messages, picture and work, and comes back to where it was', async () => {

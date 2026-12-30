@@ -22,6 +22,14 @@ New beside them: `cliRuntimes.cancelInstall` with `CliInstallResult.problem`
 with the `actionId` that a push, fetch or pull may carry, `create` on
 `git.switchBranch`, and `residents.computer.check`.
 
+### Added (a moved chat keeps its pull requests)
+
+- The package that `chatTransfer.read` gives has the pull requests that the chat
+  opened, with the watches on them. The result of `chatTransfer.arrive`, and
+  `arrived` in the result of `chatTransfer.check`, have `missingPullRequests`:
+  the ones (`owner/name#12`) that another chat on that machine already has. It
+  is left out when there are none.
+
 ### Added (a moved chat says which artifacts stayed behind)
 
 - The result of `chatTransfer.arrive`, and `arrived` in the result of

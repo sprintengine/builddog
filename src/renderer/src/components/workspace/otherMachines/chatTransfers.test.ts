@@ -161,6 +161,10 @@ test('artifacts that did not come along are named, beside the files', async () =
     words.leftBehind({ missingFiles: ['a.pdf'], missingArtifacts: ['A', 'B', 'C', 'D'] }),
     /^This attached file did not come along: a\.pdf\. .* These artifacts did not come along: A, B, C and 1 more\. /u,
   )
+  assert.match(
+    words.leftBehind({ missingPullRequests: ['acme/app#1'] }),
+    /^This pull request isn’t linked to the chat there: acme\/app#1\. /u,
+  )
 })
 
 test('a refusal says why and gives the chat back, and a move that was cut short can go on or be ended', async () => {

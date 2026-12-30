@@ -8107,9 +8107,11 @@ export const en = {
         leftBehind: ({
           missingFiles: files = [],
           missingArtifacts: artifacts = [],
+          missingPullRequests: pullRequests = [],
         }: {
           missingFiles?: readonly string[]
           missingArtifacts?: readonly string[]
+          missingPullRequests?: readonly string[]
         }) => {
           const listed = (names: readonly string[]) =>
             `${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`
@@ -8122,6 +8124,11 @@ export const en = {
             ...(artifacts.length
               ? [
                   `${artifacts.length === 1 ? 'This artifact' : 'These artifacts'} did not come along: ${listed(artifacts)}. The chat’s artifacts are too large to move all of them. You can still open ${artifacts.length === 1 ? 'it' : 'them'} in the chat on the machine that it left.`,
+                ]
+              : []),
+            ...(pullRequests.length
+              ? [
+                  `${pullRequests.length === 1 ? 'This pull request isn’t' : 'These pull requests aren’t'} linked to the chat there: ${listed(pullRequests)}. Another chat on that machine may already have ${pullRequests.length === 1 ? 'it' : 'them'}.`,
                 ]
               : []),
           ].join(' ')
