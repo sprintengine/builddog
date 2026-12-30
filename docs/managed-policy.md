@@ -91,7 +91,7 @@ not start. This happens when:
 - the policy names a `version` that is newer than this build understands; or
 - on Linux or macOS, the file breaks the ownership rules above.
 
-The desktop app then shows a dialog titled "BuildDog cannot start". It says
+The desktop app then shows a dialog titled "BuildDog can’t start". It says
 where the policy is and lists each problem with the path of its key, and asks
 the person to contact their IT department. A BuildDog server started from a
 shell prints the same message and exits with code 70.
