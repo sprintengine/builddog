@@ -450,9 +450,12 @@ export function deriveConversationRows(
         : [part],
     )
     const blocks = foldWork(nested, (tool) => (isLaneStep(tool) ? 'agent' : placeOfWork(tool, standsApart)))
-    // An agent's card ends the run before it here, so a turn that waits for an
-    // agent has no run that it is in.
-    const live = working ? workingRunId(blocks, []) : null
+    // An agent's card ends the run before it here, but a step that started
+    // beside the agent makes a run after the card, and the turn is not in that
+    // run while it only waits for the agent. The agents are looked for among
+    // the nested calls too, since each of those has a card here as well.
+    const agents = nested.flatMap((part) => (part.kind === 'step' ? [part.step] : []))
+    const live = working ? workingRunId(blocks, agents) : null
     for (const block of blocks) {
       if (block.kind === 'words')
         rows.push({ kind: 'message', id: block.id, role: 'assistant', text: block.text, at, turn })

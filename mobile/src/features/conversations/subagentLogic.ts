@@ -15,6 +15,7 @@ import {
   formatStepDuration,
   isSubagentStart,
   knowledgePlace,
+  workingRunId,
   type AgentLane,
   type ConversationRow,
   type RowTool,
@@ -435,12 +436,15 @@ export function placeAgentMessages(lane: AgentLane): {
 
 /**
  * An agent's own steps as its thread lays them out: runs cut by its words, as
- * a chat's are, with the words after its last step kept apart.
+ * a chat's are, with the words after its last step kept apart, and the run that
+ * it is at work in now. It is in none while it only waits for one of
+ * `children`, the agents that it sent off itself.
  */
 export function agentWork(
   lane: AgentLane,
+  children: readonly AgentLane[],
   standsApart: (tool: RowTool) => boolean,
-): { blocks: WorkBlock<RowTool>[]; afterSteps: string[] } {
+): { blocks: WorkBlock<RowTool>[]; afterSteps: string[]; liveRun: string | null } {
   const { beforeSteps, afterSteps } = placeAgentMessages(lane)
   const parts = lane.steps.flatMap((step): (WorkItem<RowTool> | WorkWords)[] => [
     ...beforeSteps
@@ -453,7 +457,9 @@ export function agentWork(
     const place = knowledgePlace(tool, knowledgeReadMissed(tool))
     return place === 'steps' ? 'run' : place
   })
-  return { blocks, afterSteps }
+  const agents = children.map(({ status, agent }) => ({ subagentLane: true, status, agent }))
+  const liveRun = lane.status === 'running' && !afterSteps.length ? workingRunId(blocks, agents) : null
+  return { blocks, afterSteps, liveRun }
 }
 
 /** The working line's words: "2 subagents working" while they run, else "Working". */

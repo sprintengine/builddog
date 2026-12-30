@@ -160,18 +160,21 @@ export function foldWork<Step>(
 
 /**
  * The run that a turn at work is in now: the last thing in the turn. Null while the turn waits for an agent that it
- * sent off, whose card says so, unless a step of the run is going as well.
+ * sent off, whose card says so, unless a step of the run is going as well. `agents` holds every agent that the turn
+ * may wait for; other steps in it are passed over.
  */
 export function workingRunId<Step extends { status?: string }>(
   blocks: readonly WorkBlock<Step>[],
-  tools: readonly TranscriptToolEntry[],
+  agents: readonly { subagentLane?: boolean; status: string; agent?: { background?: boolean } }[],
 ): string | null {
   const last = blocks.at(-1)
   if (last?.kind !== 'run') return null
   if (last.steps.some((step) => step.status === 'running')) return last.id
   const thinking = last.items.at(-1)
   if (thinking?.kind === 'thought' && thinking.thought.live) return last.id
-  const waits = tools.some((tool) => tool.subagentLane && tool.status === 'running' && !tool.agent?.background)
+  const waits = agents.some(
+    ({ subagentLane, status, agent }) => subagentLane && status === 'running' && !agent?.background,
+  )
   return waits ? null : last.id
 }
 

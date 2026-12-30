@@ -106,12 +106,18 @@ test("an agent's own thread folds its steps between its words, as a chat does", 
     steps: [step("a", 1), step("b", 2, { status: "error" }), step("c", 5), step("card", 6), step("d", 7)],
     messages: [{ at: 3, text: "Found it." }, { at: 9, text: "Writing it up." }],
   };
-  const { blocks, afterSteps } = agentWork(lane, (tool) => tool.id === "card");
+  const { blocks, afterSteps } = agentWork(lane, [], (tool) => tool.id === "card");
   assert.deepEqual(
     blocks.map((block) => (block.kind === "words" ? block.text : block.kind === "run" ? block.steps.map((tool) => tool.id).join("+") : `${block.kind} ${block.step.id}`)),
     ["a+b", "Found it.", "c", "apart card", "d"],
   );
   assert.deepEqual(afterSteps, ["Writing it up."]);
+  // The run it is in now, unless it only waits for an agent of its own.
+  const at = (children) => agentWork({ ...lane, messages: lane.messages.slice(0, 1) }, children, (tool) => tool.id === "card").liveRun;
+  assert.equal(at([]), "run:d");
+  assert.equal(at([{ status: "running" }]), null);
+  assert.equal(at([{ status: "running", agent: { background: true } }]), "run:d");
+  assert.equal(at([{ status: "done" }]), "run:d");
 });
 
 test("a subagent the turn started stays in view, where it came, out of the runs of steps around it", () => {

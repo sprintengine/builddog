@@ -1,3 +1,5 @@
+import { deriveConversationTimelineRows } from '../src/conversationTimeline.js'
+import { foldWork, placeOfWork, turnWork, workingRunId } from '../src/workRuns.js'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import type { ConversationEvent, ConversationEventType } from '../src/protocol.js'
@@ -227,6 +229,35 @@ test('a working turn is one run that grows under the same id until the agent spe
   events.push(event('content_delta', 7, { turnId: 't', text: 'Fixed.' }))
   events.push(event('turn_completed', 8, { turnId: 't', status: 'complete' }))
   assert.deepEqual(runs(), [{ id, work: '(Read the test first.)+read+(The fixture is stale.)', live: false }])
+})
+
+test('a turn that only waits for an agent is at work in no run, on the phone as on the desktop', () => {
+  const agent = { name: 'Task', kind: 'subagent', subagentLane: true, input: { description: 'Map it' } }
+  const started = [
+    event('user_message', 1, { turnId: 't', text: 'fix it' }),
+    event('turn_started', 2, { turnId: 't' }),
+    event('tool_started', 3, { turnId: 't', toolUseId: 'task', ...agent }),
+    event('tool_started', 4, { turnId: 't', toolUseId: 'read', name: 'Read', kind: 'file_read' }),
+  ]
+  const finished = [...started, event('tool_output', 5, { turnId: 't', toolUseId: 'read', status: 'ok' })]
+  const background = [
+    ...finished,
+    event('subagent_status', 6, { toolUseId: 'task', status: 'running', background: true }),
+  ]
+  /** Whether each of them draws a run as the one that the agent is in now. */
+  const live = (events: ReturnType<typeof event>[]) => {
+    const projection = projectConversation(events)
+    const phone = deriveConversationRows(projection).rows.some((row) => row.kind === 'tools' && row.live === true)
+    const turn = deriveConversationTimelineRows(projection.entries, projection.activeTurn).find(
+      (row) => row.kind === 'assistant',
+    )
+    assert.ok(turn?.kind === 'assistant')
+    const own = turnWork(turn.entry, turn.tools, true).filter((part) => part.kind !== 'step' || !part.step.subagentLane)
+    return { phone, desktop: workingRunId(foldWork(own, placeOfWork), turn.tools) !== null }
+  }
+  assert.deepEqual(live(started), { phone: true, desktop: true }, 'the read is going')
+  assert.deepEqual(live(finished), { phone: false, desktop: false }, 'only the agent is going')
+  assert.deepEqual(live(background), { phone: true, desktop: true }, 'nothing waits for an agent in the background')
 })
 
 test("a workflow's agents are lanes to open, not cards under its call", () => {

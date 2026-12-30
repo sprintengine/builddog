@@ -28,7 +28,6 @@ import {
 } from "./subagentLogic";
 import { AgentListRow, WorkRunRow, type StepDetailSource } from "./conversationParts";
 import { drawsAsCard } from "./ShownStepCards";
-import { workingRunId } from "../../../../packages/conversation-timeline/src/public";
 import { PlaceLightProvider, usePlaceLight } from "./placeLight";
 import { ParentLink } from "./ParentLink";
 import { toolDetailChat } from "./toolOutput";
@@ -115,8 +114,9 @@ export function ConversationAgentScreen({
   const tokens = lane.agent?.usage?.totalTokens;
   const took =
     !running && lane.completedAt !== undefined ? formatDuration(lane.completedAt - lane.startedAt) : "";
-  const { blocks, afterSteps } = agentWork(lane, (tool) => drawsAsCard(tool, source));
-  const liveRun = running && !afterSteps.length ? workingRunId(blocks, []) : null;
+  // Its own subagents, never theirs: those are read by going into each.
+  const children = directLanes(live.lanes, lane.id);
+  const { blocks, afterSteps, liveRun } = agentWork(lane, children, (tool) => drawsAsCard(tool, source));
   // Only where no line of its steps says what it does now already.
   const current = liveRun ? "" : laneNow(lane);
   // One of a workflow's agents: no message reaches it and it has no Stop of
@@ -146,8 +146,6 @@ export function ConversationAgentScreen({
   const parent: SubagentParent = parentLane
     ? { kind: "lane", laneId: parentLane.id, name: parentLane.task.trim() || laneLabel(parentLane) }
     : { kind: "chat", agentId: conversation.agentId, name: live.effectiveThread.title, main: true };
-  // Its own subagents, never theirs: those are read by going into each.
-  const children = directLanes(live.lanes, lane.id);
   // Each arrives whole, so its text tells it from the agent's others.
   const said = (text: string, key: string | number) => (
     <View key={key} style={styles.said}>
