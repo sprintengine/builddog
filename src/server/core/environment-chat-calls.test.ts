@@ -218,7 +218,7 @@ test('what a pairing was not granted is refused in words that say whose grant it
   assert.equal(refused.code, 'scope_required')
   assert.match(
     refused.message ?? '',
-    /^mac-mini doesn't let this computer do that\..*conversation:operate.*Settings › Remote on mac-mini/u,
+    /^mac-mini doesn't let this computer do that\..*conversation:operate.*Settings › Remote access on mac-mini/u,
   )
   const unread = await environmentPage(clients, PAIRED, key, { turns: 5 })
   assert.ok(!unread.ok && /mac-mini doesn't let this computer do that/u.test(unread.message))

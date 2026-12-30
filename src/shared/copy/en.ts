@@ -27,6 +27,9 @@
 // Text that is only formatting (`${name} · ${count}`) stays in its file. So do
 // prompts sent to an agent, log lines and anything code compares.
 
+/** Pages of Settings that a sentence elsewhere sends the person to, by the name that the page itself wears. */
+const settingsPages = { chats: 'Chats', remoteAccess: 'Remote access' }
+
 /**
  * An extension's contribution as a sentence names it, such as `door "tasks"`:
  * the singular noun for its contribution point (`doors`), then its id.
@@ -4460,7 +4463,7 @@ export const en = {
       // src/main/automation/mcp-http-server.ts
       mcpHttpServer: {
         theMCPEndpointIs: (path: unknown) => `The MCP endpoint is ${path}.`,
-        aBearerTokenFromBuildDog: 'A bearer token from BuildDog Settings › MCPs is required.',
+        aBearerTokenFromBuildDog: `A bearer token from BuildDog Settings › ${settingsPages.remoteAccess} is required.`,
         thisEndpointAnswersPOSTedJSON: 'This endpoint answers POSTed JSON-RPC and opens no stream.',
         sendApplicationJson: 'Send application/json.',
         initializeANewSession: 'Initialize a new session.',
@@ -13338,7 +13341,7 @@ export const en = {
       gitAndIssues: 'Git and issues',
       knowledge: 'Knowledge',
       extensions: 'Extensions',
-      remoteAccess: 'Remote access',
+      remoteAccess: settingsPages.remoteAccess,
       advanced: 'Advanced',
       reCheckEveryCLIAnd: 'Check every CLI and its models again',
       checkedAgo: (ago: string) => `checked ${ago}`,
@@ -13354,7 +13357,7 @@ export const en = {
       settingsCategories: 'Settings categories',
       // The Settings page's way back, at the head of its sections in the
       // sidebar, and the name of the page that holds the chats' own settings.
-      chats: 'Chats',
+      chats: settingsPages.chats,
       sidebar: 'Sidebar',
       sidebarShows: 'Show in the sidebar',
       projectsAndChats: 'Projects and chats',
@@ -17592,7 +17595,7 @@ export const en = {
         thatChatIsInA:
           'That chat is in a container that a paired desktop made, which an agent here cannot reach. Ask an agent on that desktop, or open the chat in a window.',
         hasNotGrantedThisComputer: (name: unknown, said: string) =>
-          `${name} doesn't let this computer do that. It answered: ${said} Its owner can change what this computer may do in Settings › Remote on ${name}.`,
+          `${name} doesn't let this computer do that. It answered: ${said} Its owner can change what this computer may do in Settings › ${settingsPages.remoteAccess} on ${name}.`,
         thatChatIsOnAnother:
           'That chat is on another machine this computer connects to, and a paired device cannot reach it through this computer. Ask that machine, or use one of this computer’s own projects.',
       },
@@ -18194,7 +18197,7 @@ export const en = {
       startedWithoutWeb: (dataDir: string, pid: number, command: string) =>
         `The BuildDog server running on ${dataDir} (pid ${pid}) was started without --web, and studio-server ${command} asks the server's web listener. Stop it and start it again with: studio-server serve --web`,
       desktopHasItOpenWithoutWeb: (dataDir: string, command: string) =>
-        `BuildDog's desktop app has ${dataDir} open without a web listener, and studio-server ${command} asks the server's web listener.${command === 'mcp-token' ? ' Make the token in the app, in Settings › MCPs.' : ''}`,
+        `BuildDog's desktop app has ${dataDir} open without a web listener, and studio-server ${command} asks the server's web listener.${command === 'mcp-token' ? ` Make the token in the app, in Settings › ${settingsPages.remoteAccess}.` : ''}`,
       noServerIsRunningOn: (dataDir: string, command: string) =>
         `No BuildDog server is running on ${dataDir}, and studio-server ${command} asks the server's web listener. Start one with: studio-server serve --web`,
       noBuildDogServerWithIts: (dataDir: unknown) =>
@@ -18241,7 +18244,7 @@ export const en = {
         server running on the data directory over its loopback HTTP endpoint, and
         print the client's configuration with the token in it. It asks the server's
         web listener, so the server must run with --web. The token is shown this
-        once; revoke it in Settings › MCPs, from a desktop window or a web tab.
+        once; revoke it in Settings › ${settingsPages.remoteAccess}, from a desktop window or a web tab.
       
       Usage: studio-server embed --workspace <id> --agent <id> [--frame-origin <url>]... [--ttl-hours <n>]
              studio-server embed --list
@@ -21264,7 +21267,7 @@ export const en = {
       chatUndo: {
         settled: (count: number) => (count === 1 ? 'Settled 1 chat' : `Settled ${count} chats`),
         snoozed: (count: number) => (count === 1 ? 'Snoozed 1 chat' : `Snoozed ${count} chats`),
-        whereSettledChatsAre: 'It’s in Settings › Settled chats. A new message brings it back.',
+        whereSettledChatsAre: `It’s in Settings › ${settingsPages.chats}. A new message brings it back.`,
         undo: 'Undo',
         wasNotBroughtBack: (title: unknown) => `${title} was not brought back`,
       },
