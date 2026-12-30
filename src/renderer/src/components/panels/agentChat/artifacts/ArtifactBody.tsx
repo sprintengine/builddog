@@ -11,7 +11,7 @@ import { OutlineButton } from '../../../ui/Buttons'
 import { Spinner } from '../../../ui/Spinner'
 import { ConversationMarkdown } from '../conversationLinks'
 import { DiagramSvg, useDrawnDiagram } from '../conversationDiagram'
-import { useDrawnVisual } from '../conversationVisual'
+import { useDrawnVisual, VisualBlockRightClick } from '../conversationVisual'
 import { VISUAL_VIEWER_MAX_HEIGHT } from '../visualViewer'
 import type { PickOnVisual } from '../visualComments'
 
@@ -34,7 +34,7 @@ type BodyProps = {
   preview?: boolean
   /** Filled with what says which element is at a point. */
   pickRef?: RefObject<PickOnVisual | null>
-  /** Told of a right-click in a page's frame, at a point of the window. */
+  /** Told of a right-click in the frame of a page, or of a visual in a document, at a point of the window. */
   onRightClick?: (at: { x: number; y: number }) => void
   /** What stands over the drawing: the comments. */
   layer?: ReactNode
@@ -151,12 +151,14 @@ function DiagramBody({ read, preview, pickRef, layer }: BodyProps) {
   )
 }
 
-function DocumentBody({ read, preview, pickRef, layer }: BodyProps) {
+function DocumentBody({ read, preview, pickRef, onRightClick, layer }: BodyProps) {
   const boxRef = usePickIn(pickRef)
   return (
     <div className={`relative mx-auto w-full text-left ${preview ? '' : 'max-w-3xl'}`}>
       <div ref={boxRef}>
-        <ConversationMarkdown text={read.content} size={preview ? 'compact' : 'reply'} />
+        <VisualBlockRightClick value={preview ? undefined : onRightClick}>
+          <ConversationMarkdown text={read.content} size={preview ? 'compact' : 'reply'} />
+        </VisualBlockRightClick>
       </div>
       {layer}
     </div>

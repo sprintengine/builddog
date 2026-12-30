@@ -16,7 +16,7 @@ import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { focusOrAddFileTab, registerModel, unregisterModel } from '../../../../utils/modelRegistry'
 import { requestChatLinkOpen } from '../../../workspace/otherMachines/environmentChatOpenRequest'
 import { requestPaneReveal } from '../../../workspace/pane/paneReveal'
-import { ConversationLinkProvider } from '../conversationLinks'
+import { ConversationLinkProvider, ConversationMarkdown } from '../conversationLinks'
 import type { TranscriptToolEntry } from '../conversationProjection'
 import { ConversationTransportProvider, type ConversationTransport } from '../conversationTransport'
 import { registerMountedChatView } from '../mountedChatViews'
@@ -478,15 +478,15 @@ test('a right-click on an open document comments on the part under it, and only 
   act(takeBack)
 })
 
-/** An open page, in a chat that takes comments: `comment` hears each one. */
-async function openToComment(content: string) {
+/** An open page, or a document with a visual in it, in a chat that takes comments: `comment` hears each one. */
+async function openToComment(content: string, format: StudioArtifact['format'] = 'page') {
   const comment = vi.fn()
   const nothing = { comments: [], sends: 0 }
   const comments = { subscribe: () => () => undefined, read: () => nothing, comment, edit: vi.fn(), send: vi.fn() }
   readArtifact.mockResolvedValue({ ok: true, read: { version: 2, content } })
   const giveBack = lendToArtifacts({ transport, key, name: 'Plan the launch', cwd: '/repo', comments })
   await show(<ArtifactDialog opened={{ owner, agentId: 'agent-1', artifactId: 'plan', turnId: null, version: null }} />)
-  await act(async () => say([artifact({ format: 'page' })]))
+  await act(async () => say([artifact({ format })]))
   // A page without a script is drawn once its sanitizer is imported. The wait does not
   // throw inside `act`, which would lose the update that it waits for.
   for (let turn = 0; turn < 500 && !document.querySelector('[data-artifact-open] iframe'); turn++)
@@ -558,4 +558,78 @@ test('a right-click in a page that runs a script comments on the part that the p
   await leave()
   expect(comment).toHaveBeenCalledExactlyOnceWith(onPart('Pay now', '#pay'), expect.anything())
   done()
+})
+
+/** Right-clicks the part under (50, 25) in a visual's frame: by event where the app reads the page, by message where it cannot. */
+async function rightClickIn(frame: HTMLIFrameElement, scripted: boolean) {
+  if (scripted) {
+    Object.defineProperty(navigator, 'userActivation', { configurable: true, get: () => ({ isActive: true }) })
+    frame.tabIndex = 0
+    frame.focus()
+    const data = { channel: 'builddog-visual', type: 'right-click', x: 50, y: 25 }
+    await act(async () => void window.dispatchEvent(new MessageEvent('message', { data, source: frame.contentWindow })))
+    return
+  }
+  act(() => void frame.dispatchEvent(new Event('load')))
+  const at = { bubbles: true, cancelable: true, clientX: 50, clientY: 25, button: 2 }
+  await act(async () => void frame.contentDocument!.body.dispatchEvent(new MouseEvent('contextmenu', at)))
+}
+
+test.each([
+  ['without a script', '<p>Sales</p>', false],
+  ['with a script', '<p>Sales</p><script></script>', true],
+])(
+  'a right-click on a visual %s in an open document comments on that place in the document',
+  { timeout: 20_000 },
+  async (_, visual, scripted) => {
+    const source = `The plan.\n\n\`\`\`visual\n${visual}\n\`\`\`\n`
+    const { comment, leave, done } = await openToComment(source, 'document')
+    const frame = document.querySelector<HTMLIFrameElement>('[data-artifact-open] iframe')!
+    document.elementsFromPoint = () => [frame]
+    await rightClickIn(frame, scripted)
+    expect(menuItems()).toEqual(['Leave a comment'])
+    await leave()
+    // The frame itself, as the Comment button's layer finds it there.
+    expect(comment).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        visual: expect.objectContaining({
+          name: 'Launch plan, version 2',
+          spot: { x: 25, y: 25 },
+          element: expect.objectContaining({ tag: 'iframe' }),
+        }),
+      }),
+      expect.anything(),
+    )
+    // The Comment button, and a click on the same place, make the same comment.
+    await act(async () => document.querySelector<HTMLElement>('[aria-label="Comment"]')!.click())
+    const over = document.querySelector('[data-visual-comments] button')!
+    const click = new MouseEvent('click', { bubbles: true, clientX: 50, clientY: 25, detail: 1 })
+    await act(async () => void over.dispatchEvent(click))
+    expect(comment).toHaveBeenCalledTimes(2)
+    expect(comment.mock.calls[1]).toEqual(comment.mock.calls[0])
+    done()
+  },
+)
+
+test('a visual in a document’s preview card, or in a reply, leaves a right-click alone', async () => {
+  const content = '```visual\n<p>Sales</p><script></script>\n```\n'
+  readArtifact.mockResolvedValue({ ok: true, read: { version: 2, content } })
+  await show(
+    inChat(
+      <>
+        <ArtifactCard tool={saved(2)} fallback="step" />
+        <ConversationMarkdown text={content} />
+      </>,
+    ),
+  )
+  await act(async () => say([artifact()]))
+  const frames = [...host.querySelectorAll('iframe')]
+  expect(frames).toHaveLength(2)
+  for (const frame of frames) {
+    const told = vi.spyOn(frame.contentWindow!, 'postMessage')
+    await act(async () => void frame.dispatchEvent(new Event('load')))
+    expect(told.mock.calls.map(([each]) => each)).not.toContainEqual(expect.objectContaining({ wanted: true }))
+    await rightClickIn(frame, true)
+    expect(menuItems()).toEqual([])
+  }
 })
