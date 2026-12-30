@@ -1,4 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
 import { appearanceKey, subscribeAppearance } from '../../../lib/diagram/mermaidDiagram'
 import { cachedVisual, drawVisual, readVisualTheme, type VisualResult } from '../../../lib/visual/visualDocument'
 import { buildScriptedVisualDocument, hasVisualScript } from '../../../../../shared/sealed-visual-document'
@@ -109,6 +119,13 @@ export function useDrawnVisual(code: string, visual: boolean, streaming?: boolea
 }
 
 /**
+ * What hears a right-click in the frame of a ```visual block, at a point of the
+ * window: an open document, which can be commented on
+ * (`artifacts/ArtifactBody.tsx`). A block anywhere else leaves right-clicks alone.
+ */
+export const VisualBlockRightClick = createContext<VisualFrameProps['onRightClick']>(undefined)
+
+/**
  * What a reply's ```visual block draws in place of its source — a chart, a
  * table, an annotated drawing an agent wrote as static HTML and SVG — as a
  * diagram block does (`conversationDiagram.tsx`): nothing while the message
@@ -133,6 +150,7 @@ export function useVisualDrawing(
   noteAction?: CodeBlockNoteAction
 } {
   const drawn = useDrawnVisual(code, isVisualLanguage(language), streaming)
+  const onBlockRightClick = useContext(VisualBlockRightClick)
   // The visual as it sits in the chat, measured when the viewer opens so that
   // the viewer lays it out at the same width.
   const hostRef = useRef<HTMLDivElement | null>(null)
@@ -148,7 +166,7 @@ export function useVisualDrawing(
   return {
     drawing: (
       <div ref={hostRef} className="w-full min-w-0">
-        {drawn.frame({})}
+        {drawn.frame({ onRightClick: onBlockRightClick })}
       </div>
     ),
     actions: (
