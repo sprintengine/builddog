@@ -126,6 +126,7 @@ import {
   useAgentReportedModels,
   withAgentReportedModels,
 } from '../workspace/agentComposer/agentReportedModels'
+import { policyAllows } from '../../../../shared/policy/policy-limits'
 import { useMachineManagedPolicy } from '../../studio/machineManagedPolicy'
 import { useAgentCliCatalogOptions, useLaunchableCliOptions } from '../workspace/agentComposer/useAgentComposer'
 import { conversationCliRuntimesFor } from '../workspace/newWorkspace/cliRuntimeOptions'
@@ -5745,6 +5746,7 @@ function ConversationChatBodyAt({
   // not offer the share runs a BuildDog too old to be asked.
   const shareLocalServer = transport.shareLocalServer
   const { hostLocalServerShare } = transport.capabilities
+  const sharingHeldBy = managed && !policyAllows(managed.policy, 'remoteControl') ? managed.organization : undefined
   const serversElsewhere = useMemo<LocalServersElsewhere | null>(() => {
     if (remoteMachineName === null) return null
     const ask = shareLocalServer
@@ -5753,8 +5755,9 @@ function ConversationChatBodyAt({
     return {
       machineName: remoteMachineName,
       ...localServerShareOf({ operate, hostLocalServerShare, share: ask }),
+      heldBy: sharingHeldBy,
     }
-  }, [remoteMachineName, shareLocalServer, operate, hostLocalServerShare, chatKey])
+  }, [remoteMachineName, shareLocalServer, operate, hostLocalServerShare, chatKey, sharingHeldBy])
   const stripLocalServers = useMemo(
     () =>
       conversationLocalServers.length > 0

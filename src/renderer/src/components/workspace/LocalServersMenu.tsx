@@ -11,6 +11,8 @@ import { MENU_LIST_CLASS } from '../ui/menuClasses'
 import { openUrlInPane } from './pane/browser/openInPane'
 import { isLocalServerRunConfirmed, rememberLocalServerRun, type LocalServerRun } from './localServerRunConfirmations'
 import { removeLocalServer, runLocalServer, stopLocalServer, type LocalServerActionResult } from './useLocalServers'
+import { policyAllows } from '../../../../shared/policy/policy-limits'
+import { useManagedPolicy } from '../../studio/managedPolicy'
 import { tailnetApi } from '../../studio/tailnet'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
@@ -47,7 +49,7 @@ const words = appCopy.workspace.localServersMenu
 // Rows that cannot apply are left out rather than greyed, with the few
 // exceptions a person reaches for and has to be told about: "Run again" on a
 // stopped server the agent gave no command for, "Share on tailnet" while
-// every port is taken, and "Open" on a paired machine's server that machine
+// every port is taken or a managed policy forbids remote control, and "Open" on a paired machine's server that machine
 // cannot share. Each stays, off, with its reason as a line of text under it.
 // A disabled button never shows a tooltip, so a reason only there was never
 // seen.
@@ -60,7 +62,8 @@ const words = appCopy.workspace.localServersMenu
 // the https link it answers; a port it already shares answers its link. When
 // that fails (Tailscale off there, the machine out of reach), the click says
 // why in a toast; when the machine's BuildDog is too old to be asked, the
-// menu says so before any click. Nothing else that acts on a server (Share,
+// menu says so before any click, and so it does when that machine's managed
+// policy forbids remote control. Nothing else that acts on a server (Share,
 // Run again, Stop, Remove) is offered: each would act on this computer's own
 // servers, or its own tailnet.
 //
@@ -132,6 +135,8 @@ export type LocalServersElsewhere = {
   ) => Promise<{ ok: true; url: string; shared: boolean } | { ok: false; message: string }>
   /** That machine's BuildDog is known to be too old to be asked. */
   cannotShare?: boolean
+  /** The organisation whose managed policy forbids remote control there, so that it would refuse to share. */
+  heldBy?: string
 }
 
 /**
@@ -140,12 +145,18 @@ export type LocalServersElsewhere = {
  *
  * @param context.tailnet What Tailscale said when the menu opened; null when it
  *   has not answered or this shell cannot ask.
+ * @param context.heldBy The organisation whose managed policy forbids remote control on this machine.
  * @param context.canOpenInPane This shell has the in-app browser pane.
  * @param context.elsewhere The paired machine the server runs on, for a chat there.
  */
 export function localServerActions(
   server: StudioLocalServer,
-  context: { tailnet: TailnetShareStatus | null; canOpenInPane: boolean; elsewhere?: LocalServersElsewhere },
+  context: {
+    tailnet: TailnetShareStatus | null
+    canOpenInPane: boolean
+    elsewhere?: LocalServersElsewhere
+    heldBy?: string | null
+  },
 ): LocalServerAction[] {
   const actions: LocalServerAction[] = []
   if (context.elsewhere) {
@@ -153,7 +164,10 @@ export function localServerActions(
     // Shared only where Serve reaches the same server (`isTailnetShareableUrl`):
     // an https or another 127.x address opens only there.
     const shareable = isTailnetShareableUrl(server.url)
-    if (listensOnLoopbackOnly(server.url) && (!shareable || !elsewhere.share || elsewhere.cannotShare))
+    if (
+      listensOnLoopbackOnly(server.url) &&
+      (!shareable || !elsewhere.share || elsewhere.cannotShare || elsewhere.heldBy)
+    )
       actions.push({
         id: 'open',
         label: words.open,
@@ -161,7 +175,9 @@ export function localServerActions(
         reason:
           shareable && elsewhere.cannotShare
             ? words.updateBuildDogThereToOpen(elsewhere.machineName)
-            : words.itListensOnOnlySo(elsewhere.machineName),
+            : shareable && elsewhere.share && elsewhere.heldBy
+              ? words.remoteControlIsOffThere(elsewhere.heldBy, elsewhere.machineName)
+              : words.itListensOnOnlySo(elsewhere.machineName),
       })
     else {
       if (context.canOpenInPane) actions.push({ id: 'open', label: words.open })
@@ -179,6 +195,13 @@ export function localServerActions(
         { id: 'copy-tailnet-link', label: words.copyTailnetLink },
         { id: 'unshare-tailnet', label: words.stopSharing },
       )
+    else if (context.heldBy)
+      actions.push({
+        id: 'share-tailnet',
+        label: words.shareOnTailnet,
+        disabled: true,
+        reason: appCopy.server.policy.remoteControlOff(context.heldBy),
+      })
     else if (context.tailnet.ladderFull)
       actions.push({
         id: 'share-tailnet',
@@ -514,7 +537,9 @@ export function LocalServersMenu({
     void runAction(action, server, workspaceId, tailnet, ask, elsewhere)
   }
 
-  const context = { tailnet, canOpenInPane, ...(elsewhere ? { elsewhere } : {}) }
+  const managed = useManagedPolicy()
+  const heldBy = managed && !policyAllows(managed.policy, 'remoteControl') ? managed.organization : null
+  const context = { tailnet, canOpenInPane, heldBy, ...(elsewhere ? { elsewhere } : {}) }
 
   return (
     // The hosts are click targets of their own (a sidebar row selects its chat

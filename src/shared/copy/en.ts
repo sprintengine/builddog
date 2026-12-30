@@ -20659,6 +20659,8 @@ export const en = {
       endedByASignal: 'Ended by a signal',
       theAgentDidntSayHow: "The agent didn't say how to start it, so BuildDog can't run it again.",
       itListensOnOnlySo: (machineName: unknown) => `It only opens on ${machineName}, not here.`,
+      remoteControlIsOffThere: (organization: string, machineName: string) =>
+        `${organization} has turned off remote control on ${machineName}, so you can’t open it here.`,
       linkCopied: 'Link copied',
       tailnetLinkCopied: 'Tailnet link copied',
       didNotStart: (title: unknown) => `${title} did not start`,

@@ -42,6 +42,12 @@ vi.mock('./pane/browser/openInPane', () => ({
   },
 }))
 
+const managed = vi.hoisted(() => ({ policy: null as unknown }))
+vi.mock('../../studio/managedPolicy', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../studio/managedPolicy')>()),
+  useManagedPolicy: () => (managed.policy ? { policy: managed.policy, organization: 'Acme', supportUrl: null } : null),
+}))
+
 const { GhostButton } = await import('../ui')
 const { useToastStore } = await import('../../store/toastStore')
 const { ConfirmDialogProvider } = await import('../ui/ConfirmDialog')
@@ -193,6 +199,7 @@ const api = {
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   ;(window as unknown as { api: unknown }).api = api
+  managed.policy = null
   api.tailnetShareStatus.mockClear()
   api.tailnetShareStatus.mockImplementation(async () => UP)
   api.tailnetUnsharePort.mockClear()
@@ -577,4 +584,38 @@ test('a shared port offers Stop sharing beside its link, which takes it off the 
   expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual([
     'Web is no longer shared on your Tailscale network',
   ])
+})
+
+const NO_REMOTE = { limits: { remoteControl: { enabled: false } } }
+
+test('a policy that forbids remote control turns sharing off with the reason, and a share that is there can be stopped', async () => {
+  managed.policy = NO_REMOTE
+  await openMenu([server()])
+  expect(action('share-tailnet')?.disabled).toBe(true)
+  expect(document.querySelector('[data-local-server-reason="share-tailnet"]')?.textContent).toMatch(
+    /^Acme has turned off remote control on this machine/,
+  )
+
+  api.tailnetShareStatus.mockResolvedValueOnce({
+    ...UP,
+    shares: [{ localPort: 5173, servePort: 8443, url: 'https://mac-mini.tail1234.ts.net:8443/' }],
+  })
+  await openMenu([server()])
+  expect(action('share-tailnet')).toBe(null)
+  await act(async () => action('unshare-tailnet')!.click())
+  expect(api.tailnetUnsharePort).toHaveBeenCalledWith(8443)
+})
+
+test('Open says who decided when the policy of the machine that the chat is on would refuse to share', () => {
+  const share = async () => ({ ok: false as const, message: 'refused' })
+  const elsewhere = { machineName: 'build-box', share, heldBy: 'Acme' }
+  const actions = localServerActions(server(), { ...FULL, elsewhere })
+  expect(ids(actions)).toEqual(['open', 'copy-link'])
+  expect(actions[0]).toMatchObject({
+    disabled: true,
+    reason: 'Acme has turned off remote control on build-box, so you can’t open it here.',
+  })
+  // An address that reaches here needs no share, so nothing holds it back.
+  const reachable = server({ url: 'http://build-box.tail1234.ts.net:5173/' })
+  expect(localServerActions(reachable, { ...FULL, elsewhere })[0]).toEqual({ id: 'open', label: 'Open' })
 })
