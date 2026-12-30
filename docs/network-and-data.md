@@ -219,12 +219,18 @@ Two more things leave the phone:
   `github.com/sprintengine/builddog` when it opens, and at most every 15 minutes
   when the person comes back to it. It downloads the new version from there when
   the person asks for it. On an iPhone it does neither.
-- **Dictation.** The phone's own speech recogniser turns speech into text. The
+- **Dictation.** When the chat's computer has an extension that turns speech
+  into text, the recording goes to that computer, and the extension does the
+  work there. An extension may send it on to a service of its own. The person
+  can choose the phone instead in the app's settings. The phone's own speech
+  recogniser is used then, and also when the computer has no such extension. The
   app asks for recognition on the phone wherever the phone supports it. Where it
   does not, the audio goes to the speech service that the phone uses, which is
   Apple's or Google's. The app says which it is.
 
-The managed policy is read on computers, and no key turns these two off.
+The managed policy is read on computers, and no key turns off the update check
+on Android or the phone's own recogniser. The keys under `limits.extensions`
+decide whether a computer may run an extension that turns speech into text.
 
 ## 5. Listeners
 
@@ -255,7 +261,8 @@ The managed policy is read on computers, and no key turns these two off.
   the data without the key, and not against a program that runs as the same
   person.
 - **When nothing can seal them.** They are not written at all, and last until
-  BuildDog stops.
+  BuildDog stops. The secrets of extensions and the keys of dog bots are refused
+  instead, and the person is told.
 - **How long they last.** Until the person removes them. A dog bot's keys also
   go when the dog bot is deleted. The secrets that an agent in a chat asks for
   last for a day at most, as section 3 says.
