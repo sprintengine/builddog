@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// Startup graph gate: the window's first paint loads no code for drawing a chat.
+// Startup graph gate: the window's first paint loads no code for drawing a chat
+// or an extension's surface.
 //
-// The chat view arrives in a chunk of its own, which the window fetches once it
-// has painted (src/renderer/src/components/panels/agentPanelChunks.ts). One
+// Both arrive in chunks of their own, which the window fetches once it has
+// painted (src/renderer/src/components/panels/agentPanelChunks.ts and
+// src/renderer/src/components/extensions/surfaces/surfacePaneChunks.tsx). One
 // static import from code that a launch does load, a badge or a constant that
 // lives in a transcript file, pulls all of it back into the launch, and nothing
 // that a person sees says so. This walks the static imports from main.tsx, as
@@ -30,6 +32,7 @@ const KEPT_OUT = {
   'src/renderer/src/components/panels/agentChat/LaneChatView.tsx': "the chat view's subagent page",
   'src/renderer/src/components/panels/agentChat/timelineRows.tsx': "the chat view's transcript",
   'src/renderer/src/components/panels/agentChat/ComposerField.tsx': "the chat view's text box",
+  'packages/surface-reader/src/reader.ts': "the reader that draws an extension's surface",
 }
 
 // Styles, pictures, sounds and the bundler's own modules hold no imports to follow.

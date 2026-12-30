@@ -41,8 +41,7 @@ import { attachDoorNavFrame, selectDoorNavRow, setDoorNav } from '../../modules/
 import { EmptyState } from '../ui/EmptyState'
 import { useOptionalConfirmDialog } from '../ui/ConfirmDialog'
 import { createExtensionOpener, openWebThrough } from './extensionOpener'
-import { SurfaceDoorPane } from './surfaces/SurfaceDoorPane'
-import { SurfacePanelPane } from './surfaces/SurfacePanelPane'
+import { SurfaceDoorPane, SurfacePanelPane } from './surfaces/surfacePaneChunks'
 
 // One extension surface (a pane tab, a door, a settings section, a custom editor), drawn in a
 // sandboxed frame of its own: `allow-scripts` and nothing else, so its code
