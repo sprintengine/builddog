@@ -155,3 +155,21 @@ export function isFollowed(thread: ElsewhereThread, now: number): boolean {
   const endedAt = thread.agent.subagentEnd?.at ?? now
   return mayGoOn(thread, now) || (thread.place.chatId !== '' && !thread.gone && now - endedAt < WRITTEN_TO_WITHIN_MS)
 }
+
+/**
+ * What is left of one without the parts of its summary that every step of a
+ * turn moves, and that its machine says again as soon as it is asked.
+ */
+function lasting({ summary, ...thread }: ElsewhereThread): string {
+  if (!summary) return JSON.stringify(thread)
+  const { updatedAt: _at, currentToolTitle: _step, lastAssistantTail: _tail, ...kept } = summary
+  return JSON.stringify([thread, kept])
+}
+
+/**
+ * Whether a change is only the next step of a turn that goes on, which can wait
+ * to be written until something else changes. One that ended is written as it
+ * is: the last words of its summary may be all that is known of its result.
+ */
+export const isPassing = (before: ElsewhereThread, next: ElsewhereThread): boolean =>
+  !next.agent.subagentEnd && lasting(before) === lasting(next)

@@ -1,6 +1,13 @@
 import { expect, test } from 'vitest'
 
-import { isFollowed, mayGoOn, onItsTask, readElsewhereThread, type ElsewhereThread } from './elsewhere-record'
+import {
+  isFollowed,
+  isPassing,
+  mayGoOn,
+  onItsTask,
+  readElsewhereThread,
+  type ElsewhereThread,
+} from './elsewhere-record'
 
 const HOUR = 3_600_000
 const thread: ElsewhereThread = {
@@ -49,4 +56,25 @@ test('one is on its task until it ends, and one that its machine sends on may go
   expect(mayGoOn(ended({ failure: { kind: 'usage_limit' } }), 9 * 24 * HOUR)).toBe(false)
   // A person may write to one that ended a while ago.
   expect([isFollowed(ended({}), HOUR), isFollowed(ended({}), 25 * HOUR)]).toEqual([true, false])
+})
+
+test('only the next step of a turn that goes on can wait to be written', () => {
+  const summary = { sessionId: 's', phase: 'running', updatedAt: 1 } as never as NonNullable<ElsewhereThread['summary']>
+  const works = { ...thread, summary }
+  const step = { ...works, summary: { ...summary, updatedAt: 2, currentToolTitle: 'Read', lastAssistantTail: 'So' } }
+  expect(isPassing(works, step)).toBe(true)
+  for (const next of [
+    { ...step, heard: { seq: 4, from: 0 } },
+    { ...step, asked: true as const },
+    { ...step, sending: { message: 'More', commandId: 'c' } },
+    { ...step, branch: 'agent/x' },
+    { ...step, summary: { ...step.summary, phase: 'waiting_for_input' as const } },
+    { ...step, agent: ended({}).agent },
+    thread,
+  ])
+    expect(isPassing(works, next)).toBe(false)
+  expect(isPassing(thread, works)).toBe(false)
+  // The last words of one that ended may be all that is known of its result.
+  const over = { ...ended({}), summary }
+  expect(isPassing(over, { ...over, summary: { ...summary, lastAssistantTail: 'Done' } })).toBe(false)
 })

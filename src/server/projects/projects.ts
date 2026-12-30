@@ -19,7 +19,7 @@ import type { Workspace } from '../../shared/workspace'
 import { changeProjectNotes, type ProjectNoteChange } from './project-notes'
 import { createProjectRoutines, type ProjectRoutineChats } from './project-routines'
 import { openProjectsStore, type KeptProject } from './projects-store'
-import type { ElsewhereThread } from './elsewhere-record'
+import { isPassing, type ElsewhereThread } from './elsewhere-record'
 import type { RoutineTimerClock } from '../residents/routine-schedule'
 
 // The person's projects, on the server that keeps them: a name, a look and
@@ -200,12 +200,16 @@ export function createProjects(deps: ProjectsDeps) {
 
   // What was heard of threads on other machines, waiting to be written.
   const toWrite = new Set<string>()
+  // The projects whose file is only behind on the steps of a turn (`isPassing`).
+  // They go with the next write, or with a clean stop.
+  const behind = new Set<string>()
   let writing: ReturnType<typeof setTimeout> | null = null
   const writeElsewhere = async (): Promise<void> => {
     if (writing) clearTimeout(writing)
     writing = null
     const due = [...toWrite].flatMap((id) => projects.get(id) ?? [])
     toWrite.clear()
+    for (const project of due) behind.delete(project.id)
     const written = await Promise.allSettled(due.map((project) => store.write(project)))
     const failed = written.find((each) => each.status === 'rejected')
     if (!failed) return
@@ -216,11 +220,12 @@ export function createProjects(deps: ProjectsDeps) {
   }
 
   const projectOfChat = (chatId: string) => projects.get(byChat.get(chatId) ?? '')
-  const keepElsewhere = (project: KeptProject, elsewhere: ElsewhereThread[]) => {
+  const keepElsewhere = (project: KeptProject, elsewhere: ElsewhereThread[], passing = false) => {
     projects.set(project.id, { ...project, elsewhere })
+    tellSoon()
+    if (passing) return void behind.add(project.id)
     toWrite.add(project.id)
     writing ??= setTimeout(() => void writeElsewhere().catch(() => undefined), deps.gatherMs ?? 50)
-    tellSoon()
   }
 
   /** Bring the links in line with the chats that are there: one that was just made, and one that was deleted. */
@@ -413,18 +418,21 @@ export function createProjects(deps: ProjectsDeps) {
       /**
        * Change one, or take it off the list with null. False for one that is no
        * longer listed. Everyone reads the change at once; it is written soon
-       * after, many changes in one write.
+       * after, many changes in one write. A step of a turn that goes on is not
+       * worth a write of its own, since the file holds the whole project.
        */
       set(chatId: string, agentId: string, next: ElsewhereThread | null): boolean {
         const project = projectOfChat(chatId)
-        if (!project?.elsewhere.some((thread) => thread.agentId === agentId)) return false
+        const before = project?.elsewhere.find((thread) => thread.agentId === agentId)
+        if (!project || !before) return false
         keepElsewhere(
           project,
           project.elsewhere.flatMap((thread) => (thread.agentId !== agentId ? thread : (next ?? []))),
+          next !== null && isPassing(before, next),
         )
         return true
       },
-      /** Everything set so far is on disk. Rejects when it could not be written. */
+      /** Everything set so far is on disk, but for the steps of a turn. Rejects when it could not be written. */
       written: (): Promise<void> => writeElsewhere(),
     },
     nameOfChat: (workspaceId: string): string => projectOfChat(workspaceId)?.name ?? '',
@@ -443,6 +451,7 @@ export function createProjects(deps: ProjectsDeps) {
       routines.close()
       if (gathering) clearTimeout(gathering)
       listeners.clear()
+      for (const id of behind) toWrite.add(id)
       await writeElsewhere().catch(() => undefined)
       await store.settled()
     },
