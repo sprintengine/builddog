@@ -32,7 +32,29 @@ const BROWSE = {
   workspaces: [chat('c1', '/Users/dev/app', 5), chat('c2', '/Users/dev/storefront', 9)],
 } as unknown as EnvironmentBrowse
 
-vi.mock('../../studio/projects', () => ({ projectsApi: { create: vi.fn(), update: vi.fn(), remove: vi.fn() } }))
+vi.mock('../../studio/projects', () => ({
+  projectsApi: { create: vi.fn(), update: vi.fn(), remove: vi.fn(), picture: vi.fn(async () => pictured('kept')) },
+}))
+// A picture in these tests is its name: jsdom draws none.
+const pictured = (name: string) => `data:image/png;base64,${name}`
+vi.mock('./projectPicture', async (original) => ({
+  ...(await original<object>()),
+  squarePicture: async (file: File) => {
+    if (!file.name.endsWith('.png')) throw new Error('No picture')
+    return pictured(file.name.slice(0, -4))
+  },
+}))
+const asked = vi.hoisted(() => [] as { route: string; folders: readonly string[] }[])
+vi.mock('./repositoryPictures', () => ({
+  repositoryPictures: async ({ route }: { route: string }, folders: readonly string[]) => {
+    asked.push({ route, folders })
+    return folders.flatMap((folder) => [`${folder}/logo.png`, `${folder}/broken.png`])
+  },
+  readRepositoryPicture: async ({ route }: { route: string }, path: string) => {
+    if (path.endsWith('broken.png')) throw new Error('No picture')
+    return pictured(`${route}-logo`)
+  },
+}))
 vi.mock('../../studio/environmentDiscovery', async (original) => ({
   ...(await original<object>()),
   browseEnvironment: async ({ route }: { route: string }) => ({ ...BROWSE, route }),
@@ -73,6 +95,15 @@ const done = vi.fn()
 const cancelled = vi.fn()
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  // Everything is in view.
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(private seen: (entries: object[]) => void) {}
+      observe = () => this.seen([{ isIntersecting: true }])
+      disconnect() {}
+    },
+  )
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
@@ -83,6 +114,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.clearAllMocks()
   started.length = 0
+  asked.length = 0
   listed.machines = []
 })
 
@@ -154,6 +186,74 @@ test('changing a project opens on what it has, and sends what was changed and no
   await draw({ ...project, name: 'Shop' })
   await press('Save')
   expect(projectsApi.update).toHaveBeenCalledWith(expect.objectContaining({ route: 'tailnet:c1' }), 'p1', { hue: 175 })
+})
+
+const shown = () => host.querySelector<HTMLElement>('[data-project-glyph] img')?.getAttribute('src') ?? null
+const fromDisk = (name: string) =>
+  act(async () => {
+    const field = host.querySelector<HTMLInputElement>('input[type=file]')!
+    Object.defineProperty(field, 'files', { configurable: true, value: [new File(['x'], name)] })
+    field.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+
+test("a picture of the project's repository is what a new project is made with", async () => {
+  vi.mocked(projectsApi.create).mockResolvedValue(windowProjectOf())
+  await draw()
+  await type('Storefront')
+  await press('Picture')
+  expect(asked).toEqual([{ route: 'local', folders: ['/Users/dev/storefront'] }])
+  expect(button('broken.png')).toBeUndefined()
+  await press('logo.png')
+  expect(shown()).toBe(pictured('local-logo'))
+  await press('Create')
+  expect(projectsApi.create).toHaveBeenCalledWith(
+    expect.objectContaining({ route: 'local' }),
+    // The glyph and the colour go with it, for wherever it can't be drawn.
+    expect.objectContaining({ ...projectLookOf('Storefront'), picture: { dataBase64: 'local-logo' } }),
+  )
+})
+
+test("on a paired machine, a picture of its repository and one of this computer's disk are sent to it", async () => {
+  const project = windowProjectOf({ route: 'tailnet:c1', machineName: 'mac-mini', repositories: ['/srv/app'] })
+  vi.mocked(projectsApi.update).mockResolvedValue({ ...project, picture: 'new' })
+  await draw(project)
+  await press('Picture')
+  expect(asked).toEqual([{ route: 'tailnet:c1', folders: ['/srv/app'] }])
+  await press('logo.png')
+  expect(shown()).toBe(pictured('tailnet:c1-logo'))
+  await fromDisk('notes.txt')
+  expect(host.querySelector('[role=alert]')!.textContent).toBe(copy.projects.couldNotUsePicture)
+  expect(shown()).toBe(pictured('tailnet:c1-logo'))
+  await fromDisk('mine.png')
+  expect(shown()).toBe(pictured('mine'))
+  expect(host.querySelector('[role=alert]')).toBeNull()
+  await press('Save')
+  expect(projectsApi.update).toHaveBeenCalledWith(expect.objectContaining({ route: 'tailnet:c1' }), 'p1', {
+    picture: { dataBase64: 'mine' },
+  })
+})
+
+test('picking a glyph takes the picture away, and picking it again leaves it as it was', async () => {
+  const project = windowProjectOf({ id: 'p7', picture: 'kept-1', glyph: 'rocket' })
+  vi.mocked(projectsApi.update).mockResolvedValue(project)
+  await draw(project)
+  expect(shown()).toBe(pictured('kept'))
+  await press('database')
+  expect(shown()).toBeNull()
+  await press('Picture')
+  await press(copy.projects.pictureNow)
+  await press('Glyph')
+  await press('rocket')
+  await press('Picture')
+  await press(copy.projects.pictureNow)
+  await press('Save')
+  expect(projectsApi.update).not.toHaveBeenCalled()
+
+  await act(async () => root.render(null))
+  await draw(project)
+  await press('rocket')
+  await press('Save')
+  expect(projectsApi.update).toHaveBeenCalledWith(expect.anything(), 'p7', { picture: null })
 })
 
 const more = () => host.querySelectorAll('[data-project-repositories] [data-project-trigger]')

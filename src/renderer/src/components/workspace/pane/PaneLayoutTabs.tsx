@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../../modules'
+import { selectChatViewOfWorkspace } from '../../../store/windowChatViews'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import type { WorkspacePaneTabKind } from '../../../../../shared/workspace'
 import { extensionPanelRows } from '../../extensions/extensionPanelRows'
@@ -20,14 +21,21 @@ import { copy } from '../../../../../shared/copy'
  * A tool tab's body in the layout: an empty slot of the tool's ground. The
  * tool itself is drawn by the workspace's pane in a layer over it
  * (paneSlots.ts), so moving the tab, or hiding it behind another, never
- * reloads a page or refits a terminal.
+ * reloads a page or refits a terminal. It says which tool is over it, because
+ * the tab bar above stands on that tool's own ground (`.band-clear` in
+ * assets/index.css).
  */
 export function PaneTabSlot({ workspaceId, paneTabId }: { workspaceId: string; paneTabId: string }) {
   const ref = useCallback(
     (element: HTMLDivElement | null) => registerPaneSlot(workspaceId, paneTabId, element),
     [paneTabId, workspaceId],
   )
-  return <div ref={ref} data-pane-slot={paneTabId} className="h-full w-full bg-[color:var(--bg-surface)]" />
+  // One that is out in a window of its own leaves words here, on the ordinary ground.
+  const ground = useWorkspaceStore((s) => {
+    const tab = selectChatViewOfWorkspace(s, workspaceId)?.paneState?.tabs.find((each) => each.id === paneTabId)
+    return tab?.poppedOut ? undefined : tab?.kind
+  })
+  return <div ref={ref} data-pane-slot={paneTabId} data-pane-ground={ground} className="h-full w-full" />
 }
 
 /** The tools a chat can open: the shell's own, then those modules and extensions add. */

@@ -46,11 +46,18 @@ function domain() {
       listeners.add(listener)
       return () => void listeners.delete(listener)
     },
-    async create(choices) {
+    async create({ picture: _picture, ...choices }) {
       made.push(choices.name)
       return { ok: true, result: { project: { ...PROJECT, ...choices } } }
     },
-    update: async (changes) => ({ ok: true, result: { project: { ...PROJECT, ...changes } } }),
+    update: async ({ picture: _picture, ...changes }) => ({
+      ok: true,
+      result: { project: { ...PROJECT, ...changes } },
+    }),
+    picture: async ({ picture }) =>
+      picture === 'mark'
+        ? { ok: true, result: { dataBase64: 'AAAA' } }
+        : { ok: false, code: 'not_found', message: 'No such picture.' },
     delete: async () => ({ ok: false, code: 'not_found', message: 'Gone.' }),
     startChat: async (id, start) =>
       id === PROJECT.id
@@ -128,6 +135,11 @@ test('a client that is held to known folders names no other as a repository', as
   assert.equal((await phone.request('projects.create', { ...looks, repositories: [], commandId: 'c-2' })).ok, true)
   // The project's own folder stays, whoever changes the rest of it.
   const kept = { id: 'p-1', repositories: ['/Users/dev/acme'], commandId: 'c-3' }
+  // It reads a project's picture, by the name that the project gives.
+  const picture = await phone.request('projects.picture', { id: 'p-1', picture: 'mark' })
+  assert.deepEqual(picture.ok && picture.result, { dataBase64: 'AAAA' })
+  const old = await phone.request('projects.picture', { id: 'p-1', picture: 'older' })
+  assert.deepEqual(old.ok ? '' : old.error?.code, 'not_found')
   assert.equal((await phone.request('projects.update', kept)).ok, true)
   assert.equal(
     (await phone.request('projects.update', { ...kept, repositories: ['/etc'], commandId: 'c-4' })).ok,

@@ -288,6 +288,92 @@ test('a deleted project takes its chat and its folder, and never a repository', 
   assert.equal((await projects.delete(id)).ok, false)
 })
 
+/** The start of a PNG of this size, which is what its server reads of it, with something of its own after. */
+function png(width: number, height = width, mark = 'mark') {
+  const head = Buffer.alloc(33)
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(head)
+  head.writeUInt32BE(13, 8)
+  head.write('IHDR', 12)
+  head.writeUInt32BE(width, 16)
+  head.writeUInt32BE(height, 20)
+  return { dataBase64: Buffer.concat([head, Buffer.from(mark)]).toString('base64') }
+}
+const picturesIn = (folder: string) => readdirSync(folder).filter((name) => name.startsWith('picture-'))
+
+test('a picture is kept beside its project over a restart, and goes when it is replaced, taken away or deleted', async () => {
+  const { projects, root, open } = setUp()
+  const folder = join(root, 'billing')
+  const made = await projects.create({ name: 'Billing', ...looks, repositories: [], picture: png(320) })
+  assert.ok(made.ok)
+  const { id, picture: first } = made.result.project
+  assert.ok(first)
+  assert.deepEqual(await projects.picture({ id, picture: first }), { ok: true, result: png(320) })
+  assert.equal(JSON.stringify(projects.list()).includes(png(320).dataBase64), false, 'the list names it and no more')
+
+  const again = open()
+  assert.equal(again.list().projects[0]?.picture, first)
+  assert.deepEqual(await again.picture({ id, picture: first }), { ok: true, result: png(320) })
+  // A change to something else leaves it.
+  await again.update({ id, name: 'Invoices' })
+  assert.equal(again.list().projects[0]?.picture, first)
+
+  // Two at once: the last one stands, and leaves nothing of the others.
+  await Promise.all([
+    again.update({ id, picture: png(320, 320, 'second') }),
+    again.update({ id, picture: png(320, 320, 'third') }),
+  ])
+  const { picture: third } = again.list().projects[0]!
+  assert.deepEqual(picturesIn(folder), [`picture-${third}.png`])
+  assert.deepEqual(await again.picture({ id, picture: third! }), { ok: true, result: png(320, 320, 'third') })
+  assert.equal((await again.picture({ id, picture: first })).ok, false, 'the one before is gone')
+  // The same one again is still there after it.
+  await again.update({ id, picture: png(320, 320, 'third') })
+  assert.deepEqual(picturesIn(folder), [`picture-${third}.png`])
+
+  const bare = await again.update({ id, picture: null })
+  assert.ok(bare.ok)
+  assert.deepEqual(['picture' in bare.result.project, picturesIn(folder)], [false, []])
+  assert.deepEqual([bare.result.project.glyph, bare.result.project.hue], [looks.glyph, looks.hue])
+
+  await again.update({ id, picture: png(320) })
+  await again.delete(id)
+  assert.equal(existsSync(folder), false)
+})
+
+test('a picture that is no small square PNG is refused, and the one before it stays', async () => {
+  const { projects, root } = setUp()
+  const made = await projects.create({ name: 'Billing', ...looks, repositories: [], picture: png(320) })
+  assert.ok(made.ok)
+  const { id, picture } = made.result.project
+  const as64 = (bytes: string | Buffer) => ({ dataBase64: Buffer.from(bytes).toString('base64') })
+  for (const [what, bad] of [
+    ['live markup', as64('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')],
+    ['another kind', as64(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46]))],
+    ['nothing', as64('')],
+    ['not square', png(320, 200)],
+    ['too many pixels', png(4_000)],
+    ['too many bytes', png(320, 320, 'x'.repeat(512 * 1024))],
+  ] as const) {
+    const refused = await projects.update({ id, picture: bad })
+    assert.deepEqual([what, refused.ok ? '' : refused.code], [what, 'invalid_params'])
+    assert.equal((await projects.create({ name: 'Other', ...looks, repositories: [], picture: bad })).ok, false, what)
+  }
+  assert.deepEqual(readdirSync(root), ['billing'], 'a refused one makes no project')
+  assert.equal(projects.list().projects[0]?.picture, picture)
+  assert.deepEqual(picturesIn(join(root, 'billing')), [`picture-${picture}.png`])
+})
+
+test('a picture whose file is gone is said to be, and the project stays', async () => {
+  const { projects, root } = setUp()
+  const made = await projects.create({ name: 'Billing', ...looks, repositories: [], picture: png(320) })
+  assert.ok(made.ok)
+  const { id, picture } = made.result.project
+  rmSync(join(root, 'billing', `picture-${picture}.png`))
+  const gone = await projects.picture({ id, picture: picture! })
+  assert.equal(gone.ok ? '' : gone.code, 'not_found')
+  assert.equal(projects.list().projects[0]?.glyph, looks.glyph)
+})
+
 const far = (agentId: string, chatId = `far-${agentId}`) => ({
   agentId,
   place: { environmentId: 'env-build', chatId, machine: 'build-box' },

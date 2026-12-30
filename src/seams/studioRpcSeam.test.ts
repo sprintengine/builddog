@@ -507,6 +507,7 @@ test('every method the server serves has its call in the SDK, under the same sco
     'projects.list': 'request',
     'projects.create': 'request',
     'projects.update': 'request',
+    'projects.picture': 'request',
     'projects.delete': 'request',
     'projects.routine.pause': 'request',
     'projects.routine.delete': 'request',

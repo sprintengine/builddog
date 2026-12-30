@@ -15,7 +15,7 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, space, typography, type Theme } from "../../theme/tokens";
 import { useChats } from "../conversations/ChatsContext";
 import { projectKey, projectLine, projectNeedsYou, projectSpoken, type PhoneProject } from "./phoneProjects";
-import { ProjectTile } from "./ProjectTile";
+import { ProjectMark } from "./ProjectTile";
 
 const words = copy.projects;
 const phoneWords = copy.phone.projects;
@@ -100,7 +100,7 @@ export function ProjectsSection({
               onPress={() => onOpen(project)}
               style={({ pressed }) => [styles.row, waits ? styles.waits : null, pressed ? styles.pressed : null]}
             >
-              <ProjectTile glyph={project.glyph} hue={project.hue} size={TILE} />
+              <ProjectMark project={project} size={TILE} />
               <View style={styles.text}>
                 <Text numberOfLines={1} style={[styles.name, waits ? styles.nameWaits : null]}>
                   {project.name}

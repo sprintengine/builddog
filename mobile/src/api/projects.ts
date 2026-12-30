@@ -1,4 +1,8 @@
-import type { StudioProject, StudioProjectChoices } from "../../../packages/studio-protocol/src/public";
+import type {
+  StudioProject,
+  StudioProjectChoices,
+  StudioProjectPictureBytes,
+} from "../../../packages/studio-protocol/src/public";
 import { newCommandId } from "./commandId";
 import { desktopStudio, studioFailure, studioTargetOf, type DesktopStudioOptions, type DesktopTarget } from "./desktopStudio";
 import type { ApiResult } from "./types";
@@ -8,12 +12,19 @@ import type { ApiResult } from "./types";
 // chats (`ChatsContext`). A project's chat is started as any chat is, with the
 // project named (`CreateConversationInput.projectId`).
 
+/** What a project is made with; its picture is a small square PNG. */
+export type NewProject = StudioProjectChoices & { picture?: StudioProjectPictureBytes };
+/** What a project is changed by. A null picture takes it away. */
+export type ProjectChanges = Partial<StudioProjectChoices> & { picture?: StudioProjectPictureBytes | null };
+
 export type ProjectsApi = {
   /** Every project of the server. Rejects when it does not answer. */
   list(): Promise<StudioProject[]>;
-  create(choices: StudioProjectChoices): Promise<ApiResult<StudioProject>>;
+  create(choices: NewProject): Promise<ApiResult<StudioProject>>;
   /** Change what is given and leave the rest. */
-  update(id: string, choices: Partial<StudioProjectChoices>): Promise<ApiResult<StudioProject>>;
+  update(id: string, choices: ProjectChanges): Promise<ApiResult<StudioProject>>;
+  /** The picture that a project names, as an address that an image draws. Rejects when it can't be read. */
+  picture(id: string, picture: string): Promise<string>;
   /** Delete the project with its chat and the agents that the chat started. Its repositories stay. */
   delete(id: string): Promise<ApiResult<unknown>>;
   /** Stop one of its routines from starting by itself, or let it start again. */
@@ -39,6 +50,8 @@ export function createProjectsApi(target: DesktopTarget, options: DesktopStudioO
     create: (choices) => answered(async () => (await (await rpc())["projects.create"](command(choices))).project),
     update: (id, choices) =>
       answered(async () => (await (await rpc())["projects.update"](command({ id, ...choices }))).project),
+    picture: async (id, picture) =>
+      `data:image/png;base64,${(await (await rpc())["projects.picture"]({ id, picture })).dataBase64}`,
     delete: (id) => answered(async () => (await rpc())["projects.delete"](command({ id }))),
     pauseRoutine: (id, routineId, paused) =>
       answered(async () => (await rpc())["projects.routine.pause"](command({ id, routineId, paused }))),

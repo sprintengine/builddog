@@ -96,7 +96,8 @@ that draws nothing, is never a tab stop, and is opened by a kit button or menu
 row that calls `.click()` on it — the New chat composer's "Attach files" row.
 That control carries the name and the focus ring; the input only brings the
 system's dialog. Its value is cleared after each pick, so the same file can be
-picked twice in a row.
+picked twice in a row. `single` takes one file where only one is wanted, as a
+project's picture is.
 
 ## States
 

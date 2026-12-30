@@ -27,6 +27,19 @@ export default [
     shows: 'Create',
   },
   {
+    name: 'project-maker-picture',
+    group,
+    path: '/project-maker',
+    opens: 'Surprise me',
+    run: async (phone) => {
+      await phone.type('Project name', 'Weather app')
+      await phone.tap('Picture')
+      await phone.tap('Choose a photo')
+      await phone.tap('The picture you chose')
+    },
+    shows: 'Create',
+  },
+  {
     name: 'project-maker-repository',
     group,
     path: '/project-maker',

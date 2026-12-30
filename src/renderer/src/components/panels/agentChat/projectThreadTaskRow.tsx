@@ -4,7 +4,7 @@ import { copy } from '../../../../../shared/copy'
 import { folderNameAmong } from '../../../../../shared/paths'
 import { readProjectThreadTask, type ProjectThreadTask } from '../../../../../shared/project-thread'
 import { useProjectAround } from '../../projects/projectsModel'
-import { ProjectTile } from '../../projects/ProjectTile'
+import { ProjectMark } from '../../projects/ProjectTile'
 import { chatFindSegmentKey } from './chatFindSegment'
 import { ConversationMarkdown } from './conversationLinks'
 import type { TranscriptEntry } from './conversationProjection'
@@ -50,7 +50,7 @@ export function ProjectThreadTaskRow({ id, task }: { id: string; task: ProjectTh
       ) : null}
       <div className="flex max-w-full flex-col gap-2 self-start rounded-md bg-[color:var(--agent-inset)] px-4 py-3">
         <p className="flex min-w-0 items-center gap-2 text-meta font-medium text-[color:var(--text-strong)]">
-          {project ? <ProjectTile glyph={project.glyph} hue={project.hue} size={20} /> : null}
+          {project ? <ProjectMark project={project} size={20} /> : null}
           <span className="min-w-0 truncate">{name}</span>
         </p>
         {body(task.task, task.asked.length)}

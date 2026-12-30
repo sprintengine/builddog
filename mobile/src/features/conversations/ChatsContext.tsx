@@ -6,7 +6,7 @@ import { createChatLifecycleApi, type ChatChange, type ChatLifecycleApi } from "
 import { chatOffersNow, useChatOffersOf, type PhoneChatOffers } from "../../api/chatOffers";
 import { createDesktopConversationsApi, watchDesktopChatList, type ConversationApi } from "../../api/desktopConversations";
 import { createTailnetWorkspacesApi, type DesktopWorkspace, type WorkspacesApi } from "../../api/tailnetWorkspaces";
-import { createProjectsApi, type ProjectsApi } from "../../api/projects";
+import { createProjectsApi, type NewProject, type ProjectChanges, type ProjectsApi } from "../../api/projects";
 import type { ApiResult, MobileSession } from "../../api/types";
 import { useToast } from "../../components/Toast";
 import type { SavedChatList, SavedProjects } from "../../storage/savedChatList";
@@ -141,8 +141,10 @@ export interface ChatsValue {
   /** The servers on which this phone may make a project: the desktops first, then their machines. */
   projectPlaces: ProjectPlace[];
   /** Makes a project on one of them. */
-  createProject: (deviceId: string, choices: StudioProjectChoices) => Promise<ApiResult<PhoneProject>>;
-  updateProject: (project: PhoneProject, choices: Partial<StudioProjectChoices>) => Promise<ApiResult<PhoneProject>>;
+  createProject: (deviceId: string, choices: NewProject) => Promise<ApiResult<PhoneProject>>;
+  updateProject: (project: PhoneProject, choices: ProjectChanges) => Promise<ApiResult<PhoneProject>>;
+  /** Reads a project's picture from its server. Rejects when it can't be read. */
+  projectPicture: (project: { deviceId: string; id: string; picture: string }) => Promise<string>;
   /** Deletes a project with its chat and that chat's agents. Its repositories stay. */
   deleteProject: (project: PhoneProject) => Promise<ApiResult<unknown>>;
   pauseProjectRoutine: (project: PhoneProject, routineId: string, paused: boolean) => Promise<ApiResult<unknown>>;
@@ -1057,7 +1059,7 @@ export function ChatsProvider({
     [changeProjects],
   );
   const createProject = useCallback(
-    (deviceId: string, choices: StudioProjectChoices) =>
+    (deviceId: string, choices: NewProject) =>
       putProject(
         projectPlaces.find((place) => place.deviceId === deviceId) ?? { deviceId, machineName: "", machineMark: null },
         (api) => api.create(choices),
@@ -1065,9 +1067,18 @@ export function ChatsProvider({
     [projectPlaces, putProject],
   );
   const updateProject = useCallback(
-    (project: PhoneProject, choices: Partial<StudioProjectChoices>) =>
+    (project: PhoneProject, choices: ProjectChanges) =>
       putProject(project, (api) => api.update(project.id, choices)),
     [putProject],
+  );
+  const projectPicture = useCallback(
+    async ({ deviceId, id, picture }: { deviceId: string; id: string; picture: string }) => {
+      const api = chatClients.find((client) => client.session.deviceId === deviceId)?.projects;
+      // not-copy: the glyph is drawn instead, and nobody is told this.
+      if (!api) throw new Error("No such server");
+      return api.picture(id, picture);
+    },
+    [chatClients],
   );
   const deleteProject = useCallback(
     (project: PhoneProject) =>
@@ -1562,6 +1573,7 @@ export function ChatsProvider({
       projectPlaces,
       createProject,
       updateProject,
+      projectPicture,
       deleteProject,
       pauseProjectRoutine,
       deleteProjectRoutine,
@@ -1613,6 +1625,7 @@ export function ChatsProvider({
       projectPlaces,
       createProject,
       updateProject,
+      projectPicture,
       deleteProject,
       pauseProjectRoutine,
       deleteProjectRoutine,

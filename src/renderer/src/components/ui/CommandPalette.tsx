@@ -804,7 +804,7 @@ export default function CommandPalette({
             mark: {
               kind: 'chat',
               workspaceId: id,
-              ...(project && { project: { glyph: project.glyph, hue: project.hue } }),
+              ...(project && { project }),
             },
             group: 'agents',
             run: () => {
@@ -825,7 +825,7 @@ export default function CommandPalette({
               label: project.name,
               description: projectStateWords(project),
               keywords: [appCopy.projects.project, project.machineName, ...project.repositories].join(' '),
-              mark: { kind: 'project', glyph: project.glyph, hue: project.hue },
+              mark: { kind: 'project', project },
               group: 'agents',
               run: () => {
                 onOpenProject(project)

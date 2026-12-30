@@ -53,7 +53,7 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>BuildDog turns what you dictate into text for your message. It uses recognition on this iPhone when it can; otherwise Apple processes the audio.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>BuildDog reads a photo only when you pick one to attach, so the agent on your paired desktop can look at it.</string>
+	<string>BuildDog reads a photo only when you pick one: to attach, so the agent on your paired desktop can look at it, or to be the picture of a project, which the project’s machine keeps.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

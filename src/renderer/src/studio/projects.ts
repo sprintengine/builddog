@@ -4,6 +4,7 @@ import type {
   StudioMethodResult,
   StudioProject,
   StudioProjectChoices,
+  StudioProjectPictureBytes,
 } from '../../../../packages/studio-protocol/src/public'
 import { environmentCommandId, withEnvironmentStudio, type EnvironmentTarget } from './environmentStudio'
 
@@ -30,14 +31,26 @@ function change<M extends ProjectMutation>(
   )
 }
 
+/** A project's picture, which is always a PNG, as something that an image draws. */
+export const pictureUrl = (dataBase64: string): string => `data:image/png;base64,${dataBase64}`
+
 export const projectsApi = {
-  create: async (target: EnvironmentTarget, choices: StudioProjectChoices): Promise<StudioProject> =>
-    (await change(target, 'projects.create', choices)).project,
+  create: async (
+    target: EnvironmentTarget,
+    choices: StudioProjectChoices & { picture?: StudioProjectPictureBytes },
+  ): Promise<StudioProject> => (await change(target, 'projects.create', choices)).project,
   update: async (
     target: EnvironmentTarget,
     id: string,
-    choices: Partial<StudioProjectChoices>,
+    choices: Partial<StudioProjectChoices> & { picture?: StudioProjectPictureBytes | null },
   ): Promise<StudioProject> => (await change(target, 'projects.update', { id, ...choices })).project,
+  /** The picture that a project has, by its name, as a `data:` address. Rejects when it can't be read. */
+  picture: async (target: EnvironmentTarget, id: string, picture: string): Promise<string> => {
+    const { dataBase64 } = await withEnvironmentStudio(target, (client) =>
+      client.request('projects.picture', { id, picture }),
+    )
+    return pictureUrl(dataBase64)
+  },
   /** Deletes the project, its chat and that chat's agents. Its repositories stay. */
   remove: (target: EnvironmentTarget, id: string) => change(target, 'projects.delete', { id }),
   pauseRoutine: (target: EnvironmentTarget, id: string, routineId: string, paused: boolean) =>

@@ -171,13 +171,15 @@ project's machine is back. Otherwise nobody could find or answer it.
 
 A project's chat has a right side: a strip of tabs beside the chat, one of which is **Work**. The others are the tools
 that any chat has, and they open there, beside it. They are the tabs of the chat's own layout (`paneDock.ts`), so they are dragged,
-closed and reopened like any tab. Work is there the first time that a project's chat is drawn. A person who closes it
+closed and reopened like any tab. The row of tabs has no ground and no line of its own: it stands on the tab that is in
+front, whose content starts below the row and scrolls there. Work is there the first time that a project's chat is drawn. A person who closes it
 gets it back from the "+", from the button at the top right, or by opening a thread.
 
 The home page of the Work tab (`WorkHome.tsx`, `ProjectDetails.tsx`) shows the project and its threads, in the groups
 that a person acts on: Waiting on you, Working, Ready to review, and Done, which is folded. A thread that an error
-stopped waits on the person too, because it goes no further by itself. Under the threads stand the artifacts, the
-routines and the permissions. A thread's one line is made from
+stopped waits on the person too, because it goes no further by itself. Under the threads stand the artifacts and the
+routines. What the project's agent may do without asking is in the message box's model menu, as in any chat, and not
+here. A thread's one line is made from
 its question, its task list and its pull request (`src/shared/conversation/projectThreads.ts`). No model writes it, so
 it costs nothing and is never out of date. The desktop and the phone share these rules.
 

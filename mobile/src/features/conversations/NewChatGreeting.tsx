@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, space, typography, type Theme } from "../../theme/tokens";
 import { DogGlyph } from "../dog/DogGlyph";
-import { ProjectTile } from "../projects/ProjectTile";
+import type { PicturedProject } from "../projects/projectPicture";
+import { ProjectMark } from "../projects/ProjectTile";
 import { copy } from "../../../../src/shared/copy";
 
 const HOUND_SIZE = 72;
@@ -14,7 +15,7 @@ const LINE_HEIGHT = 38;
 const BAR = 48;
 
 /** The project that a chat is about to start in: its tile and a line about it, in the hound's place. */
-export type GreetingProject = { name: string; glyph: string; hue: number };
+export type GreetingProject = PicturedProject & { name: string };
 
 /**
  * What New chat says over its box, centred in the room above it as on the
@@ -39,7 +40,7 @@ export function NewChatGreeting({ project }: { project?: GreetingProject }) {
       style={[styles.room, { paddingTop: top }]}
     >
       {!hound ? null : project ? (
-        <ProjectTile glyph={project.glyph} hue={project.hue} size={HOUND_SIZE} />
+        <ProjectMark project={project} size={HOUND_SIZE} />
       ) : (
         <DogGlyph color={colors.textPrimary} size={HOUND_SIZE} />
       )}

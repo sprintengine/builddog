@@ -56,6 +56,20 @@ test("projects are read, made, changed and deleted on the server that keeps them
   assert.deepEqual({ ...dropped.params, commandId: "" }, { id: "p1", routineId: "r1", commandId: "" });
 });
 
+test("a picture goes with a project, and is read back by its name as something to draw", async () => {
+  const desktop = studio((method) =>
+    method === "projects.picture" ? { dataBase64: "AAAA" } : { project: { ...choices, id: "p1", picture: "mark" } },
+  );
+  const api = createProjectsApi(target("four"), options(desktop));
+  await api.create({ ...choices, picture: { dataBase64: "AAAA" } });
+  await api.update("p1", { picture: null });
+  assert.equal(await api.picture("p1", "mark"), "data:image/png;base64,AAAA");
+  const [made, taken, asked] = desktop.requests;
+  assert.deepEqual(made.params.picture, { dataBase64: "AAAA" });
+  assert.equal(taken.params.picture, null);
+  assert.deepEqual(asked.params, { id: "p1", picture: "mark" });
+});
+
 test("a refusal comes back in the server's words", async () => {
   const desktop = studio(() => ({ error: { code: "conflict", message: "Its chat is still starting." } }));
   const answer = await createProjectsApi(target("two"), options(desktop)).delete("p1");

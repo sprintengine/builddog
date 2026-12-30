@@ -218,6 +218,7 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'projects.list': WORKSPACE,
   'projects.create': WORKSPACE_OPERATE,
   'projects.update': WORKSPACE_OPERATE,
+  'projects.picture': WORKSPACE,
   'projects.delete': CHAT_OPERATE,
   'projects.routine.pause': CHAT_OPERATE,
   'projects.routine.delete': CHAT_OPERATE,

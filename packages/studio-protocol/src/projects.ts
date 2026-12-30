@@ -28,6 +28,12 @@ export type StudioProjectRecord = {
   glyph: string
   /** A whole degree on the colour wheel, 0 to 359. */
   hue: number
+  /**
+   * Its picture, which is drawn in place of the glyph: a name for its bytes,
+   * new with each picture, that `projects.picture` reads it by. Absent when it
+   * has none. The glyph and the hue are drawn while it can't be read.
+   */
+  picture?: string
   /** Folders on the project's machine. Its chat runs in the first. */
   repositories: string[]
   /** The one chat that a person talks to; absent until the first message. */
@@ -88,21 +94,50 @@ export const STUDIO_PROJECT_ROUTINES_MAX = 20
 /** The most of a routine's prompt that a list of projects carries. */
 export const STUDIO_PROJECT_ROUTINE_ABOUT_MAX_CHARS = 300
 
-/** The parts of a project that a person chooses. */
+/** The most bytes that a project's picture has, and the most pixels on a side of it. */
+export const STUDIO_PROJECT_PICTURE_MAX_BYTES = 512 * 1024
+export const STUDIO_PROJECT_PICTURE_MAX_SIDE = 512
+/**
+ * The side that a window draws the picture at before it sends it. A window's
+ * PNG has 8 bits a channel, and one of this side is never over the most bytes.
+ * One with 16 bits a channel can be, so the phone, whose photos can come out
+ * that way, draws a smaller one (`pickProjectPicture.ts`).
+ */
+export const STUDIO_PROJECT_PICTURE_SIDE = 320
+
+/**
+ * A picture as a client gives it: a square PNG that is already small. The
+ * client makes it from whatever the person chose, because a server has nothing
+ * that decodes pictures. An SVG is pixels by the time that it is sent.
+ */
+export type StudioProjectPictureBytes = { dataBase64: string }
+
+/** The parts of a project that a person chooses, but for its picture. */
 export type StudioProjectChoices = Pick<StudioProjectRecord, 'name' | 'glyph' | 'hue' | 'repositories'>
 
 export type StudioProjectsMethodMap = {
   'projects.list': { params: Record<string, never>; result: StudioProjects }
-  /** `not_found` for a repository that is no folder there, or one that the asker may not name. */
+  /**
+   * `not_found` for a repository that is no folder there, or one that the asker may not name.
+   * `invalid_params` for a picture that is no small square PNG.
+   */
   'projects.create': {
-    params: Commanded<StudioProjectChoices>
+    params: Commanded<StudioProjectChoices & { picture?: StudioProjectPictureBytes }>
     result: { project: StudioProject }
-    errors: 'not_found'
+    errors: 'not_found' | 'invalid_params'
   }
-  /** Change what is given and leave the rest. The project's folder keeps its name. */
+  /** Change what is given and leave the rest. The project's folder keeps its name. A null picture takes it away. */
   'projects.update': {
-    params: Commanded<{ id: string; sortOrder?: number } & Partial<StudioProjectChoices>>
+    params: Commanded<
+      { id: string; sortOrder?: number; picture?: StudioProjectPictureBytes | null } & Partial<StudioProjectChoices>
+    >
     result: { project: StudioProject }
+    errors: 'not_found' | 'invalid_params'
+  }
+  /** A project's picture, by the name that its record gives it. `not_found` once the project has another. */
+  'projects.picture': {
+    params: { id: string; picture: string }
+    result: StudioProjectPictureBytes
     errors: 'not_found'
   }
   /**
@@ -168,6 +203,19 @@ function readChoices(value: Record<string, unknown>, whole: boolean) {
   return studioParams(choices)
 }
 
+const PICTURE_MAX_CHARS = Math.ceil(STUDIO_PROJECT_PICTURE_MAX_BYTES / 3) * 4
+
+/** The picture that is given, if any; `null` takes one away, where there can be one already. */
+function readPicture<P extends object>(value: Record<string, unknown>, given: P, takesNull: boolean) {
+  const { picture } = value
+  if (picture === undefined) return studioParams(given)
+  if (picture === null && takesNull) return studioParams({ ...given, picture })
+  const data = (picture as Record<string, unknown> | null)?.dataBase64
+  if (typeof data !== 'string' || data.length > PICTURE_MAX_CHARS || !/^[A-Za-z0-9+/]+={0,2}$/u.test(data))
+    return refuse(`"picture" is a PNG of at most ${STUDIO_PROJECT_PICTURE_MAX_BYTES / 1024} KB, as base64.`)
+  return studioParams({ ...given, picture: { dataBase64: data } })
+}
+
 const commanded = commandedBy(cleanId, NAMES_COMMAND)
 const NAMES_PROJECT = '"id" names the project.'
 const NAMES_ROUTINE = '"id" names the project, and "routineId" one of its routines.'
@@ -181,7 +229,7 @@ export const STUDIO_PROJECTS_METHODS: StudioMethodTable<StudioProjectsMethodMap>
     ...operate,
     params: commanded((value) => {
       const choices = readChoices(value, true)
-      return choices.ok ? studioParams(choices.params as StudioProjectChoices) : choices
+      return choices.ok ? readPicture(value, choices.params as StudioProjectChoices, false) : choices
     }),
   },
   'projects.update': {
@@ -193,9 +241,20 @@ export const STUDIO_PROJECTS_METHODS: StudioMethodTable<StudioProjectsMethodMap>
         return refuse('"sortOrder" is a number.')
       const choices = readChoices(value, false)
       return choices.ok
-        ? studioParams({ id: value.id, ...choices.params, ...(sortOrder === undefined ? {} : { sortOrder }) })
+        ? readPicture(
+            value,
+            { id: value.id, ...choices.params, ...(sortOrder === undefined ? {} : { sortOrder }) },
+            true,
+          )
         : choices
     }),
+  },
+  'projects.picture': {
+    ...read,
+    params: (value) =>
+      cleanId(value.id) && cleanId(value.picture)
+        ? studioParams({ id: value.id, picture: value.picture })
+        : refuse(`${NAMES_PROJECT} "picture" names its picture.`),
   },
   // It deletes the project's chat, so it takes what deleting that chat takes.
   'projects.delete': {

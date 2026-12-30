@@ -3589,8 +3589,16 @@ body[data-selection-pane-focused]
 /* A terminal is one colour from the window's top edge down (owner ruling
    2026-11-09: no top bar). Its text starts below the pill, as it cannot scroll
    out from under it, but the ground the pill stands on is the terminal's own. */
-.band-clear:has(.xterm):not(:has([data-chat-composer])) {
+.band-clear:has(.xterm):not(:has([data-chat-composer])),
+.band-clear:has([data-pane-ground='terminal']) {
   background-color: var(--terminal-bg);
+}
+
+/* The Work tab is paper of the same kind as the chat beside it. Every other
+   tool, and a file, is the card's own ground (`.flexlayout__tab`). The tabs
+   above stand on this, so they and what they open are one ground. */
+.band-clear:has([data-pane-ground='work']) {
+  background-color: var(--agent-surface);
 }
 
 /* A subagent's own header does not scroll, so it starts below the pill and what
@@ -3946,12 +3954,12 @@ body[data-selection-pane-focused]
 /* A strip of tools or files on the top row (`data-tool-strip`, WorkspaceLayout)
    is an ordinary row of tabs in the band: every tab shows, from the strip's
    start, each with its glyph and name. It folds into nothing, because a row of
-   files or tools is for seeing them all and picking one. */
+   files or tools is for seeing them all and picking one. It paints no ground and
+   draws no line of its own: it stands on the tab in front (`.band-clear`), whose
+   content starts below it and scrolls there, so nothing passes behind the tabs. */
 .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):has([data-tool-strip]) {
   pointer-events: auto;
   padding-left: calc(var(--band-inset-left, 0px) + var(--sem-space-xs));
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
 }
 
 .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-tool-strip]) .flexlayout__tabset_tabbar_inner {
@@ -3981,6 +3989,9 @@ body[data-selection-pane-focused]
   .flexlayout__tabset_tabbar_outer:has([data-band-strip]):has([data-tool-strip])
   .flexlayout__tab_button--selected {
   padding: 0 10px 0 8px;
+  /* As the chat's own pill beside it: a step above any ground it can stand on. */
+  border-color: var(--border-default);
+  background: var(--composer-surface);
 }
 
 .flexlayout__layout

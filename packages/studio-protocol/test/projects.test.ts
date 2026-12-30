@@ -65,6 +65,24 @@ test('a change carries only what it changes', () => {
     assert.equal(parseStudioMethodParams('projects.update', { ...bad, commandId: 'c-4' }).ok, false)
 })
 
+test('a picture goes with a project as small base64, is taken away with null, and is read by its name', () => {
+  const picture = { dataBase64: 'iVBORw0KGgo=' }
+  const made = parseStudioMethodParams('projects.create', { ...choices, picture, commandId: 'c-1' })
+  assert.deepEqual(made, { ok: true, params: { ...choices, picture, commandId: 'c-1' } })
+  for (const given of [picture, null])
+    assert.deepEqual(parseStudioMethodParams('projects.update', { id: 'p-1', picture: given, commandId: 'c-1' }), {
+      ok: true,
+      params: { id: 'p-1', picture: given, commandId: 'c-1' },
+    })
+  for (const bad of ['x', {}, { dataBase64: '' }, { dataBase64: '<svg/>' }, { dataBase64: 'A'.repeat(700_000) }])
+    assert.equal(parseStudioMethodParams('projects.update', { id: 'p-1', picture: bad, commandId: 'c-1' }).ok, false)
+  assert.equal(parseStudioMethodParams('projects.create', { ...choices, picture: null, commandId: 'c-1' }).ok, false)
+  const { scope, mutation } = STUDIO_METHODS['projects.picture']
+  assert.deepEqual([scope, mutation], ['workspaces:read', false])
+  assert.equal(parseStudioMethodParams('projects.picture', { id: 'p-1', picture: 'abc' }).ok, true)
+  assert.equal(parseStudioMethodParams('projects.picture', { id: 'p-1' }).ok, false)
+})
+
 test("a project's routine is paused or deleted by its id and its project's, by whoever may speak in the chat", () => {
   const { 'projects.routine.pause': pause, 'projects.routine.delete': remove } = STUDIO_METHODS
   for (const method of [pause, remove])

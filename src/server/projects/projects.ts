@@ -6,15 +6,21 @@ import type {
   StudioCreatedConversation,
   StudioProject,
   StudioProjectChoices,
+  StudioProjectPictureBytes,
   StudioProjectRecord,
   StudioProjects,
   StudioProjectWork,
+} from '../../../packages/studio-protocol/src/public'
+import {
+  STUDIO_PROJECT_PICTURE_MAX_BYTES,
+  STUDIO_PROJECT_PICTURE_MAX_SIDE,
 } from '../../../packages/studio-protocol/src/public'
 import { isSubagentRecord } from '../../shared/agent-state'
 import { copy } from '../../shared/copy'
 import { projectWorkOf } from '../../shared/conversation/activity'
 import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { errorMessage } from '../../shared/errors'
+import { imageDimensions, imageHeaderKind } from '../../shared/image-dimensions'
 import type { Workspace } from '../../shared/workspace'
 import { changeProjectNotes, type ProjectNoteChange } from './project-notes'
 import { createProjectRoutines, type ProjectRoutineChats } from './project-routines'
@@ -31,7 +37,11 @@ import type { RoutineTimerClock } from '../residents/routine-schedule'
 // record carries the same `projectId` and is an ordinary chat all the same.
 
 type Chat = Pick<Workspace, 'id' | 'agents' | 'createdAt' | 'projectId'>
-export type ProjectRefusal<C extends string = 'not_found' | 'conflict'> = { ok: false; code: C; message: string }
+export type ProjectRefusal<C extends string = 'not_found' | 'conflict' | 'invalid_params'> = {
+  ok: false
+  code: C
+  message: string
+}
 type Answer<R, C extends string = 'not_found'> = Promise<{ ok: true; result: R } | ProjectRefusal<C>>
 
 export type ProjectsDeps = {
@@ -69,6 +79,23 @@ type Started = { ok: true; conversation: StudioCreatedConversation } | { ok: fal
 /** Where a project's chat is made: in its first folder, or null for one of its own. */
 export type ProjectChatPlace = { projectId: string; name: string; folder: string | null }
 
+/**
+ * The bytes of a picture that a client sent, or null for any that are no small
+ * square PNG. Read from the bytes, whatever the client says that they are: they
+ * are kept here and handed to every other client to draw.
+ */
+function pictureBytes({ dataBase64 }: StudioProjectPictureBytes): Buffer | null {
+  const bytes = Buffer.from(dataBase64, 'base64')
+  const size = imageHeaderKind(bytes) === 'png' ? imageDimensions(bytes) : null
+  return bytes.length <= STUDIO_PROJECT_PICTURE_MAX_BYTES &&
+    size !== null &&
+    size.width === size.height &&
+    size.width > 0 &&
+    size.width <= STUDIO_PROJECT_PICTURE_MAX_SIDE
+    ? bytes
+    : null
+}
+
 const NOTHING_STARTED: StudioProjectWork = { state: 'new', working: 0 }
 
 export function createProjects(deps: ProjectsDeps) {
@@ -85,6 +112,7 @@ export function createProjects(deps: ProjectsDeps) {
   const deleting = new Set<string>()
   const listeners = new Set<(all: StudioProjects) => void>()
   let noting: Promise<unknown> = Promise.resolve()
+  let picturing: Promise<unknown> = Promise.resolve()
 
   const gone = (): ProjectRefusal<'not_found'> => ({ ok: false, code: 'not_found', message: words.noSuchProject })
 
@@ -274,6 +302,46 @@ export function createProjects(deps: ProjectsDeps) {
     return null
   }
 
+  const noPicture = (): ProjectRefusal<'invalid_params'> => ({
+    ok: false,
+    code: 'invalid_params',
+    message: words.noPicture,
+  })
+  const letGo = (slug: string, picture: string) =>
+    store
+      .removePicture(slug, picture)
+      .catch((error: unknown) => deps.log(`A project's old picture could not be deleted: ${errorMessage(error)}`))
+
+  type Changes = { id: string; sortOrder?: number } & Partial<StudioProjectChoices>
+  /** Change a project, and its picture where `bytes` says so: other bytes, or null for none. */
+  const change = async (
+    { id, ...changes }: Changes,
+    bytes?: Buffer | null,
+  ): Answer<{ project: StudioProject }, 'not_found'> => {
+    const added = (changes.repositories ?? []).filter((path) => !projects.get(id)?.repositories.includes(path))
+    const missing = projects.has(id) ? await missingFolder(added) : null
+    if (missing) return missing
+    const at = projects.get(id)
+    if (!at || deleting.has(id)) return gone()
+    const written = bytes ? await store.writePicture(at.slug, bytes) : undefined
+    // Read again: something else about it may have changed while the picture was written.
+    const project = projects.get(id)
+    if (!project || deleting.has(id)) return gone()
+    const { picture: before, ...rest } = project
+    const picture = bytes === undefined ? before : written
+    const changed: KeptProject = { ...rest, ...changes, ...(picture ? { picture } : {}), updatedAt: now() }
+    try {
+      await keep(changed)
+    } catch (error) {
+      if (written && written !== before) await letGo(project.slug, written)
+      throw error
+    }
+    if (before && before !== picture) await letGo(project.slug, before)
+    // One name, on the project and on its chat's own title.
+    if (changed.chatId && changed.name !== project.name) deps.chats.rename(changed.chatId, changed.name)
+    return { ok: true, result: { project: shown(projects.get(id) ?? changed) } }
+  }
+
   return {
     list,
     onChanged(listener: (all: StudioProjects) => void): () => void {
@@ -281,7 +349,15 @@ export function createProjects(deps: ProjectsDeps) {
       listeners.add(listener)
       return () => void listeners.delete(listener)
     },
-    async create(choices: StudioProjectChoices): Answer<{ project: StudioProject }> {
+    async create({
+      picture,
+      ...choices
+    }: StudioProjectChoices & { picture?: StudioProjectPictureBytes }): Answer<
+      { project: StudioProject },
+      'not_found' | 'invalid_params'
+    > {
+      const bytes = picture ? pictureBytes(picture) : undefined
+      if (bytes === null) return noPicture()
       const missing = await missingFolder(choices.repositories)
       if (missing) return missing
       const slug = await store.claim(choices.name)
@@ -300,6 +376,7 @@ export function createProjects(deps: ProjectsDeps) {
         elsewhere: [],
       }
       try {
+        if (bytes) project.picture = await store.writePicture(slug, bytes)
         await keep(project)
       } catch (error) {
         await store.remove(slug).catch(() => undefined)
@@ -308,19 +385,27 @@ export function createProjects(deps: ProjectsDeps) {
       return { ok: true, result: { project: shown(project) } }
     },
     async update({
-      id,
+      picture,
       ...changes
-    }: { id: string; sortOrder?: number } & Partial<StudioProjectChoices>): Answer<{ project: StudioProject }> {
-      const added = (changes.repositories ?? []).filter((path) => !projects.get(id)?.repositories.includes(path))
-      const missing = projects.has(id) ? await missingFolder(added) : null
-      if (missing) return missing
+    }: Changes & { picture?: StudioProjectPictureBytes | null }): Answer<
+      { project: StudioProject },
+      'not_found' | 'invalid_params'
+    > {
+      if (picture === undefined) return change(changes)
+      const bytes = picture && pictureBytes(picture)
+      if (picture && !bytes) return noPicture()
+      // One at a time, so that no change deletes the picture that another has just kept.
+      const done = picturing.then(() => change(changes, bytes))
+      picturing = done.catch(() => undefined)
+      return done
+    },
+    /** The bytes of the picture that a project has now, by its name. */
+    async picture({ id, picture }: { id: string; picture: string }): Answer<StudioProjectPictureBytes> {
       const project = projects.get(id)
-      if (!project || deleting.has(id)) return gone()
-      const changed = { ...project, ...changes, updatedAt: now() }
-      await keep(changed)
-      // One name, on the project and on its chat's own title.
-      if (changed.chatId && changed.name !== project.name) deps.chats.rename(changed.chatId, changed.name)
-      return { ok: true, result: { project: shown(projects.get(id) ?? changed) } }
+      const bytes = project?.picture === picture ? await store.picture(project.slug, picture).catch(() => null) : null
+      return bytes
+        ? { ok: true, result: { dataBase64: bytes.toString('base64') } }
+        : { ok: false, code: 'not_found', message: words.pictureGone }
     },
     async delete(id: string): Answer<Record<string, never>, 'not_found' | 'conflict'> {
       const project = projects.get(id)

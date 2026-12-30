@@ -34,6 +34,8 @@ import {
   type FolderAnswer,
   type RepositoryRow,
 } from './ProjectRepository'
+import { keepProjectPicture, useProjectPicture } from './projectPicture'
+import { ProjectPictures } from './ProjectPictures'
 import { ProjectTile } from './ProjectTile'
 import { targetOfProject, type WindowProject } from './projectsModel'
 
@@ -42,13 +44,14 @@ const words = copy.projects
 /** The project's mark while it is being made: the first thing on the page. */
 const HERO_TILE = 176
 
-type Tab = 'glyph' | 'colour' | 'repository'
-const TABS: readonly Tab[] = ['glyph', 'colour', 'repository']
+type Tab = 'glyph' | 'colour' | 'picture' | 'repository'
+const TABS: readonly Tab[] = ['glyph', 'colour', 'picture', 'repository']
 
 /**
  * Where a project is made, and changed later: its tile, large, over its name,
- * and beside it the three things that there are to choose. The tile takes its
- * look from the name as it is typed, until the person picks one.
+ * and beside it what there is to choose. The tile takes its look from the name
+ * as it is typed, until the person picks one. A picture takes the place of the
+ * glyph and its colour, and picking either of those takes the picture away.
  */
 export function ProjectMaker({
   project,
@@ -65,6 +68,10 @@ export function ProjectMaker({
   const [name, setName] = useState(project?.name ?? '')
   const [glyph, setGlyph] = useState<string | null>(project?.glyph ?? null)
   const [hue, setHue] = useState<number | null>(project?.hue ?? null)
+  // The picture that was picked here, or null for none; undefined leaves the project's as it is.
+  const [pictured, setPicture] = useState<string | null | undefined>(undefined)
+  const [own, setOwn] = useState<string | null>(null)
+  const kept = useProjectPicture(project)
   const [tab, setTab] = useState<Tab>('glyph')
   const [machine, setMachine] = useState<EnvironmentTarget | null>(project ? targetOfProject(project) : null)
   // Which repositories were picked, and on which machine: another machine has its own.
@@ -154,10 +161,17 @@ export function ProjectMaker({
     () => [firstGlyph, ...PROJECT_GLYPHS.map(({ id }) => id).filter((id) => id !== firstGlyph)],
     [firstGlyph],
   )
-  const surprise = (): void => {
-    const next = surprisingProjectLook(look, Math.random)
-    setGlyph(next.glyph)
-    setHue(next.hue)
+  // The project's own picture counts before it is read, and when it can't be.
+  const hasPicture = pictured === undefined ? Boolean(project?.picture) : pictured !== null
+  const picture = pictured === undefined ? kept : pictured
+  const choose = (url: string): void => {
+    setPicture(url)
+    setProblem(null)
+  }
+  const draw = (next: { glyph?: string; hue?: number }): void => {
+    if (next.glyph !== undefined) setGlyph(next.glyph)
+    if (next.hue !== undefined) setHue(next.hue)
+    setPicture(null)
   }
   const called = name.trim()
   const save = async (): Promise<void> => {
@@ -166,13 +180,16 @@ export function ProjectMaker({
     setProblem(null)
     try {
       const chosen = { name: called, ...look, repositories: [...new Set(rows.flatMap((row) => row.path ?? []))] }
+      const given = pictured && pictured !== kept ? { picture: { dataBase64: pictured.split(',')[1]! } } : {}
       if (project && opened) {
-        const changes = changedProjectChoices(opened, project, chosen)
-        onDone(
-          Object.keys(changes).length > 0 ? await projectsApi.update(target, project.id, changes) : project,
-          target,
-        )
-      } else onDone(await projectsApi.create(target, chosen), target)
+        const changes = {
+          ...changedProjectChoices(opened, project, chosen),
+          ...(pictured === null && project.picture ? { picture: null } : given),
+        }
+        const saved = Object.keys(changes).length > 0 ? await projectsApi.update(target, project.id, changes) : project
+        if (pictured) keepProjectPicture({ key: project.key, picture: saved.picture }, pictured)
+        onDone(saved, target)
+      } else onDone(await projectsApi.create(target, { ...chosen, ...given }), target)
     } catch (error) {
       setProblem({ title: words.couldNotSave, why: plainReason(words.couldNotSave, error) })
       setSaving(false)
@@ -206,7 +223,7 @@ export function ProjectMaker({
       }}
     >
       <div className="flex min-w-0 flex-col items-center justify-center gap-6">
-        <ProjectTile {...look} size={HERO_TILE} />
+        <ProjectTile {...look} picture={picture} size={HERO_TILE} />
         <Input
           aria-label={words.name}
           placeholder={words.nameIt}
@@ -244,9 +261,9 @@ export function ProjectMaker({
               <CardButton
                 key={id}
                 variant="bordered"
-                selected={look.glyph === id}
+                selected={!hasPicture && look.glyph === id}
                 aria-label={words.glyphName(id)}
-                onClick={() => setGlyph(id)}
+                onClick={() => draw({ glyph: id })}
                 className="items-center justify-center text-[color:var(--text-strong)]"
               >
                 <SkillGlyphDrawing shapes={projectGlyphShapes(id)} className="size-icon-lg" />
@@ -257,9 +274,9 @@ export function ProjectMaker({
               <CardButton
                 key={degrees}
                 variant="bordered"
-                selected={look.hue === degrees}
+                selected={!hasPicture && look.hue === degrees}
                 aria-label={words.colours[index]}
-                onClick={() => setHue(degrees)}
+                onClick={() => draw({ hue: degrees })}
                 className="items-center justify-center"
               >
                 <span
@@ -269,6 +286,21 @@ export function ProjectMaker({
                 />
               </CardButton>
             ))
+          ) : tab === 'picture' ? (
+            <ProjectPictures
+              look={look}
+              target={target}
+              folders={rows.flatMap((row) => (row.path && !row.coming ? row.path : []))}
+              kept={kept}
+              picture={picture}
+              own={own}
+              onPicture={choose}
+              onOwn={(url) => {
+                setOwn(url)
+                choose(url)
+              }}
+              onUnusable={() => setProblem({ title: words.couldNotUsePicture })}
+            />
           ) : (
             <ProjectRepository
               target={target}
@@ -292,7 +324,7 @@ export function ProjectMaker({
         ) : null}
         {waiting && coming ? <LoadingLine place="bare" label={words.coming[coming.how].waiting(coming.name)} /> : null}
         <div className="flex items-center gap-2">
-          <OutlineButton size="md" onClick={surprise}>
+          <OutlineButton size="md" onClick={() => draw(surprisingProjectLook(look, Math.random))}>
             {words.surpriseMe}
           </OutlineButton>
           <span className="flex-1" />

@@ -38,7 +38,7 @@ import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
 import { WorkingMark } from "../../components/WorkingMark";
 import { projectOfChat } from "../projects/phoneProjects";
-import { ProjectTile } from "../projects/ProjectTile";
+import { ProjectMark } from "../projects/ProjectTile";
 import { ResidentInChat } from "../residents/ResidentInChat";
 import { ResidentFigure } from "../residents/ResidentFigure";
 import { onBubble } from "../residents/residentLines";
@@ -2207,7 +2207,7 @@ export function ConversationScreen({
               style={({ pressed }) => [styles.titlePill, pressed ? styles.titlePillPressed : null]}
             >
               {resident ? <ResidentFigure clip="waiting-for-input" look={resident.look} size={28} still /> : null}
-              {inProject ? <ProjectTile glyph={inProject.glyph} hue={inProject.hue} size={24} /> : null}
+              {inProject ? <ProjectMark project={inProject} size={24} /> : null}
               <Text numberOfLines={1} style={styles.titlePillText}>
                 {chatTitle}
               </Text>

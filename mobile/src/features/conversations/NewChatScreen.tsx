@@ -197,7 +197,7 @@ export function NewChatScreen({
    * message (features/projects). It says where the chat runs, so nothing here
    * moves it: no other place, no worktree, no container and no schedule.
    */
-  project?: GreetingProject & { id: string };
+  project?: GreetingProject;
   deviceId: string;
   desktopName: string;
   /** Where the chat starts: one of the desktop's projects, a folder there, or no project. */
