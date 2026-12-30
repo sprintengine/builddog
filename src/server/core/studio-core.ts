@@ -953,13 +953,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       .catch((error: unknown) => {
         console.warn('[studio-core] open turns could not be closed:', error instanceof Error ? error.message : error)
       })
-  // What only the runtime's owner does with it: the idle threshold, and the
-  // flush and shutdown at the end. Everything else goes through the backend.
+  // What only the runtime's owner does with it: the flush and the shutdown at
+  // the end. Everything else goes through the backend.
   // Set before any chat is stopped: a session that closes for a stop frees no
   // place for a sub-agent that waits for one.
   let shuttingDown = false
   const conversationOwner = {
-    setIdleThresholdMs: (value: unknown) => conversationRuntime.setIdleThresholdMs(value),
     flushTranscripts: () => conversationRuntime.flushTranscripts(),
     // Each WSL server drains its own chats, within the quit's ten seconds,
     // beside this process's, once it has ended what this desktop's WSL

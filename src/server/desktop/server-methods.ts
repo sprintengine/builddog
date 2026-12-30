@@ -13,8 +13,6 @@ import type { MeshConnection, MeshMachineReachability } from '../../shared/tailn
 export const SERVER_METHODS = {
   /** → `ServerMirrorState`: what the shell's mirror starts from. */
   mirrorSnapshot: 'mirror.snapshot',
-  /** `{ workspaceId, agentId, patch, actor, stamp? }` → the sync service's result. */
-  updateWorkspaceAgent: 'workspace.update-agent',
   /**
    * `EnvironmentRemoval` (`{ removalId, route, environmentIds }`) → the sync
    * service's result: a machine's route was removed, and the shell, which
@@ -23,8 +21,6 @@ export const SERVER_METHODS = {
    * (`chat_view.forget`).
    */
   forgetMachineChats: 'workspace.forget-machine-chats',
-  /** `{ op, token? }` → the GitHub token store's answer. */
-  githubToken: 'github.token',
   /**
    * → `TerminalRootInfo[]`: every live terminal and chat process root on the
    * server, for Diagnostics' per-workspace memory and the browser's dev servers.
@@ -250,8 +246,6 @@ export const SERVER_EVENTS = {
   meshConnectionRemoved: 'mesh.connection-removed',
   /** Server → shell: a chat's or a terminal agent's phase moved; the dock badge, banners, keep-awake and tours follow it. */
   attentionPhase: 'attention.agent-phase',
-  /** Shell → server: the idle threshold shared with terminals. */
-  conversationIdleThreshold: 'conversations.idle-threshold',
   /**
    * Server → shell: the server's terminal sessions (`TerminalSessionSnapshot[]`),
    * whole, on every change and once the shell is linked: what the shell's
