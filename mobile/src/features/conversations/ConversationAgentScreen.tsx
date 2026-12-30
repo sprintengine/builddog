@@ -117,8 +117,8 @@ export function ConversationAgentScreen({
     !running && lane.completedAt !== undefined ? formatDuration(lane.completedAt - lane.startedAt) : "";
   const { blocks, afterSteps } = agentWork(lane, (tool) => drawsAsCard(tool, source));
   const liveRun = running && !afterSteps.length ? workingRunId(blocks, []) : null;
-  // Its own summary of what it does; its latest tool only where no line of its steps says that already.
-  const current = lane.agent?.progressSummary ?? (liveRun ? "" : laneNow(lane));
+  // Only where no line of its steps says what it does now already.
+  const current = liveRun ? "" : laneNow(lane);
   // One of a workflow's agents: no message reaches it and it has no Stop of
   // its own; the workflow's board stops the whole run.
   const workflowAgent = (live.pills.workflows ?? []).some((workflow) =>
