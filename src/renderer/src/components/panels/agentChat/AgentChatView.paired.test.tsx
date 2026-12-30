@@ -1,7 +1,8 @@
 import { JSDOM } from 'jsdom'
 import type { ResidentChat } from '../../residents/residentChat'
 import { LOOK } from '../../residents/residents.double'
-import { forwardRef, Fragment, useImperativeHandle, useRef, type ReactNode } from 'react'
+import type { WindowProject } from '../../projects/projectsModel'
+import { forwardRef, Fragment, useImperativeHandle, useMemo, useRef, type ReactNode } from 'react'
 import { expect, test, vi } from 'vitest'
 import { StudioError, type ConversationFollowFrame } from '../../../../../../packages/client-runtime/src/public'
 import type {
@@ -70,6 +71,16 @@ vi.mock('../../../studio/machineManagedPolicy', async (importOriginal) => {
       const said = actual.useMachineManagedPolicy(...of)
       return (machinePolicy.managed as typeof said) ?? said
     },
+  }
+})
+// The project that a chat belongs to, where a test makes it one's: which agent of the chat is the project's own.
+const chatProject = vi.hoisted(() => ({ agentId: null as string | null }))
+vi.mock('../../projects/projectsModel', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../projects/projectsModel')>()
+  const project = (agentId: string) => ({ agentId, threadsElsewhere: [] }) as unknown as WindowProject
+  return {
+    ...actual,
+    useChatProject: () => useMemo(() => (chatProject.agentId ? project(chatProject.agentId) : null), []),
   }
 })
 vi.mock('./imageAttachments', async (importOriginal) => ({
@@ -373,6 +384,7 @@ async function mountRemote({
   knowledgeBase = false,
   knowledgeBaseThere = null,
   resident = null,
+  project = null,
   commands,
   refused,
   worktreeExtensions,
@@ -458,6 +470,8 @@ async function mountRemote({
   refused?: StudioError
   /** The long-lived agent whose page shows the chat. */
   resident?: ResidentChat | null
+  /** The chat is a project's: of the project's own agent, or of one that the person added beside it. */
+  project?: 'own agent' | 'another agent' | null
   /** What the machine lists as the chat's CLI commands. */
   commands?: Parameters<typeof farMethods>[2]
 }) {
@@ -634,6 +648,7 @@ async function mountRemote({
     remoteWorkspaceId: key.workspaceId,
     remoteAgentId: key.agentId,
   })!
+  chatProject.agentId = project && (project === 'own agent' ? opened.agentId : 'someone-else')
   if (route) opened.chat = { ...opened.chat, environment: { route, name: 'mac-mini' } }
   // A chat's `/` list is kept for the window under the chat; each test's chat asks afresh.
   const { resetConversationCommandsCache } = await import('./useConversationCommands')
@@ -4886,6 +4901,52 @@ test('a workflow in a chat over there has its pill and its board, and Stop on th
     expect(chat.far['conversation.stopSubagent']).toHaveBeenCalledExactlyOnceWith({ key: ref, toolUseId: 'toolu_flow' })
   } finally {
     await chat.act(async () => resetSubagentViews())
+    await chat.unmount()
+  }
+})
+
+/** A finished turn over there, with a thought, two steps, a thread that it started and its words. */
+async function playWorkedTurn(chat: Awaited<ReturnType<typeof mountRemote>>) {
+  const step = (toolUseId: string, name: string, input: Record<string, unknown>, output = 'ok') => [
+    event('tool_started', { turnId: 'w', toolUseId, name, input }),
+    event('tool_output', { turnId: 'w', toolUseId, status: 'ok', output }),
+  ]
+  await chat.act(async () => {
+    for (const next of [
+      event('user_message', { turnId: 'w', text: 'Fix the checkout' }),
+      event('turn_started', { turnId: 'w' }),
+      event('reasoning_delta', { turnId: 'w', text: 'A thread should do this.' }),
+      ...step('w-read', 'Read', { file_path: 'src/checkout.ts' }),
+      ...step('w-run', 'Bash', { command: 'git status' }),
+      event('content_delta', { turnId: 'w', text: 'I am handing this to a thread.' }),
+      ...step(
+        'w-start',
+        'mcp__builddog__subagent_start',
+        { name: 'Fix it', task: 'Do so' },
+        '{"subagentId":"thread-1"}',
+      ),
+      event('content_delta', { turnId: 'w', text: 'It is on its way.' }),
+      event('turn_completed', { turnId: 'w', durationMs: 12_000 }),
+    ])
+      chat.emit({ type: 'event', event: next })
+  })
+}
+
+test.each([
+  { chat: 'the chat of a project’s own agent', project: 'own agent' as const, hidden: true },
+  { chat: 'a second agent in a project’s chat', project: 'another agent' as const, hidden: false },
+  { chat: 'an ordinary chat', project: null, hidden: false },
+])('over there, $chat hides its work: $hidden', async ({ project, hidden }) => {
+  const chat = await mountRemote({ access: 'operate', project })
+  try {
+    await playWorkedTurn(chat)
+    const said = chat.host.textContent ?? ''
+    expect(said).toContain('I am handing this to a thread.')
+    expect(said).toContain('It is on its way.')
+    expect(said).toContain(hidden ? 'Started thread Fix it' : 'Started a subagent')
+    expect(chat.host.querySelectorAll('[data-work-run]').length === 0).toBe(hidden)
+    expect(said.includes('2 steps')).toBe(!hidden)
+  } finally {
     await chat.unmount()
   }
 })

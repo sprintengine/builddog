@@ -51,6 +51,9 @@ test('the start of a sub-agent reads as who was started, however the CLI spells 
   expect(isSubagentStart({ name: 'mcp__other__subagent_start' })).toBe(false)
   expect(subagentStartWords(start())).toBe('Started a subagent · Cursor · muse-wonder-1.0 · Read-only')
   expect(subagentStartWords(start({ input: {} }))).toBe('Started a subagent')
+  // A project's own agent starts threads, which go by their names.
+  expect(subagentStartWords(start({ input: { name: 'Fix tax', cli: 'cursor' } }), true)).toBe('Started thread Fix tax')
+  expect(subagentStartWords(start({ input: {} }), true)).toBe('Started a thread')
 })
 
 test('a finished wait offers the reply, collapsed; a cut answer leaves it to its own chat', () => {

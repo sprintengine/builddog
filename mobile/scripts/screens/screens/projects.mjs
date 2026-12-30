@@ -75,6 +75,16 @@ export default [
   { name: 'project-start', group, path: '/project/dev_verify/project-weather', covers: ['ProjectStart'], shows: 'What should we build?' },
   { name: 'project-chat', ...home, run: (phone) => phone.tap(/^Project Storefront/), shows: 'Which payment provider should checkout use?' },
   {
+    // What was said, what was made and the threads, without the agent's steps.
+    name: 'project-chat-earlier',
+    ...home,
+    run: async (phone) => {
+      await phone.tap(/^Project Storefront/)
+      await phone.scrollTo('top')
+    },
+    shows: 'Show me the new checkout before you build it.',
+  },
+  {
     name: 'project-chat-answered',
     ...home,
     run: async (phone) => {

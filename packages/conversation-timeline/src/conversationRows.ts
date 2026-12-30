@@ -10,7 +10,17 @@
 // difference is an option here (`ConversationRowsOptions`), never a reading of
 // the events of its own.
 
-import { atWork, foldWork, placeOfWork, turnWork, workingRunId, type WorkItem, type WorkWords } from './workRuns.js'
+import {
+  atWork,
+  foldWork,
+  placeOfWork,
+  stepStandsApart,
+  turnWork,
+  workingRunId,
+  type WorkItem,
+  type WorkWords,
+} from './workRuns.js'
+import { blocksWithoutWork, compactedByItself } from './projectChatRows.js'
 import { presentAgentFailure, type AgentFailureAction } from './agentFailure.js'
 import type { AgentFailureKind } from './protocol.js'
 import { isStudioCompactionReason } from './protocol.js'
@@ -251,6 +261,11 @@ export type ConversationRowsOptions = {
   sentImages?: (attachments: readonly ConversationStoredImageAttachment[]) => SentImage[]
   /** A Studio notice's words without the name they open with. */
   studioNoticeText?: (text: string) => string
+  /**
+   * Leave out how the agent got there, as the chat of a project's own agent does (`projectChatRows.ts`). A step that is
+   * for the person and that this screen has no card for is then a row of its own, so that it is not lost.
+   */
+  hideWork?: boolean
   /** Who a failed turn's words name ("Codex"); "The agent" when the view does not say. */
   agentName?: string
 }
@@ -381,6 +396,7 @@ export function deriveConversationRows(
   options: ConversationRowsOptions = {},
 ): ConversationRows {
   const shownToUser = options.shownToUser ?? defaultShownToUser
+  const hideWork = options.hideWork === true
   const staysInView = options.staysInView ?? (() => false)
   const sentImages = options.sentImages ?? defaultSentImages
   const noticeText = options.studioNoticeText ?? ((text: string) => text)
@@ -436,7 +452,8 @@ export function deriveConversationRows(
   // workflow of twenty agents would otherwise be twenty cards here.
   const withNested = (tool: TranscriptToolEntry): TranscriptToolEntry[] =>
     isLaneStep(tool) || tool.name === 'Workflow' ? [tool] : [tool, ...(tool.children ?? []).flatMap(withNested)]
-  const standsApart = (tool: TranscriptToolEntry) => staysInView(rowTool(tool)) || shownToUser(rowTool(tool))
+  const standsApart = (tool: TranscriptToolEntry) =>
+    staysInView(rowTool(tool)) || shownToUser(rowTool(tool)) || (hideWork && stepStandsApart(tool))
   // A turn's work as rows: its runs, and what stands between them.
   const placeWork = (
     parts: readonly (WorkItem<TranscriptToolEntry> | WorkWords)[],
@@ -456,7 +473,7 @@ export function deriveConversationRows(
     // the nested calls too, since each of those has a card here as well.
     const agents = nested.flatMap((part) => (part.kind === 'step' ? [part.step] : []))
     const live = working ? workingRunId(blocks, agents) : null
-    for (const block of blocks) {
+    for (const block of hideWork ? blocksWithoutWork(blocks) : blocks) {
       if (block.kind === 'words')
         rows.push({ kind: 'message', id: block.id, role: 'assistant', text: block.text, at, turn })
       else if (block.kind === 'agent') rows.push({ kind: 'agent', id: `agent:${block.id}`, lane: laneOf(block.step) })
@@ -486,6 +503,7 @@ export function deriveConversationRows(
   for (let index = 0; index < entries.length; index++) {
     const entry = entries[index]!
     if (entry.kind === 'compaction') {
+      if (hideWork && compactedByItself(entry)) continue
       rows.push({
         kind: 'compaction',
         id: entry.id,
@@ -679,7 +697,11 @@ export function deriveConversationRows(
         text: 'The reply was cut off before it finished.',
         at: endedAt,
       })
-    if (entry.status === 'complete') {
+    if (entry.status === 'complete' && hideWork) {
+      // Only when the reply came, and its Copy: what the turn took is part of the work.
+      if (entry.text.trim() || entry.intermediateText?.some((part) => part.text.trim()))
+        rows.push({ kind: 'meta', id: `meta:${turn}`, at: endedAt, turn, reply: true })
+    } else if (entry.status === 'complete') {
       // The turn's steps, counted as the desktop's footer counts them: not
       // its agents, nor what it made for the person to look at.
       const steps = rows

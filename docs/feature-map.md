@@ -87,7 +87,10 @@ in `src/main/subagent-answers.ts`. A thread that is a chat on another machine: t
 `src/server/projects/elsewhere-machine-named.ts`, the clone that they work in there in
 `src/server/projects/elsewhere-repository.ts`, and the one view of all of a chat's sub-agents, here and there, in
 `src/server/projects/every-subagent.ts`. The groups and the one line of a thread, for the window and the phone, are in
-`src/shared/conversation/projectThreads.ts`. In the window: the project's right side and
+`src/shared/conversation/projectThreads.ts`. What the project's own chat leaves out of its agent's work, for both, is in
+`packages/conversation-timeline/src/projectChatRows.ts` (tests:
+`packages/conversation-timeline/test/projectChatRows.test.ts`,
+`src/renderer/src/components/panels/agentChat/AgentChatView.paired.test.tsx`). In the window: the project's right side and
 its Work tab, which has an entry of its own under this one, with its home page
 `src/renderer/src/components/workspace/pane/panel/ProjectDetails.tsx` and
 `src/renderer/src/components/workspace/pane/panel/ProjectRoutines.tsx`, a routine that came due

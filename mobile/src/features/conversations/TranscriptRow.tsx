@@ -258,6 +258,7 @@ export const ConversationItem = memo(function ConversationItem({
         <SubagentStartRow
           tool={start}
           chatCli={cli}
+          ofProject={source.ofProject}
           subagent={started}
           now={Date.now()}
           onOpen={started && onOpenSubagent ? () => onOpenSubagent(started) : onOpenAgents}

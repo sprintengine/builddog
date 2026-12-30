@@ -821,18 +821,21 @@ export function AgentListRow({
 export function SubagentStartRow({
   tool,
   chatCli,
+  ofProject,
   subagent,
   now,
   onOpen,
 }: {
   tool: RowTool;
   chatCli: string | null;
+  /** In the chat of a project's own agent. */
+  ofProject?: boolean;
   subagent: ConversationSubagent | undefined;
   now: number;
   onOpen?: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
-  const { cli, words } = subagentStartFacts(tool, chatCli);
+  const { cli, words } = subagentStartFacts(tool, chatCli, ofProject);
   const ahead = useDesktopClock();
   const tick = useSecondsClock(!!subagent && !subagentEnded(subagent.status) && subagent.endedAt === undefined);
   const status = subagent ? chatSubagentStatus(subagent, Math.max(now, tick) + ahead()) : null;

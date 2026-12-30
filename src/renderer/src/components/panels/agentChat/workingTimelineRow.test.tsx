@@ -44,7 +44,8 @@ test('a project’s thread offers no way to a list of its subagents, since the p
         </SubagentDepthProvider>
       </ProjectAroundProvider>,
     )
-    expect(html).toContain('Started a subagent')
+    // Only what the project's own agent starts is a thread.
+    expect(html).toContain(project && agentId === 'main' ? 'Started a thread' : 'Started a subagent')
     return html.match(/<button/gu)?.length ?? 0
   }
   expect(buttons(null, 'sub', 1)).toBe(2)

@@ -89,6 +89,8 @@ test("subagent.start reads as who it started, and finds the chat it made", () =>
   assert.equal(cut.subagentId, "child2", "a cut answer still names its chat");
   assert.equal(cut.cli, "codex", "no CLI named: the chat's own");
   assert.equal(cut.words, "Started a subagent");
+  // A project's own agent starts threads, which go by their names.
+  assert.equal(subagentStartFacts({ input: { name: "Fix tax", cli: "cursor" } }, null, true).words, "Started thread Fix tax");
 });
 
 test("a parent's link goes back to its screen under the top when it is there", () => {
