@@ -170,9 +170,9 @@ function findTabsetForDock(model: Model, dock: PaneDock): TabSetNode | null {
 }
 
 /**
- * Gives a strip this module just made its place and its share: of the whole
- * row for an edge column, or of the chats' column for one beside the chats,
- * which it was split from.
+ * Gives a strip this module just made its share: of the whole row for an edge
+ * column, or of the chats' column for one beside the chats, which it was split
+ * from.
  */
 function settleNewTabset(
   model: Model,
@@ -182,7 +182,7 @@ function settleNewTabset(
   splitWeight: number,
 ): void {
   const share = EDGE_SHARE[dock]
-  const attributes: Record<string, unknown> = { config: { ...tabset.getConfig(), dock } }
+  const attributes: Record<string, unknown> = {}
   if (dock === 'beside' && splitFrom && splitFrom.getParent() === tabset.getParent()) {
     // The chats' weight from before the split: the layout halves it when it
     // splits, and the two halves would then take less than the chats had.
@@ -207,6 +207,17 @@ export function dockTab(model: Model, json: IJsonTabNode, dock: PaneDock, select
   // would miss an open file's tab, which has no id until the layout gives it one.
   const add = (toNodeId: string, location: DockLocation): unknown =>
     model.doAction(Actions.addTab(json, toNodeId, location, -1, select))
+  // A strip that is made for the tab is made with its place. The layout tells
+  // its listeners of the tab before `doAction` returns, and they ask which side
+  // the strip is on while it still has no size to be placed by.
+  const addInNewStrip = (toNodeId: string, location: DockLocation): unknown => {
+    model.setOnCreateTabSet(() => ({ config: { dock } }))
+    try {
+      return add(toNodeId, location)
+    } finally {
+      model.setOnCreateTabSet(() => ({}))
+    }
+  }
   const existing = findTabsetForDock(model, dock)
   if (existing) return add(existing.getId(), DockLocation.CENTER) instanceof TabNode
   const root = model.getRootRow()
@@ -220,10 +231,10 @@ export function dockTab(model: Model, json: IJsonTabNode, dock: PaneDock, select
   } else if (dock === 'beside') {
     // Beside the chats, so a page or a diff sits next to the conversation
     // about it rather than across the window from it.
-    node = add((chats ?? root).getId(), DockLocation.RIGHT)
+    node = addInNewStrip((chats ?? root).getId(), DockLocation.RIGHT)
   } else {
     const location = dock === 'left' ? DockLocation.LEFT : dock === 'right' ? DockLocation.RIGHT : DockLocation.BOTTOM
-    node = add(root.getId(), location)
+    node = addInNewStrip(root.getId(), location)
   }
   if (!(node instanceof TabNode)) return false
   const tabset = node.getParent()
