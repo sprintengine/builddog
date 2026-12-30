@@ -1395,6 +1395,8 @@ test('a server with a chat to compact before its cache expires is not stopped fo
   const claude = join(home, 'claude')
   writeFileSync(claude, FAKE_CLAUDE, { mode: 0o755 })
   const { manager: wsl } = manager({ homes: { Ubuntu: home }, idleMs: 1_500 })
+  // Kept up through the set-up, which a busy computer can take longer over than the idle bound.
+  wsl.hold('Ubuntu', 'set-up')
   const { owner } = await wsl.connect('Ubuntu')
   // The person's choice, as their desktop hands it to the server.
   const autoCompact = (autoCompactChats: boolean) =>
@@ -1449,6 +1451,16 @@ test('a server with a chat to compact before its cache expires is not stopped fo
     message: 'hello',
   })
   assert.ok(sent.ok, sent.ok ? '' : sent.message)
+
+  let due = 0
+  await waitFor(
+    () => due === 1,
+    20_000,
+    async () => {
+      due = (await owner.request('environment.work', {})).compactions ?? 0
+    },
+  )
+  wsl.release('Ubuntu', 'set-up')
 
   // Its compaction is due in most of an hour, well past the idle bound.
   await new Promise((resolve) => setTimeout(resolve, 4_000))
