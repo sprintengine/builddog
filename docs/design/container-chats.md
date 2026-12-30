@@ -712,9 +712,7 @@ chat's exec channel is `docker.exe start`, then a long-lived `docker.exe exec
 -i … sh -s` whose pipes are the connection. What the session writes is held
 until that exec is under way. A container made there keeps that
 (`SavedContainer.dockerOnWindows`), beside its Docker context, and is never
-looked for in a distribution. The steps that carry extensions into a
-container whose server predates `extension-upload` are not there, since a
-Windows place has no such container.
+looked for in a distribution.
 
 When a distribution's Docker is used, every step for the place and for its
 containers, the chat's exec channel included, runs in that distribution

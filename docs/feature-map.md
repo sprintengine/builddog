@@ -1132,9 +1132,7 @@ server keeps them by command id (`watchSetup` in `src/server/desktop/chat-contai
 `packages/studio-protocol/test/chat-containers.test.ts`.
 A chat's own container is given the desktop's installed, switched-on and approved extensions when it is made and
 each time that it connects again, sent over the desktop's own connection to its server, and installed and approved
-there: `src/main/environments/container/container-extensions.ts`. A container whose server predates `extension-upload`
-is copied into through `docker exec` instead, with `carriedExtensionsScript` in
-`src/main/environments/container/container-scripts.ts`. Tests:
+there: `src/main/environments/container/container-extensions.ts`. Tests:
 `src/main/environments/container/container-extensions.test.ts` and the carry in
 `src/main/environments/container/container-machines.docker.test.ts`.
 Setting up a place (this computer or a connected SSH machine: whether it can make containers, and Start Colima,
@@ -1892,8 +1890,8 @@ the window's choice of editor `src/renderer/src/modules/extension-editors.ts`, i
 
 **Pull requests for extensions** (`getPullRequestService`, `pull-requests:read`): the registry `src/main/module-host/module-pull-requests.ts`, provided in
 `src/main/modules/host-data-services.ts` from the server's record; an extension's hold, the pull requests that no chat
-opened and the readings that move in `src/server/pull-requests/pull-request-record.ts` (`follow`, `read`,
-`onReading`); the check counts in `src/main/github/pull-request-check-counts.ts`; the SDK side in
+opened and the readings that move in `src/server/pull-requests/pull-request-record.ts` (`follow` and
+`read`); the check counts in `src/main/github/pull-request-check-counts.ts`; the SDK side in
 `packages/extension-sdk/src/pull-requests.ts`. Doc: `packages/extension-sdk/guide/api-main.md` ("Pull requests").
 Tests: `src/server/pull-requests/pull-request-record.follow.test.ts`,
 `src/main/module-host/module-pull-requests.test.ts`, `src/main/github/pull-request-check-counts.test.ts`,

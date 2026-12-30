@@ -1159,10 +1159,9 @@ chat; a retry however many commands later is still recognised.
   Where a module kernel runs,
   the person's Scheduled agents switch turns the scheduler on and off
   (`modules/scheduled-agents-switch.ts`). A watch an agent asks for is kept by
-  the server its gateway belongs to; where that server holds no record of the
-  chat (a WSL or SSH server, whose chat records the desktop keeps), the folder
-  the chat works in is kept with the watch (`pull-requests/chat-folders.json`),
-  so its wake reaches the chat after a restart.
+  the server its gateway belongs to. Its wake finds the chat by the record
+  that each server, WSL and SSH ones included, holds of every chat it runs, so
+  it reaches the chat after a restart.
 - **Nothing stops silently.** Each server answers `environment.readiness`:
   its CLIs (installed, signed in where it can tell), `gh`, MCP servers,
   extensions, and every schedule or watch waiting on something it lacks. A
