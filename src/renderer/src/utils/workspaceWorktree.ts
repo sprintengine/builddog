@@ -1,4 +1,5 @@
 import { samePath } from './paths'
+import { projectFolderKey } from '../../../shared/host-paths'
 import {
   agentWorktreePaths,
   newChatWorktreeName,
@@ -40,6 +41,15 @@ export {
  */
 export function workspaceProjectRoot(workspace: Pick<Workspace, 'folderPath' | 'worktree'>): string | null {
   return workspaceProjectRootOf(workspace)
+}
+
+/** The workspaces that file under a project's folder, its worktree chats included. */
+export function workspacesFiledUnder(workspaces: readonly Workspace[], folderPath: string): Workspace[] {
+  const key = projectFolderKey(folderPath)
+  return workspaces.filter((workspace) => {
+    const root = workspaceProjectRoot(workspace)
+    return root !== null && projectFolderKey(root) === key
+  })
 }
 
 export type ResolvedWorkspaceWorktree = {

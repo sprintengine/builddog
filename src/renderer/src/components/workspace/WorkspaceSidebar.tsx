@@ -35,10 +35,11 @@ import {
 import { folderIdentityKey, useFolderRepositoryIdentities } from './useFolderRepositoryIdentities'
 import { FolderIdentityIcon } from './FolderIdentityIcon'
 import { ProjectIconDialog } from './sidebar/ProjectIconDialog'
+import { RemoveFolderDialog } from './sidebar/RemoveFolderDialog'
 import { selectModuleEnabled } from '../../modules'
 import { FOCUS_RING_CLASS } from '../ui/tokens'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebarWidth'
-import { IconButton, InlineNotice, RowButton, StatusDot, Tooltip } from '../ui'
+import { IconButton, RowButton, StatusDot, Tooltip } from '../ui'
 import { SearchChatsButton } from './sidebar/SearchChatsButton'
 import { MotionList } from '../ui/MotionList'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
@@ -272,7 +273,7 @@ type WorkspaceSidebarProps = {
   onOpenRemoteSession?: (spec: RemoteSessionOpenSpec, place?: RemoteWindowPlace) => void
   onMoveWorkspaceToNewWindow: (id: WorkspaceId, placement?: WorkspaceDetachPlacement) => void
   onMoveWorkspaceToMainWindow: (id: WorkspaceId) => void
-  onForgetFolder: (folderPath: string) => void
+  onForgetFolder: (folderPath: string, chats: readonly Workspace[]) => void
   // Open the pre-creation New Chat panel scoped to the active workspace's
   // folder — the create control. The one way in (owner, 2026-09-04): the split
   // "New…" half and its create menu are gone with the New workspace hub.
@@ -3910,69 +3911,18 @@ function WorkspaceSidebar({
         />
       ) : null}
 
-      {/* Remove folder confirm */}
-      <Modal
-        open={confirmForget !== null}
-        onClose={() => setConfirmForget(null)}
-        labelledBy="ws-forget-title"
-        size="confirm"
-      >
-        {confirmForget
-          ? (() => {
-              const group = groups.find((g) => g.fullPath === confirmForget)
-              // Removing a project closes its rows here, so the ones at work are named first.
-              const count = group?.workspaces.length ?? 0
-              const atWork =
-                group?.workspaces.filter((workspace) => activityByWorkspaceId[workspace.id] === 'working') ?? []
-              return (
-                <>
-                  <ModalHeader
-                    titleId="ws-forget-title"
-                    title={appCopy.workspace.workspaceSidebar.removeProject(folderDisplayName(confirmForget))}
-                    onClose={() => setConfirmForget(null)}
-                  />
-                  <ModalBody>
-                    <p className="text-body leading-5 text-[color:var(--text-default)]">
-                      {appCopy.workspace.workspaceSidebar.closesWorkspaceAndRemovesIt(count)}
-                    </p>
-                    {atWork.length > 0 ? (
-                      <InlineNotice tone="warn" className="mt-3">
-                        {appCopy.workspace.workspaceSidebar.chatsStillWorking(
-                          atWork
-                            .slice(0, NAMED_WORKING_CHATS)
-                            .map((workspace) => workspace.name)
-                            .join(', '),
-                          Math.max(0, atWork.length - NAMED_WORKING_CHATS),
-                        )}
-                      </InlineNotice>
-                    ) : null}
-                  </ModalBody>
-                  <ModalFooter>
-                    <ModalButton onClick={() => setConfirmForget(null)}>
-                      {appCopy.workspace.workspaceSidebar.cancel}
-                    </ModalButton>
-                    <ModalButton
-                      variant="danger"
-                      onClick={() => {
-                        const path = confirmForget
-                        setConfirmForget(null)
-                        if (path) onForgetFolder(path)
-                      }}
-                    >
-                      {appCopy.workspace.workspaceSidebar.removeProject2}
-                    </ModalButton>
-                  </ModalFooter>
-                </>
-              )
-            })()
-          : null}
-      </Modal>
+      {confirmForget !== null ? (
+        <RemoveFolderDialog
+          folderPath={confirmForget}
+          projects={projects}
+          activityByWorkspaceId={activityByWorkspaceId}
+          onClose={() => setConfirmForget(null)}
+          onRemove={onForgetFolder}
+        />
+      ) : null}
     </aside>
   )
 }
-
-/** How many of a project's working chats the question before removing it names. */
-const NAMED_WORKING_CHATS = 3
 
 const NO_SESSIONS: TerminalSessionSnapshot[] = []
 const NO_GIT_SUMMARIES: RowGitSummaries = {}

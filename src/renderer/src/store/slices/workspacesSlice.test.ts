@@ -11,6 +11,7 @@ import {
   workspaceIdsOfWindow,
 } from '../windowChatViews'
 import { ownChatKey, ownChatView } from '../../../../shared/chat-views.test-helper'
+import { workspacesFiledUnder } from '../../utils/workspaceWorktree'
 import { isSnoozedWorkspace } from '../../utils/workspaceSnooze'
 import { applySoloChatSeed, workspaceFolderKey } from './workspacesSlice'
 import { test } from 'vitest'
@@ -382,7 +383,7 @@ test('workspacesSlice', async () => {
   const forgettableId = useWorkspaceStore.getState().addWorkspace(standardTemplate, {
     folderPath: '/Users/example/forgettable',
   })
-  useWorkspaceStore.getState().forgetFolder('/Users/example/forgettable')
+  useWorkspaceStore.getState().forgetFolder('/Users/example/forgettable', [forgettableId])
   state = useWorkspaceStore.getState()
   assert.equal(
     state.workspaces.find((workspace) => workspace.id === forgettableId),
@@ -845,7 +846,11 @@ test('workspacesSlice', async () => {
       .appSettings.recentWorkspaceFolders.includes('/Users/example/.builddog-worktrees/worktree-parent/chat-legacy'),
     'the stale worktree recent is actually in place before forgetting',
   )
-  useWorkspaceStore.getState().forgetFolder(worktreeParent)
+  const filed = workspacesFiledUnder(useWorkspaceStore.getState().workspaces, worktreeParent)
+  useWorkspaceStore.getState().forgetFolder(
+    worktreeParent,
+    filed.map((workspace) => workspace.id),
+  )
   state = useWorkspaceStore.getState()
   assert.deepEqual(
     state.workspaces.filter((workspace) => worktreeBlockIds.includes(workspace.id)).map((workspace) => workspace.id),

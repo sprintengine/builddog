@@ -287,7 +287,8 @@ interface WorkspacesSliceActions {
   recordWorkspaceUserMessage: (id: WorkspaceId, at: number) => void
   recordWorkspaceTurnEnd: (id: WorkspaceId, at: number) => void
   speaksForWorkspace: (id: WorkspaceId) => boolean
-  forgetFolder: (folderPath: string) => void
+  /** Take a folder off the lists, and remove these chats of it: the ones that the question counted (`RemoveFolderDialog`), and no other. */
+  forgetFolder: (folderPath: string, chatIds: readonly WorkspaceId[]) => void
   addWorkspace: (
     template: LayoutTemplate,
     options?: {
@@ -1450,18 +1451,10 @@ export function createWorkspacesSlice(
 
     speaksForWorkspace: (id) => thisWindowSpeaksFor(getState(), id),
 
-    forgetFolder: (folderPath) => {
+    forgetFolder: (folderPath, chatIds) => {
       if (!folderPath) return
       const key = projectFolderKey(folderPath)
-      // Matched on the project the workspace files under, not its own folder,
-      // so forgetting a project also takes its worktree chats with it. The
-      // forget dialog counts the group's rows and promises to close them; a
-      // surviving worktree row would re-found the header it just said goodbye to.
-      const forgotten = getState().workspaces.filter((ws) => {
-        const projectRoot = workspaceProjectRoot(ws)
-        return projectRoot !== null && projectFolderKey(projectRoot) === key
-      })
-      for (const ws of forgotten) getState().removeWorkspace(ws.id)
+      for (const id of chatIds) getState().removeWorkspace(id)
       set((state) => {
         // Recents are bare paths with no marker to read, so a worktree path that
         // predates the project rule is recognised by the container convention

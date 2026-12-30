@@ -21898,6 +21898,8 @@ export const en = {
         count === 0
           ? 'The files on your disk are kept.'
           : `Removes ${count === 1 ? 'its chat' : `its ${count} chats`} from BuildDog and stops any agent working in ${count === 1 ? 'it' : 'them'}. You can’t undo this. The files on your disk are kept.`,
+      projectsNotKnownYet:
+        'BuildDog is still finding out which of these chats belong to a project of yours, so it can’t remove the folder yet. Try again in a moment.',
       chatsStillWorking: (names: string, more: number) =>
         `Working now: ${names}${more > 0 ? ` and ${more} more` : ''}.`,
       cancel: 'Cancel',

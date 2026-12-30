@@ -106,7 +106,7 @@ export default [
   {
     name: 'sidebar-forget-folder',
     group: 'Sidebar',
-    covers: ['component:WorkspaceSidebar'],
+    covers: ['component:WorkspaceSidebar', 'component:RemoveFolderDialog'],
     run: async (ui) => {
       await openProjectMenu(ui)
       await ui.page.getByRole('menuitem', { name: 'Remove folder…' }).click()
