@@ -122,6 +122,16 @@ test("a tool's tab registers its slot while it is drawn, and takes it away after
   assert.equal(paneSlotElement(WS, 't1'), null)
 })
 
+test('a tab says which tool it holds, so that the tabs above it stand on its ground', async () => {
+  await seed({ open: true, tabs: [{ id: 't1', kind: 'work' }], activeTabId: 't1' } as unknown as WorkspacePaneState)
+  const { PaneTabSlot } = await import('./PaneLayoutTabs')
+  host = dom.window.document.createElement('div')
+  dom.window.document.body.appendChild(host)
+  root = createRoot(host as unknown as Element)
+  act(() => root?.render(React.createElement(PaneTabSlot, { workspaceId: WS, paneTabId: 't1' })))
+  assert.equal(host.querySelector<HTMLElement>('[data-pane-slot="t1"]')?.dataset.paneGround, 'work')
+})
+
 test('the "+" of a strip of chats offers a new agent first, then the tools', async () => {
   await seed({ open: false, activeTabId: null, tabs: [] })
   const { PaneStripAddMenu } = await import('./PaneLayoutTabs')
