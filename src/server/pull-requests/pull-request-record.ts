@@ -98,9 +98,7 @@
 // A ROW PER PULL REQUEST. The record is the `pull_requests` table of the
 // server's database (`record-table.ts`), a row per pull request with its watch
 // and the news its chat was not told yet, written as it changes: only the rows
-// that changed. Builds before the database kept it in `pull-requests/opened.json`,
-// and before that a file per repository; the format step brings those in once
-// (`importPullRequestRecords`) and leaves them as they were.
+// that changed.
 
 import { randomUUID } from 'node:crypto'
 

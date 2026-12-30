@@ -5275,8 +5275,6 @@ export const en = {
       conversationAndEventIdentityAre: 'Conversation and event identity are required.',
       thisChatHasNoSuch: 'This chat has no such event.',
       conversationTranscriptIsUnavailable: 'Couldn’t read this chat’s messages.',
-      aConversationTitleIsRequired: 'Enter a title for the chat.',
-      conversationWasNotFound: 'Couldn’t find this chat.',
       stopTheActiveConversationTurn: 'Stop the agent before you delete this chat.',
       conversationTranscriptRequestIs: 'Conversation transcript request is invalid.',
       permissionRulesAreUnavailable: 'Couldn’t read the permission rules.',
