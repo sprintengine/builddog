@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 
 import { usePaneChat } from '../../panels/agentChat/paneChat'
-import { useSubagentViews } from '../../panels/agentChat/subagentViewStack'
+import { openWorkTab, useSubagentViews } from '../../panels/agentChat/subagentViewStack'
 import { useWorkViews, workHomeShows } from '../../panels/agentChat/workTabViews'
 import { useChatProject } from '../../projects/projectsModel'
 import { WorkHome } from './panel/WorkHome'
@@ -25,8 +25,12 @@ export function WorkTab({ workspaceId, active }: { workspaceId: string; active: 
   useLayoutEffect(() => {
     if (!element) return undefined
     place.current?.append(element)
-    return () => element.remove()
-  }, [element])
+    const close = openWorkTab(workspaceId, rootAgentId)
+    return () => {
+      element.remove()
+      close()
+    }
+  }, [element, workspaceId, rootAgentId])
   const homeShows = active && !open
   useLayoutEffect(() => (homeShows ? workHomeShows(workspaceId) : undefined), [homeShows, workspaceId])
   return (

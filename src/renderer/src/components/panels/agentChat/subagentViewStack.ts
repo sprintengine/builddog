@@ -70,6 +70,26 @@ function keepThreads(key: string, threads: readonly KeptThread[]): void {
   kept = next
 }
 
+/** The Work tabs that are open, each with the thread that stood open the last time it was closed. */
+const workTabs = new Map<string, { open: boolean; lostPlace: SubagentView | undefined }>()
+
+/**
+ * A project's Work tab is open, until what this returns is called. Hiding the
+ * side, another tab in front and a move of the tab leave it open. Closing it
+ * takes the threads off the page, where they lose their place in their scroll.
+ * So the kept ones are let go of, and the one that stood open is not kept when
+ * it is left: each is then drawn anew, at the place where it was left.
+ */
+export function openWorkTab(workspaceId: string, rootAgentId: string): () => void {
+  const key = stackKey(workspaceId, rootAgentId)
+  workTabs.set(key, { open: true, lostPlace: workTabs.get(key)?.lostPlace })
+  return () => {
+    workTabs.set(key, { open: false, lostPlace: stacks.get(key)?.[0] })
+    keepThreads(key, [])
+    for (const listener of listeners) listener()
+  }
+}
+
 /** The threads that a project's Work tab keeps drawn while they are not open. */
 export function useKeptThreads(workspaceId: string, rootAgentId: string): readonly KeptThread[] {
   const read = () => kept.get(stackKey(workspaceId, rootAgentId)) ?? NO_THREADS
@@ -83,7 +103,11 @@ function write(workspaceId: string, rootAgentId: string, views: readonly Subagen
     // Only a thread of the project itself: one opened from inside another is drawn as a part of that one.
     const left = stacks.get(key)?.[0]
     const threads = (kept.get(key) ?? []).filter((thread) => !left || !sameView(thread, left))
-    const all = left?.kind === 'chat' ? [...threads, left] : threads
+    const tab = workTabs.get(key)
+    const inPlace = tab?.open === true && !(left && tab.lostPlace && sameView(left, tab.lostPlace))
+    const all = left?.kind === 'chat' && inPlace ? [...threads, left] : threads
+    // Once it is left it is drawn anew, and has its place again.
+    if (tab?.lostPlace && !views.some((view) => sameView(view, tab.lostPlace!))) tab.lostPlace = undefined
     keepThreads(
       key,
       all.filter((thread) => !views.some((view) => sameView(view, thread))),
@@ -315,6 +339,7 @@ export function resetSubagentViews(): void {
   stacks = new Map()
   placements = new Map()
   kept = new Map()
+  workTabs.clear()
   opened.clear()
   for (const listener of listeners) listener()
 }

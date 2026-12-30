@@ -217,6 +217,58 @@ test('a thread that is left stays drawn out of sight, and is the same one in the
   expect(moved.mock.calls.filter(([node]) => node === a || node === b)).toEqual([])
 })
 
+test('the threads that were left are drawn anew once the Work tab was closed, which loses their place', () => {
+  const withTab = (open: boolean) => {
+    drawIn = open ? inWorkTab : (tab) => <>{tab}</>
+    draw(PROJECT)
+  }
+  withTab(true)
+  press('open a')
+  const a = threadView('Thread a')!
+  back()
+  press('open b')
+  const b = threadView('Thread b')!
+  // Closed with one thread open and one kept: the open one holds what is written in it.
+  withTab(false)
+  withTab(true)
+  expect(threadView('Thread a')).toBeUndefined()
+  expect(threadView('Thread b')).toBe(b)
+  back()
+  expect(threadView('Thread b')).toBeUndefined()
+  press('open a')
+  expect(threadView('Thread a')).not.toBe(a)
+  back()
+  // One that is left while the tab is closed is not kept either.
+  press('open b')
+  const again = threadView('Thread b')!
+  expect(again).not.toBe(b)
+  withTab(false)
+  press('open a')
+  withTab(true)
+  back()
+  press('open b')
+  expect(threadView('Thread b')).not.toBe(again)
+})
+
+test('a thread that is left stays drawn while the side is hidden or another tab is in front', () => {
+  drawIn = inWorkTab
+  draw(PROJECT)
+  press('open a')
+  const a = threadView('Thread a')!
+  back()
+  for (const active of [false, true]) {
+    drawIn = (tab) => (
+      <>
+        {tab}
+        <WorkTab workspaceId="w" active={active} />
+      </>
+    )
+    draw(PROJECT)
+  }
+  press('open a')
+  expect(threadView('Thread a')).toBe(a)
+})
+
 test('only the threads that were left last stay drawn, and none once the chat is no project’s', () => {
   drawIn = inWorkTab
   draw(PROJECT)

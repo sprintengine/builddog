@@ -4,7 +4,13 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { windowViewsOf, type SeedRecord } from '../../../utils/windowViews.test-helper'
 import { focusChatComposer, registerMountedChatView, respondToModelPickerToggle } from './mountedChatViews'
-import { openSubagentView, placeSubagentViews, popSubagentView, resetSubagentViews } from './subagentViewStack'
+import {
+  openSubagentView,
+  openWorkTab,
+  placeSubagentViews,
+  popSubagentView,
+  resetSubagentViews,
+} from './subagentViewStack'
 
 afterEach(resetSubagentViews)
 
@@ -51,6 +57,7 @@ test('a thread that a project keeps drawn out of sight answers nothing for the c
     })
   const stops = [view('chat'), view('thread')]
   placeSubagentViews('ws', 'chat', 'work')
+  stops.push(openWorkTab('ws', 'chat'))
   openSubagentView('ws', 'chat', { kind: 'chat', agentId: 'thread' }, 0)
   popSubagentView('ws', 'chat')
   expect(respondToModelPickerToggle()?.agentId).toBe('chat')
