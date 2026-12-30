@@ -325,8 +325,9 @@ that were too large to come in `missingArtifacts`, by title. The client says so,
 and the agent is told. `finish` then tells the first machine where the chat went, and `cancel` gives the chat back.
 `check` says whether a transfer has arrived. Every step may be asked again
 after a dropped connection, under the transfer's one id. A client gives a chat
-back only when the other machine is known not to have it, so a chat never goes
-on in two places. `begin` answers `again` for a move that was begun before, and
+back by itself only when the other machine is known not to have it. A person
+can still keep it with "Keep it here" while the other machine cannot be asked.
+The chat may then go on in both places, and the client says so. `begin` answers `again` for a move that was begun before, and
 the client then asks `check` first. The transcript says it with `chat_transferred` (`moving`,
 `moved` or `stayed`), which a client that does not know it leaves out.
 

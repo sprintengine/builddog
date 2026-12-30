@@ -190,6 +190,14 @@ test('a refusal says why and gives the chat back, and a move that was cut short 
   studio.calls.length = 0
   await keepTransferredChat(chat, 'Fix it', transfer)
   assert.deepEqual(asked(studio), ['c2 check', 'c1 cancel'])
+  assert.ok(!useToastStore.getState().toasts.some((toast) => /stays here/u.test(toast.title)))
+
+  // The other machine cannot be asked: the chat stays here, and the person is told that it may be there too.
+  const nowhere = { ...transfer, to: { environmentId: 'env-gone', name: 'build-box' } }
+  await keepTransferredChat(chat, 'Fix it', nowhere)
+  const warned = useToastStore.getState().toasts.find((toast) => /stays here/u.test(toast.title))
+  assert.equal(warned?.tone, 'warn')
+  assert.match(warned?.description ?? '', /couldn’t reach build-box, so the chat may be going on there too/u)
 
   studio.calls.length = 0
   studio.answers['chatTransfer.arrive'] = () => ({ workspaceId: 'new', agentId: 'agent-new', branch: null })

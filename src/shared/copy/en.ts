@@ -8099,6 +8099,9 @@ export const en = {
         cancel: 'Cancel',
         tryAgain: 'Try again',
         keepItHere: 'Keep it here',
+        keptHere: (title: string) => `“${title}” stays here`,
+        mayBeInBoth: (machine: string) =>
+          `BuildDog couldn’t reach ${machine}, so the chat may be going on there too. Once ${machine} is connected, look for it there and delete the copy you don’t need.`,
         moved: (title: string, machine: string) => `“${title}” continues on ${machine}`,
         /** What did not come along with the chat; empty when all of it did. */
         leftBehind: ({

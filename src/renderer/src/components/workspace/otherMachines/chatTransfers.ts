@@ -262,7 +262,9 @@ function settled(
   again?: () => void,
 ): void {
   if (!result.ok) {
-    if (!result.cancelled)
+    if (result.mayBeInBoth)
+      showToast({ tone: 'warn', title: words.keptHere(title), description: words.mayBeInBoth(machine) })
+    else if (!result.cancelled)
       refused(title, machine, result.stayed ? result.message : words.mayHaveArrived(result.message), again)
     return
   }

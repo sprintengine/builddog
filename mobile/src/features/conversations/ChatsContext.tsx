@@ -69,6 +69,7 @@ import { orderedProjects, projectKey, withProjectThreads, type PhoneProject } fr
 import {
   keepChatHere,
   moveChatToMachine,
+  transferNotice,
   transferProject,
   type TransferChat,
   type TransferMachine,
@@ -1371,23 +1372,13 @@ export function ChatsProvider({
   );
   const sayTransferred = useCallback(
     (chat: TransferChat, to: { environmentId: string; name: string }, result: ChatTransferResult | null) => {
-      const words = copy.panels.agentChat.chatTransfer;
       void refresh();
-      if (!result || (!result.ok && result.cancelled)) return;
-      if (!result.ok) {
-        toastRef.current.show({
-          title: words.couldNotMove(chat.title, to.name),
-          message: result.stayed ? result.message : words.mayHaveArrived(result.message),
-          tone: "error",
-        });
-        return;
-      }
-      const link = chatLinkFor({ environmentId: to.environmentId, chatId: result.arrival.workspaceId });
-      const leftBehind = words.leftBehind(result.arrival);
+      const notice = result && transferNotice(chat.title, to.name, result);
+      if (!notice) return;
+      const link = result.ok ? chatLinkFor({ environmentId: to.environmentId, chatId: result.arrival.workspaceId }) : null;
+      const words = copy.panels.agentChat.chatTransfer;
       toastRef.current.show({
-        title: words.moved(chat.title, to.name),
-        ...(leftBehind ? { message: leftBehind } : {}),
-        tone: leftBehind ? "warn" : "success",
+        ...notice,
         ...(link ? { action: { label: words.open, onPress: () => void Linking.openURL(link).catch(() => undefined) } } : {}),
       });
     },

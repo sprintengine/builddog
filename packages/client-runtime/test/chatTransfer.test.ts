@@ -189,7 +189,16 @@ test('a chat that may have arrived stays locked until a person settles it', asyn
     },
   })
   const kept = await keepChat({ ...gone.options, transferId: ID })
-  assert.ok(!kept.ok && kept.stayed)
+  // Nobody knows whether the other machine has it too, and the answer says so.
+  assert.deepEqual(kept, { ok: false, stayed: true, cancelled: true, message: '', mayBeInBoth: true })
+
+  const without = machines({ destination: { check: () => ({ arrived: null, name: 'desk' }) } })
+  assert.deepEqual(await keepChat({ ...without.options, transferId: ID }), {
+    ok: false,
+    stayed: true,
+    cancelled: true,
+    message: '',
+  })
 })
 
 test('a chat that an earlier try may have moved is not given back until the other machine is asked', async () => {

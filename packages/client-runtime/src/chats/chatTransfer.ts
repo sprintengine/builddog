@@ -14,7 +14,9 @@ import { StudioError, errorText } from '../rpc/errors.js'
 // The rule that everything here keeps: the chat goes on in one place. It is
 // given back to its first machine only when the other one is known not to have
 // it. When nobody can tell, it stays locked, and `keepChat` or another
-// `carryChat` settles it later.
+// `carryChat` settles it later. The one exception is a person who says to keep
+// it (`keepChat`) while the other machine cannot be asked: the answer then
+// says that the chat may be in both places.
 
 /** One machine of a move: how the person calls it, and a way to ask it. */
 export type ChatTransferSide = {
@@ -39,6 +41,11 @@ export type ChatTransferResult =
       /** The person called it off. */
       cancelled: boolean
       message: string
+      /**
+       * Set by `keepChat` when the other machine could not be asked, so it may
+       * have the chat too. The client tells the person.
+       */
+      mayBeInBoth?: true
     }
 
 export type ChatTransferOptions = {
@@ -228,8 +235,9 @@ class Unsettled extends Error {}
 /**
  * Settle a move that was cut short, so that the chat stays where it was. When
  * the other machine turns out to have the chat, it is there instead, and the
- * answer names it. A machine that cannot be asked is taken not to have it: the
- * person said to keep the chat here.
+ * answer names it. When it cannot be asked, the chat is given back all the
+ * same, because the person said to keep it here, and the answer says that the
+ * other machine may have it too (`mayBeInBoth`).
  */
 export async function keepChat(options: ChatTransferOptions & { transferId: string }): Promise<ChatTransferResult> {
   const { destination, transferId } = options
@@ -243,7 +251,7 @@ export async function keepChat(options: ChatTransferOptions & { transferId: stri
       return { ok: true, arrival }
     }
     await cancel(options)
-    return { ok: false, stayed: true, cancelled: true, message: '' }
+    return { ok: false, stayed: true, cancelled: true, message: '', ...(known ? {} : { mayBeInBoth: true as const }) }
   } catch (error) {
     return { ok: false, stayed: false, cancelled: false, message: errorText(error) }
   }

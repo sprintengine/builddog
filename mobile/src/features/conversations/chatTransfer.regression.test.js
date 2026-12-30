@@ -7,7 +7,7 @@ const path = require("node:path");
 const { test } = require("node:test");
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
-const { transferProgressWords, transferProject } = require(path.join(buildRoot, "src/features/conversations/chatTransfer.js"));
+const { transferNotice, transferProgressWords, transferProject } = require(path.join(buildRoot, "src/features/conversations/chatTransfer.js"));
 const { phoneChatOffers } = require(path.join(buildRoot, "src/api/chatOffers.js"));
 
 const workspace = (workspaceId, projectKey, worktree = null) => ({ workspaceId, projectKey, worktree });
@@ -30,6 +30,15 @@ test("a chat goes to the clone of its repository there, and a folder of the same
 test("a move says how far it is", () => {
   assert.match(transferProgressWords("mac-mini", { stage: "sending", sent: 1, total: 4 }), /mac-mini, 25% done/);
   assert.match(transferProgressWords("mac-mini", { stage: "waiting", message: "The agent is working." }), /The agent is working\.$/);
+});
+
+test("a chat kept here while the other machine could not be asked says that it may be there too", () => {
+  const kept = { ok: false, stayed: true, cancelled: true, message: "" };
+  assert.equal(transferNotice("Fix it", "mac-mini", kept), null);
+  const notice = transferNotice("Fix it", "mac-mini", { ...kept, mayBeInBoth: true });
+  assert.equal(notice.title, "“Fix it” stays here");
+  assert.equal(notice.tone, "warn");
+  assert.match(notice.message, /couldn’t reach mac-mini, so the chat may be going on there too/);
 });
 
 test("only the owner's own phone is offered it, and only where the desktop serves it", () => {

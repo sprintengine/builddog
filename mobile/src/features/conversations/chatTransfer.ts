@@ -159,6 +159,29 @@ export async function keepChatHere(
   }
 }
 
+/** What the person is told once a move is over, or null when there is nothing to say. */
+export function transferNotice(
+  title: string,
+  machine: string,
+  result: ChatTransferResult,
+): { title: string; message?: string; tone: "success" | "warn" | "error" } | null {
+  if (result.ok) {
+    const leftBehind = words.leftBehind(result.arrival);
+    return {
+      title: words.moved(title, machine),
+      ...(leftBehind ? { message: leftBehind } : {}),
+      tone: leftBehind ? "warn" : "success",
+    };
+  }
+  if (result.mayBeInBoth) return { title: words.keptHere(title), message: words.mayBeInBoth(machine), tone: "warn" };
+  if (result.cancelled) return null;
+  return {
+    title: words.couldNotMove(title, machine),
+    message: result.stayed ? result.message : words.mayHaveArrived(result.message),
+    tone: "error",
+  };
+}
+
 /** How far a move is, in the desktop's words. */
 export function transferProgressWords(machine: string, progress: ChatTransferProgress): string {
   switch (progress.stage) {
