@@ -1058,6 +1058,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   createSubagentAnswers({
     onEvent: (listener) => conversations.onEvent(listener),
     agentOf: (chat) => workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId],
+    before: async (chat) => {
+      const key = subagentKey(chat)
+      const read = key && (await conversationRuntime.readTranscript(key, { all: true, closeOpenTurns: false }))
+      return read?.ok ? read.events : []
+    },
     keep: keepSubagentAnswer,
   })
   conversationRuntime.onSessionIdle((summary) => subagents.onSessionIdle(summary))

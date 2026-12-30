@@ -343,12 +343,8 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     return () => void eventListeners.delete(listener)
   }
   listenersOf((event) => lifecycle.onConversationEvent(event))
-  const answersHear = new Set<(event: ConversationEvent) => void>()
-  createSubagentAnswers({
-    onEvent: (listener) => {
-      answersHear.add(listener)
-      return listenersOf(listener)
-    },
+  const answers = createSubagentAnswers({
+    onEvent: listenersOf,
     agentOf: (chat) => {
       const thread = find(chat)
       return thread && agentOf(chat, thread)
@@ -483,16 +479,10 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
 
   /** What it asked before this server last started, and nobody has answered: an answer is kept with its question. */
   function askedBefore(chat: ChatRef, follow: Follow, events: readonly ConversationEvent[]): void {
-    const open = new Map<unknown, ConversationEvent>()
     for (const event of events) {
       if (event.seq !== undefined && event.seq > follow.seq) break
-      if (event.type === 'approval_requested') open.set(event.payload?.requestId, event)
-      if (event.type === 'approval_resolved') open.delete(event.payload?.requestId)
-      if (event.type === 'turn_completed' || event.type === 'turn_failed')
-        for (const [id, asked] of open) if (asked.payload?.blocking !== false) open.delete(id)
+      answers.heardBefore(heardAs(chat, event, follow.machine))
     }
-    for (const event of open.values())
-      for (const listener of answersHear) listener(heardAs(chat, event, follow.machine))
   }
 
   async function takeSnapshot(
