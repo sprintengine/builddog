@@ -29,6 +29,9 @@ Pick the smallest surface and the lowest tier that do the job.
 | A few lines for agents that start in a project holding a given file | `agentContext[]`, a Markdown file and the path to look for | `declarative` | — |
 | Work with no window open, Node, or a service only the worker has | `main` | `worker` | chat-companion |
 
+The phone draws a surface with its own controls, except for `Chart`, `Stat`,
+`Sparkline` and `Steps`, which it does not draw yet (the `components` topic).
+
 A panel or a door is a surface unless it must own its pixels. A frame (an
 html panel, an html door, a settings section, a custom editor) runs the
 extension's code in a window: a desktop window and a browser tab draw it, and
