@@ -4,6 +4,7 @@ import { test } from 'vitest'
 import {
   ManagedPolicyError,
   parseRegQuery,
+  policyFingerprint,
   POLICY_LINUX_FILE,
   readMachinePolicy,
   READ_POLICY_KEY_SCRIPT,
@@ -339,6 +340,43 @@ test('a key with any value in it is a policy, even a value that is not known or 
     const second = { code: 0, stdout: `${KEY}\r\n${line}\r\n${done}` }
     await assert.rejects(readBoth({ code: 1, stdout: blocked }, second), ManagedPolicyError, `PowerShell: ${line}`)
   }
+})
+
+// One entry of a policy that is withdrawn, while the rest of it stays.
+const kept = `\r\n${KEY}\r\n    organization    REG_SZ    Acme\r\n    version    REG_DWORD    0x1\r\n\r\n`
+
+test('a list or a setting that was withdrawn leaves nothing in the policy', async () => {
+  const left = [
+    'limits',
+    'limits\\agents',
+    'limits\\agents\\allow',
+    'limits\\extensions\\allow',
+    'settings\\checkCliVersions',
+  ]
+  const stdout = kept + left.map((key) => `${KEY}\\${key}\r\n\r\n`).join('')
+  const { read } = await readBoth({ code: 0, stdout }, null)
+  assert.ok(read.state === 'managed')
+  assert.deepEqual(read.policy, { version: 1, organization: 'Acme' })
+  assert.equal(read.fingerprint, policyFingerprint({ version: 1, organization: 'Acme' }))
+})
+
+test('a list with any value in it is never left out', async () => {
+  const allow = (lines: string) =>
+    readBoth({ code: 0, stdout: `${kept}${KEY}\\limits\\agents\\allow\r\n${lines}\r\n\r\n` }, null)
+  for (const line of [
+    '    1    REG_SZ',
+    '    1    REG_SZ    ',
+    '    1    REG_NONE',
+    '    1    REG_SOMETHING9    codex',
+    '    not a value line',
+    '    1    REG_SZ    codex\r\n    2    REG_SZ',
+    '    1    REG_SZ    codex\r\n    not a value line',
+  ])
+    await assert.rejects(allow(line), ManagedPolicyError, line)
+  // The key's own default value is no entry, so the list allows nothing.
+  const { read } = await allow('    (Default)    REG_SZ    codex')
+  assert.ok(read.state === 'managed')
+  assert.deepEqual(read.policy.limits?.agents?.allow, [])
 })
 
 test('a development file is honoured only where the caller passes one', async () => {

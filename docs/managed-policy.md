@@ -70,6 +70,11 @@ value anywhere as no policy, and starts as it does on a machine that you do not
 manage. A single value that is left anywhere below the key still counts as a
 policy, and BuildDog does not start when that policy is not complete.
 
+You can withdraw one entry in the same way, such as the list
+`limits\agents\allow`. An empty key that stays behind counts as an entry that is
+not set, and not as a list that allows nothing. A list that holds a blank value
+is refused.
+
 ### Linux
 
 Write the policy as JSON to `/etc/builddog/policy.json`. The file must belong
