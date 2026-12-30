@@ -182,7 +182,10 @@ test('watching links the pull request to the asking chat, and reads it with the 
     record.forConversation(CHAT).map((entry) => entry.url),
     [PR],
   )
-  assert.ok(watchReads.some((url) => url === PR), 'the first read is taken at once')
+  assert.ok(
+    watchReads.some((url) => url === PR),
+    'the first read is taken at once',
+  )
   const [entry] = record.forConversation(CHAT)
   assert.equal(entry.watch?.waitingOn, 'checks')
   assert.equal(record.forWorkspace('ws-1')[0].watch?.waitingOn, 'checks', 'the row reads it too')
