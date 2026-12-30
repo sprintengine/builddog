@@ -203,28 +203,28 @@ function settleNewTabset(
  * a new one made for it. Returns whether it went in.
  */
 export function dockTab(model: Model, json: IJsonTabNode, dock: PaneDock, select: boolean): boolean {
+  // The layout answers with the tab that it added. Looking it up by `json.id`
+  // would miss an open file's tab, which has no id until the layout gives it one.
+  const add = (toNodeId: string, location: DockLocation): unknown =>
+    model.doAction(Actions.addTab(json, toNodeId, location, -1, select))
   const existing = findTabsetForDock(model, dock)
-  if (existing) {
-    model.doAction(Actions.addTab(json, existing.getId(), DockLocation.CENTER, -1, select))
-    return model.getNodeById(json.id!) !== undefined
-  }
+  if (existing) return add(existing.getId(), DockLocation.CENTER) instanceof TabNode
   const root = model.getRootRow()
   if (!root) return false
   const chats = chatTabset(model)
   const chatsWeight = chats?.getWeight() ?? 0
+  let node: unknown
   if (dock === 'center') {
     if (!chats) return false
-    model.doAction(Actions.addTab(json, chats.getId(), DockLocation.CENTER, -1, select))
+    node = add(chats.getId(), DockLocation.CENTER)
   } else if (dock === 'beside') {
     // Beside the chats, so a page or a diff sits next to the conversation
     // about it rather than across the window from it.
-    if (chats) model.doAction(Actions.addTab(json, chats.getId(), DockLocation.RIGHT, -1, select))
-    else model.doAction(Actions.addTab(json, root.getId(), DockLocation.RIGHT, -1, select))
+    node = add((chats ?? root).getId(), DockLocation.RIGHT)
   } else {
     const location = dock === 'left' ? DockLocation.LEFT : dock === 'right' ? DockLocation.RIGHT : DockLocation.BOTTOM
-    model.doAction(Actions.addTab(json, root.getId(), location, -1, select))
+    node = add(root.getId(), location)
   }
-  const node = model.getNodeById(json.id!)
   if (!(node instanceof TabNode)) return false
   const tabset = node.getParent()
   if (dock !== 'center' && tabset instanceof TabSetNode) settleNewTabset(model, tabset, dock, chats, chatsWeight)
