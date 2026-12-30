@@ -7,14 +7,8 @@ import type { TranscriptEntry, TranscriptToolEntry } from './conversationProject
 import { formatMessageDateTime } from './liveElapsed'
 import { ConversationTransportProvider, localConversationTransport } from './conversationTransport'
 import { pngHeader } from '../../../../../../tests/image-headers'
-import {
-  AssistantTurnBlock,
-  StopAgentButton,
-  TimelineRow,
-  TurnErrorBlock,
-  UserTimelineRow,
-  type TimelineChrome,
-} from './timelineRows'
+import { AssistantTurnBlock, TimelineRow, TurnErrorBlock, UserTimelineRow, type TimelineChrome } from './timelineRows'
+import { StopAgentButton } from './stopAgentButton'
 import { selectionClipboard } from '../../../utils/selectionToMarkdown'
 
 type UserEntry = Extract<TranscriptEntry, { kind: 'user' }>

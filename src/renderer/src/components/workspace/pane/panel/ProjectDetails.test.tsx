@@ -54,7 +54,7 @@ const { ProjectCounts, useProjectCounts } = await import('../../../panels/agentC
 const { useFollowProjectThreads } = await import('../../../panels/agentChat/projectThreads')
 const { projectsApi } = await import('../../../../studio/projects')
 const { ConfirmDialogProvider } = await import('../../../ui')
-const { NO_FAMILY } = await import('../../../panels/agentChat/subagentFamily')
+const { NO_FAMILY } = await import('../../../panels/agentChat/subagentFamilyMember')
 const { readSubagentViews, resetSubagentViews } = await import('../../../panels/agentChat/subagentViewStack')
 
 const thread = (agentId: string, title: string, over: Partial<ConversationSubagent>): ConversationSubagent => ({
