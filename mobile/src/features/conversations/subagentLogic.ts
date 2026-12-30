@@ -302,6 +302,8 @@ export function harnessName(cli: string): string {
 export function subagentStartFacts(
   tool: { input?: unknown; output?: unknown },
   chatCli: string | null,
+  /** In the chat of a project's own agent it is a thread, by its name. */
+  ofProject = false,
 ): { subagentId: string | null; cli: string | null; words: string } {
   const input = isRecord(tool.input) ? tool.input : {};
   const output = typeof tool.output === "string" ? tool.output : "";
@@ -314,7 +316,10 @@ export function subagentStartFacts(
   }
   const named = typeof input.cli === "string" && input.cli ? input.cli : null;
   const model = typeof input.cliModel === "string" ? input.cliModel.replace(/\[.*$/u, "") : null;
-  const words = [copy.phone.conversations.subagentLogic.startedASubagent, named ? harnessName(named) : null, model, input.readOnly === true ? copy.phone.conversations.subagentLogic.readOnly : null]
+  const name = typeof input.name === "string" ? input.name.trim() : "";
+  const words = ofProject
+    ? name ? copy.projects.thread.started(name) : copy.projects.thread.startedOne
+    : [copy.phone.conversations.subagentLogic.startedASubagent, named ? harnessName(named) : null, model, input.readOnly === true ? copy.phone.conversations.subagentLogic.readOnly : null]
     .filter(Boolean)
     .join(" · ");
   return { subagentId, cli: named ?? chatCli, words };

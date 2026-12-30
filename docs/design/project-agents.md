@@ -131,6 +131,14 @@ too. A link from another chat opens the project first (`openLinkedSubagent`).
 An ordinary chat has no Work tab. Its sub-agents open beside it, or over it where the tab is narrow, as before. So do
 those of a second agent that the person added to a project's chat, because its work is not the project's.
 
+The project's chat shows what was said and not how the agent got there (`projectChatRows.ts` in
+`packages/conversation-timeline/src/`, which the desktop and the phone both read). Its steps, its thinking, its use of
+the knowledge base, the permissions that single steps were given, the footer's counts and a shortening of the chat that
+the person did not ask for are left out, and a turn that only worked has no row. These stay: the words, the threads that
+it started (by their names, not by what they run on) and their news, what it made or asks for, questions, plans, files
+that a turn changed, and a turn that failed or was stopped. An approval that waits is above the composer as in any chat.
+A thread, and a second agent in the project's chat, show all of their work.
+
 At the top of a thread stand Back and its name. The way that it runs (its CLI, its model, how long it has been at it) is
 the project's agent's to choose, and where it works is not the person's to know, so the thread has no line for the one
 and no rows for its changes and its branch. What it changed is behind a "⋯", which is there only while there is

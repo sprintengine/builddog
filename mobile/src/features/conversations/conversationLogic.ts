@@ -189,8 +189,11 @@ export function phoneRows(
   projection: ConversationProjection,
   context: ContextReading | null,
   cards: ShownCards = NO_SHOWN_CARDS,
+  /** The chat of a project's own agent: its rows without its work (`projectChatRows.ts`). */
+  hideWork = false,
 ): PhoneConversation {
-  return { ...deriveConversationRows(projection, phoneRowsOptions(cards)), context };
+  const options = phoneRowsOptions(cards);
+  return { ...deriveConversationRows(projection, hideWork ? { ...options, hideWork } : options), context };
 }
 
 /**

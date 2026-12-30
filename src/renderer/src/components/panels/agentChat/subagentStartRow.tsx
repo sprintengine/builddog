@@ -5,7 +5,7 @@ import { studioToolName } from './chatActivity'
 import { ConversationMarkdown } from './conversationLinks'
 import type { TranscriptToolEntry } from './conversationProjection'
 import { harnessName, SubagentIcon, useLaneParentCli } from './subagentIcon'
-import { useOpenSubagentsPanel } from './subagentStatus'
+import { useInProjectsOwnChat, useOpenSubagentsPanel } from './subagentStatus'
 import { useOpenSubagent } from './subagentViewStack'
 import { isSubagentStart } from './turnFolds'
 import { ToolKindGlyph } from './toolRows/ToolKindGlyph'
@@ -37,9 +37,16 @@ function answerOf(tool: TranscriptToolEntry): { subagentId: string | null; resul
   }
 }
 
-/** "Started a subagent · Cursor · muse-wonder-1.0 · Read-only". */
-export function subagentStartWords(tool: TranscriptToolEntry): string {
+/**
+ * "Started a subagent · Cursor · muse-wonder-1.0 · Read-only". In the chat of a project's own agent it is a thread, by
+ * its name: what it runs on is that agent's to choose.
+ */
+export function subagentStartWords(tool: TranscriptToolEntry, ofProject = false): string {
   const input = asRecord(tool.input) ?? {}
+  if (ofProject) {
+    const name = typeof input.name === 'string' ? input.name.trim() : ''
+    return name ? copy.projects.thread.started(name) : copy.projects.thread.startedOne
+  }
   const cli = typeof input.cli === 'string' ? harnessName(input.cli) : null
   const model = typeof input.cliModel === 'string' ? input.cliModel.replace(/\[.*$/u, '') : null
   return [
@@ -61,7 +68,7 @@ export function SubagentStartRow({ tool }: { tool: TranscriptToolEntry }): JSX.E
   // A call that names no CLI starts one on this chat's own.
   const chatCli = useLaneParentCli()
   const harness = typeof input.cli === 'string' ? (input.cli as AgentCli) : chatCli
-  const words = subagentStartWords(tool)
+  const words = subagentStartWords(tool, useInProjectsOwnChat())
   const line = (
     <span className="flex min-w-0 flex-1 items-center gap-2 text-meta text-[color:var(--text-muted)]">
       {harness ? <SubagentIcon cli={harness} /> : <ToolKindGlyph kind="subagent" />}

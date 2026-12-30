@@ -226,6 +226,8 @@ export function usePhoneConversation(
   apiOverride?: ConversationApi,
   /** What the harness's fake desktop offers, with its fake API; the app never passes it. */
   offersOverride?: PhoneChatOffers | null,
+  /** The chat of a project's own agent, which hides how the agent works. */
+  hideWork = false,
 ) {
   const api = useMemo(
     () => apiOverride ?? (session ? createDesktopConversationsApi(studioTargetOf(session)) : null),
@@ -405,7 +407,7 @@ export function usePhoneConversation(
     const context = followContext(held?.context ?? null, events);
     folding.current = { state, context };
     // A step held out of its turn's fold only where the phone draws its card.
-    const projected = phoneRows(state.projection, context.reading, { fileViews: showsFileViews, secretAsks: showsSecretAsks, artifacts: showsArtifacts });
+    const projected = phoneRows(state.projection, context.reading, { fileViews: showsFileViews, secretAsks: showsSecretAsks, artifacts: showsArtifacts }, hideWork);
     const rows = keepUnchangedRows(shown.current.rows, projected.rows);
     const lanes = keepUnchanged(shown.current.lanes, projected.lanes, (lane) => lane.id);
     const changedTurns = keepUnchanged(shown.current.changedTurns, projected.changedTurns, (turn) => turn.id);
@@ -420,7 +422,7 @@ export function usePhoneConversation(
       workflows: state.projection.workflows,
     };
     return { ...projected, rows, lanes, changedTurns, pills };
-  }, [events, showsFileViews, showsSecretAsks, showsArtifacts]);
+  }, [events, showsFileViews, showsSecretAsks, showsArtifacts, hideWork]);
   turnBusyRef.current = projection.turnBusy;
   phoneQueuedRef.current = queued.length;
   desktopWaitingRef.current = handing.length > 0 || desktopSendsMore(desktopHeld);

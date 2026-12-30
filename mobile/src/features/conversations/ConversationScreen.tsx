@@ -421,7 +421,10 @@ export function ConversationScreen({
   // The phone opens panels from the desktop itself, not from a container or
   // a machine, so such a chat offers none rather than a broken screen.
   const onOpenPanel = container || machine ? undefined : openPanel;
-  const chat = usePhoneConversation(session, thread, apiOverride ?? conversationsApiOverride ?? undefined, offersOverride);
+  const inProject = projectOfChat(projects, { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId });
+  // The chat of a project itself: its threads and what they made are its own to list, and it hides how its agent works.
+  const inProjectChat = inProject !== null && !parent;
+  const chat = usePhoneConversation(session, thread, apiOverride ?? conversationsApiOverride ?? undefined, offersOverride, inProjectChat);
   // Files of any type, beside photos, where the desktop takes them.
   const filesOffered = chat.offers.attachFiles;
   const activeThread = chat.effectiveThread;
@@ -1265,9 +1268,6 @@ export function ConversationScreen({
     // `send` reads the box as it is now; it is not a trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canAct, sending, uploading, text, uploads]);
-  const inProject = projectOfChat(projects, { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId });
-  // The chat of a project itself: its threads and what they made are its own to list.
-  const inProjectChat = inProject !== null && !parent;
   // Held while nothing in it changes, so a row reading it is drawn again only
   // when its own content moves (see ConversationItem).
   const live = chat.state === "live";
@@ -2382,7 +2382,7 @@ export function ConversationScreen({
           ListEmptyComponent={
             neverStarted ? (
               <ChatSignIn signIn={neverStarted} />
-            ) : chat.state === "live" ? (
+            ) : inProjectChat && chat.page.hasMore ? null : chat.state === "live" ? (
               <Text style={[styles.meta, resident ? styles.paper : null]}>
                 {appCopy.phone.conversations.conversationScreen.sendAMessageToContinue}
               </Text>

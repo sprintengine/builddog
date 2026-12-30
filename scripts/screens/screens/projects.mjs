@@ -162,6 +162,21 @@ export default [
     after: deleteProject,
   },
   {
+    // Its agent edited a file, ran a command and started a thread: its words and the thread show, and its steps do not.
+    name: 'project-chat-words',
+    group: 'Projects',
+    run: async (ui) => {
+      await makeProject(ui)
+      await ui.typeInComposer('!edit')
+      await ui.press('Enter')
+      await ui.waitFor(ui.page.getByText('I pretended to keep each token'))
+      await ui.typeInComposer('!thread Redesign the checkout :: !artifact page')
+      await ui.press('Enter')
+      await ui.waitFor(ui.page.locator('[data-project-group=review], [data-project-count=review]').first())
+    },
+    after: deleteProject,
+  },
+  {
     // With its right side put away, the counts above the composer say how much goes on.
     name: 'project-side-hidden',
     group: 'Projects',

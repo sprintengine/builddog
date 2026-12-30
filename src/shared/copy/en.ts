@@ -765,6 +765,8 @@ export const en = {
     // A thread: a chat that the project's agent started for one piece of work.
     thread: {
       message: 'Message this thread',
+      started: (name: string) => `Started thread ${name}`,
+      startedOne: 'Started a thread',
       threadOf: (project: string) => `Thread of ${project}`,
       threadOf2: <T>(project: T) => ['Thread of ', project] as const,
       youSaidThisIn: (project: string) => `You said this in ${project}`,

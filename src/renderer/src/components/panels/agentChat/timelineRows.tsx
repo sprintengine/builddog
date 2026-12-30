@@ -61,6 +61,7 @@ import {
   type WorkBlock,
   type WorkRun,
 } from '../../../../../../packages/conversation-timeline/src/workRuns'
+import { blocksWithoutWork } from '../../../../../../packages/conversation-timeline/src/projectChatRows'
 import { runningStepWords } from '../../../../../../packages/conversation-timeline/src/stepOutcome'
 import type { ConversationToolKind } from '../../../../../shared/conversation-runtime'
 import { isSubagentStart, turnAgentLanes, turnFoldedSteps, turnFoldFailures } from './turnFolds'
@@ -121,6 +122,9 @@ const thoughtWords = appCopy.panels.agentChat.reasoningBlock
 // actions that help — is read once for every client (presentAgentFailure).
 
 export type TimelineChrome = {
+  // The chat of a project's own agent: its turns are drawn without its steps,
+  // its thinking and what they took (`projectChatRows`).
+  hideWork?: boolean
   checkpointsEnabled?: boolean
   conversationRunning?: boolean
   checkpointSeqs?: ReadonlySet<number>
@@ -568,6 +572,7 @@ export function AssistantTurnBlock({
         <WorkTimeline
           tools={tools}
           live={atWork(entry)}
+          hideWork={chrome.hideWork}
           intermediateText={entry.intermediateText}
           reasoning={entry.reasoningSegments}
           latestThought={entry.reasoning}
@@ -620,10 +625,12 @@ export function AssistantTurnBlock({
           data-copy-exclude=""
           className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap text-meta text-[color:var(--text-muted)]"
         >
-          {entry.durationMs !== undefined ? <span>{formatStepDuration(entry.durationMs)}</span> : null}
+          {entry.durationMs !== undefined && !chrome.hideWork ? (
+            <span>{formatStepDuration(entry.durationMs)}</span>
+          ) : null}
           {/* What the turn's runs of steps add up to, and what went wrong in
               them, now that no single line folds the whole turn. */}
-          {steps ? (
+          {steps && !chrome.hideWork ? (
             <span>
               {words.stepCount(steps)}
               {failed ? (
@@ -634,7 +641,7 @@ export function AssistantTurnBlock({
               ) : null}
             </span>
           ) : null}
-          <TurnMeta entry={entry} modelSwitched={modelSwitched} />
+          {chrome.hideWork ? null : <TurnMeta entry={entry} modelSwitched={modelSwitched} />}
           <MessageTimestamp at={entry.startedAt} />
           {settledReply ? (
             <CopyGlyphButton
@@ -719,6 +726,7 @@ function turnBlocks(
 export const WorkTimeline = memo(function WorkTimeline({
   tools,
   live,
+  hideWork = false,
   intermediateText,
   reasoning,
   latestThought = '',
@@ -730,6 +738,8 @@ export const WorkTimeline = memo(function WorkTimeline({
   tools: TranscriptToolEntry[]
   // The turn is at work, and none of its reply has come yet.
   live: boolean
+  // Draw only the agent's words and what is for the person (`TimelineChrome.hideWork`).
+  hideWork?: boolean
   intermediateText?: { text: string; beforeToolUseId: string }[]
   reasoning?: ReasoningSegment[]
   // The thinking since the last step, and how long it took.
@@ -760,10 +770,12 @@ export const WorkTimeline = memo(function WorkTimeline({
       ),
     [tools, live, intermediateText, reasoning, latestThought, latestThoughtMs, thinking, startedAt, turnId],
   )
+  const shown = useMemo(() => (hideWork ? blocksWithoutWork(blocks) : blocks), [hideWork, blocks])
   const working = live ? workingRunId(blocks, tools) : null
+  if (hideWork && !shown.length) return null
   return (
     <div className="mb-2" aria-busy={live}>
-      {blocks.map((block) => {
+      {shown.map((block) => {
         switch (block.kind) {
           case 'words':
             return (

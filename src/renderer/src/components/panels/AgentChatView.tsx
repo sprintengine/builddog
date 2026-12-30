@@ -432,6 +432,7 @@ import { StudioConnectionNotice } from './agentChat/studioConnectionNotice'
 import { tellOfTurnFailure } from './agentChat/turnFailureNotices'
 import { TimelineRow, type TimelineChrome } from './agentChat/timelineRows'
 import { ChatTransferBar, useChatTransferRunning } from './agentChat/ChatTransferBar'
+import { projectChatRows } from '../../../../../packages/conversation-timeline/src/projectChatRows'
 import { residentThreadRows } from './agentChat/residentThread'
 import { ResidentThreadRow } from './agentChat/residentThreadRow'
 import { UnreadDivider } from './agentChat/turnMeta'
@@ -994,6 +995,10 @@ function ConversationChatBodyAt({
   const residentChat = useResidentChat()
   const resident = binding.subagent === undefined ? residentChat : null
   const residentThread = resident !== null
+  const projectAround = useProjectAround()
+  // The chat of a project itself, whose threads and artifacts stand beside it.
+  // It hides how its agent works (`projectChatRows`).
+  const ofProject = binding.subagent === undefined && isProjectsAgent(projectAround, agentId)
   // Its folder is plumbing, never a project that its chat names.
   const chatProject =
     environment.route && !residentThread ? remoteProjectName(chatFolder, environment.label ?? '') : null
@@ -1607,7 +1612,7 @@ function ConversationChatBodyAt({
     const rows = deriveConversationTimelineRows(projection.entries, projection.activeTurn, previousRowsRef.current)
     previousRowsRef.current = rows
     return withRequestedTurn(
-      residentThread ? residentThreadRows(rows) : rows,
+      residentThread ? residentThreadRows(rows) : ofProject ? projectChatRows(rows) : rows,
       turnRequestedAt,
       sending,
       requestedTurnRowRef,
@@ -1622,6 +1627,7 @@ function ConversationChatBodyAt({
     sending,
     waitingOn,
     residentThread,
+    ofProject,
   ])
   // Dog, when he is turned on, sits at the transcript's foot, and the turn's
   // status line stands to his right there (`TranscriptDogRow`). So the status
@@ -4982,7 +4988,6 @@ function ConversationChatBodyAt({
   declinesRef.current = declines
   // A project's chat is written to by the project's name, as its empty page says it.
   const ownProject = useChatProject({ environment: null, chatId })
-  const projectAround = useProjectAround()
   const composerPlaceholder =
     requestShown && declinesWithWords
       ? requestShown.requestKind === 'plan'
@@ -5108,6 +5113,7 @@ function ConversationChatBodyAt({
   const retryDisabled = composerDisabled || !operate
   const chrome: TimelineChrome =
     oldChrome &&
+    oldChrome.hideWork === ofProject &&
     oldChrome.onOpenAgentSettings === onOpenAgentSettings &&
     oldChrome.onCompact === onCompact &&
     oldChrome.assistantName === assistantName &&
@@ -5130,6 +5136,7 @@ function ConversationChatBodyAt({
     oldChrome.cli === chatCli
       ? oldChrome
       : {
+          hideWork: ofProject,
           assistantName,
           latestTurnId,
           retryTurnId: lastFailedTurnId,
@@ -5942,8 +5949,6 @@ function ConversationChatBodyAt({
   // draws nothing more than it did.
   usePublishChatWorkflows(conversationKey, chatWorkflows)
   const isSubagentChat = binding.subagent !== undefined
-  // The chat of a project itself, whose threads and artifacts stand beside it.
-  const ofProject = !isSubagentChat && isProjectsAgent(projectAround, agentId)
   // Any other chat's subagent has its work in a block above its transcript (subagentWork.tsx).
   // A project's thread says it above its message box, as a chat does.
   const workAbove = isSubagentChat && projectAround === null
@@ -6428,9 +6433,12 @@ function ConversationChatBodyAt({
               onCopy={(event) => copySelectionAsMarkdown(event.nativeEvent, event.currentTarget)}
               className="transcript-under-band relative min-h-0 flex-1"
             >
-              {/* A long-lived agent's thread can leave no rows from a page of turns in which it only
-                  worked. The list stays then, so that its Load earlier stays. */}
-              {rowsWithStatus.length === 0 && !(residentThread && hasMore) && !questionAsked && !subagentAsked ? (
+              {/* A long-lived agent's thread, and a project's chat, can leave no rows from a page of turns in
+                  which the agent only worked. The list stays then, so that its Load earlier stays. */}
+              {rowsWithStatus.length === 0 &&
+              !((residentThread || ofProject) && hasMore) &&
+              !questionAsked &&
+              !subagentAsked ? (
                 startupHolding ? (
                   <PendingFirstMessage
                     text={startupPrompt ?? ''}

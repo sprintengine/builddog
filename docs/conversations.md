@@ -69,6 +69,8 @@ the turn does not repeat the step or the thought. The grouping is one module,
 `packages/conversation-timeline/src/workRuns.ts`, which the desktop and the phone
 both read.
 
+The chat of a project's own agent draws none of this work: `docs/design/project-agents.md`, section 7.
+
 ### Permission modes
 
 Each agent's permission menu lists its CLI's own modes under the CLI's own names

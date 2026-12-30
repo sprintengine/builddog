@@ -272,6 +272,14 @@ export function AgentLaneSummary({ lane }: { lane: TranscriptToolEntry }): JSX.E
   )
 }
 
+/** Whether what is drawn here is in the chat of a project's own agent, whose sub-agents are the project's threads. */
+export function useInProjectsOwnChat(): boolean {
+  const context = useConversationLinkContext()
+  const project = useProjectAround()
+  const inSubagent = (useSubagentDepth() ?? 0) > 0
+  return !inSubagent && isProjectsAgent(project, context?.agentId ?? '')
+}
+
 /**
  * Opens the list of this chat's subagents: the agent's card, or a project's
  * home page. Null where that page does not list them: it has a project's
@@ -281,9 +289,9 @@ export function AgentLaneSummary({ lane }: { lane: TranscriptToolEntry }): JSX.E
 export function useOpenSubagentsPanel(): (() => void) | null {
   const context = useConversationLinkContext()
   const project = useProjectAround()
-  const inSubagent = (useSubagentDepth() ?? 0) > 0
+  const ofProject = useInProjectsOwnChat()
   if (!context?.workspaceId) return null
-  if (project && (inSubagent || !isProjectsAgent(project, context.agentId ?? ''))) return null
+  if (project && !ofProject) return null
   const { workspaceId } = context
   return () => openSubagentList(workspaceId)
 }
