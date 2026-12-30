@@ -13,7 +13,7 @@ import { stepStandsApart, type WorkBlock } from './workRuns.js'
 // the project's chat and every other chat show all of it, as before.
 
 /** Whether a step is for the person, so that a chat that hides its agent's work still shows it. */
-export function stepShownWithoutWork(tool: TranscriptToolEntry): boolean {
+function stepShownWithoutWork(tool: TranscriptToolEntry): boolean {
   if (!stepStandsApart(tool)) return false
   // Until these have answered there is no card to draw, only a step that runs.
   const cardComesWithTheAnswer = isArtifactSave(tool) || isFileView(tool) || isPluginOffer(tool) || isCliToolOffer(tool)
