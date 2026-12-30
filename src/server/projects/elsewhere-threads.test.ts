@@ -716,3 +716,28 @@ test('a container that a restart cut short is told of once', async () => {
   await world.restart()
   expect(world.failed).toHaveLength(1)
 })
+
+test('a thread that a usage limit ended starts no machine that rests, and is still sent on by its own', async () => {
+  const world = setUp()
+  let woken = 0
+  world.reach.wake = async () => ((woken += 1), { ok: true })
+  await world.begin()
+  const chat = await world.started()
+  world.far.down()
+  await vi.waitFor(() => expect(world.threads.away(world.ref('agent-a'))).toBe(true))
+  await quiet()
+  expect(woken).toBeGreaterThan(1)
+  world.far.back()
+  await vi.waitFor(() => expect(world.threads.away(world.ref('agent-a'))).toBe(false))
+  world.far.push(chat, 'turn_failed', { turnId: 't', message: 'Used up.', failure: { kind: 'usage_limit' } })
+  await vi.waitFor(() => expect(world.status('agent-a')).toBe('failed'))
+  await quiet()
+  woken = 0
+  world.far.down()
+  await quiet(60)
+  expect(woken).toBe(0)
+
+  world.far.push(chat, 'user_message', { text: 'Go on.', origin: { kind: 'studio', reason: 'usage-resume' } })
+  world.far.back()
+  await vi.waitFor(() => expect(world.sentOn).toEqual(['agent-a']))
+})

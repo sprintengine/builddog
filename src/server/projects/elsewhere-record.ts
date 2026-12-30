@@ -127,6 +127,8 @@ export function readElsewhereThread(value: unknown): ElsewhereThread | null {
 
 /** How long a thread that was cut off is followed for its own server to send it on again. */
 const SENT_ON_WITHIN_MS = 60 * 60_000
+/** How long one that ran out of its plan's usage is followed for the same: longer than the longest limit, a week's. */
+const LIMIT_LIFTS_WITHIN_MS = 8 * 24 * 60 * 60_000
 /** How long one that ended is followed for what a person writes to it there. */
 const WRITTEN_TO_WITHIN_MS = 24 * 60 * 60_000
 
@@ -143,7 +145,8 @@ export const onItsTask = ({ agent, place, gone }: ElsewhereThread): boolean =>
 export function mayGoOn(thread: ElsewhereThread, now: number): boolean {
   const end = thread.agent.subagentEnd
   if (!thread.place.chatId || thread.gone) return false
-  if (!end || end.failure?.kind === 'usage_limit') return true
+  if (!end) return true
+  if (end.failure?.kind === 'usage_limit') return now - end.at < LIMIT_LIFTS_WITHIN_MS
   return thread.heard.cut === true && now - end.at < SENT_ON_WITHIN_MS
 }
 

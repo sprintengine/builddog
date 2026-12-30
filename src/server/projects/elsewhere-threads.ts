@@ -719,8 +719,10 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     for (const { chat, thread } of everyThread()) {
       const { environmentId, chatId } = thread.place
       if (!environmentId || thread.gone) continue
+      // One that ended has nothing for this server to start a machine for: a
+      // container with a resume set stays up by itself until that is sent.
       const needed =
-        mayGoOn(thread, at) || thread.sending !== undefined || thread.asked === true || launching.has(keyOf(chat))
+        onItsTask(thread) || thread.sending !== undefined || thread.asked === true || launching.has(keyOf(chat))
       const waitsForIt = thread.agent.subagentQueued !== undefined && machines.failed(environmentId)
       if (!needed && !waitsForIt && !isFollowed(thread, at)) continue
       wanted.set(environmentId, { wake: needed || wanted.get(environmentId)?.wake === true })

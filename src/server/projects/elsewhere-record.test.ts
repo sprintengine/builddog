@@ -46,6 +46,7 @@ test('one is on its task until it ends, and one that its machine sends on may go
   expect(mayGoOn(ended({}, { cut: true }), HOUR / 2)).toBe(true)
   expect(mayGoOn(ended({}, { cut: true }), 2 * HOUR)).toBe(false)
   expect(mayGoOn(ended({ failure: { kind: 'usage_limit' } }), 100 * HOUR)).toBe(true)
+  expect(mayGoOn(ended({ failure: { kind: 'usage_limit' } }), 9 * 24 * HOUR)).toBe(false)
   // A person may write to one that ended a while ago.
   expect([isFollowed(ended({}), HOUR), isFollowed(ended({}), 25 * HOUR)]).toEqual([true, false])
 })
