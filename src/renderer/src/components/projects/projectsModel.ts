@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useMemo, useRef } from 'react'
 import { create } from 'zustand'
 
 import type { StudioProject } from '../../../../../packages/studio-protocol/src/public'
-import { formatEnvironmentRoute } from '../../../../../packages/studio-protocol/src/environment'
 import { copy } from '../../../../shared/copy'
 import type { EnvironmentEntry } from '../../../../shared/environments'
 import { projectOfThreadElsewhere } from '../../../../shared/conversation/projectThreads'
@@ -16,6 +15,7 @@ import { reachedOverTailnet, WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from 
 import { machineOpens, type RemoteLastKnown } from '../workspace/otherMachines/remoteListFreshness'
 import {
   lastKnownOfSource,
+  resolveSources,
   type EnvironmentChatSourceView,
   type RemoteSessionOpenSpec,
 } from '../workspace/otherMachines/remoteSessionsModel'
@@ -52,20 +52,15 @@ export function windowProjects(input: {
   /** False while this device is off the tailnet: what it reaches that way goes with its chats. */
   onTailnet: boolean
 }): WindowProject[] {
-  const seen = new Set<string>()
+  const sources = input.sources.filter(
+    (source) => source.entry.projects && (input.onTailnet || !reachedOverTailnet(source.route)),
+  )
   const projects: WindowProject[] = []
-  for (const source of input.sources) {
-    if (!source.entry.projects || (!input.onTailnet && reachedOverTailnet(source.route))) continue
-    // One machine by two ways in keeps one list.
+  for (const { source, environment, chosen } of resolveSources(sources, input.environments)) {
+    if (!chosen) continue
     const place = source.environmentId ?? source.route
-    if (seen.has(place)) continue
-    seen.add(place)
-    const environment =
-      input.environments.find((entry) =>
-        entry.routes.some((route) => formatEnvironmentRoute(route) === source.route),
-      ) ?? null
     const lastKnown = lastKnownOfSource(source, environment)
-    for (const project of source.entry.projects)
+    for (const project of source.entry.projects ?? [])
       projects.push({
         ...project,
         key: `${place}:${project.id}`,

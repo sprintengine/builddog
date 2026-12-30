@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
 
 import type { StudioProject } from '../../../../../packages/studio-protocol/src/public'
-import type { EnvironmentChatSourceView } from '../workspace/otherMachines/remoteSessionsModel'
+import type { EnvironmentEntry } from '../../../../shared/environments'
+import { environmentChatRows, type EnvironmentChatSourceView } from '../workspace/otherMachines/remoteSessionsModel'
 import { windowProjectOf } from './projects.double'
 import {
   isProjectsAgent,
@@ -66,6 +67,41 @@ test('a machine reached two ways lists its projects once, and one over the tailn
   ]
   expect(listed(twice).map((each) => each.route)).toEqual(['local', 'tailnet:c1'])
   expect(listed(twice, false).map((each) => each.route)).toEqual(['local', 'ssh:mac-mini'])
+})
+
+test('a project names the route that its chat’s row does, whichever route the window followed first', () => {
+  const mini: EnvironmentEntry = {
+    environmentId: 'env-mini' as EnvironmentEntry['environmentId'],
+    displayName: 'mac-mini',
+    routes: [
+      { kind: 'tailnet', connection: 'c1' },
+      { kind: 'ssh', machine: 'mac-mini' },
+    ],
+    machine: { kind: 'paired', name: 'mac-mini' },
+    descriptor: null,
+    connection: { state: 'up', detail: null, lastReachedAt: null },
+    compatibility: 'compatible',
+  }
+  // A view kept from before the pairing names the SSH route, which a restart follows before the list is read.
+  const sources = ['ssh:mac-mini', 'tailnet:c1'].map((route) => {
+    const followed = source(route, 'env-mini', [project({ chatId: 'chat-1' })])
+    const conversations = [
+      { workspaceId: 'chat-1', workspaceName: 'Storefront', agentId: 'agent-1', sessionId: 's1', title: 'Storefront' },
+    ]
+    return { ...followed, entry: { ...followed.entry, conversations } } as unknown as EnvironmentChatSourceView
+  })
+  const routes = (onTailnet: boolean) => ({
+    projects: windowProjects({ sources, environments: [mini], onTailnet }).map((each) => each.route),
+    chats: environmentChatRows({
+      sources,
+      environments: [mini],
+      layers: new Map(),
+      onTailnet,
+      reachedOverTailnet: (route) => route.startsWith('tailnet:'),
+    }).map((row) => row.route),
+  })
+  expect(routes(true)).toEqual({ projects: ['tailnet:c1'], chats: ['tailnet:c1'] })
+  expect(routes(false)).toEqual({ projects: ['ssh:mac-mini'], chats: ['ssh:mac-mini'] })
 })
 
 test('the line says what the project’s server said, and claims no work of a machine that is away', () => {
