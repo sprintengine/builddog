@@ -7,8 +7,15 @@
 // The attributes that say which element was picked, for the agent that goes
 // looking for it in the code. Not `value` or `style`: a field's value can be
 // what the person typed, and inline styles are noise next to the classes.
+// They are in the order that an agent searches by: the ones a person names an
+// element with first, then where it points.
 export const ELEMENT_ATTRIBUTES = [
   'id',
+  'data-testid',
+  'data-test-id',
+  'data-test',
+  'data-cy',
+  'data-qa',
   'class',
   'name',
   'type',
@@ -17,14 +24,9 @@ export const ELEMENT_ATTRIBUTES = [
   'title',
   'alt',
   'placeholder',
+  'for',
   'href',
   'src',
-  'for',
-  'data-testid',
-  'data-test-id',
-  'data-test',
-  'data-cy',
-  'data-qa',
 ] as const
 
 function cssEscape(value: string): string {

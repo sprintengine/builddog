@@ -10,7 +10,12 @@ import type { ConversationTransport } from '../../../panels/agentChat/conversati
 // The home page of a project's Work tab, from what its chat follows: the threads by what the person
 // has to do, what they made, and where each of them goes.
 
-vi.mock('../../../panels/agentChat/artifacts/ArtifactBody', () => ({ ArtifactBody: () => null }))
+vi.mock('../../../panels/agentChat/artifacts/ArtifactBody', () => ({
+  ArtifactBody: ({ title }: { title: string }) => {
+    bodies.push(title)
+    return null
+  },
+}))
 vi.mock('../../PullRequestMark', () => ({ openPullRequestExternally: (url: string) => opened.push(url) }))
 vi.mock('../../../projects/projectsModel', () => ({
   useChatProject: () => project,
@@ -42,6 +47,8 @@ const kept = {
 let project: typeof kept & { routines?: unknown[] } = kept
 
 const opened: string[] = []
+/** Every time that an artifact's body was drawn. */
+const bodies: string[] = []
 const { ProjectDetails } = await import('./ProjectDetails')
 const { ProjectCounts, useProjectCounts } = await import('../../../panels/agentChat/projectCounts')
 const { useFollowProjectThreads } = await import('../../../panels/agentChat/projectThreads')
@@ -77,11 +84,15 @@ const page: StudioArtifact = { id: 'plan', title: 'Launch plan', format: 'docume
 const followed: unknown[] = []
 /** What the project's server says of its threads; null while it says nothing. */
 let said: ConversationSubagent[] | null = THREADS
+let say: (threads: ConversationSubagent[]) => void = () => undefined
+/** Answers the one read of the artifact, which every test here shares. */
+let answerRead: (read: unknown) => void = () => undefined
 const transport = {
   services: {
     followPush: (input: { params: unknown; onPayload: (frame: unknown) => void }) => {
       followed.push(input.params)
       if (said) input.onPayload({ subagents: said })
+      say = (threads) => input.onPayload({ subagents: threads })
       return () => undefined
     },
   },
@@ -89,7 +100,7 @@ const transport = {
     follower.onArtifacts(key.agentId === 'main' ? [page] : [])
     return () => undefined
   },
-  readArtifact: () => new Promise(() => undefined),
+  readArtifact: () => new Promise((resolve) => (answerRead = resolve)),
 } as unknown as ConversationTransport
 
 function Project() {
@@ -131,6 +142,7 @@ afterEach(() => {
   place.remove()
   resetSubagentViews()
   opened.length = 0
+  bodies.length = 0
   project = kept
   followed.length = 0
   said = THREADS
@@ -224,4 +236,13 @@ test('there are no threads only once the project’s server says so, and not whi
   }
   expect(drawn(null)).toBe('')
   expect(drawn([])).toContain('No threads yet')
+})
+
+test('a step that a thread takes does not draw the artifacts again', async () => {
+  await act(async () => answerRead({ ok: true, read: { content: '# The plan' } }))
+  expect(bodies).toEqual(['Launch plan'])
+  for (const done of [4, 5])
+    act(() => say([thread('tax', 'Fix tax', { tasks: { done, total: 5, current: `Step ${done}` } })]))
+  expect(group('working')).toContain('Step 5')
+  expect(bodies).toEqual(['Launch plan'])
 })

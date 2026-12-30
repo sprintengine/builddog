@@ -27,6 +27,9 @@
 // Text that is only formatting (`${name} · ${count}`) stays in its file. So do
 // prompts sent to an agent, log lines and anything code compares.
 
+/** Pages of Settings that a sentence elsewhere sends the person to, by the name that the page itself wears. */
+const settingsPages = { chats: 'Chats', remoteAccess: 'Remote access' }
+
 /**
  * An extension's contribution as a sentence names it, such as `door "tasks"`:
  * the singular noun for its contribution point (`doors`), then its id.
@@ -304,10 +307,6 @@ export const en = {
       useTourMode: {
         theQuestionWasNotSent: 'Your question wasn’t sent.',
         newTourReady: 'New tour ready →',
-      },
-      // src/renderer/src/components/auxWindows/tours/tourModel.ts
-      tourModel: {
-        stepOf: (step: number, count: number) => `Step ${step} of ${count}`,
       },
     },
     // src/renderer/src/components/auxWindows/RibbonDiffEditor.tsx
@@ -4464,7 +4463,7 @@ export const en = {
       // src/main/automation/mcp-http-server.ts
       mcpHttpServer: {
         theMCPEndpointIs: (path: unknown) => `The MCP endpoint is ${path}.`,
-        aBearerTokenFromBuildDog: 'A bearer token from BuildDog Settings › MCPs is required.',
+        aBearerTokenFromBuildDog: `A bearer token from BuildDog Settings › ${settingsPages.remoteAccess} is required.`,
         thisEndpointAnswersPOSTedJSON: 'This endpoint answers POSTed JSON-RPC and opens no stream.',
         sendApplicationJson: 'Send application/json.',
         initializeANewSession: 'Initialize a new session.',
@@ -5279,8 +5278,6 @@ export const en = {
       conversationAndEventIdentityAre: 'Conversation and event identity are required.',
       thisChatHasNoSuch: 'This chat has no such event.',
       conversationTranscriptIsUnavailable: 'Couldn’t read this chat’s messages.',
-      aConversationTitleIsRequired: 'Enter a title for the chat.',
-      conversationWasNotFound: 'Couldn’t find this chat.',
       stopTheActiveConversationTurn: 'Stop the agent before you delete this chat.',
       conversationTranscriptRequestIs: 'Conversation transcript request is invalid.',
       permissionRulesAreUnavailable: 'Couldn’t read the permission rules.',
@@ -10001,15 +9998,11 @@ export const en = {
       },
       // mobile/src/features/conversations/composerOptions.ts
       composerOptions: {
-        startAs: 'Start as',
         schedule: 'Schedule',
         chooseAnImageSmallerThan: (round: unknown) => `Choose an image smaller than ${round} MB.`,
         chooseAJPEGPNGGIF: 'Choose a JPEG, PNG, GIF, or WebP image.',
         mostOneMessageTakes: (max: number, files: boolean) =>
           `You can add up to ${max} ${files ? 'attachments' : 'pictures'} to one message.`,
-        conversation: 'Conversation',
-        terminalAgent: 'Terminal agent',
-        terminal: 'Terminal',
         choosePhotos: 'Choose photos',
         takeAPhoto: 'Take a photo',
         chooseAFile: 'Choose a file',
@@ -10094,7 +10087,6 @@ export const en = {
         rewindBody:
           'This message and everything after it are removed from the chat, and the message goes back in the message box. Your files don’t change.',
         rewind: 'Rewind',
-        cancel: 'Cancel',
         forked: (name: string) => `Forked as ${name}`,
       },
       // mobile/src/features/conversations/ComposerTray.tsx
@@ -10694,20 +10686,12 @@ export const en = {
       },
       // mobile/src/features/conversations/promptCache.ts
       promptCache: {
-        cacheExpiresIn: (minutes: unknown) => `Cache expires in ${minutes}`,
-        thenTheNextMessageRe: (tokens: unknown) =>
-          `After that, your next message re-reads ${tokens} at full price. Compacting now costs less.`,
-        cacheExpiredAgo: (ago: unknown) => `Cache expired ${ago} ago`,
-        cacheCold: 'Cache cold',
-        theNextMessageReSends: (tokens: unknown) =>
-          `Your next message re-reads ${tokens} at full price, even if you compact now. Compacting makes later messages cheaper.`,
         soonCostsMore: (minutes: string, tokens: string | null) =>
           `In ${minutes}, this long chat${tokens ? ` (~${tokens} tokens)` : ''} costs more to continue. Compact it now to pay less.`,
         nowCostsMore: (tokens: string | null) =>
           `Your next message in this long chat${tokens ? ` (~${tokens} tokens)` : ''} costs more. Compact it to make later ones cheaper.`,
         compactsByItselfLine: (minutes: unknown) => `Auto compact will run in ${minutes} at most`,
         underAMinute: 'under a minute',
-        theWholeConversation: 'the whole conversation',
       },
       // mobile/src/features/conversations/questionStepLogic.ts
       questionStepLogic: {
@@ -10754,7 +10738,6 @@ export const en = {
         empty: 'Empty file',
         lines: (from: unknown, to: unknown, total: unknown) => `Lines ${from}–${to} of ${total}`,
         pointedAt: (from: number, to: number) => (from === to ? `Line ${from}` : `Lines ${from}–${to}`),
-        showLess: 'Show less',
         gone: 'This file is no longer on the desktop.',
         tooLarge: 'This file is too large to show here.',
         couldNotOpen: 'Couldn’t open this file.',
@@ -11101,7 +11084,6 @@ export const en = {
         delete: 'Delete',
         deleteTitle: (name: string) => `Delete ${name}?`,
         deleteWhat: 'This deletes its chat, its files and its routines. You can’t undo it.',
-        cancel: 'Cancel',
         deleted: (name: string) => `Deleted ${name}`,
         // Why a new one can't be made on the home machine, which is where they are made.
         turnedOff: (computer: string) =>
@@ -11689,7 +11671,6 @@ export const en = {
         forgetPlace: (name: string) => `Forget ${name}?`,
         itLeavesEveryDevice: 'This removes it from the list on all your devices. You can add it again later.',
         forget: 'Forget',
-        cancel: 'Cancel',
       },
       // mobile/src/features/settings/SettingsScreen.tsx
       settingsScreen: {
@@ -12045,7 +12026,7 @@ export const en = {
       deleteComputerHelp: 'Frees its disk space. Your dog bots stay, and start again on a new one.',
       deleteComputerTitle: "Delete the dog bots' computer?",
       deleteComputerBody:
-        "This deletes every dog bot's chat, notes and files, and signs them out of every website and of your AI provider. You can't undo it. The dog bots themselves and their routines stay, and they get a new computer the next time you open one.",
+        "This deletes every dog bot's chat, notes and files, and signs them out of every website and of your AI provider. You can't undo it. The dog bots themselves and their routines stay, and they get a new computer the next time you open one or a routine runs.",
       deleteIt: 'Delete computer',
       computerDeleted: "The dog bots' computer is deleted",
       couldNotDeleteComputer: "Couldn't delete the dog bots' computer",
@@ -12163,7 +12144,6 @@ export const en = {
       refresh: 'Refresh',
       agentCLIs: 'Agent CLIs',
       agentCLIsOn: (label: unknown) => `Agent CLIs on ${label}`,
-      install: 'Install',
       updateAvailable: (displayName: unknown, latestVersion: unknown) =>
         `${displayName} update available: ${latestVersion}`,
       update: 'Update now',
@@ -12476,7 +12456,6 @@ export const en = {
       } as Readonly<Record<string, string>>,
       installing: 'Getting ready to install…',
       installingWith: (installer: string) => `Installing with ${installer}`,
-      installed: 'Installed',
       didNotInstall: 'Not installed',
       // The line under a running install, until the installer says something itself.
       starting: 'Starting the installer…',
@@ -12523,7 +12502,6 @@ export const en = {
       runItYourself: 'Or run this in a terminal, then check again:',
       copyCommand: (name: string) => `Copy the command that installs ${name}`,
       checkAgain: 'Check again',
-      checking: 'Checking…',
       stillNotFound: 'BuildDog looked again and still can’t find it.',
       stillDoesNotStart: 'BuildDog checked again, and it still doesn’t start.',
       couldNotCheck: (why: string) => `BuildDog couldn’t check for it. ${why}`,
@@ -12558,7 +12536,6 @@ export const en = {
       hiddenCount: (count: number) => `${count} hidden`,
       needUpdateCount: (count: number) => (count === 1 ? '1 needs an update' : `${count} need an update`),
       refresh: 'Refresh',
-      refreshing: 'Refreshing…',
       filter: 'Filter',
       filterModels: (name: unknown) => `Filter ${name} models`,
       customModel: '+ Custom model',
@@ -13147,7 +13124,6 @@ export const en = {
       extensions: 'Extensions',
       searchExtensions: 'Search extensions',
       show: 'Only show',
-      typeToSearch: 'Type to start searching.',
       nothingMatches: (query: string) => `Nothing matches “${query}”`,
       installed: 'Installed',
       builtIn: 'Built in',
@@ -13365,7 +13341,7 @@ export const en = {
       gitAndIssues: 'Git and issues',
       knowledge: 'Knowledge',
       extensions: 'Extensions',
-      remoteAccess: 'Remote access',
+      remoteAccess: settingsPages.remoteAccess,
       advanced: 'Advanced',
       reCheckEveryCLIAnd: 'Check every CLI and its models again',
       checkedAgo: (ago: string) => `checked ${ago}`,
@@ -13381,7 +13357,7 @@ export const en = {
       settingsCategories: 'Settings categories',
       // The Settings page's way back, at the head of its sections in the
       // sidebar, and the name of the page that holds the chats' own settings.
-      chats: 'Chats',
+      chats: settingsPages.chats,
       sidebar: 'Sidebar',
       sidebarShows: 'Show in the sidebar',
       projectsAndChats: 'Projects and chats',
@@ -13598,7 +13574,6 @@ export const en = {
         count === 1
           ? `${list} is working in a terminal. It stops, and won’t carry on by itself.`
           : `${list} are working in terminals. They stop, and won’t carry on by themselves.`,
-      retry: 'Try again',
       starting: 'Starting',
       running: 'Running',
       reconnecting: 'Reconnecting',
@@ -17620,7 +17595,7 @@ export const en = {
         thatChatIsInA:
           'That chat is in a container that a paired desktop made, which an agent here cannot reach. Ask an agent on that desktop, or open the chat in a window.',
         hasNotGrantedThisComputer: (name: unknown, said: string) =>
-          `${name} doesn't let this computer do that. It answered: ${said} Its owner can change what this computer may do in Settings › Remote on ${name}.`,
+          `${name} doesn't let this computer do that. It answered: ${said} Its owner can change what this computer may do in Settings › ${settingsPages.remoteAccess} on ${name}.`,
         thatChatIsOnAnother:
           'That chat is on another machine this computer connects to, and a paired device cannot reach it through this computer. Ask that machine, or use one of this computer’s own projects.',
       },
@@ -18222,7 +18197,7 @@ export const en = {
       startedWithoutWeb: (dataDir: string, pid: number, command: string) =>
         `The BuildDog server running on ${dataDir} (pid ${pid}) was started without --web, and studio-server ${command} asks the server's web listener. Stop it and start it again with: studio-server serve --web`,
       desktopHasItOpenWithoutWeb: (dataDir: string, command: string) =>
-        `BuildDog's desktop app has ${dataDir} open without a web listener, and studio-server ${command} asks the server's web listener.${command === 'mcp-token' ? ' Make the token in the app, in Settings › MCPs.' : ''}`,
+        `BuildDog's desktop app has ${dataDir} open without a web listener, and studio-server ${command} asks the server's web listener.${command === 'mcp-token' ? ` Make the token in the app, in Settings › ${settingsPages.remoteAccess}.` : ''}`,
       noServerIsRunningOn: (dataDir: string, command: string) =>
         `No BuildDog server is running on ${dataDir}, and studio-server ${command} asks the server's web listener. Start one with: studio-server serve --web`,
       noBuildDogServerWithIts: (dataDir: unknown) =>
@@ -18269,7 +18244,7 @@ export const en = {
         server running on the data directory over its loopback HTTP endpoint, and
         print the client's configuration with the token in it. It asks the server's
         web listener, so the server must run with --web. The token is shown this
-        once; revoke it in Settings › MCPs, from a desktop window or a web tab.
+        once; revoke it in Settings › ${settingsPages.remoteAccess}, from a desktop window or a web tab.
       
       Usage: studio-server embed --workspace <id> --agent <id> [--frame-origin <url>]... [--ttl-hours <n>]
              studio-server embed --list
@@ -20021,7 +19996,6 @@ export const en = {
         nothingWasWrittenToThe: 'The server wasn’t added to this CLI’s settings.',
         unableToAddTheMCP: 'Couldn’t add the MCP server.',
         skillsMCPs: 'Skills & MCPs',
-        typeToSearch: 'Type to start searching.',
         nothingMatches: (query: unknown) => `Nothing matches “${query}”`,
         noMCPServersYet: 'No MCP servers yet',
         noSkillsYet: 'No skills yet.',
@@ -20313,7 +20287,6 @@ export const en = {
           // src/renderer/src/components/workspace/globalSurface/extensions/catalogue/cataloguePaging.ts
           cataloguePaging: {
             item: 'item',
-            typeToSearch: 'Type to start searching.',
             nothingMatches: (query: string) => `Nothing matches “${query}”`,
             noneHere: (noun: string) => `No ${noun}s here`,
             showingRange: (rangeStart: number, rangeEnd: number, total: number) =>
@@ -20588,7 +20561,6 @@ export const en = {
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/skillsSurfaceModel.ts
           skillsSurfaceModel: {
             skills: 'Skills',
-            skillCount: (count: number) => `${count} ${count === 1 ? 'skill' : 'skills'}`,
             newSkills: (count: number) => `${count} new ${count === 1 ? 'skill' : 'skills'}`,
             removedUpstream: (count: number) => `${count} removed from the source`,
             noNewSkills: 'no new skills',
@@ -21295,7 +21267,7 @@ export const en = {
       chatUndo: {
         settled: (count: number) => (count === 1 ? 'Settled 1 chat' : `Settled ${count} chats`),
         snoozed: (count: number) => (count === 1 ? 'Snoozed 1 chat' : `Snoozed ${count} chats`),
-        whereSettledChatsAre: 'It’s in Settings › Settled chats. A new message brings it back.',
+        whereSettledChatsAre: `It’s in Settings › ${settingsPages.chats}. A new message brings it back.`,
         undo: 'Undo',
         wasNotBroughtBack: (title: unknown) => `${title} was not brought back`,
       },

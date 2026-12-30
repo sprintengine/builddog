@@ -5,7 +5,6 @@ const { applyPromptCacheEvent } = require("../../../.mobile-test-build/packages/
 const {
   promptCacheState,
   promptCacheNeedsAttention,
-  promptCacheCopy,
   promptCacheLine,
   promptCacheReadingKey,
   promptCacheCompactsByItself,
@@ -48,20 +47,7 @@ test("only a big conversation's going or gone cache is worth a notice", () => {
   assert.equal(promptCacheNeedsAttention(promptCacheState({ ttl: "5m", expiresAt: 300_000, recacheTokens: 412_000 }, 0)), false, "warm");
 });
 
-test("the notice's words are the desktop's", () => {
-  const expiring = promptCacheState({ ttl: "1h", expiresAt: 200_000, recacheTokens: 412_000 }, 0);
-  assert.deepEqual(promptCacheCopy(expiring, 0), {
-    label: "Cache expires in 3m",
-    detail: "After that, your next message re-reads ~412k tokens at full price. Compacting now costs less.",
-  });
-  const cold = promptCacheState({ ttl: "5m", expiresAt: 100_000, recacheTokens: 412_000 }, 100_000 + 12 * 60_000);
-  assert.deepEqual(promptCacheCopy(cold, 100_000 + 12 * 60_000), {
-    label: "Cache expired 12m ago",
-    detail: "Your next message re-reads ~412k tokens at full price, even if you compact now. Compacting makes later messages cheaper.",
-  });
-  const never = promptCacheState({ ttl: null, expiresAt: null, recacheTokens: 412_000 }, 0);
-  assert.equal(promptCacheCopy(never, 0).label, "Cache cold");
-  assert.equal(promptCacheCopy(promptCacheState({ ttl: "5m", expiresAt: 30_000, recacheTokens: 60_000 }, 0), 0).label, "Cache expires in under a minute");
+test("token counts are short, and a cache with no end is keyed as cold", () => {
   assert.equal(promptCacheReadingKey({ ttl: "5m", expiresAt: null, recacheTokens: 5 }), "cold:5");
   assert.equal(formatTokenCount(12_345), "12.3k");
   assert.equal(formatTokenCount(1_200_000), "1.2M");
@@ -72,6 +58,8 @@ test("the composer's tray says the reading in one line, as the desktop's does", 
   assert.equal(promptCacheLine(expiring), "In 3m, this long chat (~198k tokens) costs more to continue. Compact it now to pay less.");
   const cold = promptCacheState({ ttl: "5m", expiresAt: 100_000, recacheTokens: 198_000 }, 100_000 + 13 * 60_000);
   assert.equal(promptCacheLine(cold), "Your next message in this long chat (~198k tokens) costs more. Compact it to make later ones cheaper.");
+  const soon = promptCacheState({ ttl: "5m", expiresAt: 30_000, recacheTokens: 60_000 }, 0);
+  assert.equal(promptCacheLine(soon), "In under a minute, this long chat (~60k tokens) costs more to continue. Compact it now to pay less.");
   const unknown = promptCacheState({ ttl: null, expiresAt: null, recacheTokens: null }, 0);
   assert.equal(promptCacheLine(unknown), "Your next message in this long chat costs more. Compact it to make later ones cheaper.");
 });

@@ -6,9 +6,7 @@
 // Terminal), Attach files, Skills, plugins & MCPs, and Schedule. The phone
 // carries what it can act on:
 //
-//   - Start as: the phone starts chats only, so it has one choice. The desktop
-//     draws the section only when there is more than one, and so does the
-//     phone: a group holding the one fixed answer asks nothing.
+//   - Start as is not offered: the phone starts chats only.
 //   - Attach: a photo from the library, or one taken now, and a file of any
 //     type where the desktop takes one (`conversation-message-files`).
 //   - Schedule, as the desktop's "+" offers it: a row that pages the sheet to
@@ -27,22 +25,9 @@
 
 import { copy } from "../../../../src/shared/copy";
 
-/** How a launch starts. The phone's protocol starts a conversation and nothing else. */
-export type StartAs = "conversation" | "terminal-agent" | "terminal";
-
-/** What the phone may start. */
-export const PHONE_START_AS: readonly StartAs[] = ["conversation"];
-
-export const START_AS_LABELS: Record<StartAs, string> = {
-  conversation: copy.phone.conversations.composerOptions.conversation,
-  "terminal-agent": copy.phone.conversations.composerOptions.terminalAgent,
-  terminal: copy.phone.conversations.composerOptions.terminal,
-};
-
 export type AttachSource = "library" | "camera" | "file";
 
 export type ComposerOption =
-  | { kind: "start-as"; label: string; choices: readonly StartAs[]; selected: StartAs }
   | { kind: "attach"; source: AttachSource; label: string; disabledReason: string | null }
   | { kind: "schedule"; label: string; on: boolean; disabledReason: string | null }
   | { kind: "container"; label: string; on: boolean; disabledReason: string | null };
@@ -89,17 +74,12 @@ export function chatAttach(
  * attached.
  */
 export function composerOptions(input: {
-  startAs: { offered: readonly StartAs[]; selected: StartAs };
   attach: { held: number; max: number; busy: boolean; pictures?: boolean; files?: boolean } | null;
   schedule?: { on: boolean; busy: boolean; keepsAttachments?: boolean } | null;
   /** New's fresh container on the desktop: its row's words, and whether it is picked. */
   container?: { on: boolean; label: string } | null;
 }): ComposerOption[] {
   const rows: ComposerOption[] = [];
-  const offered = input.startAs.offered.filter((kind, index, all) => all.indexOf(kind) === index);
-  if (offered.length > 1) {
-    rows.push({ kind: "start-as", label: copy.phone.conversations.composerOptions.startAs, choices: offered, selected: input.startAs.selected });
-  }
   if (input.attach) {
     const { held, max, busy, pictures = true, files = false } = input.attach;
     const disabledReason = input.container?.on
@@ -153,7 +133,7 @@ export function composerOptions(input: {
  * sheet's own title does.
  */
 export function composerOptionsLabel(rows: readonly ComposerOption[]): string {
-  if (rows.some((row) => row.kind === "start-as" || row.kind === "container"))
+  if (rows.some((row) => row.kind === "container"))
     return copy.phone.conversations.composerOptions.options;
   const scheduled = rows.some((row) => row.kind === "schedule");
   if (scheduled && !rows.some((row) => row.kind === "attach")) return copy.phone.conversations.composerOptions.schedule;

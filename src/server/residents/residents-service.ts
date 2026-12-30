@@ -27,7 +27,7 @@ import { createResidentKeys, KEY_TOOLSET, residentKeyView, type ResidentKeysDeps
 import { followResidents, type ResidentsFollower } from './residents-follow'
 import { openResidentsStore, type KeptResident } from './residents-store'
 import { createRoutineBook } from './routine-book'
-import { nextRoutineRun, type RoutineTimerClock } from './routine-schedule'
+import { nextRoutineRun, REAL_CLOCK, type RoutineTimerClock } from './routine-schedule'
 import { ROUTINE_TOOLSET, routineTools } from './routine-tools'
 
 // The person's long-lived agents, as the desktop's server keeps them
@@ -80,12 +80,6 @@ export type ResidentsService = StudioResidents & {
 
 /** The longest line that the list is given. */
 const LINE_MAX_CHARS = 200
-
-const REAL_CLOCK: RoutineTimerClock = {
-  now: Date.now,
-  setTimer: (callback, ms) => setTimeout(callback, ms),
-  clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
-}
 
 type Refused = Extract<ResidentAnswer<never>, { ok: false }>
 const refused = (code: Refused['error']['code'], message: string): Refused => ({ ok: false, error: { code, message } })

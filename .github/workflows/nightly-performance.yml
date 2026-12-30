@@ -1,7 +1,7 @@
 name: Nightly performance
 
-# Every night, the head of main is measured and compared with the commit that
-# the night before measured. It runs on main by schedule and by hand, never on
+# Every night, the head of main is measured and compared with the commit of the
+# last run that measured. It runs on main by schedule and by hand, never on
 # a pull request, and it blocks nothing. What it finds goes to the run's
 # summary, to an artifact that keeps the figures, and to one open issue
 # labelled `performance`, which it opens on the first bad night, comments on
@@ -68,11 +68,11 @@ jobs:
   # ci.yml tests, is empty here. While the repository is private the measuring
   # job is skipped, since hosted macOS minutes bill at ten times the rate there.
   #
-  # Last night's commit is the commit that the last successful run of this
-  # workflow on main measured, which is that run's head commit. An incomplete
-  # run fails, so it is never the baseline. When there is no such run, or its
-  # commit has left main's history, the baseline is main as it stood 24 hours
-  # ago, along its first parents.
+  # Last night's commit is the head commit of the last run of this workflow on
+  # main that measured, whatever its result was
+  # (scripts/perf/nightly-baseline.mjs). When no earlier run measured, the
+  # timings are skipped, the summary says why, and tonight's own figures are
+  # still recorded.
   resolve:
     name: Resolve the commits
     if: ${{ github.ref == 'refs/heads/main' }}
@@ -102,27 +102,12 @@ jobs:
           set -euo pipefail
           private=$(gh api "repos/${REPOSITORY}" --jq '.private')
           tonight=$(git rev-parse HEAD)
-          previous=$(gh api "repos/${REPOSITORY}/actions/workflows/nightly-performance.yml/runs?branch=main&status=success&per_page=1" \
-            --jq '.workflow_runs[0].head_sha // ""')
-          if [ -n "$previous" ] && git merge-base --is-ancestor "$previous" "$tonight" 2>/dev/null; then
-            last_night=$previous
-            echo "Last night's commit is ${previous}, which the last successful run measured."
-          else
-            last_night=$(git rev-list -n 1 --first-parent --before='24 hours ago' "$tonight")
-            echo "No successful run on main measured a commit that is still in its history, so last night's commit is main as it stood 24 hours ago: ${last_night:-none}."
-          fi
-          skip_timings=''
-          if [ -z "$last_night" ]; then
-            skip_timings='there is no earlier commit on main to compare with.'
-          elif [ "$last_night" = "$tonight" ]; then
-            skip_timings="last night measured the same commit, ${tonight}, so there is nothing new to compare."
-          fi
           {
             echo "public=$([ "$private" = false ] && echo true || echo false)"
             echo "tonight=$tonight"
-            echo "last_night=$last_night"
-            echo "skip_timings=$skip_timings"
           } >> "$GITHUB_OUTPUT"
+          node scripts/perf/nightly-baseline.mjs --tonight "$tonight" --repository "$REPOSITORY" \
+            --run "$GITHUB_RUN_ID" --output "$GITHUB_OUTPUT"
 
   measure:
     name: Measure (macOS)

@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react'
+import React, { memo, useId, useState } from 'react'
 
 import type { ConversationSubagent } from '../../../../../../../packages/conversation-protocol/src/public'
 import { copy } from '../../../../../../shared/copy'
@@ -271,6 +271,12 @@ function ProjectArtifacts({
 const PREVIEW_WIDTH = 560
 const PREVIEW_SCALE = 0.225
 
+/**
+ * A whole document, page or diagram, so it is drawn again only when it is
+ * another one: the threads say each of their steps to the page around it.
+ */
+const Preview = memo(ArtifactBody)
+
 function ArtifactTile({ made, open }: { made: ProjectArtifact; open: () => void }) {
   const { artifact, transport, key, thread } = made
   const version = artifact.versions[0]!.version
@@ -292,7 +298,7 @@ function ArtifactTile({ made, open }: { made: ProjectArtifact; open: () => void 
             className="pointer-events-none absolute left-0 top-0 block origin-top-left p-4"
             style={{ width: PREVIEW_WIDTH, transform: `scale(${PREVIEW_SCALE})` }}
           >
-            <ArtifactBody title={artifact.title} format={artifact.format} read={read.read} preview />
+            <Preview title={artifact.title} format={artifact.format} read={read.read} preview />
           </span>
         ) : (
           <span className="grid h-full place-items-center text-[color:var(--text-muted)]">

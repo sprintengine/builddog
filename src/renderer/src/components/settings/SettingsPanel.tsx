@@ -118,6 +118,8 @@ import { useAction } from '../actions/useAction'
 import { AppVersionRow, ServerVersionRow } from './AppVersionRow'
 import { OpenSourceLicencesRow } from './OpenSourceLicences'
 import { useCliVersionChecks } from './useCliVersionChecks'
+import { ManagedByLine } from './ManagedByLine'
+import { useManagedPolicy } from '../../studio/managedPolicy'
 import { useSettingsUpdateBadges } from './useSettingsUpdateBadges'
 import { subscribeAppUpdateState, useAppUpdateStore } from '../../store/appUpdateStore'
 import type { SettingsUpdateBadge } from '../../utils/settingsUpdateBadges'
@@ -398,6 +400,7 @@ export default function SettingsPanel({
   const setCheckCliVersions = useWorkspaceStore((s) => s.setCheckCliVersions)
   // The organisation's managed policy may lock the version check, or only set its default.
   const cliVersionChecks = useCliVersionChecks()
+  const managed = useManagedPolicy()
   const installedPluginRows = useMemo(() => orderInstalledPlugins(pluginCatalogEntries), [pluginCatalogEntries])
   const projectKnowledgeRoots = useWorkspaceStore(
     (s) => s.appSettings.projectKnowledgeRoots ?? EMPTY_PROJECT_KNOWLEDGE_ROOTS,
@@ -1264,9 +1267,7 @@ export default function SettingsPanel({
               onChange={setCheckCliVersions}
               disabled={cliVersionChecks.lockedBy !== null}
               description={
-                cliVersionChecks.lockedBy !== null
-                  ? appCopy.settings.settingsPanel.managedBy(cliVersionChecks.lockedBy)
-                  : undefined
+                cliVersionChecks.lockedBy !== null && managed ? <ManagedByLine managed={managed} /> : undefined
               }
             />
             <ChatReadingRows />

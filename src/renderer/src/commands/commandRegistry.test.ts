@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { COMMAND_REGISTRY, getCommandDefinition } from './commandRegistry'
 import { keydownMatchesKeybindings } from './commandDispatcher'
-import { findKeybindingConflicts, hasBlockingKeybindingConflict } from './conflicts'
+import { findKeybindingConflicts } from './conflicts'
 import { normalizeKeybinding } from './keybindings'
 import type { CommandScope, ShellCommandScope } from './types'
 import { test } from 'vitest'
@@ -102,7 +102,7 @@ test('the chat turn chords share the terminal prompt chords without a blocking c
   // field's select-to-start/end.
   assert.equal(previous?.allowInEditableTarget, undefined)
   for (const command of [previous!, next!]) {
-    assert.equal(hasBlockingKeybindingConflict(findKeybindingConflicts(command, COMMAND_REGISTRY)), false)
+    assert.deepEqual(findKeybindingConflicts(command, COMMAND_REGISTRY), [])
   }
 })
 
@@ -201,7 +201,7 @@ test('Find in chat shares ⌘F with Find in terminal without a blocking conflict
   assert.deepEqual(terminal?.scopes, ['terminal'])
   assert.equal(chat?.allowInEditableTarget, true, 'it is reached for from the composer')
   assert.equal(chat?.handledBy, 'panel')
-  assert.equal(hasBlockingKeybindingConflict(findKeybindingConflicts(chat!, COMMAND_REGISTRY)), false)
+  assert.deepEqual(findKeybindingConflicts(chat!, COMMAND_REGISTRY), [])
 })
 
 test('the pane "+" chord ships free of conflicts', () => {

@@ -825,20 +825,23 @@ The chat's header names the paired desktop it runs on.
 
 A desktop that advertises `conversation-models` lists each chat's CLI and the
 models it can switch between, and the composer shows the chat's model by its
-friendly name. Tapping it opens New's model picker held to the chat's own
-CLI, as the desktop's chat holds its own: the CLI's default and the models
+friendly name. Tapping it opens New's model picker on the chat's own
+CLI, as the desktop's chat does: the CLI's default and the models
 the chat lists, one row per family, each matched by id to the desktop's
 picker rows where it advertises `cli-runtime-catalog`, for the window and the
-New mark. Picking a window switches to that window's id. A switch never
-changes the CLI, and there is no effort ramp: a chat's effort is the one it
-was started at, and the wire has no command to change it. The model
-moves on screen only once the desktop accepts it. A switch made while a reply
+New mark. Picking a window switches to that window's id. Where the desktop
+advertises `conversation-agent-switch`, the picker lists its other agents too,
+and picking a model of one moves the chat to that agent. A sub-agent's chat is
+not offered them. Where the chat's list names effort levels
+(`conversation-reasoning-effort`), the picker has the effort ramp, and a new
+effort holds from the next turn. The model moves on
+screen only once the desktop accepts it. A switch made while a reply
 is running says the new model starts with the next message, and a refusal says
 why. The control is hidden for a desktop that does not advertise the
 capability, a chat with no catalog, and a pairing without conversation
-control; a chat whose CLI cannot switch mid-conversation shows its list
-read-only, under the desktop's note ("Claude Code · model is set once the
-chat starts").
+control; a chat whose CLI cannot switch mid-conversation, on a desktop that
+offers it no other agent, shows its list read-only, under the desktop's note
+("Claude Code · model is set once the chat starts").
 
 The permission chip names the chat's preset: Manual, Auto, Bypass or Own
 settings, in the desktop's own words. A desktop that advertises

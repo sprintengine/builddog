@@ -1,6 +1,7 @@
 import React, { type JSX } from 'react'
 
 import { TONE_COLOR_VAR, TONE_SOFT_VAR, type Tone } from './tokens'
+import { wordRuns } from './wordRuns'
 
 // The kit's badge. "Badge" appeared across a dozen files as ad-hoc
 // rounded spans, and the audit found two distinct species hiding under the one
@@ -64,31 +65,6 @@ export type BadgeProps = {
    */
   decorative?: boolean
   className?: string
-}
-
-/** The words of a badge, each run in one box that can be cut: `v{version}` is two
- *  children and one word. A glyph beside them keeps its size. */
-function inRuns(children: React.ReactNode): React.ReactNode[] {
-  const out: React.ReactNode[] = []
-  let words = ''
-  const end = (): void => {
-    if (words)
-      out.push(
-        <span key={`words-${out.length}`} className="min-w-0 truncate">
-          {words}
-        </span>,
-      )
-    words = ''
-  }
-  for (const child of React.Children.toArray(children)) {
-    if (typeof child === 'string' || typeof child === 'number') words += child
-    else {
-      end()
-      out.push(child)
-    }
-  }
-  end()
-  return out
 }
 
 export function Badge({
@@ -164,7 +140,7 @@ export function Badge({
         className ?? '',
       ].join(' ')}
     >
-      {inRuns(children)}
+      {wordRuns(children)}
     </span>
   )
 }

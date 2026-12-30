@@ -24,8 +24,6 @@ import {
   projectionKey,
   type LaunchedAgentProjection,
 } from '../../utils/launchedAgentProjection'
-import { normalizeCliPermissionPreset } from './settingsSlice'
-import { parseCliPermissionModeId } from '../../../../shared/cli-permission-mode'
 import { chatViewOfWorkspace, defaultEditorState, type WindowChatView } from '../windowChatViews'
 import {
   workspaceSyncClient,
@@ -33,7 +31,6 @@ import {
   type AgentTerminalSessionApply,
 } from '../workspaceSyncClient'
 import type {
-  AgentCli,
   AgentConversationRuntime,
   AgentExecution,
   AgentId,
@@ -61,21 +58,6 @@ export function normalizeAgentExecution(input: Partial<AgentExecution> | null | 
 
 export { defaultEditorState }
 
-export function normalizeAgentCli(agent: Partial<AgentState>, fallback?: AgentCli): AgentCli | undefined {
-  const cli = typeof agent.cli === 'string' ? agent.cli.trim() : ''
-  if (cli) return cli
-  const fallbackCli = typeof fallback === 'string' ? fallback.trim() : ''
-  if (!fallbackCli) return undefined
-  return fallbackCli
-}
-
-// A model id is only meaningful as free text the CLI will interpret; trim and
-// drop empties so a cleared selection reads as "use the CLI default".
-function normalizeAgentCliModel(value: unknown): string | undefined {
-  const model = typeof value === 'string' ? value.trim() : ''
-  return model || undefined
-}
-
 export function normalizeAgentConversation(
   input: Partial<AgentConversationRuntime> | null | undefined,
 ): AgentConversationRuntime | undefined {
@@ -99,24 +81,6 @@ export function normalizeAgentRuntime(agent: Partial<AgentState>): {
     return { runtimeKind: 'conversation', conversation }
   }
   return { runtimeKind: 'terminal', conversation: undefined }
-}
-
-export function normalizeAgentState(agent: AgentState, fallbackCli?: AgentCli): AgentState {
-  const runtime = normalizeAgentRuntime(agent)
-  // The CLI's own mode is kept only beside the preset it was chosen at; a
-  // value that is not a mode id is dropped, and the preset's own mode runs.
-  const { cliPermissionMode: storedMode, ...rest } = agent
-  const cliPermissionMode = agent.cliPermissionPreset ? parseCliPermissionModeId(storedMode) : null
-  return {
-    ...rest,
-    cli: normalizeAgentCli(agent, fallbackCli),
-    cliModel: normalizeAgentCliModel(agent.cliModel),
-    execution: normalizeAgentExecution(agent.execution),
-    cliPermissionPreset: normalizeCliPermissionPreset(agent.cliPermissionPreset),
-    ...(cliPermissionMode ? { cliPermissionMode } : {}),
-    runtimeKind: runtime.runtimeKind,
-    conversation: runtime.conversation,
-  }
 }
 
 export function pickWorkspaceAgentName(agents: Workspace['agents']): string {

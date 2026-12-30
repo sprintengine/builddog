@@ -13,7 +13,6 @@ import {
   normalizeAgentConversation,
   normalizeAgentExecution,
   normalizeAgentRuntime,
-  normalizeAgentState,
 } from './agentsSlice'
 import { defaultWorkspaceWorktreeState } from './worktreesSlice'
 import { test } from 'vitest'
@@ -85,51 +84,6 @@ test('agentsSlice', async () => {
     worktreeId: null,
     cwd: null,
   })
-  assert.equal(
-    normalizeAgentState({
-      ...defaultAgent('agent-normalize'),
-      cliPermissionPreset: 'invalid' as never,
-    }).cliPermissionPreset,
-    // A value no version wrote reads as the spawn default.
-    'auto',
-  )
-  // The CLI's own mode stays beside its preset, and only a mode id does.
-  assert.equal(
-    normalizeAgentState({
-      ...defaultAgent('agent-normalize-mode'),
-      cliPermissionPreset: 'auto',
-      cliPermissionMode: 'acceptEdits',
-    }).cliPermissionMode,
-    'acceptEdits',
-  )
-  assert.equal(
-    'cliPermissionMode' in
-      normalizeAgentState({
-        ...defaultAgent('agent-normalize-bad-mode'),
-        cliPermissionPreset: 'auto',
-        cliPermissionMode: '../escape',
-      }),
-    false,
-    'a value that is not a mode id is dropped, and the preset’s own mode runs',
-  )
-  assert.equal(
-    normalizeAgentState(
-      {
-        ...defaultAgent('agent-normalize-fallback'),
-        cli: undefined,
-      },
-      'claude-code',
-    ).cli,
-    'claude-code',
-  )
-  assert.equal(
-    normalizeAgentState({
-      ...defaultAgent('agent-legacy'),
-      name: 'Recovered Agent',
-      cli: undefined,
-    }).cli,
-    undefined,
-  )
 
   const carrier: { workspaces: Workspace[]; chatViews: WindowChatView[]; workspaceWindows: WorkspaceWindowState[] } = {
     workspaces: [
@@ -417,24 +371,6 @@ test('agentsSlice', async () => {
     normalizeAgentRuntime({ runtimeKind: 'conversation', conversation: { providerId: '', modelId: '' } }),
     { runtimeKind: 'terminal', conversation: undefined },
   )
-
-  // normalizeAgentState round-trips the runtime fields and drops a stale
-  // conversation payload when the kind is terminal (no corruption on persist).
-  const conversationState = normalizeAgentState({
-    ...defaultAgent('conv'),
-    runtimeKind: 'conversation',
-    conversation: { providerId: 'openai-compatible', modelId: 'gpt-4o' },
-  })
-  assert.equal(conversationState.runtimeKind, 'conversation')
-  assert.deepEqual(conversationState.conversation, { providerId: 'openai-compatible', modelId: 'gpt-4o' })
-
-  const staleState = normalizeAgentState({
-    ...defaultAgent('stale'),
-    runtimeKind: 'terminal',
-    conversation: { providerId: 'openai-compatible', modelId: 'gpt-4o' },
-  })
-  assert.equal(staleState.runtimeKind, 'terminal')
-  assert.equal(staleState.conversation, undefined, 'terminal agents do not retain a conversation payload')
 
   console.log('agentsSlice.test.ts: ok')
 })

@@ -91,7 +91,7 @@ not start. This happens when:
 - the policy names a `version` that is newer than this build understands; or
 - on Linux or macOS, the file breaks the ownership rules above.
 
-The desktop app then shows a dialog titled "BuildDog cannot start". It says
+The desktop app then shows a dialog titled "BuildDog can’t start". It says
 where the policy is and lists each problem with the path of its key, and asks
 the person to contact their IT department. A BuildDog server started from a
 shell prints the same message and exits with code 70.
@@ -342,9 +342,14 @@ When a desktop window, a paired desktop, a browser tab or the phone connects
 to a BuildDog, the server's first answer carries the policy: the
 organisation, the support link, the fingerprint and the keys. The values of
 the environment variables in `limits.agents.env` stay on the machine, and only
-their names travel. A client uses the policy to lock settings and to leave out
-what the policy switches off. A chat on a paired machine is governed by the
+their names travel. A desktop window and a browser tab use the policy to lock settings
+and to leave out what the policy switches off. The phone does not read it: it
+shows the server's reason when the server refuses something. A chat on a paired machine is governed by the
 policy of the machine that it runs on.
+
+In Settings, the line under a locked setting names your organisation. When the
+policy has a `supportUrl`, most of these lines link to it. The lines about dog
+bots, SSH machines and agents that a person adds do not.
 
 ## The limits of the design
 

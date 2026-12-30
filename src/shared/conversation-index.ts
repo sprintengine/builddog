@@ -11,4 +11,3 @@ export type {
 
 export type ConversationWorkspaceKey = Pick<ConversationKey, 'workspaceRoot' | 'workspaceId'>
 export type ConversationSearchInput = ConversationWorkspaceKey & { query: string; requestId?: string }
-export type ConversationRenameInput = ConversationKey & { title: string }

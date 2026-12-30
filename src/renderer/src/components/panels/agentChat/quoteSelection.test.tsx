@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
 import { renderMarkdown } from '../../../utils/markdown'
 import { useToastStore } from '../../../store/toastStore'
 import { COMMAND_REGISTRY, getCommandDefinition } from '../../../commands/commandRegistry'
-import { findKeybindingConflicts, hasBlockingKeybindingConflict } from '../../../commands/conflicts'
+import { findKeybindingConflicts } from '../../../commands/conflicts'
 import { UserTimelineRow } from './timelineRows'
 import {
   QUOTE_MAX_CHARS,
@@ -312,7 +312,7 @@ test('the quote shortcut is a registered chat command whose chord blocks nothing
   // ⌘⇧. on a Mac only: on Windows and Linux Ctrl+Shift+. raises reasoning effort.
   expect(command?.defaultKeybindings).toEqual(['shift+meta+.'])
   expect(command?.handledBy).toBe('panel')
-  expect(hasBlockingKeybindingConflict(findKeybindingConflicts(command!, COMMAND_REGISTRY))).toBe(false)
+  expect(findKeybindingConflicts(command!, COMMAND_REGISTRY)).toEqual([])
 })
 
 test('the quote shortcut reaches the chat view whose transcript holds the selection', async () => {

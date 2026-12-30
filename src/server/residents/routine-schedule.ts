@@ -56,6 +56,17 @@ export type RoutineTimerClock = {
   clearTimer(handle: unknown): void
 }
 
+/** This computer's own clock. Its timers keep no process alive: a server has its port or its socket for that. */
+export const REAL_CLOCK: RoutineTimerClock = {
+  now: Date.now,
+  setTimer: (callback, ms) => {
+    const timer = setTimeout(callback, ms)
+    timer.unref?.()
+    return timer
+  },
+  clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+}
+
 /** One timer for the soonest of many times. `due` is called when it comes, and arms it again. */
 export function createRoutineTimer(clock: RoutineTimerClock, due: () => void) {
   let timer: unknown = null

@@ -62,10 +62,6 @@ shell around them (`container-scripts.ts`):
 | Stop and remove                                            | `docker inspect`, `docker stop` or `docker rm -f`, `docker volume rm`         |
 | Helper steps (agents, repositories, GitHub, unpushed work) | one `docker run --rm` or `docker exec` with a script as its last argument     |
 
-The steps that carry extensions to a container whose server is too old for
-`extension-upload` are not needed on Windows. A Windows place has no such
-old containers.
-
 ## The work
 
 ### 1. Windows offers this computer as a place

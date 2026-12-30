@@ -21,9 +21,12 @@ import {
 import { fitEffort, pickedModelTraits, type ChatModelTraits } from "../../../../src/shared/chat-model-traits";
 import { chatReasoningEfforts } from "../../../../src/shared/chat-reasoning-efforts";
 import type { CliCatalogModel, CliReasoningLevel, CliRuntime } from "./launchLogic";
+import { familyForModel, meaningfulModelId, parseModelWindow } from "../../../../src/shared/cli-model-families";
 import { copy } from "../../../../src/shared/copy";
 import { isRecord } from "../../../../src/shared/records";
 import { everyWordIn } from "../../../../src/shared/text-search";
+
+export { familyForModel, meaningfulModelId, parseModelWindow };
 
 /** One catalog id as the picker reads it; the catalog's grouping fields where the desktop sent them. */
 export type PickerModel = {
@@ -119,20 +122,6 @@ export const MODEL_SET_ONCE_NOTE = copy.phone.conversations.modelPickerLogic.mod
 /** The note on a model the chat runs that the catalog no longer lists. */
 export const NOT_LISTED_NOTE = copy.phone.conversations.modelPickerLogic.notListed;
 
-const WINDOW_SUFFIX = /^(.+)\[([^\]]+)\]$/u;
-
-/**
- * A catalog id split into the model it names and the window it pins:
- * `claude-opus-5[1m]` is `claude-opus-5` at `1m`. An id with no bracketed
- * suffix is the model at its own window.
- */
-export function parseModelWindow(id: string): { baseId: string; window?: string } {
-  const trimmed = id.trim();
-  const match = WINDOW_SUFFIX.exec(trimmed);
-  if (!match) return { baseId: trimmed };
-  return { baseId: match[1], window: match[2] };
-}
-
 /**
  * The models grouped into families, in the order each family first appears.
  * The catalog's `family` decides the grouping where the desktop sent it, and
@@ -176,26 +165,6 @@ export function modelFamilies(models: readonly PickerModel[]): PickerFamily[] {
     // sort keeps the catalog's order otherwise.
     variants: [...family.variants].sort((a, b) => Number(b.base) - Number(a.base)),
   }));
-}
-
-/** The family a model id belongs to, or undefined when it is not in the catalog at all. */
-export function familyForModel(families: readonly PickerFamily[], modelId: string | null | undefined): PickerFamily | undefined {
-  if (!modelId) return undefined;
-  return families.find((family) => family.variants.some((variant) => variant.id === modelId));
-}
-
-/**
- * A model's raw id, shown under its friendly name only when it adds something
- * the name does not already carry: `opus[1m]` under "Opus" stays,
- * `gpt-5.5` under "GPT-5.5" goes. The desktop's `meaningfulModelId`.
- */
-export function meaningfulModelId(id: string, label: string | undefined): string | undefined {
-  if (!label) return undefined;
-  const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/gu, "");
-  const normalizedId = normalize(id);
-  const normalizedLabel = normalize(label);
-  if (!normalizedId || !normalizedLabel) return undefined;
-  return normalizedLabel.includes(normalizedId) ? undefined : id;
 }
 
 /**
