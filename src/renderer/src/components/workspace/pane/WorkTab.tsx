@@ -33,7 +33,7 @@ export function WorkTab({ workspaceId, active }: { workspaceId: string; active: 
     // Out of view, nothing here is laid out: a thread that nobody sees draws no replies, and is not read.
     <div data-work-tab={workspaceId} className={active ? 'h-full bg-[color:var(--agent-surface)]' : 'hidden'}>
       <div className={open ? 'hidden' : 'h-full'}>
-        <WorkHome workspaceId={workspaceId} rootAgentId={rootAgentId} />
+        <WorkHome workspaceId={workspaceId} rootAgentId={rootAgentId} shows={homeShows} />
       </div>
       <div ref={place} className={open ? 'h-full' : 'hidden'} />
     </div>

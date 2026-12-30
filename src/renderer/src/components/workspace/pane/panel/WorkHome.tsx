@@ -10,12 +10,23 @@ import { ProjectDetails } from './ProjectDetails'
 /**
  * The home page of a project's Work tab: what the project is, its threads and
  * what they made, and how its own agent runs. It says nothing of changes or a
- * branch, since the work is done in the threads.
+ * branch, since the work is done in the threads. Out of view it keeps what it
+ * last drew and does not ask for the family, which costs a read of the chat on
+ * every streamed token (subagentFamilyStore.ts).
  */
-export function WorkHome({ workspaceId, rootAgentId }: { workspaceId: string; rootAgentId: string }) {
+export function WorkHome({
+  workspaceId,
+  rootAgentId,
+  shows,
+}: {
+  workspaceId: string
+  rootAgentId: string
+  /** Whether a person can see the page. */
+  shows: boolean
+}) {
   const listRef = React.useRef<HTMLDivElement>(null)
   useScrollEdges(listRef)
-  useShowSubagentFamily(workspaceId, rootAgentId)
+  useShowSubagentFamily(workspaceId, shows ? rootAgentId : null)
   const family = useSubagentFamily(workspaceId, rootAgentId)
   const facts = useChatPanelFacts(workspaceId, rootAgentId)
   return (
