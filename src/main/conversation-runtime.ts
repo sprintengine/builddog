@@ -238,7 +238,12 @@ import type { ConversationPromptHookAs } from '../shared/conversation-runtime'
 import { activeInvoker, nobodyInvoker, type ExtensionInvoker } from './module-host/extension-invocation'
 import { fitEffort, modelEfforts, type ChatModelTraits } from '../shared/chat-model-traits'
 import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../shared/conversation-harness'
-import { agentPolicyRefusal, startedWithoutUnaskedTools, withPolicyPermissionCap } from './agent-policy'
+import {
+  agentPolicyRefusal,
+  savedRulesRefusal,
+  startedWithoutUnaskedTools,
+  withPolicyPermissionCap,
+} from './agent-policy'
 import { machinePolicy } from '../server/policy/machine-policy'
 import { policyPermissionCap } from '../shared/policy/policy-limits'
 import { isBeyondLimit, type CallerLimit } from '../shared/permission-ceiling'
@@ -2717,6 +2722,10 @@ export class ConversationRuntime {
     const early = beyondLimit(session, input)
     if (early) return early
     const held: HeldToLimit | undefined = input.limit ? { ...callerLimitOf(input), refused: null } : undefined
+    if (input.approved && (input.decision === 'conversation' || input.decision === 'always')) {
+      const refusedByPolicy = savedRulesRefusal()
+      if (refusedByPolicy) return { ok: false, message: refusedByPolicy }
+    }
     let remembered: ConversationApprovalRule | null = null
     session.answeredApprovals.add(input.requestId)
     if (input.approved && (input.decision === 'conversation' || input.decision === 'always')) {
@@ -4155,9 +4164,11 @@ export class ConversationRuntime {
       session.approvalRequests.set(requestId, request)
       // Whether "allow for this conversation" can be remembered, in the words
       // this app's own menu uses: a client on another machine has no
-      // workspace root to work either out from.
+      // workspace root to work either out from. Under a managed cap of Manual
+      // nothing can be remembered, and no rule from before answers.
+      const rulesAnswer = savedRulesRefusal() === null
       if (request.requestKind === 'tool') {
-        const candidate = this.rememberable(request, session.workspaceRoot)
+        const candidate = rulesAnswer ? this.rememberable(request, session.workspaceRoot) : null
         stamped.payload = {
           ...stamped.payload,
           rememberable: candidate !== null,
@@ -4170,8 +4181,11 @@ export class ConversationRuntime {
       // A remembered rule first, then the chat's permission mode: a request
       // either one answers never reaches the person.
       session.unpublishedApprovals.add(requestId)
-      const rule = await this.approvalRules
-        .match(session.workspaceRoot, session.sessionId, request)
+      const rule = await (
+        rulesAnswer
+          ? this.approvalRules.match(session.workspaceRoot, session.sessionId, request)
+          : Promise.resolve(null)
+      )
         .catch(() => null)
         .finally(() => session.unpublishedApprovals.delete(requestId))
       const mode = session.permissionPreset

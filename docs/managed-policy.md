@@ -269,6 +269,20 @@ the chat starts without them and says so. An extension's own helper agent
 cannot allow every tool by itself either: BuildDog refuses that run and says
 why.
 
+While the key is `manual`, an answer that a person saved in BuildDog does not
+answer for them. "Always allow" and "Allow for this conversation" are not
+offered on a request, in a window, in a browser or on the phone, and the
+rules that were saved before do nothing. They are kept, and they work again
+when the key is lifted. In a chat, the Don't ask mode of Claude Code and Grok
+runs as Manual, because that mode lets the person's own allow rules answer.
+
+A CLI can keep allow rules of its own, in its own configuration. In a chat on
+Claude Code, Kimi K3, Z.AI or OpenCode, those rules do not skip a request at
+`manual`. BuildDog cannot switch them off for a chat on Codex or Grok, or for any
+CLI in a terminal, where the CLI can also offer to remember an answer itself.
+If that matters, manage those rules with the CLI's own configuration, or leave
+the CLI out of `limits.agents.allow`.
+
 When `limits.agentTelemetry.enabled` is false, every agent CLI is started with
 these environment variables: `DISABLE_TELEMETRY=1`,
 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `DISABLE_ERROR_REPORTING=1`,

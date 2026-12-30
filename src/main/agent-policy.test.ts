@@ -7,6 +7,7 @@ import type { PluginManifest } from '../shared/plugin-manifest'
 import {
   agentPolicyRefusal,
   capTerminalPermissionSetting,
+  savedRulesRefusal,
   unaskedToolsRefusal,
   withPolicyAgentEnv,
   withPolicyPermissionCap,
@@ -113,4 +114,14 @@ test('no tool runs unasked under a cap below Bypass, whatever level the launch a
   }
   manage({ agents: { maxPermissionMode: 'bypass' } })
   assert.deepEqual(withPolicyPermissionCap(asked), asked)
+})
+
+test('a cap of Manual holds saved rules, and the mode that lets a CLI’s own allow rules answer', () => {
+  const asked = { permissionPreset: 'manual' as const, permissionMode: 'dontAsk' }
+  manage({ agents: { maxPermissionMode: 'auto' } })
+  assert.equal(savedRulesRefusal(), null)
+  assert.deepEqual(withPolicyPermissionCap(asked), asked)
+  manage({ agents: { maxPermissionMode: 'manual' } })
+  assert.match(savedRulesRefusal() ?? '', /Acme manages BuildDog/u)
+  assert.deepEqual(withPolicyPermissionCap(asked), { permissionPreset: 'manual' })
 })

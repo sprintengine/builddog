@@ -46,7 +46,7 @@ test('every file that starts an agent CLI asks the managed policy first and pins
 // that a mode answers are each held to the policy's cap. A file that does one
 // of them asks the cap itself, or is listed here with the reason why not.
 const SKIPS_ASKING =
-  /\ballowedTools\b|\btools === 'auto'|\bpermissionModeAllows\(|\bapproved: true\b(?! as const)|\bbehavior: 'allow'/
+  /\ballowedTools\b|\btools === 'auto'|\bpermissionModeAllows\(|\bapproved: true\b(?! as const)|\bbehavior: 'allow'|\bapprovalRules\s*\.match\(/
 const ASKS_THE_CAP = /\b(?:withPolicyPermissionCap|unaskedToolsRefusal)\(/
 
 const HANDS_ON = 'hands the tools on to conversation-runtime.ts, which drops them under the cap'
@@ -72,4 +72,10 @@ const CAPPED_ELSEWHERE: Record<string, string> = {
 test('every file that can let a tool run without asking is held to the cap of the managed policy', () => {
   const missing = filesWhere((source) => SKIPS_ASKING.test(source) && !ASKS_THE_CAP.test(source))
   assert.deepEqual(missing, Object.keys(CAPPED_ELSEWHERE).sort())
+})
+
+test('the saved rules answer in one place, which asks the policy whether they may', () => {
+  const answering = filesWhere((source) => /\bapprovalRules\s*\.match\(/.test(source))
+  assert.deepEqual(answering, ['main/conversation-runtime.ts'])
+  assert.match(readFileSync(join(SRC, answering[0]!), 'utf8'), /\bsavedRulesRefusal\(/u)
 })

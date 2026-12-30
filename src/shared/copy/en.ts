@@ -5196,6 +5196,8 @@ export const en = {
         `${organization} manages BuildDog on this computer and limits what agents may do without asking. An agent can’t be given tools here that need no approval.`,
       startedWithoutUnaskedTools: (organization: string) =>
         `${organization} manages BuildDog on this computer and limits what agents may do without asking. This chat was to use some tools without approval. They follow its permission level instead.`,
+      savedRulesNotAllowed: (organization: string) =>
+        `${organization} manages BuildDog on this computer and wants you to be asked before every change. You can allow this once.`,
       terminalCannotBeHeldToTheCap: (organization: string, cli: string) =>
         `${organization} manages BuildDog on this computer and limits what agents may do without asking. BuildDog can’t hold ${cli} to that limit in a terminal at this permission level, so it didn’t start. Choose another permission level or another agent.`,
     },
