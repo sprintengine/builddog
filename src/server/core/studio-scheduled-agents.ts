@@ -23,9 +23,15 @@ import type { StudioDatabase } from '../db/database'
 import { createSnapshotStorage } from '../db/snapshot-storage'
 import type { ExecutionHostId } from '../../shared/execution-host'
 import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
-import { scheduledAgentTitle, type ScheduledAgent, type ScheduledAgentView } from '../../shared/scheduled-agents'
+import {
+  scheduledAgentOnceDue,
+  scheduledAgentTitle,
+  type ScheduledAgent,
+  type ScheduledAgentView,
+} from '../../shared/scheduled-agents'
 import type { StudioPlatform } from '../platform/platform'
 import { copy } from '../../shared/copy'
+import { schedulesRefusal } from '../policy/schedules-policy'
 
 // Scheduled agents, as every Studio server runs them: the desktop's core in
 // process and out of process, a standalone server, a WSL distribution's and an
@@ -44,6 +50,12 @@ import { copy } from '../../shared/copy'
 // why (a CLI not signed in on this machine, an extension that owns it absent),
 // the scheduler skips its time without counting it a failure, and the list
 // shows the reason.
+//
+// Where the machine's managed policy lets nothing run at a set time
+// (`limits.schedules`), the scheduler is never started and the service refuses
+// what would make or run a schedule. A run that the last stop cut off is not
+// sent on either. What is saved stays, and what came due meanwhile is not made
+// up once the policy allows it again (`letGoOfWhatPassed`).
 
 /** The client a scheduled run's first message is sent again as, after a restart. */
 const SCHEDULED_RUN_CLIENT_ID = 'studio-scheduled-agents'
@@ -119,7 +131,8 @@ export function createStudioScheduledAgents(deps: StudioScheduledAgentsDeps): St
       const listed = deps.conversations.listSessions({ workspaceId })
       return listed.ok && isRunChatWorking(listed.sessions)
     },
-    ...(deps.waitingFor ? { waitingFor: deps.waitingFor } : {}),
+    // Asked as each run starts, a person's Run now included.
+    waitingFor: (agent, context) => schedulesRefusal() ?? deps.waitingFor?.(agent, context) ?? null,
     pausedAll: () => store.pausedAll(),
     // A pause of everything that came to its until ends; the schedules
     // count on from now, so nothing missed while it held runs.
@@ -215,6 +228,7 @@ export function createStudioScheduledAgents(deps: StudioScheduledAgentsDeps): St
     scheduler,
     promptImages: createScheduledPromptImages({ dataDir }),
     attachments,
+    refusal: () => schedulesRefusal(),
   })
   // Every change, a pause ending at its time included, reaches the windows
   // and every other client on the protocol's `schedules.changed`.
@@ -251,6 +265,8 @@ export function createStudioScheduledAgents(deps: StudioScheduledAgentsDeps): St
         // pictures and files are handed to the host by the paths of the
         // copies that the schedule keeps, which the host leaves where they are.
         send: async (chat, commandId, message) => {
+          const off = schedulesRefusal()
+          if (off) return { ok: false, message: off }
           const conversationHost = deps.createConversationHost()
           const key = conversationHost.resolveKey(chat.workspaceId, chat.agentId)
           if (!key) return { ok: false, message: copy.server.core.studioScheduledAgents.theChatIsNoLonger }
@@ -287,6 +303,25 @@ export function createStudioScheduledAgents(deps: StudioScheduledAgentsDeps): St
       })
     })())
 
+  // The first start after a policy that let no schedule run. A repeating one
+  // counts on from now by itself. A one-time one would run late, all of them
+  // at once, so each that came due says that its time passed instead, and
+  // waits for the person.
+  const letGoOfWhatPassed = async () => {
+    if (!store.turnedOff()) return
+    const now = Date.now()
+    for (const agent of store.list()) {
+      const due = scheduledAgentOnceDue(agent)
+      if (due !== null && due <= now)
+        await store.recordRun(agent.id, {
+          at: now,
+          ok: false,
+          message: copy.server.core.studioScheduledAgents.itsTimePassedWhileOff,
+        })
+    }
+    await store.setTurnedOff(false)
+  }
+
   return {
     service: scheduledAgents,
     moduleRegistry: (permissions) => createScheduledAgentsModuleRegistry(scheduledAgents, permissions),
@@ -297,6 +332,13 @@ export function createStudioScheduledAgents(deps: StudioScheduledAgentsDeps): St
       on = true
       await prepare()
       // Stopped while the store was read: it stays stopped.
+      if (!on || scheduler.isRunning()) return
+      const off = schedulesRefusal() !== null
+      await (off ? store.setTurnedOff(store.list().length > 0) : letGoOfWhatPassed()).catch((error: unknown) =>
+        // not-copy: This warning goes only to the server log, so no person reads it.
+        warn(`What the policy means for the saved schedules could not be written down: ${String(error)}`),
+      )
+      if (off) return scheduledAgents.notifyChanged()
       if (!on || scheduler.isRunning()) return
       scheduler.start()
       scheduledAgents.notifyChanged()

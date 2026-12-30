@@ -235,6 +235,8 @@ export interface ChatsValue {
   keepTransferredChat: (chat: TransferChat, transfer: ConversationTransfer) => Promise<void>;
   /** What this phone calls the machine of an environment; null for one whose chats it does not list. */
   transferPlaceName: (to: { environmentId: string }) => string | null;
+  /** Why nothing runs at a set time on a chat's server (its policy), in words, or null when it may. */
+  schedulesOff: (deviceId: string) => string | null;
   /**
    * Stars the chat, picks its highlight colour, switches its Auto-settle or
    * Auto compact, or renames it on its desktop, as the desktop's row menu
@@ -1348,6 +1350,13 @@ export function ChatsProvider({
       }),
     [chatClients, placeOffersOf],
   );
+  const schedulesOff = useCallback(
+    (deviceId: string) => {
+      const client = chatClients.find(({ session }) => session.deviceId === deviceId);
+      return client ? placeOffersOf(client.session).schedulesOff : null;
+    },
+    [chatClients, placeOffersOf],
+  );
   const transferPlaceName = useCallback(
     (to: { environmentId: string }) =>
       transferPlaces.find((place) => place.environmentId === to.environmentId)?.name ?? null,
@@ -1575,6 +1584,7 @@ export function ChatsProvider({
       resumeTransfer,
       keepTransferredChat,
       transferPlaceName,
+      schedulesOff,
       changeChat,
       saidPlaces,
       visitChat,
@@ -1620,6 +1630,7 @@ export function ChatsProvider({
       resumeTransfer,
       keepTransferredChat,
       transferPlaceName,
+      schedulesOff,
       moveChat,
       changeChat,
       saidPlaces,

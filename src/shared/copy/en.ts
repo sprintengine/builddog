@@ -3362,6 +3362,7 @@ export const en = {
           `A scheduled message can have at most ${maxLength} characters.`,
         aScheduledMessageNeedsA: 'Choose when to send this message.',
         thisChatAlreadyHasAs: 'This chat can’t have any more scheduled messages.',
+        itsTimePassedWhileOff: 'its time passed while nothing could run at a set time on this machine',
         theChatRefusedIt: 'the chat didn’t accept it',
       },
     },
@@ -14549,6 +14550,10 @@ export const en = {
           'Whether dog bots may be used. They also need limits.containers.enabled, because they run in a container.',
         longLivedAgentsWorkWithChats:
           'Whether dog bots may read, start and write to the person’s other chats, on every machine that this one reaches. When it is allowed, it is still off until the person turns it on.',
+        schedules:
+          'Work that agents do at a set time: scheduled agents, the routines of projects and dog bots, and messages that people schedule for later.',
+        schedulesEnabled:
+          'Whether agents may start work at a set time. When it is false, what is saved already is kept and does not run, and nothing new can be scheduled.',
         browser: 'The browser pane and the browser tools that agents use.',
         browserEnabled: 'Whether the browser pane and the agents’ browser tools may be used.',
         catalogueImages:
@@ -15882,6 +15887,9 @@ export const en = {
         `${organization} has turned off remote control on this machine, so you can’t reach, share or pair it over Tailscale.`,
       pairedMachinesOff: (organization: string) =>
         `${organization} has turned off remote control on this machine, so it can’t connect to your other machines over Tailscale.`,
+      // Drawn after other words too, where the first letter is made small, so the name does not come first.
+      schedulesOff: (organization: string) =>
+        `On this machine, ${organization} doesn’t let agents start work at a set time.`,
       homeMachineOff: (organization: string) =>
         `${organization} has turned off sharing settings with your other computers on this machine.`,
       homeMachineOffThere: (organization: string, machine: string) =>
@@ -17665,6 +17673,7 @@ export const en = {
       studioScheduledAgents: {
         theChatIsNoLonger: 'The chat is no longer there.',
         theChatDidNotTake: 'The chat didn’t accept it.',
+        itsTimePassedWhileOff: 'Its time passed while nothing could run at a set time on this machine.',
       },
       // src/server/core/studio-scheduled-messages.ts
       studioScheduledMessages: {

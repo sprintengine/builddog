@@ -6,6 +6,12 @@ import { terminalsDouble } from '../../studio/terminals.double'
 
 vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 
+const window_ = vi.hoisted(() => ({ managed: null as unknown }))
+vi.mock('../../studio/managedPolicy', async (original) => ({
+  ...(await original<object>()),
+  useManagedPolicy: () => window_.managed,
+}))
+
 test('WorkspaceSidebar.scheduled', async () => {
   // Scheduled agents have a section of their own at the foot of the list
   // (owner ruling 2026-09-30). Filed among their project's chats, a schedule
@@ -129,6 +135,7 @@ test('WorkspaceSidebar.scheduled', async () => {
       onNewChat: noop,
       onNewChatInFolder: noop,
       onRevealFolder: noop,
+      onNewScheduledAgent: noop,
       onOpenScheduledAgent: (agent: { route: string | null; id: string }) => opened.push(agent),
       onSetSidebarCollapsed: noop,
       sidebarWidth: 260,
@@ -245,6 +252,30 @@ test('WorkspaceSidebar.scheduled', async () => {
         ),
         'the run chat wears the clock in the stream too',
       )
+
+      // Where the policy lets nothing run at a set time, the rows stay, each
+      // with the reason its machine gives, and nothing here makes or starts one.
+      const newOne = () => container.querySelector('button[aria-label="New scheduled agent"]')
+      const pauseAll = () => container.querySelector('[aria-label="Pause all scheduled agents"]')
+      assert.ok(newOne() && pauseAll())
+      window_.managed = {
+        policy: { version: 1, organization: 'Acme', limits: { schedules: { enabled: false } } },
+        organization: 'Acme',
+        supportUrl: null,
+      }
+      const waiting = 'On this machine, Acme doesn’t let agents start work at a set time'
+      act(() => {
+        publishScheduledAgents([{ ...scheduledAgent('sa-2', 'Refresh', '/projB', null), nextRunAt: null, waiting }])
+      })
+      await settle()
+      assert.match(scheduledRows()[0]!.textContent ?? '', new RegExp(waiting))
+      assert.equal(newOne() ?? pauseAll(), null)
+      act(() => {
+        scheduledRows()[0]!.dispatchEvent(new dom.window.MouseEvent('contextmenu', { bubbles: true }))
+      })
+      const items = [...dom.window.document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)
+      assert.deepEqual(items, ['Open', 'Pause schedule', 'Delete schedule…'])
+      window_.managed = null
 
       // No schedules, no section.
       act(() => {

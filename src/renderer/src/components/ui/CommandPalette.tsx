@@ -119,6 +119,8 @@ import { canOpenAnyFile } from '../../utils/openAnyFile'
 import { agentSetupApi } from '../../studio/agentSetup'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { filesApi } from '../../studio/files'
+import { useManagedPolicy } from '../../studio/managedPolicy'
+import { schedulesRefusalOf } from '../../studio/schedulesPolicy'
 import { copy as appCopy } from '../../../../shared/copy'
 
 const NO_PULL_REQUESTS: readonly BranchPullRequest[] = []
@@ -345,6 +347,7 @@ export default function CommandPalette({
   // Scheduled agents, for their pause rows: gone with their module.
   const scheduledAgents = useScheduledAgents()
   const scheduledAgentsPause = useScheduledAgentsPause()
+  const schedulesTurnedOff = schedulesRefusalOf(useManagedPolicy()) !== null
   // A window seeded with settings from before templates has none.
   const savedLayoutTemplates = useWorkspaceStore((state) => state.appSettings.layoutTemplates) ?? NO_LAYOUT_TEMPLATES
   // Asks before a file that a template closes is saved over a copy on disk that changed.
@@ -698,24 +701,30 @@ export default function CommandPalette({
 
     // Pause every scheduled agent for a while, or one of them; or resume.
     const scheduledAgentCommands: UngroupedCommand[] = selectModuleEnabled(moduleEnablement, 'scheduled-agents')
-      ? scheduledAgentPaletteCommands(scheduledAgents, scheduledAgentsPause, Date.now(), {
-          showAll: () => {
-            useWorkspaceStore.getState().openGlobalSurface(SCHEDULED_AGENTS_SURFACE_ID)
-            onClose()
+      ? scheduledAgentPaletteCommands(
+          scheduledAgents,
+          scheduledAgentsPause,
+          Date.now(),
+          {
+            showAll: () => {
+              useWorkspaceStore.getState().openGlobalSurface(SCHEDULED_AGENTS_SURFACE_ID)
+              onClose()
+            },
+            pauseAll: (choice) => {
+              void pauseAllScheduledAgents(choice)
+              onClose()
+            },
+            resumeAll: () => {
+              void resumeAllScheduledAgents()
+              onClose()
+            },
+            setPaused: (agent, paused) => {
+              void setScheduledAgentPaused(agent, paused)
+              onClose()
+            },
           },
-          pauseAll: (choice) => {
-            void pauseAllScheduledAgents(choice)
-            onClose()
-          },
-          resumeAll: () => {
-            void resumeAllScheduledAgents()
-            onClose()
-          },
-          setPaused: (agent, paused) => {
-            void setScheduledAgentPaused(agent, paused)
-            onClose()
-          },
-        })
+          schedulesTurnedOff,
+        )
       : []
 
     // Apply a layout template to the chat in front, as View ▸ Layout does.
@@ -957,6 +966,7 @@ export default function CommandPalette({
     chatPullRequests,
     scheduledAgents,
     scheduledAgentsPause,
+    schedulesTurnedOff,
     savedLayoutTemplates,
     dialog,
   ])

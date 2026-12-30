@@ -77,6 +77,8 @@ import { useEnvironmentChatRows } from './otherMachines/useEnvironmentChatRows'
 import { drawnEnvironmentRows, localChatRows, restsOffRail } from './sidebar/localChatRows'
 import { listedAgentsByChat } from './sidebar/restingChats'
 import { WINDOW_STUDIO_TARGET } from '../../studio/environmentChats'
+import { useManagedPolicy } from '../../studio/managedPolicy'
+import { schedulesRefusalOf } from '../../studio/schedulesPolicy'
 import {
   openSpecOfConversation,
   remoteRowActivity,
@@ -498,7 +500,10 @@ function WorkspaceSidebar({
   const scheduledAgents = scheduledAgentsEnabled ? allScheduledAgents : NO_SCHEDULED_AGENTS
   // Every scheduled agent paused at once, and until when (null: they are not).
   const scheduledAgentsPause = useScheduledAgentsPause()
-  const scheduledPausedAll = scheduledAgentsEnabled ? scheduledAgentsPause : null
+  // Where the machine's policy lets nothing run at a set time, the saved ones
+  // stay listed, each with the reason, and nothing here makes or starts one.
+  const schedulesTurnedOff = schedulesRefusalOf(useManagedPolicy()) !== null
+  const scheduledPausedAll = scheduledAgentsEnabled && !schedulesTurnedOff ? scheduledAgentsPause : null
   // The tree stays mounted while a door's rail owns the column: its folds and
   // scroll offset are the person's.
   const homeHidden = Boolean(contextRailActive)
@@ -2903,7 +2908,7 @@ function WorkspaceSidebar({
                   <ScheduleGlyph className="icon-xs" />
                 </IconButton>
               </Tooltip>
-              <PauseAllScheduledAgentsControl pause={scheduledPausedAll} />
+              {schedulesTurnedOff ? null : <PauseAllScheduledAgentsControl pause={scheduledPausedAll} />}
             </>
           }
           notice={scheduledPausedAll ? <ScheduledAgentsPausedNotice pause={scheduledPausedAll} now={now} /> : null}
@@ -2922,6 +2927,7 @@ function WorkspaceSidebar({
                   pausedAll={scheduledPausedAll !== null}
                   onOpen={() => onOpenScheduledAgent?.({ route: null, id: agent.id })}
                   onClose={() => void deleteScheduledAgent(null, agent)}
+                  turnedOff={schedulesTurnedOff}
                   onTogglePause={() => void toggleScheduledAgentPause(null, agent)}
                   onRunNow={() => void runScheduledAgentNow(null, agent)}
                 />
@@ -2946,6 +2952,7 @@ function WorkspaceSidebar({
                     runInProgress={null}
                     selected={openScheduledAgent?.route === machine.route && openScheduledAgent.id === agent.id}
                     pausedAll={machine.pausedAll !== null}
+                    turnedOff={machine.turnedOff}
                     {...(machine.operable
                       ? {
                           // Opens in New chat's editor, which saves it on the
@@ -3761,7 +3768,7 @@ function WorkspaceSidebar({
                 New chat, which opens the same panel switched to Scheduled agent.
                 A scheduled agent is a New chat that starts itself, so it has no
                 door of its own. */}
-            {onNewScheduledAgent && scheduledAgentsEnabled ? (
+            {onNewScheduledAgent && scheduledAgentsEnabled && !schedulesTurnedOff ? (
               <Tooltip
                 content={
                   scheduledPausedAll

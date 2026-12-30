@@ -200,6 +200,7 @@ BuildDog server cannot check where they came from.
 | `limits.containers.enabled`            | true or false | true                         | Whether chats may run inside a container on this machine.                                                                                                                                                                                                                                                                                                                                                                                 |
 | `limits.longLivedAgents.enabled`       | true or false | true                         | Whether dog bots, the person's long-lived agents, may be used. They also need `limits.containers.enabled`, and have a browser only where `limits.browser.enabled` allows it.                                                                                                                                                                                                                                                              |
 | `limits.longLivedAgents.workWithChats` | true or false | true                         | Whether dog bots may read, start and write to the person's other chats, on every machine that this one reaches. When it is allowed, it is still off until the person turns it on.                                                                                                                                                                                                                                                         |
+| `limits.schedules.enabled`             | true or false | true                         | Whether agents may start work at a set time: scheduled agents, the routines of projects and dog bots, and messages that a person schedules for later. When it is false, what is saved already is kept and does not run, and nothing new can be scheduled.                                                                                                                                                                                 |
 | `limits.browser.enabled`               | true or false | true                         | Whether the browser pane and the browser tools that agents use may be used.                                                                                                                                                                                                                                                                                                                                                               |
 | `limits.catalogueImages.enabled`       | true or false | true                         | Whether BuildDog downloads the pictures that catalogues name on the web, such as a plugin's logo or the GitHub avatar of the account behind a skill source. When it is off, each entry wears its initials.                                                                                                                                                                                                                                |
 | `limits.spellcheck.enabled`            | true or false | true                         | Whether the windows, and the pages in the browser pane, check spelling as people type.                                                                                                                                                                                                                                                                                                                                                    |
@@ -212,6 +213,22 @@ does not answer, the next start tries again. Some earlier versions of the
 desktop app did not keep that list. A dev server that was shared from one of
 them stays shared until someone turns it off with
 `tailscale serve --https=<port> off`.
+
+When `limits.schedules.enabled` is false, the machine that keeps a schedule
+refuses to make, change, resume or run it, whoever asks: a window, the phone, an
+extension or an agent. What is saved stays in the lists with the reason, and can
+be paused or deleted. When you allow it again, nothing that was missed runs
+late. Repeating schedules and routines go on at their next time. A one-time
+schedule or message whose time passed says so, and waits for the person to run
+it or delete it.
+
+The key does not stop work that has no set time. A message that waits for the
+end of a turn still goes, a person can still send a saved message themselves,
+and a chat still carries on after a usage limit or a restart, or when a pull
+request that it watches has news. The key also does not cover the timers that an
+agent CLI keeps inside a running chat, such as Claude Code's own. A BuildDog
+that is older than this key refuses a policy that has it, so update BuildDog
+first.
 
 A BuildDog server that you start with `studio-server serve --web` follows
 `limits.remoteControl.enabled` too. When the key is false, the server does not
@@ -414,8 +431,9 @@ to a BuildDog, the server's first answer carries the policy: the
 organisation, the support link, the fingerprint and the keys. The values of
 the environment variables in `limits.agents.env` stay on the machine, and only
 their names travel. A desktop window and a browser tab use the policy to lock settings
-and to leave out what the policy switches off. The phone does not read it: it
-shows the server's reason when the server refuses something. A chat on a paired machine is governed by the
+and to leave out what the policy switches off. The phone reads one key from it,
+`limits.schedules.enabled`, to leave out the choices to schedule something. For
+everything else it shows the server's reason when the server refuses something. A chat on a paired machine is governed by the
 policy of the machine that it runs on.
 
 In Settings, the line under a locked setting names your organisation. When the

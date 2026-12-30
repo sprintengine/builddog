@@ -92,7 +92,8 @@ for them. Each goes only where the person pointed it.
 - **Agent work that nobody is watching.** BuildDog also gives agents work with
   nobody at the window, because someone set it up earlier. It runs the
   scheduled agents, the routines of projects and of dog bots, and the messages
-  that a person scheduled for later, each at its time. It wakes a chat when
+  that a person scheduled for later, each at its time. A policy can stop all of
+  those with `limits.schedules`. It wakes a chat when
   there is news about a pull request that its agent asked it to watch. It
   carries on a chat that a usage limit stopped once the limit resets, which
   Settings can turn off, and work that a restart cut short. Each of these is an

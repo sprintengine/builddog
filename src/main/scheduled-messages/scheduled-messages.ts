@@ -100,6 +100,13 @@ import { trimMessageText } from '../../shared/conversation/messageText'
 // (`release`) once the message has gone: sent, its pictures' copies go and its
 // files stay the message's; deleted, both go.
 //
+// Where the machine's policy lets nothing run at a set time (`refusal`), a
+// message that waits for a time stays here and does not go: it says why, as one
+// that the chat refused does, and the person may send it themselves. `turnedOff`
+// in the file remembers that. The first start that may send at a time again
+// keeps the ones whose time passed meanwhile for the person, rather than sending
+// them all late. What waits for the end of a turn has no time, and goes as ever.
+//
 // A held message keeps the commands it came in on (`sources`) in the file, and
 // once it has gone (sent, deleted, or its chat with it) they are remembered a
 // while longer (`heldSources`), so the same command arriving again is the same
@@ -216,6 +223,8 @@ export type ScheduledMessagesDeps = {
    * longer needed either way; its files are the message's once it was sent.
    */
   release?: (carried: ScheduledMessageCarried, sent: boolean) => void
+  /** Why nothing may be sent at a set time on this machine, in words (its policy); null when it may. */
+  refusal?: () => string | null
   now?: () => number
   newId?: () => string
   setTimer?: (callback: () => void, ms: number) => unknown
@@ -310,6 +319,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     })
   const clearTimer = deps.clearTimer ?? ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>))
   const log = deps.log ?? (() => undefined)
+  const refusal = (): string | null => deps.refusal?.() ?? null
 
   let messages: Pending[] = []
   // Source command → the held message it went into, for messages that have
@@ -334,6 +344,9 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
 
   // ── Keeping ──────────────────────────────────────────────────────────────
 
+  /** Whether a message waits for a time on a machine whose policy lets nothing go at one. */
+  const isTurnedOff = (entry: Pending): boolean => !entry.queued && refusal() !== null
+
   function persist(): void {
     if (!loaded) {
       savedWhileLoading = true
@@ -343,7 +356,12 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     // One on its way is kept as it was before it left: should the app stop
     // mid-send, it is sent again rather than lost.
     const kept = messages.map(({ retryAt: _retryAt, sending: _sending, ...entry }) => entry)
-    const body = JSON.stringify({ version: FORMAT_VERSION, messages: kept, heldSources: [...heldSources] })
+    const body = JSON.stringify({
+      version: FORMAT_VERSION,
+      messages: kept,
+      heldSources: [...heldSources],
+      ...(messages.some(isTurnedOff) ? { turnedOff: true } : {}),
+    })
     writing = writing
       .then(() => deps.storage.write(body))
       .catch((error: unknown) => {
@@ -352,11 +370,16 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
   }
 
   function state(): ScheduledMessagesState {
+    const off = refusal()
     return {
       messages: messages.map(
         ({ retryAt: _retryAt, attempt: _attempt, sources: _sources, held: _held, carried, ...entry }) => {
           const carries = carriesOf(carried)
-          return { ...entry, ...(carries ? { carries } : {}) }
+          return {
+            ...entry,
+            ...(carries ? { carries } : {}),
+            ...(off !== null && !entry.queued ? { failure: failureWords(off) } : {}),
+          }
         },
       ),
     }
@@ -425,7 +448,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
    * or another, or is on its way.
    */
   const dueAt = (entry: Pending): number | null =>
-    entry.failure !== undefined || entry.sending || entry.onHold || isBehind(entry)
+    entry.failure !== undefined || entry.sending || entry.onHold || isTurnedOff(entry) || isBehind(entry)
       ? null
       : Math.max(entry.sendAt, entry.retryAt ?? 0)
 
@@ -613,6 +636,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
 
   function update(input: ScheduledMessageUpdate): ScheduledMessagesState {
     if (input.kind === 'schedule') {
+      if (refusal() !== null) return state()
       messages = [
         ...messages,
         {
@@ -637,6 +661,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     }
     // One already on its way cannot be moved or sent again.
     if (entry.sending) return state()
+    if (input.kind === 'reschedule' && refusal() !== null) return state()
     readyAgain(entry)
     entry.waitingSince = undefined
     if (input.kind === 'reschedule') {
@@ -650,6 +675,9 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     // stagger, nor by the limit it was waiting on.
     entry.untilLimitReset = undefined
     const at = now()
+    // The person sends it themselves, so it goes at no set time: from here on
+    // it waits only for the chat, as a queued message does.
+    if (isTurnedOff(entry)) entry.queued = true
     entry.sendAt = Math.min(entry.sendAt, at)
     if (running) fire(entry, at)
     else changed()
@@ -762,6 +790,8 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     // The same command again is the same message, still waiting or gone.
     const known = heldFrom(source)
     if (known !== null) return { ok: true, id: known }
+    const off = refusal()
+    if (off !== null) return { ok: false, reason: off }
     const text = trimMessageText(input)
     if (!text) return { ok: false, reason: copy.main.scheduledMessages.scheduledMessages.aScheduledMessageNeedsWords }
     if (text.length > MAX_SCHEDULED_MESSAGE_LENGTH)
@@ -808,6 +838,14 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
       }),
     )
     if (!running) return
+    const off = refusal() !== null
+    if (saved.turnedOff && !off) {
+      const at = now()
+      for (const entry of saved.messages)
+        if (!entry.queued && entry.failure === undefined && entry.sendAt <= at)
+          entry.failure = copy.main.scheduledMessages.scheduledMessages.itsTimePassedWhileOff
+    }
+    const policyMoved = saved.turnedOff ? !off : off && saved.messages.some((entry) => !entry.queued)
     // One scheduled while the file was being read is newer than the file.
     const known = new Set(messages.map((entry) => entry.id))
     // The file's commands are older than any held while it was read: a
@@ -830,7 +868,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     heldSources = new Map([...saved.heldSources, ...heldSources])
     while (heldSources.size > MAX_HELD_SOURCES) heldSources.delete(heldSources.keys().next().value!)
     loaded = true
-    if (dropStale() || repeated || savedWhileLoading) persist()
+    if (dropStale() || repeated || savedWhileLoading || policyMoved) persist()
     const next = state()
     for (const listener of [...listeners]) listener(next)
     markLoaded()
@@ -878,8 +916,12 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
 
 // ── The file ──────────────────────────────────────────────────────────────
 
-function readSaved(text: string | null): { messages: Pending[]; heldSources: Map<string, string> } {
-  const none = { messages: [], heldSources: new Map<string, string>() }
+function readSaved(text: string | null): {
+  messages: Pending[]
+  heldSources: Map<string, string>
+  turnedOff: boolean
+} {
+  const none = { messages: [], heldSources: new Map<string, string>(), turnedOff: false }
   if (!text) return none
   let parsed: unknown
   try {
@@ -894,7 +936,7 @@ function readSaved(text: string | null): { messages: Pending[]; heldSources: Map
   if (Array.isArray(parsed.heldSources))
     for (const pair of parsed.heldSources.slice(-MAX_HELD_SOURCES))
       if (Array.isArray(pair) && isSource(pair[0]) && isId(pair[1])) heldSources.set(pair[0], pair[1])
-  return { messages: parsed.messages.flatMap(readPending), heldSources }
+  return { messages: parsed.messages.flatMap(readPending), heldSources, turnedOff: parsed.turnedOff === true }
 }
 
 /** A command a held message came in on, as the conversation host names one. */

@@ -6,6 +6,7 @@ import { afterEach, test } from 'vitest'
 
 import { defaultAgent } from '../../shared/agent-state'
 import type { McpToolResult } from '../../shared/modules/mcp-tools'
+import { setMachinePolicyForTests } from '../policy/machine-policy'
 import { createProjectRoutineTools } from './project-routines'
 import { createProjects, type ProjectsDeps } from './projects'
 
@@ -320,4 +321,72 @@ test('its agent keeps them with tools, within the limits of every routine, and n
   assert.deepEqual(it.listed(), [])
   for (let n = 0; n < 20; n += 1) await it.routine(id, '0 9 * * *', `R${n}`)
   assert.equal((await call('routine.save', review)).error.code, 'invalid_params')
+})
+
+/** The machine's policy lets nothing run at a set time, or says nothing about it. */
+const schedulesOff = (off: boolean) =>
+  setMachinePolicyForTests(
+    off
+      ? {
+          state: 'managed',
+          policy: { version: 1, organization: 'Acme', limits: { schedules: { enabled: false } } },
+          source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+          fingerprint: '0123456789abcdef',
+        }
+      : { state: 'unmanaged' },
+  )
+afterEach(() => schedulesOff(false))
+
+test('under a policy that lets nothing run at a set time, a routine is kept and does not run, and none is made up after', async () => {
+  const it = await setUp()
+  it.projects.routines.start()
+  const id = await it.project()
+  const due = await it.routine(id, '0 9 * * *')
+  await it.projects.dispose()
+
+  schedulesOff(true)
+  const held = await setUp(it.root, FRIDAY + 2 * HOUR)
+  held.projects.routines.start()
+  await held.pass(3 * 24 * HOUR)
+  held.projects.routines.wokeUp()
+  await settle()
+  assert.deepEqual(held.sent, [])
+  assert.deepEqual([held.listed()[0]!.id, held.listed()[0]!.nextAt], [due, null])
+  const refusal = {
+    ok: false,
+    error: { code: 'unavailable', message: 'On this machine, Acme doesn’t let agents start work at a set time.' },
+  }
+  const { routines } = held.projects
+  const draft = { title: 'New', prompt: 'x', schedule: { cron: '0 9 * * *', timezone: 'UTC' } }
+  assert.deepEqual(await routines.saveRoutine(id, draft), refusal)
+  assert.equal((await routines.pauseRoutine(id, due, true)).ok, true)
+  assert.deepEqual(await routines.pauseRoutine(id, due, false), refusal)
+  await held.projects.dispose()
+
+  schedulesOff(false)
+  const after = await setUp(it.root, FRIDAY + 4 * 24 * HOUR + 2 * HOUR)
+  after.projects.routines.start()
+  assert.equal((await after.projects.routines.pauseRoutine(id, due, false)).ok, true)
+  await after.pass(MINUTE)
+  assert.deepEqual(after.sent, [], 'the days that passed are not made up')
+  await after.pass(24 * HOUR)
+  assert.equal(after.sent.length, 1)
+})
+
+test('a routine that was not paused runs at its next time once the policy allows it again', async () => {
+  const it = await setUp()
+  it.projects.routines.start()
+  await it.routine(await it.project(), '0 9 * * *')
+  await it.projects.dispose()
+  schedulesOff(true)
+  const held = await setUp(it.root, FRIDAY + 2 * HOUR)
+  held.projects.routines.start()
+  await settle()
+  await held.projects.dispose()
+  schedulesOff(false)
+  const after = await setUp(it.root, FRIDAY + 2 * 24 * HOUR + 2 * HOUR)
+  after.projects.routines.start()
+  await after.pass(MINUTE)
+  assert.deepEqual(after.sent, [])
+  assert.equal(after.listed()[0]!.nextAt, FRIDAY + 3 * 24 * HOUR + HOUR)
 })

@@ -31,6 +31,8 @@ export function scheduledAgentPaletteCommands(
   pause: ScheduledAgentsPause | null,
   now: number,
   actions: ScheduledAgentsPaletteActions,
+  /** The machine's policy lets nothing run at a set time, so there is nothing to pause or resume, only the page. */
+  turnedOff = false,
 ): Omit<PaletteCommand, 'group'>[] {
   if (agents.length === 0) return []
   const all: Omit<PaletteCommand, 'group'>[] = pause
@@ -78,5 +80,5 @@ export function scheduledAgentPaletteCommands(
     keywords: `${KEYWORDS} show list runs next last failed`,
     run: actions.showAll,
   }
-  return [page, ...all, ...each]
+  return turnedOff ? [page] : [page, ...all, ...each]
 }

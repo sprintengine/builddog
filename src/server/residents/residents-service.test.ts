@@ -23,6 +23,7 @@ import type { ConversationEvent, ConversationSessionSummary } from '../../shared
 import { toolError, toolSuccess } from '../../shared/modules/mcp-tools'
 import { readResidentRoutineMessage, RESIDENT_FIRST_LOOK } from '../../shared/residents'
 import type { ResidentsComputerPort } from './computer-port'
+import { setMachinePolicyForTests } from '../policy/machine-policy'
 import { createDataKeySecretCipher, type SecretCipher } from '../platform/secret-cipher'
 import { createResidentsService, type ResidentsService, type ResidentsServiceDeps } from './residents-service'
 
@@ -920,4 +921,51 @@ test('a yes to write to a chat with full access is the person’s to give, and i
   // The yes was one agent's, and another has to ask for itself.
   const other = await make(again, 'Waffle')
   assert.equal((await caller(again, 'conversation', other)('send', message)).error.code, 'needs_the_person')
+})
+
+/** The machine's policy lets nothing run at a set time, or says nothing about it. */
+const schedulesOff = (off: boolean) =>
+  setMachinePolicyForTests(
+    off
+      ? {
+          state: 'managed',
+          policy: { version: 1, organization: 'Acme', limits: { schedules: { enabled: false } } },
+          source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+          fingerprint: '0123456789abcdef',
+        }
+      : { state: 'unmanaged' },
+  )
+afterEach(() => schedulesOff(false))
+
+test('under a policy that lets nothing run at a set time, routines are kept, and nothing that passed is made up after', async () => {
+  const it = await setup()
+  const id = await make(it)
+  const { id: routineId } = await routine(it, id, '0 * * * *')
+  await it.service.close()
+
+  schedulesOff(true)
+  const held = await setup({ dir: it.dir, container: it.container, at: NINE + 5 * 60 * MINUTE + MINUTE })
+  await held.clock.advance(3 * 60 * MINUTE)
+  held.service.wokeUp()
+  await settle()
+  assert.equal(it.container.sent().length, 0)
+  assert.equal(held.service.snapshot().routines[0]!.nextAt, null)
+  const schedule = { cron: '0 9 * * *', timezone: 'UTC' }
+  for (const answer of [
+    await held.service.runRoutine(routineId),
+    await held.service.saveRoutine({ residentId: id, title: 'x', prompt: 'x', schedule }),
+  ])
+    assert.deepEqual(answer, {
+      ok: false,
+      error: { code: 'unavailable', message: 'On this machine, Acme doesn’t let agents start work at a set time.' },
+    })
+  assert.equal((await held.service.open(id)).ok, true, 'the dog bot itself is still there to write to')
+  await held.service.close()
+
+  schedulesOff(false)
+  const after = await setup({ dir: it.dir, container: it.container, at: NINE + 20 * 60 * MINUTE + MINUTE })
+  await after.clock.advance(0)
+  await settle()
+  assert.equal(it.container.sent().length, 0)
+  assert.equal(after.service.snapshot().routines[0]!.nextAt, NINE + 21 * 60 * MINUTE)
 })

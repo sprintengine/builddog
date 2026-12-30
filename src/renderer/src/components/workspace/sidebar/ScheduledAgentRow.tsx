@@ -118,11 +118,12 @@ export function ScheduledAgentRow({
   machine = null,
   runInProgress,
   selected,
-  pausedAll = false,
+  pausedAll: everyOnePaused = false,
+  turnedOff = false,
   onOpen,
   onClose,
-  onTogglePause,
-  onRunNow,
+  onTogglePause: togglePause,
+  onRunNow: runNow,
 }: {
   agent: ScheduledAgentView
   now: number
@@ -136,6 +137,8 @@ export function ScheduledAgentRow({
   selected: boolean
   /** Every scheduled agent is paused at once: this one too, whatever its own state. */
   pausedAll?: boolean
+  /** Its machine's policy lets nothing run at a set time: it says so, and nothing here starts it. */
+  turnedOff?: boolean
   /** Open its editor. Absent (a paired machine's), opening it opens its menu. */
   onOpen?: () => void
   /** Delete it for good. Absent, neither the row nor its menu offers it. */
@@ -150,6 +153,10 @@ export function ScheduledAgentRow({
   const words = scheduledAgentScheduleWords(agent.schedule) ?? agent.schedule.cron
   const status = scheduledAgentStatusLine(agent, runInProgress, now)
   const ownPause = agent.pausedAt !== undefined
+  // The policy is what keeps it from running, and it is what the row says.
+  const pausedAll = everyOnePaused && !turnedOff
+  const onRunNow = turnedOff ? undefined : runNow
+  const onTogglePause = turnedOff && ownPause ? undefined : togglePause
   const paused = ownPause || pausedAll
   const next = paused ? null : nextRunLabel(agent.nextRunAt, now)
   const nextFull = agent.nextRunAt === null ? null : formatDateTime(agent.nextRunAt)
