@@ -2,12 +2,12 @@
 // asleep, the countdown a sleeping row wears, and how a snooze this phone has
 // asked for is drawn before the desktop's list says the same.
 //
-// Ported from the desktop's `utils/workspaceSnooze.ts`, so a chat snoozed
-// here offers the same choices and lands on the same instant as one snoozed
-// from its row menu there. The desktop owns the snooze (`conversation.snooze`
-// on its Studio); this phone only asks for one
-// and reads the `snoozedUntil` the list carries back. Kept free of React
-// Native so the regression suite runs the same rules the list does.
+// The wake times are the ones that the desktop offers
+// (`src/shared/later-times.ts`), so a chat snoozed here lands on the same
+// instant as one snoozed from its row menu there. The desktop owns the snooze
+// (`conversation.snooze` on its Studio); this phone only asks for one and reads
+// the `snoozedUntil` the list carries back. Kept free of React Native so the
+// regression suite runs the same rules the list does.
 
 import { formatScheduleTime } from "../scheduled/scheduleEditor";
 import { minutesOfDay, sendTimeWords } from "../scheduled/sendTime";
@@ -15,18 +15,10 @@ import {
   type ConversationListedThread as ConversationThread,
 } from "../../../../packages/conversation-protocol/src/public";
 import { chatWorkspaceKey, WEEKDAYS, type ChatListRow } from "./conversationListLogic";
+import { snoozeWakeTimes, type SnoozePresetId } from "../../../../src/shared/later-times";
 import { copy } from "../../../../src/shared/copy";
 
-const MINUTE_MS = 60_000;
-const HOUR_MS = 60 * MINUTE_MS;
-const DAY_MS = 24 * HOUR_MS;
-
-/** Wake hour for "This evening". */
-const EVENING_HOUR = 18;
-/** Wake hour for the calendar presets ("Tomorrow", "Next week"). */
-const MORNING_HOUR = 9;
-
-export type SnoozePresetId = "hour" | "three-hours" | "evening" | "tomorrow" | "next-week";
+export { snoozeWakeLabel } from "../../../../src/shared/later-times";
 
 export interface SnoozePreset {
   id: SnoozePresetId;
@@ -48,46 +40,21 @@ function timeAndDay(at: number, now: number): string {
   return new Date(at).getDate() === new Date(now).getDate() ? time : copy.phone.conversations.snoozeLogic.tomorrowAt(time);
 }
 
-function atHour(base: number, hour: number): number {
-  const date = new Date(base);
-  date.setHours(hour, 0, 0, 0);
-  return date.getTime();
-}
-
-// Calendar days, not `+ n * DAY_MS`: a fixed offset lands on the wrong local
-// day across a daylight-saving change.
-function addDays(base: number, days: number): number {
-  const date = new Date(base);
-  date.setDate(date.getDate() + days);
-  return date.getTime();
-}
-
-/**
- * The wake times on offer at `now`, as the desktop's row menu offers them.
- * "This evening" only while evening is more than an hour off, and "Next week"
- * only when it is not the same instant as "Tomorrow" (every Sunday).
- */
+/** The wake times on offer at `now`, as the desktop's row menu offers them. */
 export function resolveSnoozePresets(now: number): SnoozePreset[] {
-  const presets: SnoozePreset[] = [
-    { id: "hour", label: copy.phone.conversations.snoozeLogic.in1Hour, whenLabel: timeAndDay(now + HOUR_MS, now), wakeAt: now + HOUR_MS },
-    { id: "three-hours", label: copy.phone.conversations.snoozeLogic.in3Hours, whenLabel: timeAndDay(now + 3 * HOUR_MS, now), wakeAt: now + 3 * HOUR_MS },
-  ];
-  const evening = atHour(now, EVENING_HOUR);
-  if (evening - now > HOUR_MS)
-    presets.push({ id: "evening", label: copy.phone.conversations.snoozeLogic.thisEvening, whenLabel: timeOfDay(evening), wakeAt: evening });
-  const tomorrow = atHour(addDays(now, 1), MORNING_HOUR);
-  presets.push({ id: "tomorrow", label: copy.phone.conversations.snoozeLogic.tomorrow, whenLabel: timeOfDay(tomorrow), wakeAt: tomorrow });
-  // The coming Monday; on a Monday, the one after.
-  const daysUntilMonday = (1 - new Date(now).getDay() + 7) % 7 || 7;
-  const nextWeek = atHour(addDays(now, daysUntilMonday), MORNING_HOUR);
-  if (nextWeek !== tomorrow)
-    presets.push({
-      id: "next-week",
-      label: copy.phone.conversations.snoozeLogic.nextWeek,
-      whenLabel: `${WEEKDAYS[new Date(nextWeek).getDay()]} ${timeOfDay(nextWeek)}`,
-      wakeAt: nextWeek,
-    });
-  return presets;
+  const words = copy.phone.conversations.snoozeLogic;
+  const labels: Record<SnoozePresetId, string> = {
+    hour: words.in1Hour,
+    "three-hours": words.in3Hours,
+    evening: words.thisEvening,
+    tomorrow: words.tomorrow,
+    "next-week": words.nextWeek,
+  };
+  const whenLabel = (id: SnoozePresetId, wakeAt: number) => {
+    if (id === "hour" || id === "three-hours") return timeAndDay(wakeAt, now);
+    return id === "next-week" ? `${WEEKDAYS[new Date(wakeAt).getDay()]} ${timeOfDay(wakeAt)}` : timeOfDay(wakeAt);
+  };
+  return snoozeWakeTimes(now).map(({ id, wakeAt }) => ({ id, label: labels[id], whenLabel: whenLabel(id, wakeAt), wakeAt }));
 }
 
 /** Asleep right now: the wake time is still ahead. The clock is the whole test, as on the desktop. */
@@ -111,18 +78,6 @@ export function chatRowSeen(
     snoozedUntil: isChatSnoozed(thread, now) ? thread.snoozedUntil! : null,
     activityAt: thread.activityAt,
   };
-}
-
-/**
- * The countdown a sleeping row wears: "42m", "2h", "3d". Minutes round up, so
- * a row still asleep never reads "0m".
- */
-export function snoozeWakeLabel(wakeAt: number, now: number): string {
-  const remaining = wakeAt - now;
-  if (remaining <= 0) return "now";
-  if (remaining < HOUR_MS) return `${Math.max(1, Math.ceil(remaining / MINUTE_MS))}m`;
-  if (remaining < DAY_MS) return `${Math.ceil(remaining / HOUR_MS)}h`;
-  return `${Math.ceil(remaining / DAY_MS)}d`;
 }
 
 /** When a snooze ends, for a sentence: "today at 3:00 PM", "tomorrow at 9:00 AM", "Mon 2 Nov, 9:00 AM". */

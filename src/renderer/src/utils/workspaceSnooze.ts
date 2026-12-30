@@ -1,4 +1,5 @@
 import { formatDay, formatTimeOfDay } from './clockFormat'
+import { snoozeWakeTimes, type SnoozePresetId } from '../../../shared/later-times'
 import { copy } from '../../../shared/copy'
 
 // Snooze: "not now, ask me again at <time>" (owner ruling, 2026-09-10).
@@ -29,21 +30,11 @@ import { copy } from '../../../shared/copy'
 // survives a restart, a window move and a machine asleep past the wake time
 // with no recovery path to get wrong.
 //
-// This module offers the wake times and the words a sleeping row wears.
+// This module puts the window's words to the wake times, which the phone offers
+// too (`shared/later-times.ts`).
 // Whether a row is asleep is the record rule in `shared/workspace-snooze.ts`,
 // re-exported below, which main's rest sweep reads as well: the sidebar
 // renders it, and main writes the fields.
-
-const MINUTE_MS = 60 * 1000
-const HOUR_MS = 60 * MINUTE_MS
-const DAY_MS = 24 * HOUR_MS
-
-/** Wake hour for "This evening". */
-const EVENING_HOUR = 18
-/** Wake hour for the calendar presets ("Tomorrow", "Next week"). */
-const MORNING_HOUR = 9
-
-export type SnoozePresetId = 'hour' | 'three-hours' | 'evening' | 'tomorrow' | 'next-week'
 
 /** The command that snoozes the chat in front until a wake time on offer: `chat.snooze.tomorrow`. */
 export const SNOOZE_COMMAND_PREFIX = 'chat.snooze.'
@@ -78,110 +69,24 @@ export type SnoozePreset = {
   readonly wakeAt: number
 }
 
-function timeOfDayLabel(at: number): string {
-  return formatTimeOfDay(at)
-}
-
-function weekdayLabel(at: number): string {
-  return formatDay(at, { weekday: 'short' })
-}
-
-/** The given clock hour on `base`'s own calendar day, at the top of the hour. */
-function atHour(base: number, hour: number): number {
-  const date = new Date(base)
-  date.setHours(hour, 0, 0, 0)
-  return date.getTime()
-}
-
-// Calendar-day arithmetic, NOT `+ n * DAY_MS`. A fixed millisecond offset lands
-// on the wrong local day across a DST transition — a spring-forward day is 23
-// hours, so 23:30 + 24h skips the whole next day — and "Tomorrow" landing on
-// the day after tomorrow twice a year is the kind of bug nobody reports and
-// everybody distrusts the feature for.
-function addDays(base: number, days: number): number {
-  const date = new Date(base)
-  date.setDate(date.getDate() + days)
-  return date.getTime()
-}
-
 /**
  * The wake times on offer, resolved against a clock so the labels say when each
  * one actually lands.
- *
- * Two presets are relative ("in an hour") and the rest are calendar points, and
- * a calendar point only earns a row while it is still in front of you:
- *
- *  - "This evening" appears only while evening is more than an hour away.
- *    Offering it at 17:55 is offering a five-minute snooze under a name that
- *    promises the rest of the afternoon.
- *  - "Next week" collapses into "Tomorrow" when they are the same instant,
- *    which is every Sunday. Two rows, one wake time, is a menu that looks like
- *    it is offering a choice it is not.
  */
 export function resolveSnoozePresets(now: number): ReadonlyArray<SnoozePreset> {
-  const presets: SnoozePreset[] = [
-    {
-      id: 'hour',
-      label: copy.utils.workspaceSnooze.in1Hour,
-      whenLabel: timeOfDayLabel(now + HOUR_MS),
-      wakeAt: now + HOUR_MS,
-    },
-    {
-      id: 'three-hours',
-      label: copy.utils.workspaceSnooze.in3Hours,
-      whenLabel: timeOfDayLabel(now + 3 * HOUR_MS),
-      wakeAt: now + 3 * HOUR_MS,
-    },
-  ]
-
-  const evening = atHour(now, EVENING_HOUR)
-  if (evening - now > HOUR_MS) {
-    presets.push({
-      id: 'evening',
-      label: copy.utils.workspaceSnooze.thisEvening,
-      whenLabel: timeOfDayLabel(evening),
-      wakeAt: evening,
-    })
+  const words = copy.utils.workspaceSnooze
+  const labels: Record<SnoozePresetId, string> = {
+    hour: words.in1Hour,
+    'three-hours': words.in3Hours,
+    evening: words.thisEvening,
+    tomorrow: words.tomorrow,
+    'next-week': words.nextWeek,
   }
-
-  const tomorrow = atHour(addDays(now, 1), MORNING_HOUR)
-  presets.push({
-    id: 'tomorrow',
-    label: copy.utils.workspaceSnooze.tomorrow,
-    whenLabel: timeOfDayLabel(tomorrow),
-    wakeAt: tomorrow,
+  return snoozeWakeTimes(now).map(({ id, wakeAt }) => {
+    const time = formatTimeOfDay(wakeAt)
+    const whenLabel = id === 'next-week' ? `${formatDay(wakeAt, { weekday: 'short' })} ${time}` : time
+    return { id, label: labels[id], whenLabel, wakeAt }
   })
-
-  // The coming Monday. `|| 7` keeps Monday itself meaning "a week from now"
-  // rather than "today".
-  const daysUntilMonday = (1 - new Date(now).getDay() + 7) % 7 || 7
-  const nextWeek = atHour(addDays(now, daysUntilMonday), MORNING_HOUR)
-  if (nextWeek !== tomorrow) {
-    presets.push({
-      id: 'next-week',
-      label: copy.utils.workspaceSnooze.nextWeek,
-      whenLabel: `${weekdayLabel(nextWeek)} ${timeOfDayLabel(nextWeek)}`,
-      wakeAt: nextWeek,
-    })
-  }
-
-  return presets
-}
-
-/**
- * The countdown a sleeping row wears: "42m", "2h", "3d". Minutes round UP so a
- * row that is still hidden never reads "0m" — a zero on a row you cannot see is
- * the interface calling itself broken.
- *
- * Deliberately not `formatRelativeMs`: that one floors, blanks under a minute
- * and reads backwards (how long ago), and all three are wrong for a countdown.
- */
-export function snoozeWakeLabel(wakeAt: number, now: number): string {
-  const remaining = wakeAt - now
-  if (remaining <= 0) return 'now'
-  if (remaining < HOUR_MS) return `${Math.max(1, Math.ceil(remaining / MINUTE_MS))}m`
-  if (remaining < DAY_MS) return `${Math.ceil(remaining / HOUR_MS)}h`
-  return `${Math.ceil(remaining / DAY_MS)}d`
 }
 
 // The record rules (is a row asleep, when did it wake, the patch that puts it
@@ -195,3 +100,5 @@ export {
   wakeSnoozedWorkspacePatch,
   workspaceWokeAt,
 } from '../../../shared/workspace-snooze'
+
+export { snoozeWakeLabel } from '../../../shared/later-times'
