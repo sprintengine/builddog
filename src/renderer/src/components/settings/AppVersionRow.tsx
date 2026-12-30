@@ -6,6 +6,8 @@ import { useEnvironments } from '../../hooks/useEnvironments'
 import { plainError } from '../../utils/plainError'
 import BuildDogMark from '../brand/BuildDogMark'
 import { GhostButton, OutlineButton, PrimaryButton, SettingRow, Skeleton } from '../ui'
+import type { WindowManagedPolicy } from '../../studio/managedPolicy'
+import { ManagedByLine } from './ManagedByLine'
 import { copy } from '../../../../shared/copy'
 
 // Settings ▸ General's version row: which BuildDog this is, and —
@@ -107,6 +109,7 @@ export function formatUpdateStatus(state: AppUpdateState | null, now: number = D
 export function AppVersionRow({
   state,
   pending,
+  heldBy = null,
   onCheck,
   onDownload,
   onRestart,
@@ -115,13 +118,15 @@ export function AppVersionRow({
   state: AppUpdateState | null
   /** An update request the row started has not answered yet. */
   pending: boolean
+  /** The policy that turned updates off: the row then says so, and has nothing to press for an update. */
+  heldBy?: WindowManagedPolicy | null
   onCheck: () => void
   onDownload: () => void
   onRestart: () => void
   onOpenReleaseNotes: () => void
 }): React.JSX.Element {
   const words = copy.settings.appVersionRow
-  const action = appVersionRowAction(state)
+  const action = heldBy ? 'none' : appVersionRowAction(state)
   const percent = appUpdateDownloadPercent(state)
   const next = state?.updateVersion ?? null
   const failed = state?.status === 'error' || Boolean(state?.downloaded && state.errorMessage)
@@ -141,7 +146,11 @@ export function AppVersionRow({
           </span>
         }
         help={
-          state ? (
+          heldBy ? (
+            <ManagedByLine managed={heldBy}>
+              {copy.main.updateService.updatesOffByPolicy(heldBy.organization)}
+            </ManagedByLine>
+          ) : state ? (
             <span
               role="status"
               className={`tabular-nums ${failed ? 'text-[color:var(--tone-error)]' : ''}`}

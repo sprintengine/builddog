@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 
 import { copy } from '../../../../shared/copy'
+import { policyAllows } from '../../../../shared/policy/policy-limits'
+import { useManagedPolicy } from '../../studio/managedPolicy'
 import { useAppUpdateStore } from '../../store/appUpdateStore'
 import { showToast } from '../../store/toastStore'
 import { IconButton, Tooltip, TONE_COLOR_VAR, TONE_SOFT_VAR } from '../ui'
@@ -126,7 +128,9 @@ export function AppUpdateRailButton({ placement = 'right' }: { placement?: 'righ
   const dialog = useOptionalConfirmDialog()
   const [pending, setPending] = useState(false)
   const view = appUpdateRailView(state)
-  if (!state || !view) return null
+  // A managed policy that turns updates off leaves nothing to press here. Settings says who did.
+  const managed = useManagedPolicy()
+  if (!state || !view || !policyAllows(managed?.policy ?? null, 'updates')) return null
 
   // While the install waits for working agents, the first press is still
   // pending; Update now stays pressable all the same.

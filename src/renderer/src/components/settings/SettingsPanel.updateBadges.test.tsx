@@ -379,3 +379,13 @@ test('an opener that names a machine lands on it, even when the tab last showed 
   await settle()
   expect(checkedMachine()).toBe('This PC (Windows)')
 })
+
+test('a policy that turns updates off says who did, in place of the controls that could only be refused', async () => {
+  managed.policy = { limits: { updates: { enabled: false } } }
+  await act(async () => root.render(<Panel initialTab="general" />))
+  await settle()
+  expect(host.textContent).toContain('Acme manages BuildDog on this computer and has turned updates off.')
+  expect(Array.from(host.querySelectorAll('button')).some((b) => b.textContent === 'Check for updates')).toBe(false)
+  expect(host.querySelector('[role="radiogroup"][aria-label="Update channel"]')).toBe(null)
+  expect(host.textContent).not.toContain('Download updates automatically')
+})
