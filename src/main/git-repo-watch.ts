@@ -521,10 +521,6 @@ export function createGitRepoWatch(deps: GitRepoWatchDeps) {
       }
     },
 
-    isRetained(path: string): boolean {
-      return checkouts.has(checkoutKey(path))
-    },
-
     watchedDirCount(): number {
       let count = 0
       for (const entry of dirWatches.values()) if (entry.watcher) count += 1

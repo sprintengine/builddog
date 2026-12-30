@@ -169,11 +169,7 @@ import {
 import { withArtifactsOf } from '../server/artifacts/artifact-links'
 import { createChatLogs, type ChatLogs } from '../server/db/chat-logs'
 import type { StudioDatabase } from '../server/db/database'
-import type {
-  ConversationWorkspaceKey,
-  ConversationSearchInput,
-  ConversationRenameInput,
-} from '../shared/conversation-index'
+import type { ConversationWorkspaceKey, ConversationSearchInput } from '../shared/conversation-index'
 import { presentToolItem } from '../shared/conversation/presentation'
 import { isLooserCliPermissionPreset, type CliPermissionPreset } from '../shared/cli-permission-preset'
 import { copy } from '../shared/copy'
@@ -5024,44 +5020,6 @@ export class ConversationRuntime {
   async searchThreads(input: ConversationSearchInput, options: ConversationSearchOptions = {}) {
     try {
       return { ok: true as const, hits: await this.threadIndex.search(input, options) }
-    } catch (error) {
-      return { ok: false as const, message: String(error) }
-    }
-  }
-
-  async renameThread(input: ConversationRenameInput, titleSource: 'user' | 'generated' = 'user') {
-    if (this.deletingTranscripts.has(transcriptPath(input)))
-      return { ok: false as const, message: copy.main.conversationRuntime.conversationIsBeingDeleted }
-    const title = input.title.trim().slice(0, 200)
-    if (!title) return { ok: false as const, message: copy.main.conversationRuntime.aConversationTitleIsRequired }
-    try {
-      const threads = await this.threadIndex.list(input)
-      const thread = threads.find((entry) => entry.agentId === input.agentId)
-      if (!thread) return { ok: false as const, message: copy.main.conversationRuntime.conversationWasNotFound }
-      if (titleSource === 'generated' && thread.titleSource === 'user') return { ok: true as const }
-      const path = transcriptPath(input)
-      await this.enqueueEmission(path, async () => {
-        const previous = (await this.transcripts.tail(input.workspaceRoot, path, { events: 1 })).at(-1)
-        if (!previous) throw new Error(copy.main.conversationRuntime.conversationWasNotFound)
-        // The source event is authoritative even if another rename raced the index lookup.
-        if (
-          titleSource === 'generated' &&
-          (await this.transcripts.findLast(input.workspaceRoot, path, (event) => event.payload?.titleSource === 'user'))
-        )
-          return
-        const event: ConversationEvent = {
-          ...previous,
-          id: this.nextEventId(),
-          seq: Math.max(this.sequences.get(path) ?? 0, previous.seq ?? 0) + 1,
-          createdAt: this.now(),
-          type: 'session_updated',
-          payload: { conversationTitle: title, titleSource },
-        }
-        this.sequences.set(path, event.seq!)
-        await this.commitOrThrow(input.workspaceRoot, path, event)
-      })
-      await this.threadIndex.refresh(input)
-      return { ok: true as const }
     } catch (error) {
       return { ok: false as const, message: String(error) }
     }
