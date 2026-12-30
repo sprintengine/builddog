@@ -98,8 +98,10 @@ export const STUDIO_PROJECT_ROUTINE_ABOUT_MAX_CHARS = 300
 export const STUDIO_PROJECT_PICTURE_MAX_BYTES = 512 * 1024
 export const STUDIO_PROJECT_PICTURE_MAX_SIDE = 512
 /**
- * The side that a client draws the picture at before it sends it. It is what
- * the largest tile needs, and a PNG of it is never over the most bytes.
+ * The side that a window draws the picture at before it sends it. A window's
+ * PNG has 8 bits a channel, and one of this side is never over the most bytes.
+ * One with 16 bits a channel can be, so the phone, whose photos can come out
+ * that way, draws a smaller one (`pickProjectPicture.ts`).
  */
 export const STUDIO_PROJECT_PICTURE_SIDE = 320
 

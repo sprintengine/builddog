@@ -1,9 +1,17 @@
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 
-import { STUDIO_PROJECT_PICTURE_SIDE } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
 import { NeedsSettings } from "../conversations/needsSettings";
+
+/**
+ * The side that the phone draws the picture at. It is smaller than a window's
+ * (`STUDIO_PROJECT_PICTURE_SIDE`), because an iPhone writes a wide-colour photo
+ * as a PNG with 16 bits a channel, and one of a window's size is often over
+ * what a server takes. At this side a photo, which has no clear parts, is about
+ * 393 KB before it is compressed, so it always fits.
+ */
+const PHONE_PICTURE_SIDE = 256;
 
 /**
  * One of the phone's photos as a project keeps a picture: a small square PNG.
@@ -26,7 +34,7 @@ export async function pickProjectPicture(): Promise<string | null> {
       width: side,
       height: side,
     })
-    .resize({ width: STUDIO_PROJECT_PICTURE_SIDE, height: STUDIO_PROJECT_PICTURE_SIDE })
+    .resize({ width: PHONE_PICTURE_SIDE, height: PHONE_PICTURE_SIDE })
     .renderAsync();
   const { base64 } = await square.saveAsync({ base64: true, format: SaveFormat.PNG });
   // not-copy: whoever asked says in its own words that the picture can't be used.
