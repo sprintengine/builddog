@@ -319,6 +319,11 @@ export function resetSubagentViews(): void {
   for (const listener of listeners) listener()
 }
 
+/** True in a thread that was left, and that its project's Work tab keeps drawn out of sight. */
+const ThreadLeftContext = createContext(false)
+export const ThreadLeftProvider = ThreadLeftContext.Provider
+export const useThreadLeft = (): boolean => useContext(ThreadLeftContext)
+
 const SubagentStackContext = createContext<SubagentStackScope | null>(null)
 export const SubagentStackProvider = SubagentStackContext.Provider
 

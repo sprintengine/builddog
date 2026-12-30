@@ -161,7 +161,13 @@ import {
   setConversationDisclosures,
 } from './agentChat/conversationViewState'
 import { uncoverProjectChat } from '../workspace/pane/projectSide'
-import { openSubagentView, uncoverChat, useSubagentDepth, useSubagentStackScope } from './agentChat/subagentViewStack'
+import {
+  openSubagentView,
+  uncoverChat,
+  useSubagentDepth,
+  useSubagentStackScope,
+  useThreadLeft,
+} from './agentChat/subagentViewStack'
 import { chatResumesInTerminal, resumeChatInTerminal } from './agentChat/resumeInTerminal'
 import { isClippedEvent, useConversationSession } from './agentChat/useConversationSession'
 import { useListedBackgroundAgents, useListedSession } from './agentChat/useListedSession'
@@ -3659,6 +3665,7 @@ function ConversationChatBodyAt({
       pendingCaretRef.current = caret
     },
     send: (action) => waitedSendRef.current(action),
+    left: useThreadLeft(),
   })
   dictationRef.current = dictation.reach && !residentThread ? dictation : null
   // Esc throws a recording away from anywhere in this chat's view, once a

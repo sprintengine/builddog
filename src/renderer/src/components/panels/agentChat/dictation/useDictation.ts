@@ -193,6 +193,8 @@ export function useDictation(input: {
   placeCaret(caret: number): void
   /** Send as the person asked, with the draft as it is drawn now. */
   send(action: DictationSendAction): void
+  /** The person left the composer, and its view stays drawn out of sight (a project's thread, `KEPT_THREADS`). */
+  left?: boolean
 }): DictationBinding {
   const reach = useDictationReach(input.transport, input.unsupported)
   // The home is named by its key: a view that hands a new object for the same draft keeps its session.
@@ -214,7 +216,10 @@ export function useDictation(input: {
   useEffect(() => {
     watchDictationKeys()
     entry.attached = {
-      drawn: true,
+      // One that was left takes its text, and sends nothing until the person is back.
+      get drawn() {
+        return !latest.current.left
+      },
       read: () => draftRef.current,
       caret: () => latest.current.caret(),
       write: (text, caret) => {
@@ -244,6 +249,15 @@ export function useDictation(input: {
     // The entry names the draft; the rest is read through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry])
+
+  // A composer that was left stops its recording as one that is gone does. It
+  // holds the draft itself, so the text goes in through it.
+  const left = input.left === true
+  useEffect(() => {
+    if (!left) return
+    pendingSend.current = null
+    session.stop()
+  }, [left, session])
 
   // Each change to the draft moves the place that the text goes to.
   useEffect(() => {

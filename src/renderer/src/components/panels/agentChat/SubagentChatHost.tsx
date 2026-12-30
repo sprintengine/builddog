@@ -37,6 +37,7 @@ import {
   SubagentStackProvider,
   subagentViewOwner,
   takeOpened,
+  ThreadLeftProvider,
   useKeptThreads,
   useOpenedOnStack,
   useSubagentViews,
@@ -564,7 +565,7 @@ export function SubagentChatHost({
           className={top ? 'flex h-full min-h-0 flex-col' : 'hidden'}
           {...(inWork ? { 'data-work-view': top ? 'top' : kept ? 'kept' : 'under' } : {})}
         >
-          {drawn}
+          <ThreadLeftProvider value={kept}>{drawn}</ThreadLeftProvider>
         </div>
       </SubagentDepthProvider>
     ) : null
