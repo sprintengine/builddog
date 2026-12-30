@@ -2,6 +2,7 @@
 import { Model, TabNode, TabSetNode, type IJsonModel, type IJsonTabSetNode } from 'flexlayout-react'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 
+import { MESH_CONVERSATION_COMPONENT } from '../../../../../shared/tailnet-mesh'
 import type { PaneDock } from '../../../../../shared/workspace'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { registerModel, toggleEditorTab, unregisterModel } from '../../../utils/modelRegistry'
@@ -73,6 +74,12 @@ test('the first file joins a tool that already stands beside the chat', () => {
   draw([CHATS, { type: 'tabset', config: { dock: 'beside' }, children: [paneTabJson({ id: 't' }, 'Browser')] }])
   open('a.ts')
   expect(placed()).toEqual(['beside: Browser', 'beside: a.ts'])
+})
+
+test('the first file gets one tab beside a chat of a paired machine as well', () => {
+  draw([{ ...CHATS, children: [{ type: 'tab', id: 'chat', component: MESH_CONVERSATION_COMPONENT }] }])
+  open('a.ts')
+  expect(placed()).toEqual(['beside: a.ts'])
 })
 
 test('a file opened behind the current tab gets one tab and leaves that one in front', () => {
