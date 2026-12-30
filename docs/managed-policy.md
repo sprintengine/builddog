@@ -348,7 +348,8 @@ shows the server's reason when the server refuses something. A chat on a paired 
 policy of the machine that it runs on.
 
 In Settings, the line under a locked setting names your organisation. When the
-policy has a `supportUrl`, that line is a link to it.
+policy has a `supportUrl`, most of these lines link to it. The lines about dog
+bots, SSH machines and agents that a person adds do not.
 
 ## The limits of the design
 
