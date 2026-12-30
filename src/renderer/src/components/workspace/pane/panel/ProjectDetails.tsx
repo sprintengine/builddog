@@ -25,7 +25,7 @@ import type { SubagentFamily } from '../../../panels/agentChat/subagentFamily'
 import { SubagentIcon } from '../../../panels/agentChat/subagentIcon'
 import { openSubagentView } from '../../../panels/agentChat/subagentViewStack'
 import { useChatProject } from '../../../projects/projectsModel'
-import { ProjectTile } from '../../../projects/ProjectTile'
+import { ProjectMark } from '../../../projects/ProjectTile'
 import { CardButton, GhostButton, LinkButton, PullRequestGlyph, RowButton, TruncatedText } from '../../../ui'
 import { Chevron, Disclosure } from '../../../ui/Disclosure'
 import { openPullRequestExternally } from '../../PullRequestMark'
@@ -88,7 +88,7 @@ export function ProjectDetails({
       <header className="flex flex-col items-center px-6 pb-1.5 pt-2 text-center">
         {project ? (
           <span className="mb-2 flex">
-            <ProjectTile glyph={project.glyph} hue={project.hue} size={HEAD_TILE} />
+            <ProjectMark project={project} size={HEAD_TILE} />
           </span>
         ) : null}
         <TruncatedText

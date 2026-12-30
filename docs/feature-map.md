@@ -19,7 +19,7 @@ See `CONTRIBUTING.md` and `docs/compatibility.md` first.
 
 ## Chats and conversations
 
-**Projects** (a name, a glyph, a color and the folders its agents work in, with one chat behind it; made by a person):
+**Projects** (a name, a glyph and a color or a picture, and the folders its agents work in, with one chat behind it; made by a person):
 kept by one machine's server, a `project.json` each in a folder of its own under `projects` in its data folder
 (`src/server/projects/projects-store.ts`). `src/server/projects/projects.ts` holds the rules: the one chat, what the
 project says it is doing, and `ofChat({ workspaceId, agentId })`, the look-up that a chat's runtime asks when it is
@@ -29,7 +29,14 @@ file names the chat, which is what counts. The agents that it starts are the pro
 (`packages/studio-protocol/src/projects.ts`, `src/server/rpc/studio-projects.ts`, capability `projects`). What a
 project says comes from the rule that draws a chat's row (`src/shared/conversation/activity.ts`), except that it counts
 its threads alone and not its own agent, and its words are in `src/shared/project-state.ts`. The look (glyphs, the twelve hues, the one suggested by a name) is in
-`packages/conversation-timeline/src/projectLook.ts`, for the window and the phone.
+`packages/conversation-timeline/src/projectLook.ts`, for the window and the phone. A picture is drawn in place of the
+glyph. A client makes it a small square PNG (`src/renderer/src/components/projects/projectPicture.ts`,
+`mobile/src/features/projects/pickProjectPicture.ts`), the server checks its bytes and keeps them beside `project.json`,
+the record names them, and each client reads them once by that name (`projects.picture`). The window offers the pictures
+of the project's repositories, read from their machine (`src/renderer/src/components/projects/repositoryPictures.ts`,
+`src/renderer/src/components/projects/ProjectPictures.tsx`), and any on this computer's disk. The phone offers its
+photos. The tile is `src/renderer/src/components/projects/ProjectTile.tsx` and
+`mobile/src/features/projects/ProjectTile.tsx`, where `ProjectMark` reads a project's own picture.
 In the window: every machine's projects joined (`src/renderer/src/studio/projects.ts`,
 `src/renderer/src/components/projects/projectsModel.ts`), the sidebar's section and a row's menu
 (`src/renderer/src/components/projects/ProjectsSection.tsx`), the page that makes or changes one
@@ -57,6 +64,8 @@ nothing to do with these. Tests: `src/server/projects/projects.test.ts`, `src/se
 `src/renderer/src/components/projects/projectFirstMessage.test.ts`,
 `src/renderer/src/components/projects/ProjectsSection.test.tsx`,
 `src/renderer/src/components/projects/ProjectMaker.test.tsx`,
+`src/renderer/src/components/projects/projectPicture.test.tsx`,
+`src/renderer/src/components/projects/repositoryPictures.test.ts`,
 `src/renderer/src/components/projects/ProjectsPage.test.tsx`,
 `src/renderer/src/components/projects/projectsPlace.test.ts`, `src/shared/project-state.test.ts`, `mobile/src/api/projects.regression.test.js`,
 `mobile/src/features/projects/phoneProjects.regression.test.js`,

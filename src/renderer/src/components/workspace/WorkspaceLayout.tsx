@@ -122,7 +122,7 @@ import { remoteConversationFactsKey, useRemoteConversationFacts } from './otherM
 import { isImeKey } from '../../utils/imeKey'
 import { agentPanelChunk, AgentChatView } from '../panels/agentPanelChunks'
 import { ChatViewErrorBoundary } from '../panels/agentChat/ChatViewErrorBoundary'
-import { ProjectTile } from '../projects/ProjectTile'
+import { ProjectMark } from '../projects/ProjectTile'
 import { useChatProject } from '../projects/projectsModel'
 import { paneChatOfPairedTab, usePaneChat, type PairedChatTabConfig } from '../panels/agentChat/paneChat'
 import { filesApi } from '../../studio/files'
@@ -2038,7 +2038,7 @@ function WorkspaceLayoutBody({
           <TabRuntimeChip title={copy.workspace.workspaceLayout.cliChat(labelForCliRuntime(conversationCli))}>
             <ViewedAgentTabLogo workspaceId={workspaceId} rootAgentId={agentId} className={TAB_CHIP_GLYPH_CLASS}>
               {chatProject?.agentId === agentId ? (
-                <ProjectTile glyph={chatProject.glyph} hue={chatProject.hue} size={PROJECT_TAB_TILE} />
+                <ProjectMark project={chatProject} size={PROJECT_TAB_TILE} />
               ) : (
                 <CliIcon cli={conversationCli} className={TAB_CHIP_GLYPH_CLASS} />
               )}
@@ -2055,6 +2055,15 @@ function WorkspaceLayoutBody({
         renderValues.leading = (
           <TabRuntimeChip title={copy.workspace.workspaceLayout.cliRuntime(labelForCliRuntime(agent.cli))}>
             <CliIcon cli={agent.cli} className={TAB_CHIP_GLYPH_CLASS} />
+          </TabRuntimeChip>
+        )
+      } else if (chatProject?.agentId === agentId) {
+        // A project's chat on another machine, which has no record here to name its harness.
+        renderValues.leading = (
+          <TabRuntimeChip title={chatProject.name}>
+            <ViewedAgentTabLogo workspaceId={workspaceId} rootAgentId={agentId} className={TAB_CHIP_GLYPH_CLASS}>
+              <ProjectMark project={chatProject} size={PROJECT_TAB_TILE} />
+            </ViewedAgentTabLogo>
           </TabRuntimeChip>
         )
       } else {

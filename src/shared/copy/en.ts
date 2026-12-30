@@ -853,7 +853,13 @@ export const en = {
     name: 'Project name',
     nameIt: 'Name it',
     choices: 'Look and repository',
-    tabs: { glyph: 'Glyph', colour: 'Color', repository: 'Repository' },
+    tabs: { glyph: 'Glyph', colour: 'Color', picture: 'Picture', repository: 'Repository' },
+    // The project's own picture, in place of a glyph.
+    choosePicture: 'Choose a picture from this computer',
+    pictureNow: 'The picture it has now',
+    pictureChosen: 'The picture you chose',
+    findingPictures: 'Looking for pictures in the repository…',
+    couldNotUsePicture: 'Couldn’t use that picture. Try a PNG, JPEG, WebP or SVG.',
     glyphName: (id: string) => id.replaceAll('-', ' '),
     // In the order of the wheel, as PROJECT_LOOK_HUES has them.
     colours: [
@@ -11070,6 +11076,10 @@ export const en = {
       readingFolders: 'Reading the folders',
       anotherFolder: 'Another folder',
       severalRepositories: 'More than one repository',
+      choosePhoto: 'Choose a photo',
+      photoAccess: 'To use a photo as the picture, let BuildDog use your photos.',
+      openSettings: 'Open Settings',
+      couldNotUsePhoto: 'Couldn’t use that photo. Try another one.',
       useThisFolder: 'Use this folder',
       noFoldersInside: 'There are no folders inside this one. You can still use it.',
       creating: 'Creating…',
@@ -17878,6 +17888,8 @@ export const en = {
     projects: {
       noSuchProject: "That project isn't here anymore. It may have been deleted on another device.",
       noSuchFolder: (path: string) => `There's no folder at ${path} on that machine.`,
+      noPicture: "That picture can't be used for a project. Choose another one.",
+      pictureGone: "That picture isn't there anymore.",
       hasAChat: 'This project already has its chat. Open the project to see it.',
       stillStarting: 'This project is busy right now. Try again in a moment.',
       chatNotDeleted: "Couldn't delete the project's chat, so nothing was deleted. Try again.",

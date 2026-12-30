@@ -11,7 +11,7 @@ import NewAgentPanel, {
 import { REMOTE_NO_PROJECT, REMOTE_TYPED_FOLDER } from '../workspace/agentComposer/remoteProjects'
 import { targetOfProject, type WindowProject } from './projectsModel'
 import { keepProjectDraft, projectDraft } from './projectFirstMessage'
-import { ProjectTile } from './ProjectTile'
+import { ProjectMark } from './ProjectTile'
 
 const words = copy.projects
 
@@ -36,7 +36,7 @@ export function ProjectStart({
   const permissionPreset = useWorkspaceStore(
     (state) => state.appSettings.lastAgentSpawnPermissionPreset ?? DEFAULT_AGENT_SPAWN_PERMISSION_PRESET,
   )
-  const { route, id, name, glyph, hue, machineName } = project
+  const { route, id, name, machineName } = project
   const folder = project.repositories[0] ?? null
   // Held steady, as the panel reads its machine and its draft from these.
   const inChat = useMemo(
@@ -52,7 +52,7 @@ export function ProjectStart({
     (): NewAgentPanelInProject => ({
       greeting: (
         <>
-          <ProjectTile glyph={glyph} hue={hue} size={GREETING_TILE} />
+          <ProjectMark project={project} size={GREETING_TILE} />
           <h1 className="new-chat-greeting-line mt-4 shrink-0 text-center text-title font-semibold tracking-[-0.01em] text-[color:var(--text-strong)]">
             {copy.workspace.agentComposer.newAgentPanel.whatShouldWeBuild}
           </h1>
@@ -63,7 +63,7 @@ export function ProjectStart({
       readDraft: () => projectDraft({ route, id }),
       keepDraft: (draft) => keepProjectDraft({ route, id }, draft),
     }),
-    [route, id, name, glyph, hue],
+    [route, id, name, project],
   )
   return (
     <NewAgentPanel

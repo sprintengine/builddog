@@ -64,7 +64,7 @@ let projects: StudioProject[] = [
       { environmentId: "env-build-box", chatId: "ws-installer", agentId: "thread-installer" },
     ],
   }),
-  project("Weather", { glyph: "cloud", hue: 295 }, { state: "new", working: 0 }, { repositories: ["/Users/dev/code/mobile"], sortOrder: 3 }),
+  project("Weather", { glyph: "cloud", hue: 295 }, { state: "new", working: 0 }, { picture: "weather", repositories: ["/Users/dev/code/mobile"], sortOrder: 3 }),
 ];
 
 function routinesChanged(id: string, change: (routines: StudioProjectRoutine[]) => StudioProjectRoutine[]) {
@@ -72,18 +72,23 @@ function routinesChanged(id: string, change: (routines: StudioProjectRoutine[]) 
   return { ok: true as const, data: {} };
 }
 
+// A made-up picture, which a project here wears once it is given any.
+const PICTURE = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path fill="#0f4c5c" d="M0 0h64v64H0z"/><path fill="#fb8b24" d="M12 26h40l-4 26H16z"/><path fill="none" stroke="#ffe5c2" stroke-width="4" d="M22 30v-8a10 10 0 0 1 20 0v8"/></svg>')}`;
+
 const laptop: ProjectsApi = {
   list: async () => projects,
-  async create(choices) {
+  picture: async () => PICTURE,
+  async create({ picture, ...choices }) {
     const made: StudioProject = {
-      ...project(choices.name, choices, { state: "new", working: 0 }, { ...choices, createdAt: Date.now() }),
+      ...project(choices.name, choices, { state: "new", working: 0 }, { ...choices, ...(picture ? { picture: "made" } : {}), createdAt: Date.now() }),
       id: `project-made-${projects.length}`,
     };
     projects = [made, ...projects];
     return { ok: true, data: made };
   },
-  async update(id, choices) {
-    projects = projects.map((held) => (held.id === id ? { ...held, ...choices } : held));
+  async update(id, { picture, ...choices }) {
+    const look = picture === undefined ? {} : { picture: picture ? "changed" : undefined };
+    projects = projects.map((held) => (held.id === id ? { ...held, ...choices, ...look } : held));
     return { ok: true, data: projects.find((held) => held.id === id)! };
   },
   async delete(id) {

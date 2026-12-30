@@ -8,7 +8,10 @@ import { familyOf, ok, unknownFolder, type FamilyHandlers, type KeepAnswer, type
 // the folders Studio knows names no other as a repository.
 
 /** What the router and a connection ask of the server's projects. */
-export type StudioProjectsDomain = Pick<Projects, 'create' | 'update' | 'delete' | 'startChat' | 'onChanged'> & {
+export type StudioProjectsDomain = Pick<
+  Projects,
+  'create' | 'update' | 'picture' | 'delete' | 'startChat' | 'onChanged'
+> & {
   list(): StudioProjects
   routines: Pick<Projects['routines'], 'pauseRoutine' | 'deleteRoutine'>
 }
@@ -18,7 +21,7 @@ export function createStudioProjectsHandlers(
   kept: KeepAnswer,
   mayName: MayName,
 ): FamilyHandlers<StudioProjectsMethodMap> {
-  const { read, change } = familyOf(() => projects, kept)
+  const { ask, read, change } = familyOf(() => projects, kept)
   return {
     'projects.list': () => read('projects.list', (all) => all.list()),
     'projects.create': ({ commandId, ...choices }, asking) =>
@@ -34,6 +37,7 @@ export function createStudioProjectsHandlers(
           if (!has.has(path) && !(await mayName(path, asking, 'write'))) return unknownFolder()
         return all.update(changes).then(answered)
       }),
+    'projects.picture': (asked) => ask('projects.picture', (all) => all.picture(asked).then(answered)),
     'projects.delete': ({ commandId, id }, asking) =>
       change('projects.delete', asking, commandId, (all) => all.delete(id).then(answered)),
     'projects.routine.pause': ({ commandId, id, routineId, paused }, asking) =>
@@ -51,7 +55,7 @@ const routineAnswered = (done: ResidentAnswer<unknown>) =>
   // The one thing that is refused here is a routine, or a project, that is gone.
   done.ok ? ok({}) : { ok: false as const, error: { code: 'not_found' as const, message: done.error.message } }
 
-function answered<R, C extends 'not_found' | 'conflict'>(
+function answered<R, C extends 'not_found' | 'conflict' | 'invalid_params'>(
   done: { ok: true; result: R } | { ok: false; code: C; message: string },
 ) {
   return done.ok ? ok(done.result) : { ok: false as const, error: { code: done.code, message: done.message } }

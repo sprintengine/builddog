@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 
 import {
   PROJECT_GLYPHS,
@@ -34,23 +34,27 @@ import { SkeletonRows } from "../../components/Skeleton";
 import { useToast } from "../../components/Toast";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { floatingControl, radius, raisedCard, space, typography, type Theme } from "../../theme/tokens";
+import { NeedsSettings } from "../conversations/needsSettings";
 import { useChats, type ProjectPlace } from "../conversations/ChatsContext";
 import { pickableProjects } from "../conversations/conversationListLogic";
 import { firstFolder, foldersAfterTap, projectFolders, type PhoneProject } from "./phoneProjects";
+import { pickProjectPicture } from "./pickProjectPicture";
+import { keepProjectPicture, useProjectPicture } from "./projectPicture";
 import { ProjectTile } from "./ProjectTile";
 
 const words = copy.projects;
 const phoneWords = copy.phone.projects;
 
-type Tab = "glyph" | "colour" | "repository";
-const TABS: readonly Tab[] = ["glyph", "colour", "repository"];
+type Tab = "glyph" | "colour" | "picture" | "repository";
+const TABS: readonly Tab[] = ["glyph", "colour", "picture", "repository"];
 /** The height of the choices, the same for every tab, so that the card does not jump. */
 const CHOICES_HEIGHT = 264;
 
 /**
  * Makes a project, or changes one: its name under its tile, and a card with
- * its glyph, its colour and its repository, over the theme's painting, as the
- * desktop's page has them. Until the person picks, the look is the one that
+ * its glyph, its colour, its picture and its repository, over the theme's
+ * painting, as the desktop's page has them. Its picture is one of the phone's
+ * photos, and picking a glyph or a colour takes it away. Until the person picks, the look is the one that
  * the name gives, on every device. While the keyboard is up the card steps
  * aside, so that the field and the button that finishes are both in view.
  */
@@ -83,6 +87,10 @@ export function ProjectMakerScreen({
   const [name, setName] = useState(editing?.name ?? "");
   const [glyph, setGlyph] = useState<string | null>(editing?.glyph ?? null);
   const [hue, setHue] = useState<number | null>(editing?.hue ?? null);
+  // The picture that was picked here, or null for none; undefined leaves the project's as it is.
+  const [pictured, setPicture] = useState<string | null | undefined>(undefined);
+  const [own, setOwn] = useState<string | null>(null);
+  const kept = useProjectPicture(editing);
   const [tab, setTab] = useState<Tab>("glyph");
   const [picked, setPicked] = useState<{ deviceId: string; folders: readonly string[] } | null>(
     editing?.repositories.length ? { deviceId: editing.deviceId, folders: editing.repositories } : null,
@@ -144,25 +152,53 @@ export function ProjectMakerScreen({
     () => [firstGlyph, ...PROJECT_GLYPHS.map(({ id }) => id).filter((id) => id !== firstGlyph)],
     [firstGlyph],
   );
-  const surprise = () => {
-    const next = surprisingProjectLook(look, Math.random);
-    setGlyph(next.glyph);
-    setHue(next.hue);
+  // The project's own picture counts before it is read, and when it can't be.
+  const hasPicture = pictured === undefined ? Boolean(editing?.picture) : pictured !== null;
+  const picture = pictured === undefined ? kept : pictured;
+  const draw = (next: { glyph?: string; hue?: number }) => {
+    if (next.glyph !== undefined) setGlyph(next.glyph);
+    if (next.hue !== undefined) setHue(next.hue);
+    setPicture(null);
+  };
+  const choosePhoto = async () => {
+    try {
+      const photo = await pickProjectPicture();
+      if (!photo) return;
+      setOwn(photo);
+      setPicture(photo);
+    } catch (error) {
+      if (error instanceof NeedsSettings)
+        toast.show({
+          title: error.message,
+          tone: "error",
+          action: { label: phoneWords.openSettings, onPress: () => void Linking.openSettings() },
+        });
+      else toast.show({ title: phoneWords.couldNotUsePhoto, tone: "error" });
+    }
   };
 
   const save = async () => {
     if (saving || !deviceId || !name.trim()) return;
     const chosen = { name: name.trim(), ...look, repositories: [...repositories] };
-    const changes = editing && opened ? changedProjectChoices(opened, editing, chosen) : null;
+    const given = pictured && pictured !== kept ? { picture: { dataBase64: pictured.split(",")[1]! } } : {};
+    const changes =
+      editing && opened
+        ? {
+            ...changedProjectChoices(opened, editing, chosen),
+            ...(pictured === null && editing.picture ? { picture: null } : given),
+          }
+        : null;
     if (editing && changes && Object.keys(changes).length === 0) return setSaved(editing);
     setSaving(true);
     const answer =
       editing && changes
         ? await updateProject(editing, changes)
-        : await createProject(deviceId, chosen);
+        : await createProject(deviceId, { ...chosen, ...given });
     setSaving(false);
-    if (answer.ok && answer.data) setSaved(answer.data);
-    else toast.show({ title: words.couldNotSave, message: answer.message, tone: "error" });
+    if (answer.ok && answer.data) {
+      if (pictured) keepProjectPicture(answer.data, pictured);
+      setSaved(answer.data);
+    } else toast.show({ title: words.couldNotSave, message: answer.message, tone: "error" });
   };
   // Left on the next draw, once there is nothing unsaved for Back to ask about.
   const done = useRef(onDone);
@@ -175,6 +211,7 @@ export function ProjectMakerScreen({
     (name.trim() !== (opened?.name ?? "") ||
       glyph !== (opened?.glyph ?? null) ||
       hue !== (opened?.hue ?? null) ||
+      (pictured !== undefined && pictured !== kept) ||
       (picked?.folders ?? []).join("\n") !== (opened?.repositories ?? []).join("\n"));
 
   const tile = typing ? 72 : Math.max(88, Math.min(148, height * 0.17));
@@ -195,7 +232,7 @@ export function ProjectMakerScreen({
         style={styles.scroll}
       >
         <View style={styles.hero}>
-          <ProjectTile glyph={look.glyph} hue={look.hue} size={tile} />
+          <ProjectTile glyph={look.glyph} hue={look.hue} picture={picture} size={tile} />
           <TextInput
             accessibilityLabel={words.name}
             autoCorrect={false}
@@ -223,7 +260,7 @@ export function ProjectMakerScreen({
             >
               {tab === "glyph" ? (
                 glyphs.map((id) => (
-                  <Choice key={id} label={words.glyphName(id)} onPress={() => setGlyph(id)} selected={look.glyph === id}>
+                  <Choice key={id} label={words.glyphName(id)} onPress={() => draw({ glyph: id })} selected={!hasPicture && look.glyph === id}>
                     <SkillGlyphDrawing ink={colors.textPrimary} shapes={projectGlyphShapes(id)} size={24} />
                   </Choice>
                 ))
@@ -232,12 +269,30 @@ export function ProjectMakerScreen({
                   <Choice
                     key={degree}
                     label={words.colours[index]!}
-                    onPress={() => setHue(degree)}
-                    selected={look.hue === degree}
+                    onPress={() => draw({ hue: degree })}
+                    selected={!hasPicture && look.hue === degree}
                   >
                     <ProjectTile glyph={look.glyph} hue={degree} size={36} />
                   </Choice>
                 ))
+              ) : tab === "picture" ? (
+                <>
+                  <Choice label={phoneWords.choosePhoto} onPress={() => void choosePhoto()}>
+                    <PlusIcon size={iconSize.md} tone="textPrimary" />
+                  </Choice>
+                  {[...new Set([own, kept])].map((uri) =>
+                    uri ? (
+                      <Choice
+                        key={uri}
+                        label={uri === own ? words.pictureChosen : words.pictureNow}
+                        onPress={() => setPicture(uri)}
+                        selected={picture === uri}
+                      >
+                        <ProjectTile glyph={look.glyph} hue={look.hue} picture={uri} size={36} />
+                      </Choice>
+                    ) : null,
+                  )}
+                </>
               ) : (
                 <View style={styles.repository}>
                   <Text style={styles.hint}>
@@ -295,7 +350,7 @@ export function ProjectMakerScreen({
       </ScrollView>
       <View style={[styles.foot, { paddingBottom: Math.max(inset, space.lg) }]}>
         <View style={styles.footButton}>
-          <PrimaryButton label={words.surpriseMe} onPress={surprise} variant="secondary" />
+          <PrimaryButton label={words.surpriseMe} onPress={() => draw(surprisingProjectLook(look, Math.random))} variant="secondary" />
         </View>
         <View style={styles.footButton}>
           <PrimaryButton
@@ -341,7 +396,8 @@ function Choice({
   children,
 }: {
   label: string;
-  selected: boolean;
+  /** Absent on one that does something rather than being picked. */
+  selected?: boolean;
   onPress: () => void;
   children: ReactNode;
 }) {
@@ -349,8 +405,8 @@ function Choice({
   return (
     <Pressable
       accessibilityLabel={label}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
+      accessibilityRole={selected === undefined ? "button" : "radio"}
+      accessibilityState={selected === undefined ? undefined : { checked: selected }}
       onPress={onPress}
       style={styles.choice}
     >

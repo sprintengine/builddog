@@ -18,7 +18,7 @@ import { SearchGlyph } from '../ui/CommonGlyphs'
 import { ComposerPlusGlyph, WorktreeGlyph } from '../ui/ComposerGlyphs'
 import { OpenInEditorGlyph, SideBySideGlyph } from '../ui/GitActionGlyphs'
 import { FilesGlyph, GitGlyph } from '../workspace/pane/paneKinds'
-import { ProjectTile } from '../projects/ProjectTile'
+import { ProjectMark } from '../projects/ProjectTile'
 import { ExtensionIcon } from '../ui/ExtensionIcon'
 import { FileTypeGlyph, FolderGlyph } from '../ui/FileTypeGlyph'
 import { KbdChord } from '../ui/KbdChord'
@@ -167,11 +167,11 @@ function PaletteMark({
     case 'extension':
       return <ExtensionsGlyph className="icon-sm shrink-0" />
     case 'project':
-      return <ProjectTile glyph={mark.glyph} hue={mark.hue} size={PALETTE_ROW_ICON_SIZE} />
+      return <ProjectMark project={mark.project} size={PALETTE_ROW_ICON_SIZE} />
     case 'new-project':
       return <ComposerPlusGlyph className="icon-sm shrink-0" />
     case 'chat':
-      if (mark.project) return <ProjectTile {...mark.project} size={PALETTE_ROW_ICON_SIZE} />
+      if (mark.project) return <ProjectMark project={mark.project} size={PALETTE_ROW_ICON_SIZE} />
       return (
         // The sidebar's provider chip, so a chat is recognised here by the
         // same mark it wears there.

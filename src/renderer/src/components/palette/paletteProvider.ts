@@ -21,6 +21,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { PaletteCommandGroup, PaletteScope } from '../commandPaletteSearch'
+import type { PicturedProject } from '../projects/projectPicture'
 import type { Workspace } from '../../../../shared/workspace'
 import { errorMessage } from '../../../../shared/errors'
 
@@ -42,8 +43,8 @@ export type PaletteRowMark =
   | { kind: 'settings' }
   | { kind: 'remote' }
   /** A chat; `project` is the look of the project whose chat it is. */
-  | { kind: 'chat'; workspaceId: string; mode: Workspace['mode']; project?: { glyph: string; hue: number } }
-  | { kind: 'project'; glyph: string; hue: number }
+  | { kind: 'chat'; workspaceId: string; mode: Workspace['mode']; project?: PicturedProject }
+  | { kind: 'project'; project: PicturedProject }
   | { kind: 'new-project' }
 
 export type PaletteCommandMark =

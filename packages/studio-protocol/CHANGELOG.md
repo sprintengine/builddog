@@ -22,6 +22,15 @@ New beside them: `cliRuntimes.cancelInstall` with `CliInstallResult.problem`
 with the `actionId` that a push, fetch or pull may carry, `create` on
 `git.switchBranch`, and `residents.computer.check`.
 
+### Added (a project's picture)
+
+- `StudioProject.picture` names the picture that a project has in place of its
+  glyph, and `projects.picture` (`{ id, picture }`, `workspaces:read`) answers
+  its bytes. The name is new with each picture, so a client keeps what it read.
+- `projects.create` and `projects.update` take `picture`, a square PNG of at
+  most 512 pixels a side and 512 KB. `null` on an update takes the picture away.
+  Bytes that are anything else are refused `invalid_params`.
+
 ### Added (a project's threads on other machines)
 
 - `StudioProject.threadsElsewhere` lists the project's threads that are chats on

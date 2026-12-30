@@ -2,7 +2,40 @@
 // menu of its row in the sidebar, and its chat with the threads that do its work.
 // What a screen is made of is said in ../screens.mjs.
 
+import { rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 const NAME = 'Shop front'
+
+const svg = (body) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256">${body}</svg>\n`
+// Made-up pictures for the repository: one with a ground of its own, one with clear parts, and one that is no square.
+const PICTURES = {
+  'logo.svg': svg(
+    '<path fill="#0f4c5c" d="M0 0h64v64H0z"/><path fill="#fb8b24" d="M12 26h40l-4 26H16z"/><path fill="none" stroke="#ffe5c2" stroke-width="4" d="M22 30v-8a10 10 0 0 1 20 0v8"/>',
+  ),
+  'favicon.svg': svg(
+    '<path fill="#fff" d="M32 8 54 20v24L32 56 10 44V20z"/><path fill="#5f0f40" d="M32 18 45 25v14l-13 7-13-7V25z"/>',
+  ),
+  'poster.svg':
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 80" width="640" height="320"><path fill="#264653" d="M0 0h160v80H0z"/><circle cx="80" cy="40" r="26" fill="#e9c46a"/><path fill="#2a9d8f" d="M0 58h160v22H0z"/></svg>\n',
+}
+
+function plantPictures(ui) {
+  for (const [name, text] of Object.entries(PICTURES)) writeFileSync(join(ui.world.project, name), text)
+}
+async function removePictures(ui) {
+  for (const name of Object.keys(PICTURES)) rmSync(join(ui.world.project, name), { force: true })
+}
+
+/** The Picture tab, with every picture of the repository read. */
+async function openPictures(ui) {
+  plantPictures(ui)
+  await openMaker(ui)
+  await ui.page.getByRole('textbox', { name: 'Project name' }).fill(NAME)
+  await ui.page.getByRole('radio', { name: 'Picture' }).click()
+  for (const name of Object.keys(PICTURES)) await ui.waitFor(ui.page.getByRole('button', { name, exact: true }))
+}
 
 const section = (ui) => ui.page.getByRole('region', { name: 'Projects', exact: true })
 const row = (ui) => section(ui).getByRole('treeitem', { name: new RegExp(`^${NAME}`) })
@@ -66,6 +99,43 @@ export default [
       await ui.waitFor(ui.page.getByRole('radio', { name: tab, checked: true }))
     },
   })),
+  {
+    // Its repository's pictures, one of them picked.
+    name: 'project-new-picture',
+    group: 'Projects',
+    run: async (ui) => {
+      await openPictures(ui)
+      await ui.page.getByRole('button', { name: 'logo.svg', exact: true }).click()
+      await ui.waitFor(ui.page.locator('[data-project-picture]').first())
+    },
+    after: removePictures,
+  },
+  {
+    // Wherever its tile is drawn, and beside its other tools in one row of tabs.
+    name: 'project-picture',
+    group: 'Projects',
+    run: async (ui) => {
+      await openPictures(ui)
+      await ui.page.getByRole('button', { name: 'logo.svg', exact: true }).click()
+      await ui.page.getByRole('button', { name: 'Create', exact: true }).click()
+      await ui.waitFor(ui.page.getByText('What should we build?'))
+      await ui.typeInComposer('!thread Redesign the checkout :: !artifact page')
+      await ui.press('Enter')
+      await ui.waitFor(ui.page.locator('[data-project-group=review], [data-project-count=review]').first())
+      for (const tool of ['Files', 'Git']) {
+        await ui.page.getByRole('button', { name: 'Open a tab here' }).last().click()
+        await ui.page
+          .getByRole('menuitem', { name: new RegExp(`^${tool}`) })
+          .first()
+          .click()
+        await ui.wait(1200)
+      }
+    },
+    after: async (ui) => {
+      await deleteProject(ui)
+      await removePictures(ui)
+    },
+  },
   {
     name: 'project-empty',
     group: 'Projects',

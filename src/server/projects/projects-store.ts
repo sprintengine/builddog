@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -26,6 +27,9 @@ import type { KeptRoutine } from '../residents/routine-book'
 export const PROJECTS_DIRNAME = 'projects'
 const RECORD_FILE = 'project.json'
 const NOTES_FILE = 'notes.md'
+/** A picture's name is the start of the SHA-256 of its bytes, so a new picture is a new file. */
+const PICTURE_NAME = /^[0-9a-f]{32}$/u
+const pictureFile = (picture: string): string => `picture-${picture}.png`
 const MAX_SLUG_CHARS = 48
 export const FIRST_GLYPH = 'folder'
 
@@ -64,6 +68,7 @@ export function readProject(slug: string, value: unknown): KeptProject | null {
   const name = text(value.name)?.trim().slice(0, STUDIO_PROJECT_NAME_MAX_CHARS)
   if (!id || !name) return null
   const chatId = text(value.chatId)
+  const picture = text(value.picture)
   const repositories = Array.isArray(value.repositories) ? value.repositories : []
   return {
     id,
@@ -72,6 +77,7 @@ export function readProject(slug: string, value: unknown): KeptProject | null {
     name,
     glyph: text(value.glyph) ?? FIRST_GLYPH,
     hue: isProjectColor(value.hue) ? value.hue : projectHue(name),
+    ...(picture && PICTURE_NAME.test(picture) ? { picture } : {}),
     repositories: repositories.flatMap((path) => text(path) ?? []).slice(0, STUDIO_PROJECT_REPOSITORIES_MAX),
     ...(chatId ? { chatId } : {}),
     createdAt: time(value.createdAt),
@@ -94,6 +100,11 @@ export type ProjectsStore = {
   /** The notes that the project's agent keeps; empty when it has written none. Rejects when they could not be read. */
   notes(slug: string): Promise<string>
   writeNotes(slug: string, notes: string): Promise<void>
+  /** Keep the bytes of a picture beside the record, which is what names it. Answers its name. */
+  writePicture(slug: string, bytes: Uint8Array): Promise<string>
+  /** The bytes of a picture that a record names. Rejects when they could not be read. */
+  picture(slug: string, picture: string): Promise<Buffer>
+  removePicture(slug: string, picture: string): Promise<void>
   /** Delete a project's own folder, and nothing outside it. */
   remove(slug: string): Promise<void>
   settled(): Promise<void>
@@ -171,6 +182,7 @@ export function openProjectsStore(root: string, log: (message: string) => void):
       inTurn(async () => {
         const stored: Record<string, unknown> = { ...whole.get(project.slug), v: 1, ...project }
         if (project.chatId === undefined) delete stored.chatId
+        if (project.picture === undefined) delete stored.picture
         await writeFileAtomic(join(folderOf(project.slug), RECORD_FILE), `${JSON.stringify(stored, null, 2)}\n`, {
           mode: 0o600,
         })
@@ -186,6 +198,13 @@ export function openProjectsStore(root: string, log: (message: string) => void):
     },
     writeNotes: (slug, notes) =>
       inTurn(() => writeFileAtomic(join(folderOf(slug), NOTES_FILE), notes, { mode: 0o600 })),
+    async writePicture(slug, bytes) {
+      const picture = createHash('sha256').update(bytes).digest('hex').slice(0, 32)
+      await inTurn(() => writeFileAtomic(join(folderOf(slug), pictureFile(picture)), bytes, { mode: 0o600 }))
+      return picture
+    },
+    picture: async (slug, picture) => readFile(join(folderOf(slug), pictureFile(picture))),
+    removePicture: (slug, picture) => inTurn(() => rm(join(folderOf(slug), pictureFile(picture)), { force: true })),
     remove: (slug) =>
       inTurn(async () => {
         await rm(folderOf(slug), { recursive: true, force: true })

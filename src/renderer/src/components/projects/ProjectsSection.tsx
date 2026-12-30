@@ -20,7 +20,7 @@ import {
 } from '../ui'
 import { AttentionPulse, MachineRowGlyph, RemoteLastKnownMark, RenameField } from '../workspace/sidebar/rowParts'
 import { activeRowClass, attentionRowClass, RESTING_ROW_CLASS, ROW_BOX_CLASS } from '../workspace/sidebar/rowStyle'
-import { ProjectTile } from './ProjectTile'
+import { ProjectMark } from './ProjectTile'
 import { projectStateWords, projectWantsYou, targetOfProject, type WindowProject } from './projectsModel'
 
 const words = copy.projects
@@ -240,7 +240,7 @@ const ProjectRow = memo(
       >
         <AttentionPulse active={wantsYou} resetKey={project.key} />
         <div className="flex min-w-0 items-center gap-2.5 py-0.5">
-          <ProjectTile glyph={project.glyph} hue={project.hue} size={ROW_TILE} />
+          <ProjectMark project={project} size={ROW_TILE} />
           <div className="flex min-w-0 flex-1 flex-col">
             {typed !== null ? (
               <RenameField
