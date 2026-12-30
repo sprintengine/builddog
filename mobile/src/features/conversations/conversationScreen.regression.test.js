@@ -100,3 +100,26 @@ test("a screen that the chat's page opens does not wait", () => {
   chat.page.changes();
   assert.deepEqual(chat.opened, ["subagents screen", "changes of turn 0"]);
 });
+
+test("going to a quote's reply leaves the end of the chat, so what streams in does not take the reader back", () => {
+  const quote = { n: 1 };
+  const row = { id: "r2" };
+  const did = [];
+  const scrollRetries = { current: 3 };
+  // The handler stands in an object that is spread into the sheet, where the quote has a reply to go to.
+  const handler = find((node) => ts.isPropertyAssignment(node) && node.name.getText() === "onGoToSource");
+  assert.ok(handler, "the screen has no onGoToSource");
+  run(handler.initializer.getText(), {
+    shownQuote: { quote },
+    quoteSource: () => row,
+    setShownQuote: () => {},
+    setMarkedQuote: () => {},
+    chat: { rows: [{ id: "r1" }, row, { id: "r3" }], page: { hasMore: false }, setNotice: () => did.push("notice") },
+    follow: (value) => did.push(`follow ${value}`),
+    scrollRetries,
+    reducedMotion: false,
+    list: { current: { scrollToIndex: ({ index }) => did.push(`scroll to ${index}`) } },
+  })();
+  assert.deepEqual(did, ["follow false", "scroll to 1"]);
+  assert.equal(scrollRetries.current, 0, "a row not measured yet gets all its tries");
+});

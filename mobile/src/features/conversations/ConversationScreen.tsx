@@ -3134,6 +3134,9 @@ export function ConversationScreen({
                 }
                 const index = chat.rows.indexOf(row);
                 setMarkedQuote(shownQuote.quote);
+                // The reader leaves the end, or the next change in the chat's height would take them back to it.
+                follow(false);
+                scrollRetries.current = 0;
                 list.current?.scrollToIndex({ index, viewPosition: 0.1, animated: !reducedMotion });
               },
             })}
