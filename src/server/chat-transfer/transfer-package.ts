@@ -9,6 +9,7 @@ import {
   parseConversationWireEvent,
 } from '../../../packages/conversation-protocol/src/public'
 import {
+  isStudioAgentSurfaceId,
   STUDIO_CHAT_TRANSFER_MAX_BYTES,
   STUDIO_MAX_ATTACHMENT_BYTES,
 } from '../../../packages/studio-protocol/src/public'
@@ -18,6 +19,7 @@ import { copy } from '../../shared/copy'
 import { ChatTransferError, type PackedWork } from './transfer-git'
 import { MAX_CHAT_ARTIFACTS, parseMovedArtifacts, type MovedArtifact } from '../artifacts/artifacts'
 import { parseMovedPullRequests, type MovedPullRequest } from '../pull-requests/pull-request-record'
+import { parseMovedSurfaces, type MovedSurface } from '../agent-surfaces/agent-surfaces'
 import { isRecord } from '../../shared/records'
 
 // What travels between two machines, as one file: the length of the
@@ -53,6 +55,10 @@ export type TransferManifest = {
   artifacts?: MovedArtifact[]
   /** The titles of the artifacts that were too large to go with it; absent when there are none. */
   missingArtifacts?: string[]
+  /** What the chat's agent drew in it. */
+  surfaces: MovedSurface[]
+  /** The ids of the surfaces that were too large to go with it; absent when there are none. */
+  missingSurfaces?: string[]
   /** The pull requests that the chat opened, with the watches on them. */
   pullRequests: MovedPullRequest[]
   /** The attached files whose bytes are in the package, in their order there, by the path that a message names. */
@@ -181,6 +187,9 @@ function parseManifest(value: unknown): TransferManifest | null {
   const missingArtifacts = Array.isArray(value.missingArtifacts)
     ? value.missingArtifacts.filter((title) => isText(title)).slice(0, MAX_CHAT_ARTIFACTS)
     : []
+  const missingSurfaces = Array.isArray(value.missingSurfaces)
+    ? value.missingSurfaces.filter(isStudioAgentSurfaceId)
+    : []
   const parsed: ConversationEvent[] = []
   for (const event of events) {
     const read = parseConversationWireEvent(event)
@@ -217,6 +226,8 @@ function parseManifest(value: unknown): TransferManifest | null {
     attachments: pictures,
     artifacts: parseMovedArtifacts(value.artifacts),
     ...(missingArtifacts.length ? { missingArtifacts } : {}),
+    surfaces: parseMovedSurfaces(value.surfaces),
+    ...(missingSurfaces.length ? { missingSurfaces } : {}),
     pullRequests: parseMovedPullRequests(value.pullRequests),
     files,
     inWork: value.inWork.flatMap((file) =>

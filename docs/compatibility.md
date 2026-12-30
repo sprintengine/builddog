@@ -321,7 +321,9 @@ messages come along, up to 25 MB each and 100 MB in all. The other machine
 keeps them where it keeps a device's files and changes their paths in the
 messages. A file that git carries with the work is not sent twice. `arrive`
 names the attached files that did not come in `missingFiles`, and the artifacts
-that were too large to come in `missingArtifacts`, by title. The pull requests
+that were too large to come in `missingArtifacts`, by title. The surfaces that
+its agent drew come along, up to 16 MB with the newest first, and
+`missingSurfaces` has the ids of the rest. The pull requests
 that the chat opened come along too, with the watches on them, which go on from
 what the agent was last told. `missingPullRequests` names the ones that another
 chat on that machine already has. The client says what stayed behind, and the

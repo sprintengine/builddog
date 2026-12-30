@@ -29,6 +29,7 @@ import { slugifyWorktreeName, worktreeContainerPath, workspaceProjectRootOf } fr
 import type { StudioDatabase } from '../db/database'
 import { withArtifactsOf } from '../artifacts/artifact-links'
 import type { MovedArtifact } from '../artifacts/artifacts'
+import type { MovedSurface } from '../agent-surfaces/agent-surfaces'
 import type { MovedPullRequest } from '../pull-requests/pull-request-record'
 import { machinePolicy } from '../policy/machine-policy'
 import { canPackWork, ChatTransferError, packWork, unpackWork, type LeftWorktree } from './transfer-git'
@@ -91,6 +92,9 @@ export type ChatTransferDeps = {
    */
   packArtifacts(chat: Chat): Promise<{ packed: MovedArtifact[]; missing: string[] }>
   keepArtifacts(chat: Chat, moved: readonly MovedArtifact[]): Promise<void>
+  /** What the chat's agent drew in it, to go with it, with the ids of what is too large to go. */
+  packSurfaces(chat: Chat): Promise<{ packed: MovedSurface[]; missing: string[] }>
+  keepSurfaces(chat: Chat, moved: readonly MovedSurface[]): Promise<void>
   /** The pull requests that the chat opened, with the watches on them, to go with it. */
   packPullRequests(chat: Chat): Promise<MovedPullRequest[]>
   /**
@@ -279,6 +283,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       const attached = await fileOf('out', row.id, 'files')
       const files = await packFiles({ events: left.events, root, tree: work.tree, outFile: attached })
       const artifacts = await deps.packArtifacts(chat)
+      const surfaces = await deps.packSurfaces(chat)
       const bytes = await writeTransferPackage(
         await fileOf('out', row.id, 'package'),
         {
@@ -304,6 +309,8 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
           attachments: await deps.readPictures(left.events),
           artifacts: artifacts.packed,
           ...(artifacts.missing.length ? { missingArtifacts: artifacts.missing } : {}),
+          surfaces: surfaces.packed,
+          ...(surfaces.missing.length ? { missingSurfaces: surfaces.missing } : {}),
           pullRequests: await deps.packPullRequests(chat),
           ...files,
         },
@@ -446,6 +453,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       discardFiles = placed.discard
       const here = { workspaceId, agentId }
       await deps.keepArtifacts(here, manifest.artifacts ?? [])
+      await deps.keepSurfaces(here, manifest.surfaces)
       const [first] = placed.events
       const cameAlong = new Set(manifest.artifacts?.map(({ id }) => id))
       const written = await runtime.receiveTranscript({
@@ -471,6 +479,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
         branch: unpacked.branch,
         ...(placed.missing.length ? { missingFiles: placed.missing } : {}),
         ...(manifest.missingArtifacts ? { missingArtifacts: manifest.missingArtifacts } : {}),
+        ...(manifest.missingSurfaces ? { missingSurfaces: manifest.missingSurfaces } : {}),
         ...(unlinked.length ? { missingPullRequests: unlinked } : {}),
       }
       await write('in', { id: transferId, workspaceId, agentId, state: 'arrived', body: value })
@@ -568,7 +577,13 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
 /** What a chat's agent is told when the chat has come to its machine. */
 function carryOnMessage(
   machine: string,
-  { branch, missingFiles = [], missingArtifacts = [], missingPullRequests = [] }: StudioChatTransferArrival,
+  {
+    branch,
+    missingFiles = [],
+    missingArtifacts = [],
+    missingSurfaces = [],
+    missingPullRequests = [],
+  }: StudioChatTransferArrival,
 ): string {
   const listed = (names: readonly string[]) => {
     const more = names.length - 20
@@ -583,6 +598,11 @@ function carryOnMessage(
   if (missingArtifacts.length)
     left.push(
       `These artifacts were too large to come along, so artifact.read does not find them here: ${listed(missingArtifacts)}. Save one again if it is still needed.`,
+    )
+  // not-copy: the agent reads this as its input.
+  if (missingSurfaces.length)
+    left.push(
+      `These surfaces that you drew were too large to come along, so nobody sees or answers them here: ${listed(missingSurfaces)}. Show one again if it is still needed.`,
     )
   // not-copy: the agent reads this as its input.
   if (missingPullRequests.length)

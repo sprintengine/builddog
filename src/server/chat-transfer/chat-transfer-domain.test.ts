@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
-import type { StudioChatTransferPlace } from '../../../packages/studio-protocol/src/public'
+import type { StudioAgentSurfacePush, StudioChatTransferPlace } from '../../../packages/studio-protocol/src/public'
 import {
   createTailnetFileUploads,
   MOVED_FILES_OWNER,
@@ -19,6 +19,7 @@ import type { ConversationProviderAdapter } from '../../main/providers/conversat
 import { defaultAgent, type AgentState } from '../../shared/agent-state'
 import type { ConversationEvent } from '../../shared/conversation-runtime'
 import { openTestDatabase } from '../../../tests/studio-database'
+import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createArtifacts } from '../artifacts/artifacts'
 import { createPullRequestRecord } from '../pull-requests/pull-request-record'
 import { setMachinePolicyForTests } from '../policy/machine-policy'
@@ -103,6 +104,7 @@ async function machine(dir: string, name: string, origin: string) {
     project: false,
     secretAsked: false,
     artifactBytes: 1024 * 1024,
+    surfaceBytes: 1024 * 1024,
   }
   const dataDir = join(dir, `${name}-data`)
   await mkdir(dataDir)
@@ -120,6 +122,7 @@ async function machine(dir: string, name: string, origin: string) {
   runtimes.push(runtime)
   let made = 0
   const artifacts = createArtifacts({ database })
+  const surfaces = createAgentSurfaces({ database, deliver: () => ({ ok: true }) })
   const pullRequests = createPullRequestRecord({
     database,
     reads: {
@@ -138,6 +141,8 @@ async function machine(dir: string, name: string, origin: string) {
     environmentId: () => `env-${name}`,
     packArtifacts: (chat) => artifacts.pack(chat, flags.artifactBytes),
     keepArtifacts: (chat, moved) => artifacts.unpack(chat, moved),
+    packSurfaces: (chat) => surfaces.pack(chat, flags.surfaceBytes),
+    keepSurfaces: (chat, moved) => surfaces.unpack(chat, moved),
     packPullRequests: (chat) => pullRequests.pack(chat),
     keepPullRequests: (chat, moved, left) => pullRequests.receive(chat, moved, left),
     messageWaiting: () => false,
@@ -213,6 +218,7 @@ async function machine(dir: string, name: string, origin: string) {
     runtime,
     transfers,
     artifacts,
+    surfaces,
     pullRequests,
     say,
     place: { environmentId: `env-${name}`, name } as StudioChatTransferPlace,
@@ -273,6 +279,12 @@ async function move(from: Machine, to: Machine, chat: { workspaceId: string; age
   assert.ok((await from.transfers.finish(transferId, { ...to.place, ...there })).ok)
   return { transferId, bytes, chat: there, missing: arrived.value.missingFiles, arrived: arrived.value }
 }
+async function until(done: () => boolean): Promise<void> {
+  for (let tries = 0; !done(); tries++) {
+    if (tries > 400) throw new Error('it never happened')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+}
 const settledTurns = (on: Machine, count: number) =>
   assert.doesNotReject(async () => {
     for (let tries = 0; on.sent.length < count || tries < 5; tries++) {
@@ -326,6 +338,44 @@ test('artifacts that are too large to go with a chat are named to the person and
   await settledTurns(laptop, 2)
   assert.ok(!('missingArtifacts' in back.arrived))
   assert.doesNotMatch(laptop.told[0]!, /too large/u)
+})
+
+test('what the agent drew in a chat goes with it, and what is too large is named', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  assert.ok((await laptop.say(chat, 'Ask me'))?.ok)
+  const draw = async (surfaceId: string, text: string) =>
+    assert.ok(
+      (
+        await laptop.surfaces.show(chat, {
+          surfaceId,
+          components: [{ id: 'root', component: 'Text', text }],
+          data: { env: 'staging' },
+          mode: 'ask',
+        })
+      ).ok,
+    )
+  await draw('big', 'x'.repeat(2_000))
+  await draw('small', 'Deploy?')
+  laptop.flags.surfaceBytes = 1_500
+
+  const out = await move(laptop, desk, chat)
+  await settledTurns(desk, 1)
+  assert.deepEqual(out.arrived.missingSurfaces, ['big'])
+  assert.match(desk.told[0]!, /surfaces that you drew were too large to come along.*: "big"\. /u)
+  const pushed: StudioAgentSurfacePush[] = []
+  const followed = desk.surfaces.open({
+    connectionId: 'c1',
+    chat: out.chat,
+    surfaceId: 'small',
+    invoker: () => ({ name: null, mayAnswer: true }),
+    push: (payload) => pushed.push(payload),
+  })
+  assert.ok(followed.ok)
+  await until(() => pushed.length >= 3)
+  assert.match(JSON.stringify(pushed), /Deploy\?/u)
+  // It still waits for the person's answer.
+  assert.deepEqual(pushed.at(-1), { type: 'state', state: 'open', mode: 'ask' })
 })
 
 test('a chat’s pull requests and the watches on them go with it, and come back with it', async () => {

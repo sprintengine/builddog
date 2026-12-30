@@ -8107,10 +8107,12 @@ export const en = {
         leftBehind: ({
           missingFiles: files = [],
           missingArtifacts: artifacts = [],
+          missingSurfaces: surfaces = [],
           missingPullRequests: pullRequests = [],
         }: {
           missingFiles?: readonly string[]
           missingArtifacts?: readonly string[]
+          missingSurfaces?: readonly string[]
           missingPullRequests?: readonly string[]
         }) => {
           const listed = (names: readonly string[]) =>
@@ -8124,6 +8126,11 @@ export const en = {
             ...(artifacts.length
               ? [
                   `${artifacts.length === 1 ? 'This artifact' : 'These artifacts'} did not come along: ${listed(artifacts)}. The chat’s artifacts are too large to move all of them. You can still open ${artifacts.length === 1 ? 'it' : 'them'} in the chat on the machine that it left.`,
+                ]
+              : []),
+            ...(surfaces.length
+              ? [
+                  `${surfaces.length === 1 ? 'One card' : `${surfaces.length} cards`} that the agent showed in the chat did not come along, because the cards are too large to move all of them. You can still see ${surfaces.length === 1 ? 'it' : 'them'} in the chat on the machine that it left.`,
                 ]
               : []),
             ...(pullRequests.length

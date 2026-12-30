@@ -1446,6 +1446,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     environmentId: () => ownEnvironmentId,
     packArtifacts: (chat) => artifacts.pack(chat),
     keepArtifacts: (chat, moved) => artifacts.unpack(chat, moved),
+    packSurfaces: (chat) => agentSurfaces.pack(chat),
+    keepSurfaces: (chat, moved) => agentSurfaces.unpack(chat, moved),
     packPullRequests: (chat) => pullRequests.record.pack(chat),
     keepPullRequests: (chat, moved, left) => pullRequests.record.receive(chat, moved, left),
     messageWaiting: (workspaceId) => messageWaitingIn(workspaceId),
@@ -2290,6 +2292,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // its turn ends, as a paired machine's queued message is.
   const agentSurfaces = createAgentSurfaces({
     database,
+    mask: secretMask,
     ...agentAnswers,
     turnRunning: ({ workspaceId, agentId }) => {
       const listed = conversations.listSessions({ workspaceId, agentId })

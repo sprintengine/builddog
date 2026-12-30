@@ -10,7 +10,7 @@ import { testDatabaseAt } from '../../../tests/studio-database'
 import { runGatewayCall } from '../tools/client-tool-gateway'
 import { surfaceSnapshotMessages } from './agent-surface-check'
 import { createAgentSurfaceTools } from './agent-surface-tools'
-import { createAgentSurfaces, type AgentSurfaceInvoker } from './agent-surfaces'
+import { createAgentSurfaces, parseMovedSurfaces, type AgentSurfaceInvoker } from './agent-surfaces'
 
 // The surfaces that a chat's agent draws in its chat: shown, asked with and
 // answered, changed and closed, kept beside the chat, and pressed only by a
@@ -349,4 +349,32 @@ test('a press after the agent gave the call up reaches it as its next message', 
   await f.surfaces.settled()
   assert.equal(f.delivered.length, 1, 'no call waits any more, so the press is not given to one')
   assert.match(f.delivered[0]!.text, /"action":"deploy"/u)
+})
+
+test('a surface goes to another machine with the person’s answer, and without this machine’s secrets', async () => {
+  const f = fixture()
+  await f.surfaces.show(CHAT, { surfaceId: 'pick', components: COMPONENTS, data: { env: 'madeUpKey123' }, mode: 'ask' })
+  const viewer = follow(f, 'pick')
+  await until(() => viewer.state() !== undefined)
+  viewer.press('go', 'deploy', { env: 'staging' })
+  await until(() => {
+    const state = viewer.state()
+    return state?.type === 'state' && state.state === 'answered'
+  })
+  await f.surfaces.settled()
+
+  const mask = { deep: <T>(value: T): T => JSON.parse(JSON.stringify(value).replaceAll('madeUpKey123', '[redacted]')) }
+  const sender = createAgentSurfaces({ database: testDatabaseAt(f.dataDir), deliver: () => ({ ok: true }), mask })
+  const { packed, missing } = await sender.pack(CHAT)
+  assert.deepEqual(missing, [])
+  assert.ok(!JSON.stringify(packed).includes('madeUpKey123'))
+
+  const there = fixture()
+  const moved = parseMovedSurfaces(JSON.parse(JSON.stringify(packed)))
+  await there.surfaces.unpack(CHAT, moved)
+  const waited = await there.surfaces.wait(CHAT, 'pick', 0)
+  assert.ok('kind' in waited && waited.kind === 'answered')
+  assert.equal(waited.choice.label, 'Deploy')
+  assert.deepEqual(waited.choice.context, { env: 'staging' })
+  assert.deepEqual((await there.surfaces.pack({ workspaceId: 'ws-1', agentId: 'agent-10' })).packed, [])
 })

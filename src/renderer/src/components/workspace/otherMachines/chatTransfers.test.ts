@@ -161,6 +161,7 @@ test('artifacts that did not come along are named, beside the files', async () =
     words.leftBehind({ missingFiles: ['a.pdf'], missingArtifacts: ['A', 'B', 'C', 'D'] }),
     /^This attached file did not come along: a\.pdf\. .* These artifacts did not come along: A, B, C and 1 more\. /u,
   )
+  assert.match(words.leftBehind({ missingSurfaces: ['a', 'b'] }), /^2 cards that the agent showed in the chat did not/u)
   assert.match(
     words.leftBehind({ missingPullRequests: ['acme/app#1'] }),
     /^This pull request isn’t linked to the chat there: acme\/app#1\. /u,
