@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { COMMAND_REGISTRY, getCommandDefinition } from './commandRegistry'
-import { findKeybindingConflicts, hasBlockingKeybindingConflict } from './conflicts'
+import { findKeybindingConflicts } from './conflicts'
 import type { KeybindingConflictCandidate } from './conflicts'
 import { test } from 'vitest'
 
@@ -27,7 +27,6 @@ test('conflicts', async () => {
   assert.equal(globalConflict.length, 1)
   assert.equal(globalConflict[0].severity, 'blocking')
   assert.equal(globalConflict[0].conflictingCommandId, 'commandPalette.open')
-  assert.equal(hasBlockingKeybindingConflict(globalConflict), true)
 
   // A same-keybinding command in a mutually exclusive panel scope is a warning,
   // not a blocking conflict — the two panels can never be active together.
@@ -41,7 +40,6 @@ test('conflicts', async () => {
   assert.equal(panelConflict.length, 1)
   assert.equal(panelConflict[0].severity, 'warning')
   assert.equal(panelConflict[0].conflictingCommandTitle, 'Calendar: Settings')
-  assert.equal(hasBlockingKeybindingConflict(panelConflict), false)
 
   // Any two panel:* scopes are one open exclusivity family, so the same keys in
   // different panel scopes warn instead of blocking — including module-derived

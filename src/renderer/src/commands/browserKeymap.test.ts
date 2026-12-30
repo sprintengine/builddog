@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { browserSwappedChords, defaultKeybindingsHere } from './browserKeymap'
+import { defaultKeybindingsHere, SWAPS } from './browserKeymap'
 import { COMMAND_REGISTRY } from './commandRegistry'
 import { normalizeKeybinding } from './keybindings'
 
@@ -81,5 +81,5 @@ test('no default in a browser tab sits on a chord that the browser keeps for its
 
 test('every chord that the swap table names is a default that some command has', () => {
   const defaults = new Set(COMMAND_REGISTRY.flatMap((command) => command.defaultKeybindings ?? []))
-  for (const chord of browserSwappedChords()) expect(defaults, chord).toContain(chord)
+  for (const chord of SWAPS.keys()) expect(defaults, chord).toContain(chord)
 })
