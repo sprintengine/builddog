@@ -1,0 +1,102 @@
+/* global __dirname */
+// What a chat's screen does when something on it is pressed. The screen is too
+// large to draw here, so each case takes the screen's own expressions out of
+// its source by name, types dropped, and runs them with stand-ins for the
+// state around them. A renamed one fails its case.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const { test } = require("node:test");
+const ts = require("typescript");
+
+const plain = (text) =>
+  ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+
+const file = path.join(__dirname, "ConversationScreen.tsx");
+const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.ES2022, true, ts.ScriptKind.TSX);
+
+/** The first node of the screen's source that `matches`. */
+function find(matches, root = source) {
+  if (matches(root)) return root;
+  return ts.forEachChild(root, (child) => find(matches, child)) ?? null;
+}
+/** What a `const` of the screen is set to. */
+function valueOf(name) {
+  const found = find((node) => ts.isVariableDeclaration(node) && node.name.getText() === name);
+  assert.ok(found?.initializer, `the screen has no ${name}`);
+  return found.initializer.getText();
+}
+/** What the screen hands one of its parts. */
+function propOf(part, name) {
+  const element = find((node) => (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && node.tagName.getText() === part);
+  const prop = element && find((node) => ts.isJsxAttribute(node) && node.name.getText() === name, element.attributes);
+  assert.ok(prop, `${part} is given no ${name}`);
+  return prop.initializer.expression.getText();
+}
+const run = (text, scope) => vm.runInNewContext(plain(`(${text})`), scope);
+
+/** The phone's own hand-over between sheets, on one platform. */
+function handoffOn(OS) {
+  const module = { exports: {} };
+  vm.runInNewContext(plain(fs.readFileSync(path.join(__dirname, "../../components/useSheetHandoff.ts"), "utf8")), {
+    module,
+    exports: module.exports,
+    require: (name) =>
+      name === "react" ? { useRef: (current) => ({ current }), useCallback: (callback) => callback } : { Platform: { OS } },
+  });
+  return module.exports.useSheetHandoff();
+}
+
+/** A chat's screen as its page and its other buttons open things from it. */
+function opening(OS, { inProjectChat = true, turns = 2 } = {}) {
+  const opened = [];
+  const sheetHandoff = handoffOn(OS);
+  const scope = {
+    sheetHandoff,
+    inProjectChat,
+    hasSubagents: true,
+    openable: Array.from({ length: turns }, (_, turnSeq) => ({ turnSeq })),
+    openProject: () => opened.push("project sheet"),
+    onOpenAgents: () => opened.push("subagents screen"),
+    onOpenChanges: (turnSeq) => opened.push(`changes of turn ${turnSeq}`),
+    setSheet: (sheet) => opened.push(`${sheet} sheet`),
+  };
+  for (const name of ["openAgents", "openAgentsFromPage", "openChanges", "openChangesFromPage"]) scope[name] = run(valueOf(name), scope);
+  return {
+    opened,
+    pageGone: sheetHandoff.onDismiss,
+    page: { agents: run(propOf("ChatPage", "onOpenAgents"), scope), changes: run(propOf("ChatPage", "onOpenChanges"), scope) },
+    direct: { agents: scope.openAgents, changes: scope.openChanges },
+  };
+}
+
+test("on an iPhone, a sheet that the chat's page opens waits until the page has gone", () => {
+  for (const [row, sheet] of [["agents", "project sheet"], ["changes", "changes sheet"]]) {
+    const chat = opening("ios");
+    chat.page[row]();
+    assert.deepEqual(chat.opened, [], `${row}: iOS would never show it over the page`);
+    chat.pageGone();
+    assert.deepEqual(chat.opened, [sheet]);
+    chat.pageGone();
+    assert.deepEqual(chat.opened, [sheet], "and it opens once");
+  }
+});
+
+test("the same sheets open at once where no page is closing, and on Android", () => {
+  const chat = opening("ios");
+  chat.direct.agents();
+  chat.direct.changes();
+  assert.deepEqual(chat.opened, ["project sheet", "changes sheet"]);
+  const android = opening("android");
+  android.page.agents();
+  android.page.changes();
+  assert.deepEqual(android.opened, ["project sheet", "changes sheet"]);
+});
+
+test("a screen that the chat's page opens does not wait", () => {
+  const chat = opening("ios", { inProjectChat: false, turns: 1 });
+  chat.page.agents();
+  chat.page.changes();
+  assert.deepEqual(chat.opened, ["subagents screen", "changes of turn 0"]);
+});

@@ -1400,6 +1400,8 @@ export function ConversationScreen({
   const projectPills = projectGoing ? { counts: projectCountsOf(projectGoing, inProject?.routines?.length), onOpen: openProjectAt } : null;
   // "See subagents", and the page's row for them, lead to a project's own list.
   const openAgents = inProjectChat ? openProject : onOpenAgents;
+  // A project's list is a sheet, so from the page it waits until the page has gone.
+  const openAgentsFromPage = inProjectChat ? () => sheetHandoff.after(openProject) : onOpenAgents;
   // A subagent shares its parent's workspace, whose name is the parent's: it
   // goes by its own.
   const chatTitle = resident
@@ -1537,6 +1539,8 @@ export function ConversationScreen({
   const openChanges = openable.length
     ? () => (openable.length === 1 ? onOpenChanges?.(openable[0].turnSeq) : setSheet("changes"))
     : undefined;
+  // The list of turns is a sheet too, and waits for the page in the same way.
+  const openChangesFromPage = openable.length > 1 ? () => sheetHandoff.after(() => setSheet("changes")) : openChanges;
   const branch = checkout?.branch ?? null;
   const worktree = checkout?.worktree ?? null;
   const ring = contextRingValue(chat.context);
@@ -3188,9 +3192,9 @@ export function ConversationScreen({
         })}
         activity={activity}
         diff={changes ? { added: changes.addedLines, removed: changes.removedLines, files: changes.files } : null}
-        onOpenChanges={openChanges}
+        onOpenChanges={openChangesFromPage}
         panels={onOpenPanel ? panels.map((panel) => ({ key: panel.key, title: panel.title, onPress: () => onOpenPanel(panel) })) : []}
-        onOpenAgents={openAgents && hasSubagents ? openAgents : undefined}
+        onOpenAgents={hasSubagents ? openAgentsFromPage : undefined}
         subagents={subagents}
         parent={parent && onOpenParent ? { relation: parentRelation({ kind: "chat", ...parent }), name: parent.name, onPress: onOpenParent } : undefined}
         actions={[
