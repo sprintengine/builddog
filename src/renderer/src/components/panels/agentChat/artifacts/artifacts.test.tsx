@@ -477,3 +477,83 @@ test('a right-click on an open document comments on the part under it, and only 
   open.done()
   act(takeBack)
 })
+
+/** An open page, in a chat that takes comments: `comment` hears each one. */
+async function openToComment(content: string) {
+  const comment = vi.fn()
+  const nothing = { comments: [], sends: 0 }
+  const comments = { subscribe: () => () => undefined, read: () => nothing, comment, edit: vi.fn(), send: vi.fn() }
+  readArtifact.mockResolvedValue({ ok: true, read: { version: 2, content } })
+  const giveBack = lendToArtifacts({ transport, key, name: 'Plan the launch', cwd: '/repo', comments })
+  await show(<ArtifactDialog opened={{ owner, agentId: 'agent-1', artifactId: 'plan', turnId: null, version: null }} />)
+  await act(async () => say([artifact({ format: 'page' })]))
+  const frame = '[data-artifact-open] iframe'
+  await vi.waitFor(() => act(async () => expect(document.querySelector(frame)).not.toBeNull()))
+  // jsdom lays nothing out: each frame is 200 by 100, at the window's corner.
+  const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100))
+  const sizes = (['clientWidth', 'offsetWidth', 'clientHeight', 'offsetHeight'] as const).map((side) =>
+    vi.spyOn(HTMLElement.prototype, side, 'get').mockReturnValue(side.endsWith('Width') ? 200 : 100),
+  )
+  return {
+    comment,
+    leave: () => act(async () => document.querySelector<HTMLElement>('[role=menuitem]')!.click()),
+    done: () => {
+      box.mockRestore()
+      for (const size of sizes) size.mockRestore()
+      act(giveBack)
+    },
+  }
+}
+const onPart = (words: string, selector: string) =>
+  expect.objectContaining({
+    quote: words,
+    visual: expect.objectContaining({ spot: { x: 25, y: 25 }, element: expect.objectContaining({ selector }) }),
+  })
+
+test('a right-click in a page that runs no script comments on the part under it', async () => {
+  const { comment, leave, done } = await openToComment('<p id="pay">Pay now</p>')
+  const frame = document.querySelector<HTMLIFrameElement>('[data-artifact-open] iframe')!
+  const page = frame.contentDocument!
+  page.body.innerHTML = '<p id="pay">Pay now</p>'
+  const pay = page.getElementById('pay')!
+  page.elementFromPoint = () => pay
+  act(() => void frame.dispatchEvent(new Event('load')))
+  await act(
+    async () =>
+      void pay.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 25, button: 2 }),
+      ),
+  )
+  expect(menuItems()).toEqual(['Leave a comment'])
+  await leave()
+  expect(comment).toHaveBeenCalledExactlyOnceWith(onPart('Pay now', '#pay'), expect.anything())
+  done()
+})
+
+test('a right-click in a page that runs a script comments on the part that the page says is there', async () => {
+  const { comment, leave, done } = await openToComment('<button id="pay">Pay now</button><script></script>')
+  Object.defineProperty(navigator, 'userActivation', { configurable: true, get: () => ({ isActive: true }) })
+  const frame = document.querySelector<HTMLIFrameElement>('[data-artifact-open] iframe')!
+  const channel = 'builddog-visual'
+  const says = (message: object) =>
+    act(
+      async () =>
+        void window.dispatchEvent(
+          new MessageEvent('message', { data: { channel, ...message }, source: frame.contentWindow }),
+        ),
+    )
+  const asked = vi.spyOn(frame.contentWindow!, 'postMessage')
+  frame.tabIndex = 0
+  frame.focus()
+  await says({ type: 'right-click', x: 50, y: 25 })
+  expect(menuItems()).toEqual(['Leave a comment'])
+  const question = asked.mock.calls.map(([each]) => each as { type: string; id: number; x: number; y: number })
+  const { id, x, y } = question.find((each) => each.type === 'pick-at')!
+  expect([x, y]).toEqual([50, 25])
+  const rect = { x: 0, y: 0, width: 9, height: 9 }
+  const element = { selector: '#pay', tagName: 'button', text: 'Pay now', attributes: {}, outerHtml: '<button>', rect }
+  await says({ type: 'picked', id, element })
+  await leave()
+  expect(comment).toHaveBeenCalledExactlyOnceWith(onPart('Pay now', '#pay'), expect.anything())
+  done()
+})
