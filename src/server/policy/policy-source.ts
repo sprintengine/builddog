@@ -14,6 +14,7 @@ import {
 } from '../../shared/policy/policy-validate'
 import { MANAGED_POLICY_SCHEMA, type ManagedPolicy, type PolicyField } from '../../shared/policy/policy-schema'
 import { errorMessage } from '../../shared/errors'
+import { isSelfContainedBuild } from '../installed-build'
 
 // Where this machine's managed policy comes from, and reading it.
 //
@@ -91,7 +92,9 @@ const RUN_TIMEOUT_MS = 60_000
 
 export function nodePolicySourceDeps(options: { packaged: boolean; env?: NodeJS.ProcessEnv }): PolicySourceDeps {
   const env = options.env ?? process.env
-  const developmentFile = options.packaged ? null : env['BUILDDOG_POLICY_FILE']?.trim() || null
+  // The self-contained server is only ever an installed one, whatever its caller says.
+  const installed = options.packaged || isSelfContainedBuild()
+  const developmentFile = installed ? null : env['BUILDDOG_POLICY_FILE']?.trim() || null
   return {
     platform: process.platform,
     inspect: async (path) => {

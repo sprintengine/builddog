@@ -2613,7 +2613,8 @@ feed at an internal mirror): the schema, the checks and the questions that every
 `src/shared/policy/` (`policy-schema.ts`, `policy-validate.ts`, `policy-limits.ts`). The policy is read from the
 machine's one source, which fails closed, by `src/server/policy/policy-source.ts`, and is kept for the process by
 `src/server/policy/machine-policy.ts`. Main reads it in `src/main/app-lifecycle.ts` and the server in
-`src/server/studio-server.ts` and `src/server/desktop/desktop-server.ts`, each before anything that it governs. A
+`src/server/studio-server.ts` and `src/server/desktop/desktop-server.ts`, each before anything that it governs.
+`src/server/installed-build.ts` says whether a server may read a development policy file. A
 client learns it from the server's welcome (`policy` in `packages/studio-protocol/src/envelope.ts`), read by
 `src/renderer/src/studio/managedPolicy.ts` and `src/renderer/src/studio/policyFeatures.ts`. The line under a locked
 setting, with its link to the support page, is `src/renderer/src/components/settings/ManagedByLine.tsx`. Where each key is held:

@@ -8,7 +8,9 @@ Group Policy or Intune on Windows, and a file on Linux.
 
 There is one build of BuildDog. A managed machine runs the same app as anyone
 else, and the policy decides what it may do. The person at the machine cannot
-change the policy, and BuildDog never runs without a policy that you deployed.
+change the policy, and the app does not start when it cannot apply the policy
+that you deployed. "The limits of the design" below says what a policy cannot
+stop.
 
 `docs/network-and-data.md` lists every connection that BuildDog makes, and
 says which policy key stops each one. Read the two together.
@@ -359,6 +361,12 @@ policy has a `supportUrl`, that line is a link to it.
   server is the one that starts the agents. When the desktop has no policy,
   it sends none, and each of those servers keeps the policy of its own
   machine.
+- A server takes a delivered policy from whoever starts it, because it cannot
+  tell a desktop from a person. Someone who can run programs on a machine can
+  start a BuildDog server from a shell with a policy of their own, as a desktop
+  would, and that server does not follow the machine's policy. The desktop app
+  always follows it. To close this, stop people from running BuildDog's server
+  themselves, with the tool that controls which programs may run.
 - A desktop with a policy does not use a server that runs under a different
   policy. One that the desktop started is started again with the desktop's
   policy. One that was started some other way, such as from the command line
