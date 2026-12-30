@@ -166,6 +166,7 @@ import { chatResumesInTerminal, resumeChatInTerminal } from './agentChat/resumeI
 import { isClippedEvent, useConversationSession } from './agentChat/useConversationSession'
 import { useListedBackgroundAgents, useListedSession } from './agentChat/useListedSession'
 import { useChatViewActive } from './agentChat/chatViewActivity'
+import { useShownAgain } from './agentChat/useShownAgain'
 import { prefersReducedMotion } from './agentChat/reducedMotion'
 import {
   ConversationTransportProvider,
@@ -328,6 +329,7 @@ import {
   TranscriptDogRow,
   TranscriptFoot,
   TranscriptHead,
+  transcriptHeadHeight,
 } from './agentChat/transcriptEnds'
 import { transcriptRowSizeClass } from './agentChat/transcriptRowSize'
 import { ConversationRowFrame } from './agentChat/conversationRowFrame'
@@ -566,6 +568,9 @@ function composerErrorMessage(error: ComposerActionError | null): string | null 
 
 const NO_SUBAGENTS: readonly StudioSubagent[] = []
 
+/** How long the rows of a view that is shown again have to be measured before it follows its end with an animation. */
+const SHOWN_SETTLES_MS = 600
+
 // No mode of the CLI's own: what a chat whose runtime names none offers.
 const NO_MODES: readonly string[] = []
 
@@ -738,6 +743,7 @@ function ListedSubagentChat({
   parentAgentId,
   parentName,
   crumbs,
+  kept,
   onCrumb,
   onGoToParent,
 }: {
@@ -748,7 +754,8 @@ function ListedSubagentChat({
 } & SubagentChatLayer) {
   const { elsewhere } = row
   const placed = useChatOfPlace(elsewhere)
-  useKeepPlaceAwake(placed)
+  // One that is not open lets its machine rest. What was read of it stays drawn.
+  useKeepPlaceAwake(kept ? null : placed)
   const at = elsewhere ? placed : parentChat
   const [shown] = studioSubagentsOf([row])
   const runsOn = subagentFacts(cliForConversationProvider(row.providerId), row.modelId)
@@ -846,6 +853,7 @@ function LocalSubagentChat({
   parentName,
   crumbs,
   active,
+  kept,
   onCrumb,
   onBack,
   onGoToParent,
@@ -867,7 +875,7 @@ function LocalSubagentChat({
     if (project && !heard && project.agentId === parentAgentId) return null
     return (
       <NestedSubagentChat
-        {...{ workspaceId, agentId, parentAgentId, parentName, crumbs, active, onCrumb, onBack, onGoToParent }}
+        {...{ workspaceId, agentId, parentAgentId, parentName, crumbs, active, kept, onCrumb, onBack, onGoToParent }}
       >
         <SubagentGone words={appCopy.panels.agentChatView.subagentGone} onBack={onBack} />
       </NestedSubagentChat>
@@ -1063,6 +1071,7 @@ function ConversationChatBodyAt({
   // A chat that a person can see keeps its own container from being stopped
   // as unused. One kept mounted out of sight, or covered by New chat, does not.
   useChatContainerInUse(viewActive ? environment.route : null, shellRef)
+  const sessionRoot = binding.sessionRoot ?? workspaceRoot
   const {
     events,
     hydrated,
@@ -1077,7 +1086,7 @@ function ConversationChatBodyAt({
     restoreClipped,
     catchUp,
     lastKnown,
-  } = useConversationSession(binding.sessionRoot ?? workspaceRoot, workspaceId, agentId, { active: viewActive })
+  } = useConversationSession(sessionRoot, workspaceId, agentId, { active: viewActive })
   // The chat's last-known conversation, drawn while its machine is not
   // connected, is read only: nothing is sent from it, so the chat is not ready
   // until the live stream has replaced it, whatever the link says meanwhile.
@@ -1795,6 +1804,23 @@ function ConversationChatBodyAt({
     },
     [atBottomRef, setAtBottom],
   )
+  // Shown again, the view first takes in what came while nobody saw it, and one
+  // that was left at its end stands at the new end, all in the frame that shows
+  // it. Following the end is not animated until its rows have been measured.
+  const [settling, setSettling] = useState(false)
+  useShownAgain(shellRef, () => {
+    flushSync(() => {
+      catchUp()
+      if (atBottomRef.current) setSettling(true)
+    })
+    // The list scrolls in an update of its own, which would otherwise come after the paint.
+    if (atBottomRef.current) flushSync(() => goToEnd(false))
+  })
+  useEffect(() => {
+    if (!settling) return undefined
+    const timer = setTimeout(() => setSettling(false), SHOWN_SETTLES_MS)
+    return () => clearTimeout(timer)
+  }, [settling])
   const loadEarlier = useCallback((): Promise<void> => {
     // Let the list preserve its visible row when a page is prepended, even if
     // the currently loaded page is short enough to also count as at the end.
@@ -1872,7 +1898,9 @@ function ConversationChatBodyAt({
     restore: (index, offset) => {
       const list = listRef.current
       if (!list) return
-      void list.scrollToIndex({ index, animated: false, viewPosition: 0 }).then(() => {
+      // The place itself, and not the row's top first, which would be painted on the way.
+      const viewOffset = transcriptHeadHeight(transcriptRef.current) - offset
+      void list.scrollToIndex({ index, animated: false, viewPosition: 0, viewOffset }).then(() => {
         if (listRef.current !== list) return
         const position = list.getState().positionAtIndex(index)
         if (position !== undefined) void list.scrollToOffset({ offset: position + offset, animated: false })
@@ -1914,6 +1942,7 @@ function ConversationChatBodyAt({
       rowId,
       offset: position === undefined ? contentOffset.y : Math.max(0, contentOffset.y - position),
       atEnd: false,
+      head: transcriptHeadHeight(transcriptRef.current),
     })
   }, [conversationKey, observeScroll, atBottomRef, isRestoringScroll])
   const handleLogScroll = useCallback(
@@ -6411,7 +6440,10 @@ function ConversationChatBodyAt({
                         ? appCopy.panels.agentChatView.messagesOutOfReach(
                             environmentName || appCopy.panels.agentChatView.theMachine,
                           )
-                        : appCopy.panels.agentChatView.noMessagesYet}
+                        : // Nor is a chat that is still being read. That it is read says `aria-busy`.
+                          !hydrated && sessionRoot && !historyError
+                          ? null
+                          : appCopy.panels.agentChatView.noMessagesYet}
                     </p>
                   </div>
                 )
@@ -6503,12 +6535,22 @@ function ConversationChatBodyAt({
                   }}
                   initialScrollAtEnd={landsAtDivider ? false : (scrollMemoryRef.current?.atEnd ?? true)}
                   initialScrollIndex={
-                    landsAtDivider ? unreadRowIndex : rememberedRowIndex >= 0 ? rememberedRowIndex : undefined
+                    landsAtDivider
+                      ? unreadRowIndex
+                      : rememberedRowIndex >= 0
+                        ? {
+                            index: rememberedRowIndex,
+                            viewOffset: (scrollMemoryRef.current?.head ?? 0) - (scrollMemoryRef.current?.offset ?? 0),
+                          }
+                        : undefined
                   }
                   maintainVisibleContentPosition={{ data: true, size: true }}
                   maintainScrollAtEnd={
                     atBottom && !followPaused && !landsAtDivider
-                      ? { animated: !projection.activeTurn && !prefersReducedMotion(), on: END_FOLLOW_TRIGGERS }
+                      ? {
+                          animated: !projection.activeTurn && !settling && !prefersReducedMotion(),
+                          on: END_FOLLOW_TRIGGERS,
+                        }
                       : false
                   }
                   anchoredEndSpace={

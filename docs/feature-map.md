@@ -128,9 +128,14 @@ gives a project its Work tab once (`seedWorkTab` in `src/renderer/src/store/slic
 `src/renderer/src/components/workspace/pane/paneKinds.tsx`), and its home page is
 `src/renderer/src/components/workspace/pane/panel/WorkHome.tsx`. An open thread is drawn by the chat that owns it
 (`src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx`) into the place that the tab lends it
-(`src/renderer/src/components/panels/agentChat/workTabViews.ts`, which also moves the keyboard). The button that hides
+(`src/renderer/src/components/panels/agentChat/workTabViews.ts`, which also moves the keyboard). The threads that were
+left last stay drawn out of sight (`KEPT_THREADS` in
+`src/renderer/src/components/panels/agentChat/subagentViewStack.ts`), so that one opened again is there at once, and a
+view that is shown again takes in what came meanwhile before it is painted
+(`src/renderer/src/components/panels/agentChat/useShownAgain.ts`). The button that hides
 the side is `src/renderer/src/components/workspace/BandPanelToggle.tsx`. Doc: `docs/design/project-agents.md`, sections 7
 and 8. Tests: `src/renderer/src/components/workspace/pane/projectSide.test.tsx`,
+`src/renderer/src/components/panels/agentChat/useShownAgain.test.tsx`,
 `src/renderer/src/components/panels/agentChat/subagentBeside.test.tsx`,
 `src/renderer/src/components/panels/agentChat/threadElsewhere.test.tsx`.
 

@@ -234,6 +234,48 @@ test('a thread opens in the Work tab like any other, and is read and written to 
   expect(home()).toBe(true)
 })
 
+test('a thread that is opened again shows its messages at once, and is not read again', async () => {
+  await open(true, [row()])
+  const work = () => place.querySelector('[data-work-tab]')!
+  const reads = () => studio.follows.filter((each) => each.ref.agentId === THREAD.agentId)
+  const leave = () => act(async () => work().querySelector<HTMLElement>('[data-work-back]')!.click())
+  await openThread()
+  await settle()
+  // Nothing has been read of it yet, which is not an empty chat.
+  expect(work().textContent).not.toContain('No messages yet')
+  await say(question().slice(0, 2))
+  await leave()
+  // What it gets while nobody sees it is in it when it is opened.
+  await act(async () =>
+    studio.frame(
+      { type: 'event', event: event('user_message', { turnId: 'later', text: 'And the gift cards' }) },
+      THREAD.agentId,
+    ),
+  )
+  act(() => openSubagentView('layer', PROJECT.agentId, { kind: 'chat', agentId: THREAD.agentId }))
+  const top = work().querySelector('[data-work-view="top"]')!
+  expect(top.textContent).toContain('Fix the tax rounding')
+  expect(top.textContent).toContain('And the gift cards')
+  expect(reads()).toHaveLength(1)
+})
+
+test('a thread that was left long ago is drawn from what the window kept, and only what is new is read', async () => {
+  await open(true, [row()])
+  const reads = () => studio.follows.filter((each) => each.ref.agentId === THREAD.agentId)
+  await openThread()
+  await settle()
+  await say(question().slice(0, 2))
+  // The Work tab draws it no more.
+  act(() => resetSubagentViews())
+  await settle()
+  expect(reads()).toMatchObject([{ open: false }])
+  act(() => openSubagentView('layer', PROJECT.agentId, { kind: 'chat', agentId: THREAD.agentId }))
+  expect(place.querySelector('[data-work-tab]')!.textContent).toContain('Fix the tax rounding')
+  await settle()
+  expect(reads()).toHaveLength(2)
+  expect(reads()[1]!.options).toMatchObject({ generation: 'g' })
+})
+
 test('its question is in the project’s chat, and the answer goes to the machine that asked', async () => {
   await open(true, [asking])
   await say(question())

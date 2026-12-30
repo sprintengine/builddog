@@ -344,12 +344,13 @@ function eventsWeight(events: ConversationEvent[]): number {
   return total
 }
 
-type TransportSessions = {
-  open: Map<string, SharedSession>
-  // Oldest first, with what each weighs.
-  retained: Map<string, { shared: SharedSession; bytes: number }>
-}
-const sharedSessions = new WeakMap<ConversationTransport, TransportSessions>()
+// Oldest first, with what each weighs.
+type RetainedSessions = Map<string, { shared: SharedSession; bytes: number }>
+const openSessions = new WeakMap<ConversationTransport, Map<string, SharedSession>>()
+// By what the transport says it keeps them under. A chat on another machine is
+// read through a transport that its view makes, so under that transport the
+// events were let go with the view, and each opening read the chat cold.
+const retainedSessions = new WeakMap<object, RetainedSessions>()
 const sessionKeyOf = (key: ConversationKey) => JSON.stringify([key.workspaceRoot, key.workspaceId, key.agentId])
 
 function publish(shared: SharedSession, urgency: FrameUrgency = 'turn'): void {
@@ -366,27 +367,37 @@ function readSnapshot(shared: SharedSession): SessionState {
   return shared.snapshot
 }
 
-function sessionsOf(transport: ConversationTransport): TransportSessions {
-  let sessions = sharedSessions.get(transport)
-  if (!sessions) sharedSessions.set(transport, (sessions = { open: new Map(), retained: new Map() }))
+function openSessionsOf(transport: ConversationTransport): Map<string, SharedSession> {
+  let sessions = openSessions.get(transport)
+  if (!sessions) openSessions.set(transport, (sessions = new Map()))
+  return sessions
+}
+
+function retainedSessionsOf(transport: ConversationTransport): RetainedSessions {
+  const under = transport.keptUnder ?? transport
+  let sessions = retainedSessions.get(under)
+  if (!sessions) retainedSessions.set(under, (sessions = new Map()))
   return sessions
 }
 
 function openSharedSession(transport: ConversationTransport, key: ConversationKey): SharedSession {
-  const sessions = sessionsOf(transport)
-  const byKey = sessions.open
+  const retainedByKey = retainedSessionsOf(transport)
+  const byKey = openSessionsOf(transport)
   const id = sessionKeyOf(key)
   const existing = byKey.get(id)
   if (existing) {
     existing.readers += 1
     return existing
   }
-  const retained = sessions.retained.get(id)?.shared
+  const retained = retainedByKey.get(id)?.shared
   if (retained) {
-    sessions.retained.delete(id)
+    retainedByKey.delete(id)
     byKey.set(id, retained)
     retained.readers = 1
     const { session } = retained
+    // It may have been read through another view's transport to the same machine.
+    session.transport = transport
+    session.lastKnown = transport.lastKnown
     // Opened again: what it holds is history now, as it would be read cold,
     // and whatever was written meanwhile arrives as a catch-up behind the
     // fence of this join.
@@ -443,7 +454,7 @@ function openSharedSession(transport: ConversationTransport, key: ConversationKe
     // replay boundary, not the one from the first join (which may even be from
     // another log generation).
     let replaced = reopened
-    const unsubscribe = transport.subscribe({ key: session.key, turnLimit: TURN_LIMIT, ...cursor }, (frame) => {
+    const unsubscribe = session.transport.subscribe({ key: session.key, turnLimit: TURN_LIMIT, ...cursor }, (frame) => {
       if (session.disposed || !current) return
       switch (frame.type) {
         case 'snapshot':
@@ -591,21 +602,26 @@ function closeSharedSession(transport: ConversationTransport, shared: SharedSess
   shared.readers -= 1
   if (shared.readers > 0) return
   const { session } = shared
-  const sessions = sessionsOf(transport)
+  const open = openSessionsOf(transport)
   const id = sessionKeyOf(session.key)
-  if (sessions.open.get(id) === shared) sessions.open.delete(id)
+  if (open.get(id) === shared) open.delete(id)
   if (!retainable(session)) return disposeSession(session)
   flushKeep(session)
   // Closed like any other: nothing streams to a chat nobody reads.
   session.unsubscribe()
   session.unsubscribe = () => {}
   shared.snapshot = null
-  sessions.retained.set(id, { shared, bytes: eventsWeight(session.state.events) })
+  const retained = retainedSessionsOf(transport)
+  // Two transports can have read the same chat at once: the one closed last is kept.
+  const replaced = retained.get(id)
+  if (replaced) disposeSession(replaced.shared.session)
+  retained.delete(id)
+  retained.set(id, { shared, bytes: eventsWeight(session.state.events) })
   let held = 0
-  for (const kept of sessions.retained.values()) held += kept.bytes
-  for (const [oldest, kept] of sessions.retained) {
-    if (sessions.retained.size <= RETAINED_SESSION_LIMIT && held <= RETAINED_SESSION_BYTES) break
-    sessions.retained.delete(oldest)
+  for (const kept of retained.values()) held += kept.bytes
+  for (const [oldest, kept] of retained) {
+    if (retained.size <= RETAINED_SESSION_LIMIT && held <= RETAINED_SESSION_BYTES) break
+    retained.delete(oldest)
     held -= kept.bytes
     disposeSession(kept.shared.session)
   }

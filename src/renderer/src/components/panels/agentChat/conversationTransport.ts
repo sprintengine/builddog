@@ -149,6 +149,13 @@ export type ConversationTransport = {
   readonly environment: ChatEnvironment
   subscribe(input: ConversationSubscribeInput, cb: (frame: ConversationSessionFrame) => void): () => void
   /**
+   * What the transcripts read through this transport are kept under once
+   * nobody reads them (`useConversationSession.ts`): the window's way to the
+   * chat's machine, for a transport that is made again with each view of the
+   * chat. Absent, they are kept under the transport itself.
+   */
+  readonly keptUnder?: object
+  /**
    * The conversation as this window last saw it, for a chat whose machine may
    * be out of reach (`environmentChatSnapshots.ts`): drawn, read only, while
    * that machine is not connected, until its live stream replaces it, and

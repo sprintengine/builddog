@@ -25,7 +25,17 @@ const MAX_ID_CHARS = 512
 export const VIEW_WRITE_DELAY_MS = 250
 const VIEW_WRITE_MAX_WAIT_MS = 2_000
 
-export type ConversationScrollMemory = { rowId?: string; offset: number; atEnd: boolean }
+export type ConversationScrollMemory = {
+  rowId?: string
+  offset: number
+  atEnd: boolean
+  /**
+   * How tall the list's head was, which `offset` counts and a scroll to a row
+   * adds by itself. Held for this session only: without it a view that is drawn
+   * again stands off by the head until its place is restored.
+   */
+  head?: number
+}
 export type RememberedConversationView = {
   scroll?: ConversationScrollMemory
   disclosures: Map<string, boolean>

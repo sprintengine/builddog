@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { windowViewsOf, type SeedRecord } from '../../../utils/windowViews.test-helper'
 import { focusChatComposer, registerMountedChatView, respondToModelPickerToggle } from './mountedChatViews'
-import { openSubagentView, placeSubagentViews, resetSubagentViews } from './subagentViewStack'
+import { openSubagentView, placeSubagentViews, popSubagentView, resetSubagentViews } from './subagentViewStack'
 
 afterEach(resetSubagentViews)
 
@@ -35,5 +35,24 @@ test('with a sub-agent at a chat’s right, what no chat has the keyboard for go
   focused = null
   placeSubagentViews('ws', 'chat', 'over')
   expect(answers()).toBe('thread')
+  stops.forEach((stop) => stop())
+})
+
+test('a thread that a project keeps drawn out of sight answers nothing for the chat in the middle', () => {
+  useWorkspaceStore.setState(
+    windowViewsOf([{ id: 'ws', name: 'Storefront', folderPath: '/Users/dev/storefront', agents: {} }] as SeedRecord[]),
+  )
+  const view = (agentId: string) =>
+    registerMountedChatView({
+      workspaceId: 'ws',
+      agentId,
+      isFocused: () => false,
+      toggleModelPicker: () => undefined,
+    })
+  const stops = [view('chat'), view('thread')]
+  placeSubagentViews('ws', 'chat', 'work')
+  openSubagentView('ws', 'chat', { kind: 'chat', agentId: 'thread' }, 0)
+  popSubagentView('ws', 'chat')
+  expect(respondToModelPickerToggle()?.agentId).toBe('chat')
   stops.forEach((stop) => stop())
 })
