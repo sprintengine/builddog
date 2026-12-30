@@ -645,7 +645,9 @@ chats have:
   artifacts are called. One in a chat container that is not open is not asked,
   because a link that is only looked at must not start a container, so its
   mark is the plain one until it is opened. A link to a machine that this phone
-  does not reach says so. Held, it says the newest version, when it was saved
+  does not reach says so. A link that names the chat that it stands in opens
+  there (`chatAround.ts`), which is how a dog bot's own links open, because its
+  chat is in no list. Held, it says the newest version, when it was saved
   and whose chat it is, with Open beside that.
 - **On the chat's page**, the Artifacts row lists all the chat has, a card for
   each, with its kind and when it was last saved.

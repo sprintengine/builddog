@@ -14,6 +14,7 @@ const {
   pickedAtOpen,
   shownVersion,
 } = require(`${build}/features/conversations/chatArtifacts.js`);
+const { subagentAround } = require(`${build}/features/conversations/chatAround.js`);
 const { createArtifactsApi } = require(`${build}/api/artifacts.js`);
 const { phoneChatOffers } = require(`${build}/api/chatOffers.js`);
 const { closeDesktopStudios, desktopStudio } = require(`${build}/api/desktopStudio.js`);
@@ -222,6 +223,30 @@ test("a link leads to its chat on whichever machine that is, and nowhere when th
   // The link that the agent wrote is the one that opens.
   const written = link("env-mac-mini", { under: ["main"] });
   assert.deepEqual(artifactLinkTarget(parseArtifactLink(artifactLinkFor(written)), phone).under, ["main"]);
+});
+
+test("a link in a dog bot's chat, which no list has, leads to what is that chat's own", async () => {
+  const phone = { rows: [], sessions: [session], shared: null };
+  const around = { deviceId: "d1#env-bots", workspaceId: "ws" };
+  assert.equal(artifactLinkTarget(link("env-bots"), phone), null);
+  assert.equal(artifactLinkTarget(link("env-bots"), phone, around).deviceId, "d1#env-bots");
+  assert.deepEqual(artifactLinkTarget(link("env-bots", { agentId: "helper", under: ["agent"] }), phone, around).under, ["agent"]);
+  // A chat that the phone does not reach is still not reached from there.
+  assert.equal(artifactLinkTarget(link("env-elsewhere"), phone, around), null);
+  assert.equal(artifactLinkTarget(link("env-bots", { chatId: "other" }), phone, around), null);
+
+  const thread = { workspaceId: "ws", agentId: "helper" };
+  const asked = [];
+  const find = async (deviceId, target) => (asked.push([deviceId, target]), { thread });
+  const chat = { kind: "chat", environmentId: "env-bots", chatId: "ws", agentId: "helper", under: ["agent"] };
+  assert.deepEqual(await subagentAround(chat, around, find), { deviceId: "d1#env-bots", thread });
+  assert.deepEqual(asked, [["d1#env-bots", { workspaceId: "ws", agentId: "helper", under: ["agent"] }]]);
+  // Any other link, and a sub-agent that is gone, are left to the screen that looks for a link's chat.
+  assert.equal(await subagentAround({ ...chat, environmentId: "env-elsewhere" }, around, find), null);
+  assert.equal(await subagentAround({ ...chat, chatId: "other" }, around, find), null);
+  assert.equal(await subagentAround(chat, null, find), null);
+  assert.equal(asked.length, 1);
+  assert.equal(await subagentAround(chat, around, async () => null), null);
 });
 
 test("the chat that owns an artifact is found, a sub-agent's from the chat at the top", async () => {

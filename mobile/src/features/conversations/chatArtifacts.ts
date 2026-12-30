@@ -9,6 +9,7 @@ import type { QuoteSpot } from "../../../../src/shared/chat-quotes";
 import { findAgentsAbove } from "../../../../src/shared/conversation/subagentPath";
 import { copy } from "../../../../src/shared/copy";
 import { chatMachinesOf } from "../doors/machineDoors";
+import { namesChatAround, type ChatAround } from "./chatAround";
 import { environmentOfRow } from "./containerChats";
 import { machineChatDeviceId } from "./machineChats";
 import { subagentThread, type SubagentChatParent } from "./subagentLogic";
@@ -291,12 +292,17 @@ export async function findPressedChat(
   return under?.length ? findArtifactOwner(api, { workspaceId, agentId, under }) : null;
 }
 
-/** What a link to an artifact opens, or null when its machine is not one that this phone reaches. */
+/**
+ * What a link to an artifact opens, or null when its machine is not one that
+ * this phone reaches. `around` is the chat that the link stands in, which the
+ * phone reaches already.
+ */
 export function artifactLinkTarget(
   link: ArtifactLink,
   phone: PhonePlaces,
+  around: ChatAround | null = null,
 ): ArtifactTarget | null {
-  const deviceId = deviceIdOfEnvironment(link.environmentId, phone);
+  const deviceId = namesChatAround(link, around) ? around.deviceId : deviceIdOfEnvironment(link.environmentId, phone);
   return deviceId === null
     ? null
     : {

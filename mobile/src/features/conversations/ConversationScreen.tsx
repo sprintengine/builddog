@@ -154,6 +154,7 @@ import { useComposerDictation } from "../dictation/useComposerDictation";
 import type { OpenArtifact } from "./ArtifactCard";
 import { useArtifactList, useChatArtifacts } from "./useChatArtifacts";
 import { usePublishConversation } from "./liveConversation";
+import { ChatAroundProvider } from "./chatAround";
 import { PlaceLight, PlaceLightProvider, usePlaceLight } from "./placeLight";
 import { rowLight } from "./chatPlaceLogic";
 import { useChatRequest } from "./useChatRequest";
@@ -3282,7 +3283,11 @@ export function ConversationScreen({
       />
     </ScreenFrame>
   );
-  return <ChatDesktopClock chat={chat}>{screen}</ChatDesktopClock>;
+  return (
+    <ChatAroundProvider chat={{ deviceId, workspaceId: thread.workspaceId }}>
+      <ChatDesktopClock chat={chat}>{screen}</ChatDesktopClock>
+    </ChatAroundProvider>
+  );
 }
 
 /**
