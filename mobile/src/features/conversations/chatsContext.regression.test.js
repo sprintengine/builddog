@@ -88,7 +88,7 @@ function harness({ chatsPerDesktop = 3, threads = null, welcomes = null } = {}) 
   // `containers`, by desktop, is what its container list answers, or an error it throws.
   // `held`, by desktop, is a promise its list waits for before it answers.
   // `listed`, by desktop or by `<desktop>+<machine>`, is what that list answers in place of `threads`.
-  // `projects`, by desktop, is what its server keeps, or an error that its list throws.
+  // `projects`, by desktop, is what its server keeps, an error that its list throws, or a promise of either.
   const desk = { workspaceIds: ["w"], threads, fail: {}, containers: {}, listed: {}, held: {}, projectKey: "p", projects: {} };
   // The shared list of places, as the session data provider holds it, and the
   // calls made to each machine's own rest.
@@ -246,7 +246,7 @@ function harness({ chatsPerDesktop = 3, threads = null, welcomes = null } = {}) 
               return {
                 list: async () => {
                   await tick();
-                  const kept = desk.projects[at] ?? [];
+                  const kept = (await desk.projects[at]) ?? [];
                   if (kept instanceof Error) throw kept;
                   return kept.map((project) => ({ ...project }));
                 },
@@ -1190,6 +1190,7 @@ test("unpairing one of two desktops takes its chats and projects out of the save
 });
 
 const keeper = (deviceId) => ({ ...desktop(deviceId), studioCapabilities: ["projects", "conversation-create"], studioScopes: ["conversation:create", "workspaces:read", "workspaces:operate"] });
+const titlesOf = (h) => h.value().chats.map((row) => row.thread.title);
 const projectsOf = (h) => h.value().projects.map((project) => `${project.machineName}/${project.name}${project.lastKnown ? " (old)" : ""}`);
 
 test("every desktop's projects are one list, in the person's order, and one that keeps none is not asked", async () => {
@@ -1231,6 +1232,59 @@ test("a launch draws the projects the last one left until their desktop answers"
   await settle(h);
   assert.deepEqual(projectsOf(h), ["Desktop one/atlas"]);
   assert.deepEqual([...savedProjects.saves.at(-1)()], [...h.value().projects]);
+});
+
+test("a desktop's chats are listed while it is still being asked for its projects, on a launch and after it", async () => {
+  const h = harness({ threads: [{ workspaceId: "w", agentId: "a", title: "first" }] });
+  let answer;
+  h.desk.projects.one = new Promise((resolve) => (answer = resolve));
+  h.render({ sessions: [keeper("one")], activeDeviceId: "one" });
+  await settle(h);
+  assert.deepEqual(titlesOf(h), ["first"]);
+  answer([madeProject("shop")]);
+  await settle(h);
+  assert.deepEqual(projectsOf(h), ["Desktop one/shop"]);
+  h.desk.projects.one = new Promise(() => undefined);
+  h.desk.listed.one = [{ workspaceId: "w", agentId: "a", title: "renamed" }, { workspaceId: "w", agentId: "b", title: "new" }];
+  void h.value().refresh();
+  await settle(h);
+  assert.deepEqual(titlesOf(h), ["renamed", "new"]);
+  assert.deepEqual(projectsOf(h), ["Desktop one/shop"], "those last listed stay meanwhile");
+});
+
+test("a chat that may be a project's thread is not listed as a chat of its own while that project is being read", async () => {
+  const elsewhere = { environmentId: "env-two", chatId: "t", agentId: "thread" };
+  const shop = madeProject("shop", { chatId: "main", agentId: "main", threadsElsewhere: [elsewhere] });
+  const h = harness();
+  const [one, two] = [keeper("one"), { ...keeper("two"), environmentId: "env-two" }];
+  let answer;
+  h.desk.projects.one = new Promise((resolve) => (answer = resolve));
+  h.desk.listed.one = [{ workspaceId: "w", agentId: "a", title: "chat" }];
+  let listTwo;
+  h.desk.held.two = new Promise((resolve) => (listTwo = resolve));
+  h.desk.listed.two = [{ workspaceId: "t", agentId: "thread", title: "thread" }];
+  h.render({ sessions: [one, two], activeDeviceId: "one" });
+  await settle(h);
+  assert.deepEqual(titlesOf(h), ["chat"]);
+  listTwo();
+  await settle(h);
+  assert.deepEqual(titlesOf(h), ["chat"], "what could be a thread of the other desktop's project waits for it");
+  answer([shop]);
+  await settle(h);
+  const found = h.value().chats.find((row) => row.thread.title === "thread");
+  assert.equal(found.threadOf.name, "shop");
+
+  // A thread started since, on a later read: the same, and a project list that fails lets the chat show.
+  let fail;
+  h.desk.projects.one = new Promise((resolve) => (fail = resolve));
+  h.desk.listed.two = [...h.desk.listed.two, { workspaceId: "n", agentId: "n", title: "new" }];
+  void h.value().refresh();
+  await settle(h);
+  assert.deepEqual(titlesOf(h).sort(), ["chat", "thread"]);
+  fail(new Error("busy"));
+  await settle(h);
+  assert.deepEqual(titlesOf(h).sort(), ["chat", "new", "thread"]);
+  assert.equal(h.value().chats.find((row) => row.thread.title === "thread").threadOf.name, "shop");
 });
 
 test("a project's routine is paused and deleted on the server that keeps the project", async () => {
