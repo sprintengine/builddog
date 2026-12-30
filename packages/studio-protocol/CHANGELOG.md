@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed (protocol version 3)
+
+`STUDIO_PROTOCOL_VERSION` and `STUDIO_PROTOCOL_MIN_SUPPORTED` are 3, so a peer
+on version 2 is refused with both versions named. Builds that speak version 2
+differ in what they know: some drop `agentId` from `conversation.create`, and a
+project then follows an agent that its thread's machine does not have. The
+package of a chat that moves, and the answer to its arrival, also gained the
+fields that are listed below.
+
 ### Changed (protocol version 2)
 
 `STUDIO_PROTOCOL_VERSION` and `STUDIO_PROTOCOL_MIN_SUPPORTED` are 2, so a peer

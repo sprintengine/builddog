@@ -982,9 +982,10 @@ id — around the conversation contract, which it depends on and re-exports rath
 than copies: a stream's frames are the conversation lane's own server frames,
 and a command's params are read by the lane's own validator.
 
-`STUDIO_PROTOCOL_VERSION` is 2 (since 2026-12-26, when an install method that
-cannot run began to say what it `needs`, and a git branch's `ahead` to count the
-commits that no remote has), and a peer on any other version is refused;
+`STUDIO_PROTOCOL_VERSION` is 3 (since 2026-12-30, when a project's server began
+to name the agent of a chat that it starts on another machine, and a chat that
+moves to take its pull requests and its agent's surfaces along), and a peer on
+any other version is refused;
 `checkStudioProtocolVersion` refuses it at the
 handshake, naming both numbers, and the server answers that refusal as `bye {
 code: 'unsupported_protocol_version' }`, or, to a client that asked to be kept,

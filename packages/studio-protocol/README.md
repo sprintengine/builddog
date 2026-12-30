@@ -362,7 +362,7 @@ connection stays open.
 
 ## Versioning
 
-`STUDIO_PROTOCOL_VERSION` is 2, and so is the oldest version a BuildDog still
+`STUDIO_PROTOCOL_VERSION` is 3, and so is the oldest version a BuildDog still
 serves (`STUDIO_PROTOCOL_MIN_SUPPORTED`): a peer outside that window is
 refused at the handshake by an error naming both numbers. Features are asked about by capability (`studioPeerSupports`),
 never by version: `conversations`, `conversation-create`, `local-pairing`,
