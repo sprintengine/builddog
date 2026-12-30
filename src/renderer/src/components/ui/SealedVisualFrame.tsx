@@ -2,7 +2,13 @@ import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'r
 import { readVisualTheme } from '../../lib/visual/visualDocument'
 import type { VisualPickerRef } from '../../lib/visual/visualPicker'
 import { rememberedVisualHeight, rememberVisualHeight } from '../../lib/visual/visualHeights'
-import { clampVisualHeight, linkToOpen, readSealedVisualMessage } from '../../lib/visual/sealedVisualMessages'
+import {
+  clampVisualHeight,
+  linkToOpen,
+  pressedInFrame,
+  readSealedVisualMessage,
+} from '../../lib/visual/sealedVisualMessages'
+import { pointInWindow } from '../../lib/visual/visualRightClick'
 import { SEALED_VISUAL_CHANNEL } from '../../../../shared/sealed-visual'
 import { VISUAL_PICK_TIMEOUT_MS, type VisualPick } from '../../../../shared/visual-pick'
 import { DESKTOP_VISUAL_HOST_URL, VISUAL_HOST_PATH } from '../../../../shared/sealed-visual-host'
@@ -64,6 +70,7 @@ export function SealedVisualFrame({
   onOpenLink = defaultOpenLink,
   onHeight,
   pickerRef,
+  onRightClick,
 }: {
   /** The sealed document (`buildScriptedVisualDocument`), handed to the page that runs it. */
   html: string
@@ -78,6 +85,8 @@ export function SealedVisualFrame({
   onHeight?: (height: number) => void
   /** Filled with what asks the frame which element is at a point of it. */
   pickerRef?: VisualPickerRef
+  /** Told of a right-click in the frame, at a point of the window. Without it the frame keeps its right-clicks. */
+  onRightClick?: (at: { x: number; y: number }) => void
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const frameRef = useRef<HTMLIFrameElement | null>(null)
@@ -113,17 +122,32 @@ export function SealedVisualFrame({
     target.postMessage({ channel: SEALED_VISUAL_CHANNEL, type: 'theme', ...readVisualTheme() }, '*')
   }, [])
 
+  const wantsRightClicks = onRightClick !== undefined
+  const postRightClicks = useCallback(() => {
+    const message = { channel: SEALED_VISUAL_CHANNEL, type: 'right-clicks', wanted: wantsRightClicks }
+    frameRef.current?.contentWindow?.postMessage(message, '*')
+  }, [wantsRightClicks])
+  const rightClickRef = useRef(onRightClick)
+  useEffect(() => {
+    rightClickRef.current = onRightClick
+  })
+
   // The page is loaded and listening: it is handed the visual, then the theme.
   const draw = useCallback(() => {
     frameRef.current?.contentWindow?.postMessage({ channel: SEALED_VISUAL_CHANNEL, type: 'draw', html, title }, '*')
     postTheme()
-  }, [html, title, postTheme])
+    if (wantsRightClicks) postRightClicks()
+  }, [html, title, postTheme, wantsRightClicks, postRightClicks])
 
   // The document was built in the theme of its first draw; a switch after
   // that is told to the frame rather than rebuilding it.
   useEffect(() => {
     if (near) postTheme()
   }, [appearance, near, postTheme])
+
+  useEffect(() => {
+    if (near) postRightClicks()
+  }, [near, postRightClicks])
 
   // The frame may run any script, so it may never answer: a question waits a
   // moment and then counts as nothing found.
@@ -165,11 +189,15 @@ export function SealedVisualFrame({
         asked.current.get(message.id)?.(message.element)
         return
       }
+      const press = { frame, document, userActivation: navigator.userActivation }
+      if (message.type === 'right-click') {
+        // Its script could send one at any time, and a menu takes the keyboard.
+        if (pressedInFrame(press)) rightClickRef.current?.(pointInWindow(frame, message))
+        return
+      }
       const now = Date.now()
       const link = linkToOpen(message.href, {
-        frame,
-        document,
-        userActivation: navigator.userActivation,
+        ...press,
         now,
         lastOpenedAt: lastOpenedAt.current,
       })

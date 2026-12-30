@@ -7677,6 +7677,7 @@ export const en = {
       visualComments: {
         comment: 'Comment',
         commentHint: 'Click any part to comment on it',
+        leaveComment: 'Leave a comment',
         stopHint: 'Stop commenting (Esc)',
         commentOnWhole: 'Comment on the whole of this',
         send: (count: number) => (count === 1 ? 'Send comment' : `Send ${count} comments`),

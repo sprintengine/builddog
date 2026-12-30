@@ -34,11 +34,12 @@ export const DESKTOP_VISUAL_HOST_URL = `${EXTENSION_FRAME_SCHEME}://frame/${VISU
 // not-copy: a content security policy, which the browser reads.
 export const VISUAL_HOST_POLICY = `${SEALED_VISUAL_POLICY}; sandbox allow-scripts`
 
-// A theme that comes while the visual loads is kept until it can hear it. The
+// A theme that comes while the visual loads is kept until it can hear it, and
+// so is whether the app wants its right-clicks. The
 // page takes the theme's colour scheme too: a frame whose scheme is not that of
 // the page around it is painted opaque.
 const HOST_SCRIPT = `(function () {
-  var app = window.parent, channel = ${JSON.stringify(SEALED_VISUAL_CHANNEL)}, frame = null, ready = false, theme = null;
+  var app = window.parent, channel = ${JSON.stringify(SEALED_VISUAL_CHANNEL)}, frame = null, ready = false, theme = null, rightClicks = null;
   window.addEventListener('message', function (event) {
     var data = event.data;
     if (!data || typeof data !== 'object' || data.channel !== channel) return;
@@ -52,6 +53,7 @@ const HOST_SCRIPT = `(function () {
       frame.addEventListener('load', function () {
         ready = true;
         if (theme) frame.contentWindow.postMessage(theme, '*');
+        if (rightClicks) frame.contentWindow.postMessage(rightClicks, '*');
       });
       frame.srcdoc = data.html;
       document.body.appendChild(frame);
@@ -61,6 +63,7 @@ const HOST_SCRIPT = `(function () {
       theme = data;
       if (typeof data.colorScheme === 'string') document.documentElement.style.colorScheme = data.colorScheme;
     }
+    if (data.type === 'right-clicks') rightClicks = data;
     if (ready) frame.contentWindow.postMessage(data, '*');
   });
 })();`

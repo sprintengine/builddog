@@ -231,3 +231,45 @@ test('a box made again for the same document starts at the height its frame last
   expect(frame()).toBeNull()
   expect(box().style.height).toBe('312px')
 })
+
+test('a right-click is taken only from the frame that the person just pressed in, and held to its box', () => {
+  const onRightClick = vi.fn()
+  act(() => root.render(<SealedVisualFrame html={html} title="Bugs" appearance="light" onRightClick={onRightClick} />))
+  scroll(true)
+  const drawn = frame()!
+  // Laid out at 400 by 200 and drawn at half of that, as a zoomed viewer does.
+  Object.defineProperties(drawn, { offsetWidth: { value: 400 }, offsetHeight: { value: 200 } })
+  drawn.getBoundingClientRect = () => new DOMRect(100, 50, 200, 100)
+  const rightClick = (at: object, source?: Window | null) =>
+    post({ channel: SEALED_VISUAL_CHANNEL, type: 'right-click', ...at }, source)
+  // Its script speaks up while the person is typing elsewhere.
+  rightClick({ x: 40, y: 20 })
+  expect(onRightClick).not.toHaveBeenCalled()
+  drawn.tabIndex = 0
+  drawn.focus()
+  activation = { isActive: false }
+  rightClick({ x: 40, y: 20 })
+  activation = { isActive: true }
+  rightClick({ x: 40, y: 20 }, window)
+  rightClick({ x: 'left', y: 20 })
+  expect(onRightClick).not.toHaveBeenCalled()
+  rightClick({ x: 40, y: 20 })
+  expect(onRightClick).toHaveBeenLastCalledWith({ x: 120, y: 60 })
+  rightClick({ x: 1e9, y: -1e9 })
+  expect(onRightClick).toHaveBeenLastCalledWith({ x: 300, y: 50 })
+})
+
+test('a frame is asked for its right-clicks only where somebody takes them', () => {
+  const asked = () =>
+    posted.mock.calls.map(([message]) => message as { type: string }).filter(({ type }) => type === 'right-clicks')
+  render()
+  scroll(true)
+  const posted = vi.spyOn(frame()!.contentWindow!, 'postMessage')
+  act(() => void frame()!.dispatchEvent(new Event('load')))
+  expect(asked()).toEqual([])
+  act(() => root.render(<SealedVisualFrame html={html} title="Bugs" appearance="light" onRightClick={vi.fn()} />))
+  expect(asked().at(-1)).toMatchObject({ wanted: true })
+  // The chat it is in stops taking comments.
+  act(() => root.render(<SealedVisualFrame html={html} title="Bugs" appearance="light" />))
+  expect(asked().at(-1)).toMatchObject({ wanted: false })
+})

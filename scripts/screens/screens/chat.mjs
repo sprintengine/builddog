@@ -327,6 +327,24 @@ export default [
     leave: (ui) => ui.page.keyboard.press('Escape'),
   }),
   ownChat({
+    name: 'chat-artifact-comment-menu',
+    covers: ['menu:visualComments'],
+    message: '!artifact to comment on',
+    until: 'It is ready to look at',
+    show: async (ui) => {
+      await ui.click('Open Checkout, version 2')
+      const page = ui.page.locator('[data-artifact-open] iframe')
+      await ui.waitFor(page)
+      await ui.wait(600)
+      await page.click({ button: 'right', position: { x: 60, y: 40 } })
+      await ui.waitFor(ui.page.getByRole('menuitem', { name: 'Leave a comment' }))
+    },
+    leave: async (ui) => {
+      await ui.page.keyboard.press('Escape')
+      await ui.page.keyboard.press('Escape')
+    },
+  }),
+  ownChat({
     name: 'chat-artifact-versions',
     covers: ['menu:ArtifactDialog'],
     message: '!artifact with versions',

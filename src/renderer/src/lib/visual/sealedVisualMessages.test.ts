@@ -11,11 +11,17 @@ import {
 
 const channel = SEALED_VISUAL_CHANNEL
 
-test('only the two messages a sealed visual may send are read', () => {
+test('only the messages a sealed visual may send are read', () => {
   expect(readSealedVisualMessage({ channel, type: 'height', height: 240 })).toEqual({ type: 'height', height: 240 })
   expect(readSealedVisualMessage({ channel, type: 'open-link', href: 'https://example.com/' })).toEqual({
     type: 'open-link',
     href: 'https://example.com/',
+  })
+  // A place, and nothing else that comes with it.
+  expect(readSealedVisualMessage({ channel, type: 'right-click', x: 4, y: 9, text: 'Pay now' })).toEqual({
+    type: 'right-click',
+    x: 4,
+    y: 9,
   })
   for (const wrong of [
     null,
@@ -30,6 +36,10 @@ test('only the two messages a sealed visual may send are read', () => {
     { channel, type: 'open-link', href: '' },
     { channel, type: 'open-link', href: `https://example.com/${'a'.repeat(2048)}` },
     { channel, type: 'theme', variables: {} },
+    { channel, type: 'right-click' },
+    { channel, type: 'right-click', x: '4', y: 9 },
+    { channel, type: 'right-click', x: 4, y: Number.NaN },
+    { channel, type: 'right-click', x: Number.POSITIVE_INFINITY, y: 9 },
     { channel, type: 'eval', code: 'alert(1)' },
   ])
     expect(readSealedVisualMessage(wrong), JSON.stringify(wrong) ?? String(wrong)).toBeNull()

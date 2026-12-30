@@ -9,16 +9,22 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import { quoteLabel, visualKey } from '../../../../../shared/chat-quotes'
 import { visualCitation, visualSpot, type CommentedVisual, type VisualPick } from '../../../../../shared/visual-pick'
 import { copy } from '../../../../../shared/copy'
 import { Badge, IconButton, MediaButton, SendButton, Tooltip } from '../../ui'
+import { ContextMenu, MenuDivider, MenuItem } from '../../ui/ContextMenu'
+import { pictureBytes, type ClipboardImage } from '../../../utils/clipboardImage'
+import { copyToClipboardWithToast } from '../../../utils/copyToClipboardWithToast'
 import { isImeKey } from '../../../utils/imeKey'
+import { selectionClipboard, type SelectionClipboard } from '../../../utils/selectionToMarkdown'
 import { CommentGlyph } from '../../ui/CommentGlyph'
 import { SendGlyph } from '../../ui/ComposerGlyphs'
 import { QuoteLinkButton } from '../../ui/LinkButton'
 import { QUOTE_NUMBER_CLASS, QUOTE_NUMBER_FILL } from './chatQuotes'
+import { messageLinkAt } from './messageCopyMenu'
 import { quoteSourceOf, QUOTE_SOURCE_ATTRIBUTE } from './quoteAnchors'
 import { VisualCommentsContext, type VisualComment, type VisualCommentState } from './visualCommentStore'
 
@@ -30,6 +36,13 @@ import { VisualCommentsContext, type VisualComment, type VisualCommentState } fr
 // comments are quotes in the chat's draft (`shared/chat-quotes.ts`, `visual`),
 // so they go together with the next message, or at once with Send.
 //
+// A right-click offers the same without turning Comment on: a menu whose first
+// item puts the comment on the part that was under the pointer. What can be
+// copied there is in the menu too, since it takes the place of the window's own
+// (`main/app-window-context-menu.ts`). A right-click that something in the visual
+// answers itself, such as a file link, is left to it. One inside a page's frame
+// never reaches this page, so the frame hands on its place (`onRightClick`).
+//
 // Outside a chat, or in one that cannot take quotes, there is nothing to
 // comment into and the viewer offers none of this.
 
@@ -38,6 +51,20 @@ export type PickOnVisual = (
   share: { x: number; y: number },
   screen: { x: number; y: number },
 ) => Promise<{ pick: VisualPick; size: { width: number; height: number } } | null>
+
+type Point = { x: number; y: number }
+
+/** Leaves the comment that a right-click was for, once its menu item is chosen. */
+export type LeaveComment = () => void
+
+/** What a right-click can copy: each is null where there is none. */
+type Copyable = {
+  link: ReturnType<typeof messageLinkAt>
+  words: SelectionClipboard | null
+  picture: ClipboardImage | null
+}
+
+type RightClicked = Point & { key: string; leave: LeaveComment; copyable: Copyable | null }
 
 const NOTHING: VisualCommentState = { comments: [], sends: 0 }
 const subscribeNothing = () => () => undefined
@@ -57,12 +84,25 @@ export function drawnVisual(transcript: Element, key: string): Element | null {
   return null
 }
 
-/** The viewer's Comment and Send buttons, and the layer that goes over the visual. */
+/**
+ * The viewer's Comment and Send buttons, and the layer that goes over the visual.
+ * The layer stands beside the visual in one box, and a right-click anywhere in
+ * that box opens the comment menu. The last two are for a visual that this page
+ * hears no right-click from, and for one that has a menu of its own; neither is
+ * there where nobody can comment.
+ */
 export function useVisualComments(
   visual: CommentedVisual,
   onClose: () => void,
   pick?: PickOnVisual,
-): { actions: ReactNode; layer: ReactNode } {
+): {
+  actions: ReactNode
+  layer: ReactNode
+  /** Opens the menu for a right-click in a frame, at a point of the window. */
+  onRightClick?: (at: Point) => void
+  /** What a menu's own "Leave a comment" does, asked for at the right-click. */
+  commentAt?: (at: Point) => LeaveComment | null
+} {
   const chat = useContext(VisualCommentsContext)
   const { comments, sends } = useSyncExternalStore(
     chat?.subscribe ?? subscribeNothing,
@@ -88,7 +128,8 @@ export function useVisualComments(
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || isImeKey(event)) return
       // An open comment editor closes first, wherever in it the keyboard is.
-      if (document.querySelector('[data-quote-editor]')) return
+      // So does an open menu.
+      if (document.querySelector('[data-quote-editor], [role="menu"]')) return
       event.preventDefault()
       setCommenting(false)
     }
@@ -96,7 +137,79 @@ export function useVisualComments(
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [commenting])
 
+  const layerRef = useRef<HTMLDivElement | null>(null)
+  const [rightClicked, setRightClicked] = useState<RightClicked | null>(null)
+  const closeMenu = useCallback(() => setRightClicked(null), [])
+
+  const commentAt = (at: Point): LeaveComment | null => {
+    const share = shareOf(layerRef.current, at)
+    if (!chat || !share) return null
+    // Asked now and not when the item is chosen: the visual may have moved on by then.
+    const found = pick ? pick(share, at) : Promise.resolve(null)
+    return () =>
+      void found.then((answer) => {
+        const box = layerRef.current?.getBoundingClientRect()
+        if (!box) return
+        // Where the place is by now, should the visual have been scrolled under its menu.
+        const now = { x: box.left + share.x * box.width, y: box.top + share.y * box.height }
+        chat.comment(
+          visualCitation(visual, { spot: visualSpot(share, WHOLE), pick: answer?.pick ?? null }),
+          clearOfPin(now),
+        )
+      })
+  }
+
+  const onRightClick = (at: Point, copyable: Copyable | null = null) => {
+    const leave = commentAt(at)
+    if (leave) setRightClicked({ ...at, key, leave, copyable })
+  }
+
+  const onContextMenu = (event: globalThis.MouseEvent) => {
+    const layer = layerRef.current
+    const area = layer?.parentElement
+    if (!chat || !layer || !area || event.defaultPrevented || !(event.target instanceof Node)) return
+    const at = { x: event.clientX, y: event.clientY }
+    if (area.contains(event.target)) {
+      const under = document.elementsFromPoint(at.x, at.y).find((each) => area.contains(each) && !layer.contains(each))
+      const image = under?.closest('img')
+      const picture = image ? pictureBytes(image.src) : null
+      // One that only the window's own menu can copy keeps that menu.
+      if (image && !picture) return
+      event.preventDefault()
+      // Words can be selected from the visual out into the room around it.
+      const words = selectionClipboard(document.getSelection(), area.closest('[role="dialog"]') ?? area)
+      onRightClick(at, { link: messageLinkAt(under ?? null), words, picture })
+      return
+    }
+    // The menu key, with the keyboard on the viewer and not in the visual: a comment on the whole.
+    if (event.button === 2 || event.ctrlKey || !event.target.contains(area)) return
+    event.preventDefault()
+    setRightClicked({
+      ...at,
+      key,
+      copyable: null,
+      leave: () => {
+        const box = layerRef.current?.getBoundingClientRect()
+        if (box) chat.comment(visualCitation(visual, null), topOf(box))
+      },
+    })
+  }
+  // On the document, so that whatever in the visual answers a right-click has done so first.
+  const heard = useRef(onContextMenu)
+  useEffect(() => {
+    heard.current = onContextMenu
+  })
+  const inChat = chat !== null
+  useEffect(() => {
+    if (!inChat) return
+    const listener = (event: globalThis.MouseEvent) => heard.current(event)
+    document.addEventListener('contextmenu', listener)
+    return () => document.removeEventListener('contextmenu', listener)
+  }, [inChat])
+
   if (!chat) return { actions: null, layer: null }
+  // A menu opened on one picture is not another's.
+  const menu = rightClicked?.key === key ? rightClicked : null
   const words = copy.panels.agentChat.visualComments
   return {
     actions: (
@@ -129,8 +242,12 @@ export function useVisualComments(
         </Tooltip>
       </>
     ),
+    onRightClick: (at) => onRightClick(at),
+    commentAt,
     layer: (
       <CommentLayer
+        layerRef={layerRef}
+        menu={menu ? <CommentMenu name={visual.name} {...menu} onClose={closeMenu} /> : null}
         commenting={commenting}
         comments={here}
         pick={pick}
@@ -141,15 +258,85 @@ export function useVisualComments(
   }
 }
 
+/** The menu item that every visual's menu starts with. */
+export function LeaveCommentItem({ leave, onClose }: { leave: LeaveComment; onClose: () => void }) {
+  return (
+    <MenuItem
+      onClick={() => {
+        onClose()
+        leave()
+      }}
+    >
+      {copy.panels.agentChat.visualComments.leaveComment}
+    </MenuItem>
+  )
+}
+
+function CommentMenu({ name, x, y, leave, copyable, onClose }: RightClicked & { name: string; onClose: () => void }) {
+  const words = copy.panels.agentChat.messageCopyMenu
+  const { link, words: selected, picture } = copyable ?? {}
+  const item = (label: string, act: () => void) => (
+    <MenuItem
+      onClick={() => {
+        onClose()
+        act()
+      }}
+    >
+      {label}
+    </MenuItem>
+  )
+  return (
+    <ContextMenu x={x} y={y} ariaLabel={name} onClose={onClose}>
+      <LeaveCommentItem leave={leave} onClose={onClose} />
+      {link || selected || picture ? <MenuDivider /> : null}
+      {link
+        ? item(
+            link.kind === 'web' ? words.copyLink : words.copyEmailAddress,
+            () => void copyToClipboardWithToast(link.href),
+          )
+        : null}
+      {selected
+        ? item(words.copySelection, () => void copyToClipboardWithToast(selected.text, { html: selected.html }))
+        : null}
+      {picture
+        ? item(
+            copy.panels.composerAttachmentStrip.copyImage,
+            () => void copyToClipboardWithToast('', { image: () => picture }),
+          )
+        : null}
+    </ContextMenu>
+  )
+}
+
 type Found = Awaited<ReturnType<PickOnVisual>>
 
+/** A point of the window as a share of the visual that `layer` covers. */
+function shareOf(layer: Element | null, at: Point): Point | null {
+  const box = layer?.getBoundingClientRect()
+  if (!box?.width || !box.height) return null
+  return { x: (at.x - box.left) / box.width, y: (at.y - box.top) / box.height }
+}
+
+const WHOLE = { width: 1, height: 1 }
+
+/** Where a comment's editor opens: clear of the pin, which stands on the point. */
+const clearOfPin = ({ x, y }: Point) => ({ left: x, right: x, top: y - PIN_PX, bottom: y })
+
+/** Where the editor of a comment on the whole opens. */
+const topOf = (box: DOMRect) => ({ left: box.left, right: box.right, top: box.top, bottom: box.top })
+
 function CommentLayer({
+  layerRef,
+  menu,
   commenting,
   comments,
   pick,
   onComment,
   onEdit,
 }: {
+  layerRef: RefObject<HTMLDivElement | null>
+  /** The menu that a right-click opened. */
+  menu: ReactNode
   commenting: boolean
   comments: readonly VisualComment[]
   pick?: PickOnVisual
@@ -160,7 +347,6 @@ function CommentLayer({
   onEdit: (comment: VisualComment, from: HTMLElement, fresh?: boolean) => void
 }) {
   const words = copy.panels.agentChat.visualComments
-  const layerRef = useRef<HTMLDivElement | null>(null)
   const [outlined, setOutlined] = useState<Found>(null)
   // The latest place asked about: an answer to an earlier one is dropped.
   const asking = useRef(0)
@@ -175,12 +361,6 @@ function CommentLayer({
     }
   }, [commenting])
 
-  const shareOf = useCallback((event: { clientX: number; clientY: number }) => {
-    const box = layerRef.current?.getBoundingClientRect()
-    if (!box?.width || !box.height) return null
-    return { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height }
-  }, [])
-
   const clear = () => {
     asking.current++
     cancelAnimationFrame(frame.current)
@@ -192,7 +372,7 @@ function CommentLayer({
     const screen = { x: event.clientX, y: event.clientY }
     cancelAnimationFrame(frame.current)
     frame.current = requestAnimationFrame(() => {
-      const share = shareOf({ clientX: screen.x, clientY: screen.y })
+      const share = shareOf(layerRef.current, screen)
       if (!share) return
       const mine = ++asking.current
       void pick(share, screen).then((found) => {
@@ -217,15 +397,14 @@ function CommentLayer({
     const box = event.currentTarget.getBoundingClientRect()
     // Pressed from the keyboard, which points nowhere: a comment on the whole.
     if (event.detail === 0) {
-      onComment(null, { left: box.left, right: box.right, top: box.top, bottom: box.top })
+      onComment(null, topOf(box))
       return
     }
     const screen = { x: event.clientX, y: event.clientY }
-    const share = shareOf(event)
+    const share = shareOf(layerRef.current, screen)
     if (!share) return
-    const spot = visualSpot(share, { width: 1, height: 1 })
-    // Clear of the pin, which stands on the click.
-    const anchor = { left: screen.x, right: screen.x, top: screen.y - PIN_PX, bottom: screen.y }
+    const spot = visualSpot(share, WHOLE)
+    const anchor = clearOfPin(screen)
     if (!pick) {
       onComment({ spot, pick: null }, anchor)
       return
@@ -242,7 +421,10 @@ function CommentLayer({
   }
 
   return (
-    <div ref={layerRef} className="pointer-events-none absolute inset-0" data-visual-comments="">
+    // Under an open menu the layer takes the pointer: a press in a frame is not
+    // heard out here, and would leave the menu standing.
+    <div ref={layerRef} className={`absolute inset-0 ${menu ? '' : 'pointer-events-none'}`} data-visual-comments="">
+      {menu}
       {commenting ? (
         <MediaButton
           aria-label={words.commentOnWhole}

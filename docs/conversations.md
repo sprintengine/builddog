@@ -403,6 +403,17 @@ chips in the composer as well, so words can go with them. ⌘Enter (Ctrl+Enter)
 in the editor sends at once, and Escape turns Comment off before it closes the
 viewer.
 
+A right-click on the visual does it in one step: **Leave a comment** puts the
+pin on the part that was under the pointer and opens the same editor, without
+turning Comment on. The menu also copies what is there: selected words, a link
+or a picture. A right-click that something in the visual answers itself keeps
+its own menu, such as a file link in a document, or a mock-up whose script has
+a menu. In a page's frame, a right-click on selected words, a link, a picture
+or a field keeps the menu that it had, because the app is told the place of a
+right-click in a frame and nothing of what is there. With the keyboard on the
+viewer, the menu key or Shift+F10 offers a comment on the whole. The phone has
+no such menu, since a long press there selects text.
+
 Each comment is a quote with the visual's name, the place in percent of its
 width and height, and, for a drawing, the element that was clicked, described
 as the browser pane's picker describes one. A picture gives the place only.

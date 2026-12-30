@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { VISUAL_FRAME_MAX_HEIGHT } from '../../../../shared/visual-document'
 import { pickInDocument, type VisualPickerRef } from '../../lib/visual/visualPicker'
+import { hearRightClicks, pointInWindow } from '../../lib/visual/visualRightClick'
 import { rememberedVisualHeight, rememberVisualHeight } from '../../lib/visual/visualHeights'
 
 // A document drawn in a frame of its own and read as part of what surrounds
@@ -34,6 +35,7 @@ export function VisualFrame({
   maxHeight = VISUAL_FRAME_MAX_HEIGHT,
   onHeight,
   pickerRef,
+  onRightClick,
 }: {
   /** A complete, sanitized document carrying its own inert policy. */
   srcDoc: string
@@ -44,6 +46,8 @@ export function VisualFrame({
   onHeight?: (height: number) => void
   /** Filled with what says which element is at a point of the document. */
   pickerRef?: VisualPickerRef
+  /** Told of a right-click on the document, at a point of the window. Without it the window's own menu answers. */
+  onRightClick?: (at: { x: number; y: number }) => void
 }) {
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const observerRef = useRef<ResizeObserver | null>(null)
@@ -66,6 +70,11 @@ export function VisualFrame({
     setMeasured((current) => (current !== null && Math.abs(current - next) <= 1 ? current : next))
   }, [srcDoc, onHeight])
 
+  const rightClickRef = useRef(onRightClick)
+  useEffect(() => {
+    rightClickRef.current = onRightClick
+  })
+
   // Loading a srcdoc replaces the frame's document, so the body is watched
   // afresh on every load: its height changes as the column's width does.
   const handleLoad = useCallback(() => {
@@ -73,6 +82,13 @@ export function VisualFrame({
     observerRef.current = null
     measure()
     const body = frameBody(frameRef.current)
+    if (body)
+      hearRightClicks(body.ownerDocument, (at) => {
+        const frame = frameRef.current
+        if (!frame || !rightClickRef.current) return false
+        rightClickRef.current(pointInWindow(frame, at))
+        return true
+      })
     if (!body || typeof ResizeObserver !== 'function') return
     const observer = new ResizeObserver(() => measure())
     observer.observe(body)

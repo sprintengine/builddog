@@ -29,12 +29,17 @@ const FALLBACK_WIDTH = 720
 const RESERVED_HEIGHT = 160
 
 /**
- * Draws the visual's frame for the viewer: uncapped, reporting its height, and
- * saying which element is at a point for a comment on it.
+ * Draws the visual's frame for the viewer: uncapped, reporting its height,
+ * saying which element is at a point for a comment on it, and handing on a
+ * right-click where one can be left.
  * A function rather than an element, so the viewer can hand in its own
  * listener, and so a visual redrawn for a new appearance reaches an open viewer.
  */
-export type VisualViewerFrame = (onHeight: (height: number) => void, pickerRef: VisualPickerRef) => ReactNode
+export type VisualViewerFrame = (
+  onHeight: (height: number) => void,
+  pickerRef: VisualPickerRef,
+  onRightClick: ((at: { x: number; y: number }) => void) | undefined,
+) => ReactNode
 
 /** The header action that opens a drawn visual larger. */
 export function OpenVisualButton({
@@ -130,7 +135,7 @@ export function VisualViewer({
         >
           {/* Scaled as a whole: the frame inside keeps the width it was laid out at. */}
           <div style={{ width, transform: `scale(${scale})`, transformOrigin: '0 0' }}>
-            {frame(onHeight, pickerRef)}
+            {frame(onHeight, pickerRef, comments.onRightClick)}
           </div>
           {comments.layer}
         </div>
