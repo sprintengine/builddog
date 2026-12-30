@@ -11,10 +11,9 @@ import type { CapabilityManifest } from '../../../shared/modules/manifest'
 import { COMMAND_REGISTRY } from '../commands/commandRegistry'
 import { collapseDuplicateKeybindings } from '../commands/keybindings'
 import type { CommandAvailability, CommandContribution, CommandScope, ModuleCommandContext } from '../commands/types'
-import type { AppNotification, LayoutTemplate, WorkspaceModuleStateBag } from '../../../shared/workspace'
+import type { AppNotification } from '../../../shared/workspace'
 import { AGENT_RUNTIME_MODULE_ID } from './agent-runtime-id'
 import type { ModuleFocusTabInput, ModuleTabFocuser } from './workspace-tabs'
-import type { WorkspaceRunGlyph, WorkspaceRunGlyphProviderInput } from '../utils/workspaceRunGlyph'
 import type { ModuleOpenChatInput, ModuleOpenChatResult } from '../../../shared/modules/conversation-service'
 import { getWorkspaceChatOpener } from './chat-opener'
 import { copy as appCopy } from '../../../shared/copy'
@@ -34,100 +33,6 @@ export type WorkspacePanelProps = {
 // same way in JSX, and lazy keeps a disabled feature's bundle off the wire.
 export type WorkspacePanelComponent =
   ComponentType<WorkspacePanelProps> | LazyExoticComponent<ComponentType<WorkspacePanelProps>>
-
-export type WorkspaceTypeIconComponent = ComponentType<{ className?: string }>
-
-export type WorkspaceTypeTopBarView = {
-  component: string
-  name: string
-}
-
-export type WorkspaceTypeSupervisorScope = 'global' | 'all-windows'
-
-export type WorkspaceTypeSupervisorComponent = ComponentType | LazyExoticComponent<ComponentType>
-
-export type WorkspaceTypeSupervisor = {
-  Component: WorkspaceTypeSupervisorComponent
-  scope: WorkspaceTypeSupervisorScope
-}
-
-/** Confirm copy for a type-contributed sidebar row action. */
-export type WorkspaceTypeRowActionConfirm = {
-  title: string
-  body: string
-  confirmLabel: string
-  cancelLabel?: string
-}
-
-/**
- * The workspace fields a type's sidebar status hooks may read. The shell
- * passes a richer row (agents, clocks) — this is the published identity plus
- * the module bag.
- */
-export type WorkspaceTypeSidebarWorkspace = {
-  id: string
-  name: string
-  mode: WorkspaceRunGlyphProviderInput['mode']
-  moduleState?: WorkspaceModuleStateBag
-}
-
-/**
- * Extra context-menu item on a sidebar row of this type. Gone with the
- * module; never a disabled core row. `confirm` opens the shell's confirm
- * modal before `run`.
- */
-export type WorkspaceTypeRowAction = {
-  id: string
-  label: string
-  variant?: 'danger'
-  isVisible?: (workspace: WorkspaceTypeSidebarWorkspace) => boolean
-  confirm?: (workspace: { name: string }) => WorkspaceTypeRowActionConfirm
-  run: (workspaceId: string) => void | Promise<void>
-}
-
-export type WorkspaceTypeDefinition = {
-  id: string
-  label: string
-  description: string
-  icon: WorkspaceTypeIconComponent
-  accentToken?: string
-  searchTerms?: string[]
-  createTemplate(): LayoutTemplate
-  topBarViews?: {
-    label: string
-    views: WorkspaceTypeTopBarView[]
-  }
-  deriveRunGlyph?(workspace: WorkspaceRunGlyphProviderInput): WorkspaceRunGlyph | null
-  /** Glyph beside the sidebar row title for workspaces of this type. */
-  RowMark?: WorkspaceTypeIconComponent
-  /** Extra context-menu items on this type's sidebar rows. */
-  rowActions?: WorkspaceTypeRowAction[]
-  supervisors?: WorkspaceTypeSupervisor[]
-  pickerOrder?: number
-  /**
-   * Keep the type registered (so its runtime workspaces still resolve, render,
-   * and get created programmatically) but withhold it from the new-workspace
-   * creation picker. For a runtime-only container the user never creates by
-   * hand — one a module's own door creates instead. The picker analog of
-   * `isHiddenFromRail`.
-   */
-  hiddenFromPicker?: boolean
-  /**
-   * Keep the type registered (so its runtime workspaces still resolve, render,
-   * and get created programmatically) but withhold those workspaces from the
-   * normal workspace rail — Projects list, keyboard switch targets, and
-   * command-palette results. For a type whose own door surface took over
-   * finding and steering the workspaces, so listing them again under one
-   * project would claim they belong there. Hidden means hidden from
-   * DISCOVERY: the workspace stays in the store, in window assignments, and
-   * explicitly activatable. The rail analog of `hiddenFromPicker`.
-   */
-  hiddenFromRail?: boolean
-}
-
-export type RegisteredWorkspaceTypeDefinition = WorkspaceTypeDefinition & {
-  moduleId: string
-}
 
 // Files-tree context-menu actions. The explorer
 // renders enabled-module contributions under a heading named for the module,
@@ -209,8 +114,8 @@ export type ModuleCommandDefinition = {
   /** Grouping label in the palette and Shortcuts settings, e.g. the module's display name. */
   category: string
   /**
-   * `panel:<moduleId>` gates on "a workspace whose mode belongs to my module
-   * is active" — the shell derives it from the workspace-type registry.
+   * `panel:<moduleId>` is accepted and never active: no workspace belongs to
+   * a module any more.
    */
   scopes: readonly CommandScope[]
   defaultKeybindings?: readonly string[]
@@ -266,33 +171,6 @@ export type SettingsSectionDefinition = {
 }
 
 export type RegisteredSettingsSection = SettingsSectionDefinition & {
-  moduleId: string
-}
-
-/**
- * A waiting-count a module contributes for one of its doors' rows.
- * The shell's badge hook reads this instead of importing a module's run index;
- * the row is absent with the module, so a count with no row never appears.
- */
-export type DoorBadgeContribution = {
-  /**
-   * The row that wears the count: a fixed id (`design`, `plugins`, `skills`)
-   * for a bundled module, or, for an installed module, the id of a global
-   * surface it registered. The Extensions page draws the row. A surface with several `views`
-   * wears it on its first row.
-   */
-  rowId: string
-  /** Live items on this door waiting on the operator. Not a React hook. */
-  getWaitingCount(): number
-  subscribe(onChange: () => void): () => void
-  /**
-   * Notification source whose unnamed rows fall to this door. An emitter that
-   * knows the row still sets `extensionsRow` on the notification itself.
-   */
-  notificationSource?: string
-}
-
-export type RegisteredDoorBadge = DoorBadgeContribution & {
   moduleId: string
 }
 
@@ -425,113 +303,6 @@ export type RegisteredGlobalSurface = GlobalSurfaceDefinition & {
   moduleId: string
 }
 
-// A modal surface a module contributes (doors→modals, 2026-09-01). The modal
-// counterpart to a door's nav-entry + global-surface pair: the surface mounts
-// inside the shell's modal shell over whatever the window is showing, floating
-// over the card region rather than routing it. The body is zero-prop and exits
-// through SurfaceExitContext, exactly as it would through a door's back
-// chevron.
-//
-// The registry STAYS, and it is deliberately no longer the main road (Extensions
-// drawer ruling, 2026-09-05). Automations, Design and Plugins/Skills went back
-// to being doors, so nothing the shell's own chrome offers is a modal
-// any more; what is left here is Reviews, opened from the workspace pane strip
-// because a walkthrough is Monaco beside a transcript and the pane column is too
-// narrow to read it in. That is the shape a modal surface is FOR — a
-// pick-and-close task floated over work that stays put — and a third-party
-// module has the same need, so the extension point outlives the four surfaces
-// that were pushed through it. Settings and the Diff popout are core and never
-// register here; their ids are reserved below so a module cannot claim them.
-//
-// `views` is deliberately NOT offered here. A view is a row of the Extensions
-// drawer, and the drawer is made of doors: a modal floats over the card region
-// without routing it, so a drawer row that opened one would leave the drawer
-// pointing at a surface the region does not hold.
-// What a modal body is handed (2026-09-10). A modal floats over work that
-// stays put, so "which work?" is the one piece of context the shell knows and
-// the body cannot derive: `openModalSurface(id, { workspaceId })` records the
-// workspace the opener acted from — the pane strip passes its own — and the
-// mount forwards it here. Optional, because an opener that is not a
-// workspace's (a command, a notification) records none; a zero-prop component
-// still satisfies this type, so a body that does not care ignores it.
-export type ModalSurfaceComponentProps = {
-  workspaceId?: string
-}
-
-export type ModalSurfaceComponent =
-  ComponentType<ModalSurfaceComponentProps> | LazyExoticComponent<ComponentType<ModalSurfaceComponentProps>>
-
-// The pane-strip row a modal surface contributes (D7, 2026-09-10). A modal is
-// opened from inside the content it floats over, and for a workspace-scoped
-// task that content is the workspace pane: its "+" menu and its empty-state
-// launcher list the kinds this workspace can open. Reviews was a hard-coded
-// row there; this is the seam that replaces it, so an installed module puts
-// its own row in the same list without editing the shell.
-export type ModalSurfaceLauncher = {
-  /** The row's name, e.g. "Reviews". Non-empty; sentence case. */
-  label: string
-  /**
-   * The key that opens the row while the menu or the launcher has focus.
-   * Exactly one character; uppercased by the host. A letter a static row (or
-   * an earlier contributed one) already owns is dropped — the row keeps its
-   * label and glyph and simply has no shortcut, because the shell's own kinds
-   * must not lose their keys to an installed module.
-   */
-  letter: string
-  /** The row's mark, in both the menu and the launcher card. */
-  Glyph: SurfaceIconComponent
-}
-
-export type ModalSurfaceDefinition = {
-  /** Matches the id opened via `openModalSurface`. Non-empty; unique. */
-  id: string
-  /**
-   * Sort key among modal surfaces; lower first, ties break on id.
-   *
-   * Optional, because nothing renders a LIST of modal surfaces any more. It
-   * ordered the trigger glyphs in the sidebar footer's settings cluster
-   * (doors→modals, 2026-09-01); the Extensions drawer ruling (2026-09-05) sent
-   * every destination the shell's chrome offers back to being a door and
-   * retired the cluster, so a modal surface is now opened from inside the
-   * content it floats over and orders nothing. Kept rather than deleted so a
-   * module that declares it still compiles, and so the field is there if a
-   * future surface lists these again.
-   */
-  order?: number
-  /**
-   * The surface's user-facing name — the dialog's accessible name and its bar
-   * title, decoupled from the id. Non-empty; sentence case.
-   */
-  label: string
-  /** A glyph for chrome that names this surface. Optional for the same reason `order` is: the pane launcher below carries its own. */
-  Icon?: SurfaceIconComponent
-  /**
-   * Contribute this surface's row to the workspace pane's kind list (the "+"
-   * menu and the empty-state launcher). Absent means the module opens the
-   * modal from somewhere of its own instead.
-   */
-  launcher?: ModalSurfaceLauncher
-  /**
-   * Called just before the shell opens this modal from a plain opener. Discard
-   * stale deep-link latches here, exactly as a door's `onOpen` does.
-   */
-  onOpen?: () => void
-  /** The modal body. Eager or React.lazy(), mirroring GlobalSurfaceComponent. */
-  Component: ModalSurfaceComponent
-}
-
-export type RegisteredModalSurface = ModalSurfaceDefinition & {
-  moduleId: string
-}
-
-// One contributed pane row, resolved: the launcher plus the surface it opens
-// and the module that owns it, so the pane can gate the row on enablement and
-// route the pick back to `openModalSurface`.
-export type RegisteredModalSurfaceLauncher = ModalSurfaceLauncher & {
-  surfaceId: string
-  moduleId: string
-}
-
 /** One call of a module's own method, as the window's Studio client carries it. */
 export type ModuleMethodCall = {
   moduleId: string
@@ -591,7 +362,6 @@ export type RendererHost = {
    */
   readonly moduleId: string
   registerPanel(componentId: string, component: WorkspacePanelComponent): void
-  registerWorkspaceType(definition: WorkspaceTypeDefinition): void
   /**
    * Contribute a Files-tree context-menu action. The explorer renders
    * enabled-module contributions under a heading named for this module.
@@ -601,16 +371,6 @@ export type RendererHost = {
   registerNotificationActionProvider(provider: NotificationActionProvider): void
   registerCommand(definition: ModuleCommandDefinition): void
   registerSettingsSection(definition: SettingsSectionDefinition): void
-  /**
-   * Contribute the waiting-count a door's row wears on the Extensions page:
-   * `rowId` is the id of one of this module's global surfaces (or a fixed row
-   * id, for a bundled module). The shell merges it with the row's unread log news — this
-   * module's `notify` rows that name the door as their `target` — and the
-   * app rail's Extensions square sums the rows. The contribution is gone with
-   * the module, so a count with no row never appears. Duplicate `rowId` is a
-   * registration error.
-   */
-  registerDoorBadge(contribution: DoorBadgeContribution): void
   /**
    * Contribute a control to the app's top bar (the title-strip control
    * cluster). Registered unconditionally at boot; the bar filters by this
@@ -629,19 +389,6 @@ export type RendererHost = {
    * Duplicate ids throw, as does the reserved `extensions-home`.
    */
   registerGlobalSurface(definition: GlobalSurfaceDefinition): void
-  /**
-   * Contribute a modal surface: a body the shell mounts in its modal shell when
-   * `openModalSurface(id)` opens it, floating over whatever owns the card
-   * region. For a pick-and-close task over work that stays put — the shape
-   * Reviews has; the product's own destinations are pages. Registered unconditionally at boot; the mount gates on
-   * this module's enablement. Duplicate and reserved ids throw.
-   *
-   * `launcher` contributes the surface's row to the workspace pane's kind
-   * list (the "+" menu and the empty-state launcher) — the trigger Reviews
-   * had hard-coded there. A malformed launcher (empty label, a `letter` that
-   * is not exactly one character, a missing Glyph) throws at registration.
-   */
-  registerModalSurface(definition: ModalSurfaceDefinition): void
   /**
    * Open one of THIS module's global surfaces, as if its door had been picked.
    * False for an id this module did not register, while the module is
@@ -715,9 +462,6 @@ export type RendererKernel = {
   getPanel(componentId: string): WorkspacePanelComponent | undefined
   /** The capability module that registered the panel, for enablement gating. */
   getPanelModule(componentId: string): string | undefined
-  getWorkspaceType(id: string): RegisteredWorkspaceTypeDefinition | undefined
-  getWorkspaceTypes(moduleEnabled?: ModuleEnabled): RegisteredWorkspaceTypeDefinition[]
-  getWorkspaceTypeModule(id: string): string | undefined
   getFileActions(): RegisteredFileAction[]
   getNotificationActionProviders(moduleEnabled?: ModuleEnabled): RegisteredNotificationActionProvider[]
   getModuleCommand(commandId: string): RegisteredModuleCommand | undefined
@@ -738,12 +482,6 @@ export type RendererKernel = {
    */
   getSettingsSections(moduleEnabled?: ModuleEnabled): RegisteredSettingsSection[]
   /**
-   * Door / nav-entry waiting-count contributions for enabled modules, in
-   * registration order. The badge hook reads these instead of a module's run
-   * index.
-   */
-  getDoorBadges(moduleEnabled?: ModuleEnabled): RegisteredDoorBadge[]
-  /**
    * Contributed top-bar controls for enabled modules, sorted by `order` then
    * id so the bar reads the same across reloads. BandActions renders
    * these in the bar's module slot, so a module toggle adds/removes a control
@@ -762,25 +500,6 @@ export type RendererKernel = {
    * by id; this listing exists for parity with the other registries.
    */
   getGlobalSurfaces(moduleEnabled?: ModuleEnabled): RegisteredGlobalSurface[]
-  /**
-   * The modal surface registered under `id`, with its owning module — so the
-   * modal mount can gate on that module's enablement. Undefined when no
-   * surface claims the id.
-   */
-  getModalSurface(id: string): RegisteredModalSurface | undefined
-  /**
-   * Contributed modal surfaces for enabled modules, sorted by `order` then id
-   * so the settings-cluster trigger glyphs read the same across reloads.
-   */
-  getModalSurfaces(moduleEnabled?: ModuleEnabled): RegisteredModalSurface[]
-  /**
-   * The pane rows contributed by modal surfaces that declare a `launcher`, in
-   * the same stable order as `getModalSurfaces`. The workspace pane composes
-   * these after its own static kinds (composePaneKinds), so a module's row
-   * lands in the "+" menu and the empty-state launcher without the shell
-   * knowing what it is.
-   */
-  getModalSurfaceLaunchers(moduleEnabled?: ModuleEnabled): RegisteredModalSurfaceLauncher[]
   /**
    * Enablement source for host methods that must gate on a module's live
    * enablement without a caller-supplied predicate (`focusTab`, `toast` and the openers).
@@ -924,15 +643,12 @@ function enabledOf<T extends { moduleId: string }>(
 export function createRendererHost(): RendererKernel {
   const panels = new Map<string, WorkspacePanelComponent>()
   const panelModules = new Map<string, string>()
-  const workspaceTypes = new Map<string, RegisteredWorkspaceTypeDefinition>()
   const fileActions = new Map<string, RegisteredFileAction>()
   const notificationActionProviders = new Map<string, RegisteredNotificationActionProvider>()
   const moduleCommands = new Map<string, RegisteredModuleCommand>()
   const settingsSections = new Map<string, RegisteredSettingsSection>()
-  const doorBadges = new Map<string, RegisteredDoorBadge>()
   const topBarItems = new Map<string, RegisteredTopBarItem>()
   const globalSurfaces = new Map<string, RegisteredGlobalSurface>()
-  const modalSurfaces = new Map<string, RegisteredModalSurface>()
   let moduleEnabledResolver: ((moduleId: string) => boolean) | null = null
   let surfaceOpener: ((surfaceId: string) => void) | null = null
   let moduleMethodCaller: ModuleMethodCaller | null = null
@@ -953,18 +669,6 @@ export function createRendererHost(): RendererKernel {
           }
           panels.set(componentId, component)
           panelModules.set(componentId, moduleId)
-        },
-        registerWorkspaceType(definition) {
-          if (definition.id.trim().length === 0) {
-            throw new Error(appCopy.modules.rendererHost.workspaceTypeIdMustBe)
-          }
-          if (definition.id === 'standard') {
-            throw new Error(appCopy.modules.rendererHost.workspaceTypeStandardIsShell)
-          }
-          if (workspaceTypes.has(definition.id)) {
-            throw new Error(appCopy.modules.rendererHost.workspaceTypeIsAlreadyRegistered(definition.id))
-          }
-          workspaceTypes.set(definition.id, { ...definition, moduleId })
         },
         registerFileAction(action) {
           if (action.id.trim().length === 0) {
@@ -1042,17 +746,6 @@ export function createRendererHost(): RendererKernel {
           }
           settingsSections.set(definition.id, { ...definition, moduleId })
         },
-        registerDoorBadge(contribution) {
-          const rowId = contribution.rowId.trim()
-          if (rowId.length === 0) {
-            throw new Error(appCopy.modules.rendererHost.doorBadgeRowIdMust)
-          }
-          const existing = doorBadges.get(rowId)
-          if (existing) {
-            throw new Error(appCopy.modules.rendererHost.doorBadgeForRowIs(rowId, existing.moduleId))
-          }
-          doorBadges.set(rowId, { ...contribution, rowId, moduleId })
-        },
         registerTopBarItem(definition) {
           if (definition.id.trim().length === 0) {
             throw new Error(appCopy.modules.rendererHost.topBarItemIdMust)
@@ -1108,52 +801,6 @@ export function createRendererHost(): RendererKernel {
             throw new Error(appCopy.modules.rendererHost.globalSurfaceIsAlreadyRegistered(id, existing.moduleId))
           }
           globalSurfaces.set(id, { ...definition, id, ...(views ? { views } : {}), moduleId })
-        },
-        registerModalSurface(definition) {
-          if (definition.id.trim().length === 0) {
-            throw new Error(appCopy.modules.rendererHost.modalSurfaceIdMustBe)
-          }
-          // Settings and Usage are the app's pages now, and the store sends a
-          // modal request for either id to the page. A module modal by either
-          // id would never be shown, so the ids stay reserved here too.
-          if (definition.id === 'settings') {
-            throw new Error(appCopy.modules.rendererHost.modalSurfaceIdSettingsIs)
-          }
-          if (definition.id === 'usage') {
-            throw new Error(appCopy.modules.rendererHost.modalSurfaceIdUsageIs)
-          }
-          if (definition.label.trim().length === 0) {
-            throw new Error(appCopy.modules.rendererHost.modalSurfaceMustHaveA(definition.id))
-          }
-          const existing = modalSurfaces.get(definition.id)
-          if (existing) {
-            throw new Error(
-              appCopy.modules.rendererHost.modalSurfaceIsAlreadyRegistered(definition.id, existing.moduleId),
-            )
-          }
-          // The pane row, normalised at the door rather than at the pane: the
-          // letter is a keyboard accelerator the "+" menu compares against an
-          // uppercased key, so a lowercase or multi-character one is a row
-          // whose shortcut silently never fires. Say so here instead.
-          const launcher = definition.launcher
-          if (launcher) {
-            if (launcher.label.trim().length === 0) {
-              throw new Error(appCopy.modules.rendererHost.modalSurfaceHasALauncher(definition.id))
-            }
-            if ([...launcher.letter].length !== 1) {
-              throw new Error(appCopy.modules.rendererHost.modalSurfaceHasALauncher2(definition.id, launcher.letter))
-            }
-            if (typeof launcher.Glyph !== 'function') {
-              throw new Error(appCopy.modules.rendererHost.modalSurfaceHasALauncher3(definition.id))
-            }
-          }
-          modalSurfaces.set(definition.id, {
-            ...definition,
-            ...(launcher
-              ? { launcher: { ...launcher, label: launcher.label.trim(), letter: launcher.letter.toUpperCase() } }
-              : {}),
-            moduleId,
-          })
         },
         openGlobalSurface(id) {
           const surface = typeof id === 'string' ? globalSurfaces.get(id.trim()) : undefined
@@ -1297,20 +944,6 @@ export function createRendererHost(): RendererKernel {
     getPanelModule(componentId) {
       return panelModules.get(componentId)
     },
-    getWorkspaceType(id) {
-      return workspaceTypes.get(id)
-    },
-    getWorkspaceTypes(moduleEnabled) {
-      // The definitions are stored by reference, so lookups are stable.
-      // Components that derive arrays from this registry should still memoize
-      // those arrays before returning them from Zustand selectors.
-      return enabledOf(workspaceTypes, moduleEnabled).sort(
-        (a, b) => (a.pickerOrder ?? 100) - (b.pickerOrder ?? 100) || a.id.localeCompare(b.id),
-      )
-    },
-    getWorkspaceTypeModule(id) {
-      return workspaceTypes.get(id)?.moduleId
-    },
     getFileActions() {
       return [...fileActions.values()].sort(
         (a, b) => (a.order ?? 100) - (b.order ?? 100) || a.label.localeCompare(b.label),
@@ -1331,9 +964,6 @@ export function createRendererHost(): RendererKernel {
     getSettingsSections(moduleEnabled) {
       return listed(settingsSections, moduleEnabled, 100)
     },
-    getDoorBadges(moduleEnabled) {
-      return enabledOf(doorBadges, moduleEnabled)
-    },
     getTopBarItems(moduleEnabled) {
       return listed(topBarItems, moduleEnabled)
     },
@@ -1342,17 +972,6 @@ export function createRendererHost(): RendererKernel {
     },
     getGlobalSurfaces(moduleEnabled) {
       return listed(globalSurfaces, moduleEnabled)
-    },
-    getModalSurface(id) {
-      return modalSurfaces.get(id)
-    },
-    getModalSurfaces(moduleEnabled) {
-      return listed(modalSurfaces, moduleEnabled)
-    },
-    getModalSurfaceLaunchers(moduleEnabled) {
-      return listed(modalSurfaces, moduleEnabled).flatMap(({ launcher, id, moduleId }) =>
-        launcher ? [{ ...launcher, surfaceId: id, moduleId }] : [],
-      )
     },
     forgetModule(moduleId) {
       for (const [id, owner] of [...panelModules]) {
@@ -1363,15 +982,12 @@ export function createRendererHost(): RendererKernel {
       const owned = <T extends { moduleId: string }>(map: Map<string, T>) => {
         for (const [id, entry] of [...map]) if (entry.moduleId === moduleId) map.delete(id)
       }
-      owned(workspaceTypes)
       owned(fileActions)
       owned(notificationActionProviders)
       owned(moduleCommands)
       owned(settingsSections)
-      owned(doorBadges)
       owned(topBarItems)
       owned(globalSurfaces)
-      owned(modalSurfaces)
     },
     setModuleEnablementResolver(resolver) {
       moduleEnabledResolver = resolver

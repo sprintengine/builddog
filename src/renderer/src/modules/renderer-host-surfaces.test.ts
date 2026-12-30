@@ -11,7 +11,6 @@ function harness() {
   const opened: string[] = []
   const Component = () => null
   kernel.hostFor('acme.compass').registerGlobalSurface({ id: 'compass', Component })
-  kernel.hostFor('acme.compass').registerModalSurface({ id: 'compass-picker', label: 'Pick', Component })
   kernel.hostFor('acme.other').registerGlobalSurface({ id: 'other-page', Component })
   return { kernel, opened, compass: kernel.hostFor('acme.compass') }
 }

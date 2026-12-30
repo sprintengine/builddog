@@ -28,7 +28,7 @@ vi.mock('../sidebar/useRemoteScheduledAgents', async (original) => ({
   refreshRemoteScheduledAgents: (route: string) => void others.readAgain.push(route),
 }))
 vi.mock('../otherMachines/useEnvironmentChatRows', () => ({
-  useEnvironmentChatRows: (_modules: unknown, settled = false) => (settled ? others.settled : others.listed),
+  useEnvironmentChatRows: (settled = false) => (settled ? others.settled : others.listed),
 }))
 vi.mock('../../../studio/pairedSchedules', async (original) => ({
   ...(await original<object>()),

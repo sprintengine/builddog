@@ -48,8 +48,9 @@ export type MountedChatView = {
   /**
    * Set an extension's text into the composer as a quote where its caret is,
    * and put the keyboard there. False when it is too long, or there is no room.
+   * `no-box` for a subagent that takes no message, whose composer is not drawn.
    */
-  insertExtensionQuote?: (text: string) => boolean
+  insertExtensionQuote?: (text: string) => boolean | 'no-box'
   /**
    * What a page quote for this chat needs to know once the chat is no longer
    * drawn: the number that its next quote takes, and whether its machine reads

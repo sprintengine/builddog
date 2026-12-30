@@ -256,7 +256,7 @@ test('the chat comes beside an artifact only once its own place has let it go, a
 })
 
 test('what a view holds beside its draft is handed over once', () => {
-  const held = { attachments: [], queuedTurns: [], queueHeld: true }
+  const held = { attachments: [], queuedTurns: [], queueHeld: true, sendTime: null }
   handOver('env/chat', 'agent-1', held)
   expect(takeHandedOver('env/chat', 'agent-2')).toBeNull()
   expect(takeHandedOver('env/chat', 'agent-1')).toBe(held)

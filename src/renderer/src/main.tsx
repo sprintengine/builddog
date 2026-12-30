@@ -24,6 +24,9 @@ import { bindFocusSourceAttribute } from './utils/focusSource'
 import { bindSelectionPaneFocusAttribute } from './utils/selectionPaneFocus'
 import { logPerfEvent, perfDiagnosticsEnabled } from './utils/perfDiagnostics'
 import { markStartup, markStartupAt } from './utils/startupTimeline'
+import { preloadSurfacePanes } from './components/extensions/surfaces/surfacePaneChunks'
+import { preloadAgentPanelChunks } from './components/panels/agentPanelChunks'
+import { afterFirstPaint } from './utils/afterFirstPaint'
 import { loadMonacoAfterFirstPaint } from './utils/monacoLoader'
 import { motionClock } from './utils/motionClock'
 import { setTerminalRepaintPauseReporter } from './utils/terminalRepaintPause'
@@ -221,6 +224,11 @@ if (isDiagnosticsWindow) {
     startMachineDoorsInWindow()
     // A chat that opens on a layout is laid out before its view is first drawn.
     startLayingOutNewChatViews()
+    // The first paint waits for no code of a chat or of an extension's surface, and the first one opened finds it here.
+    afterFirstPaint(() => {
+      preloadAgentPanelChunks()
+      preloadSurfacePanes()
+    })
     loadMonacoAfterFirstPaint()
     renderRoot(
       <>

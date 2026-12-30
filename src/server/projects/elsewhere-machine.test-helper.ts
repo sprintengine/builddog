@@ -82,8 +82,9 @@ export function farMachine(environmentId = 'env-build-box', name = 'build-box') 
       chat.session = session && { ...chat.session, ...session }
       far.changed()
     },
-    changed() {
-      for (const each of subscribed) if (each.method === 'conversations.changed') each.onPayload({})
+    /** One of its lists changed, or something did that it does not name. */
+    changed(what?: 'conversations' | 'workspaces') {
+      for (const each of subscribed) if (each.method === 'conversations.changed') each.onPayload(what ? { what } : {})
     },
     artifacts(chat: FarChat, artifacts: { id: string; title: string }[]) {
       void chat

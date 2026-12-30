@@ -118,7 +118,6 @@ beforeEach(() => {
     primaryWorkspaceWindowId: 'win1',
     workspaceWindows: [windowState],
     activeGlobalSurface: 'extensions-home',
-    activeModalSurface: null,
     // The store holds the page's filter and search, so each test starts clean.
     extensionsPage: { filter: 'all', query: '' },
     appSettings: {
@@ -175,7 +174,6 @@ test('All lists each kind, and Open opens an extension in the main area', async 
   expect(filter('MCP servers').textContent).toContain('3')
   await act(async () => button('Open Probe').click())
   expect(useWorkspaceStore.getState().activeGlobalSurface).toBe('probe-door')
-  expect(useWorkspaceStore.getState().activeModalSurface).toBeNull()
 })
 
 test('a filter shows its kind alone, and an empty kind says what it is and leads to where one is found', async () => {
@@ -238,7 +236,6 @@ test('Browse plugins and skills and a skill open the catalogue page, landed wher
   act(() => useWorkspaceStore.getState().openGlobalSurface('extensions-home'))
   await act(async () => button('Browse plugins and skills').click())
   expect(useWorkspaceStore.getState().activeGlobalSurface).toBe('extensions')
-  expect(useWorkspaceStore.getState().activeModalSurface).toBeNull()
 })
 
 test('with no project on this machine beside the page, Plugins says where plugins are read', async () => {

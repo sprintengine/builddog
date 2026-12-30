@@ -275,7 +275,7 @@ export function Modal({
       // it at all.
       //
       // The shell would be the wrong site for the same property: it hosts
-      // arbitrary panel surfaces through `ModalSurfaceFrame`, and containment
+      // arbitrary panel surfaces, and containment
       // there would both clip and re-anchor any absolutely positioned chrome
       // those panels bring with them. The `contained` variant is excluded for
       // the same reason in miniature — its scrim is only as big as the panel it

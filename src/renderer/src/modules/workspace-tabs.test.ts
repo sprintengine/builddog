@@ -69,6 +69,16 @@ const state = {
         runtimeKind: 'conversation',
         subagentOf: { agentId: 'agent-poet', startedAt: 1 },
       },
+      'agent-deep': {
+        name: 'Deep',
+        runtimeKind: 'conversation',
+        subagentOf: { agentId: 'agent-helper', startedAt: 2 },
+      },
+      'agent-orphan': {
+        name: 'Orphan',
+        runtimeKind: 'conversation',
+        subagentOf: { agentId: 'agent-gone', startedAt: 3 },
+      },
     }),
     record('c-2', { 'agent-other': { name: 'Other', runtimeKind: 'conversation' } }),
     record('c-3', { 'agent-nowhere': { name: 'Nowhere', runtimeKind: 'conversation' } }),
@@ -101,6 +111,7 @@ function harness(options: { fileTabs?: string[] } = {}) {
     bringForward: (layerId) => void moves.push(`forward ${layerId}`),
     revealAgentTab: (layerId, agentId, name, viewKey) =>
       void moves.push(`reveal ${layerId} ${agentId} ${name} ${viewKey}`),
+    openSubagent: (layerId, under, agentId) => void moves.push(`open ${layerId} ${[...under, agentId].join(' ')}`),
     selectFileTab: (layerId, absolutePath) => {
       const there = (options.fileTabs ?? []).includes(absolutePath)
       if (there) moves.push(`select ${layerId} ${absolutePath}`)
@@ -144,6 +155,7 @@ test("a paired machine's chat that this window holds is found by its address, wi
     layerId: far.key,
     viewKey: far.key,
     workingRoot: null,
+    paired: { route: DESK_B_ROUTE, chatId: 'c-far' },
     agents: [{ id: 'far-agent', name: 'Far reviewer' }],
   })
   const { focus, moves } = harness()
@@ -166,10 +178,23 @@ test("a paired chat with the same id as one of this machine's is another chat", 
   assert.deepEqual(moves, [`forward ${farSameId.key}`, `reveal ${farSameId.key} far-twin Twin ${farSameId.key}`])
 })
 
+test('a sub-agent opens in the tab of the chat it works for, on the agents above it', () => {
+  const { focus, moves } = harness()
+  assert.equal(focus({ workspaceId: 'c-1', kind: 'chat', id: 'agent-helper' }), true)
+  assert.equal(focus({ workspaceId: 'c-1', kind: 'chat', id: 'agent-deep' }), true)
+  const poet = ['forward c-1', `reveal c-1 agent-poet Poet ${own.key}`]
+  assert.deepEqual(moves, [
+    ...poet,
+    'open c-1 agent-poet agent-helper',
+    ...poet,
+    'open c-1 agent-poet agent-helper agent-deep',
+  ])
+})
+
 test('an agent that is not a chat, or not there, moves nothing', () => {
   const { focus, moves } = harness()
   assert.equal(focus({ workspaceId: 'c-1', kind: 'chat', id: 'agent-shell' }), false)
-  assert.equal(focus({ workspaceId: 'c-1', kind: 'chat', id: 'agent-helper' }), false)
+  assert.equal(focus({ workspaceId: 'c-1', kind: 'chat', id: 'agent-orphan' }), false)
   assert.equal(focus({ workspaceId: 'c-1', kind: 'chat', id: 'agent-ghost' }), false)
   assert.deepEqual(moves, [])
 })

@@ -1,11 +1,7 @@
 /**
  * The server's store for Settings ▸ Settled chats, which it owns: whether a
  * merge settles a chat, whether an open pull request keeps one from the idle rule, and how
- * many quiet days settle one.
- *
- * A window follows it (`personSettings.held`) and sends what the person
- * chooses, as for the titles setting. It is persisted under the data
- * directory and read synchronously. The rest sweep reads it
+ * many quiet days settle one. The rest sweep reads it
  * (`automation/workspace-settlement-sweep.ts`), with or without a window open.
  *
  * Absent or unreadable reads as the renderer's own defaults
@@ -15,95 +11,19 @@
  * file was read or a window pushed this run (`known`), the sweep waits rather
  * than settle chats on settings the person may have changed.
  */
-import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-
-import { isRecord } from '../shared/records'
-import { normalizeSettledChatsSettings, type SettledChatsSettings } from '../shared/workspace-settlement'
 import { copy } from '../shared/copy'
-import { errorMessage } from '../shared/errors'
+import { normalizeSettledChatsSettings } from '../shared/workspace-settlement'
+import { createJsonFileSetting, type JsonFileSettingDeps } from './json-file-setting'
 
-const FILE_NAME = 'settled-chats.json'
-
-export type SettledChatsSettingsStoreDeps = {
-  resolveUserDataDir: () => string
-  logDiagnostic?: (input: { level: 'warning'; title: string; message: string; details?: string }) => void
-}
-
-export function createSettledChatsSettingsStore(deps: SettledChatsSettingsStoreDeps) {
-  let cached: SettledChatsSettings | null = null
-  // A file that was read, or a window's push this run.
-  let known = false
-  const listeners = new Set<() => void>()
-
-  function filePath(): string {
-    return join(deps.resolveUserDataDir(), FILE_NAME)
-  }
-
-  function read(value: unknown): SettledChatsSettings {
-    return normalizeSettledChatsSettings(isRecord(value) ? (value as Partial<SettledChatsSettings>) : undefined)
-  }
-
-  function get(): SettledChatsSettings {
-    if (cached !== null) return cached
-    try {
-      cached = read(JSON.parse(readFileSync(filePath(), 'utf8')))
-      known = true
-    } catch {
-      cached = read(undefined)
-    }
-    return cached
-  }
-
-  return {
-    /** The settings the sweep reads on each pass. Never throws. */
-    get,
-
-    /** Whether the settings are the person's: read from the file, or pushed by a window this run. */
-    known(): boolean {
-      get()
-      return known
+export const createSettledChatsSettingsStore = (deps: JsonFileSettingDeps) =>
+  createJsonFileSetting(
+    {
+      fileName: 'settled-chats.json',
+      normalize: normalizeSettledChatsSettings,
+      notSaved: {
+        title: copy.main.settledChatsSettingsStore.settledChatsSettingsNotSaved,
+        message: copy.main.settledChatsSettingsStore.theSettledChatsSettingsCould,
+      },
     },
-
-    /**
-     * Adopt a renderer push. Idempotent once known: an unchanged value never
-     * rewrites the file or tells anyone. The first push of a run that had no
-     * file is news even at the defaults: it is the first the sweep hears of
-     * the person's choice.
-     */
-    set(value: unknown): void {
-      const next = read(value)
-      const current = get()
-      if (known && JSON.stringify(current) === JSON.stringify(next)) return
-      known = true
-      cached = next
-      const target = filePath()
-      const tmp = `${target}.tmp-${process.pid}`
-      try {
-        writeFileSync(tmp, `${JSON.stringify(next)}\n`, 'utf8')
-        renameSync(tmp, target)
-      } catch (error) {
-        try {
-          unlinkSync(tmp)
-        } catch {
-          // The temp file may never have been created; nothing to clean up.
-        }
-        // In memory it still applies, so the choice takes effect now; it just
-        // will not survive a restart, which is what the warning says.
-        deps.logDiagnostic?.({
-          level: 'warning',
-          title: copy.main.settledChatsSettingsStore.settledChatsSettingsNotSaved,
-          message: copy.main.settledChatsSettingsStore.theSettledChatsSettingsCould,
-          details: errorMessage(error),
-        })
-      }
-      for (const listener of [...listeners]) listener()
-    },
-
-    /** Hear each change a push makes. Returns the unsubscribe. */
-    subscribe(listener: () => void): () => void {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-  }
-}
+    deps,
+  )

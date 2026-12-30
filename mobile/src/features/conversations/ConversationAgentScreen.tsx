@@ -10,6 +10,7 @@ import { WorkingMark } from "../../components/WorkingMark";
 import { useNow, useSecondsClock } from "../../components/useNow";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, hitTargetMin, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
+import { ChatAroundProvider } from "./chatAround";
 import {
   agentMessageOffer,
   agentStopOffer,
@@ -316,7 +317,11 @@ export function ConversationAgentScreen({
     </Screen>
     </PlaceLightProvider>
   );
-  return <ChatDesktopClock chat={live}>{screen}</ChatDesktopClock>;
+  return (
+    <ChatAroundProvider chat={conversation}>
+      <ChatDesktopClock chat={live}>{screen}</ChatDesktopClock>
+    </ChatAroundProvider>
+  );
 }
 
 /** The box under an agent: words only, since they go through the chat's model. */

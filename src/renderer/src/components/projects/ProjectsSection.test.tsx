@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { projectsApi } from '../../studio/projects'
 import { useToastStore } from '../../store/toastStore'
+import { useWorkspaceStore } from '../../store/workspaceStore'
+import { workspaceSyncClient } from '../../store/workspaceSyncClient'
 import { ConfirmDialogProvider } from '../ui'
 import { windowProjectOf } from './projects.double'
 import type { WindowProject } from './projectsModel'
@@ -131,6 +133,52 @@ test('deleting says what goes and what stays, and a refusal is said', async () =
     title: "Couldn't delete Storefront",
     description: 'It is busy.',
   })
+})
+
+test('a paired machine’s project takes its open chat with it, once that machine has deleted it', async () => {
+  const closed = vi.spyOn(workspaceSyncClient, 'dispatchCloseChatView').mockResolvedValue(undefined)
+  const view = {
+    key: 'env-mini:c1',
+    chatId: 'c1',
+    route: 'tailnet:c1',
+    environmentId: 'env-mini',
+    layoutModel: { global: {}, layout: { type: 'row' as const, children: [] } },
+    layoutEditedAt: 1,
+    editorState: { openFiles: [], activeFilePath: null },
+  }
+  useWorkspaceStore.setState({ chatViews: [view, { ...view, key: 'env-mini:c2', chatId: 'c2' }] })
+  const deleteFar = async () => {
+    openMenu('p1')
+    act(() => menuItem('Delete project').click())
+    const dialog = document.querySelector('[role="dialog"], [role="alertdialog"]')!
+    act(() => [...dialog.querySelectorAll('button')].find((button) => button.textContent === 'Delete')!.click())
+    await settle()
+  }
+  draw([
+    windowProjectOf({
+      id: 'p1',
+      chatId: 'c1',
+      route: 'tailnet:c1',
+      environmentId: 'env-mini',
+      machineName: 'mac-mini',
+    }),
+  ])
+
+  // Refused there, the chat is still there to read.
+  vi.mocked(projectsApi.remove).mockRejectedValueOnce(new Error('It is busy.'))
+  await deleteFar()
+  expect(useToastStore.getState().toasts[0]).toMatchObject({ title: "Couldn't delete Storefront" })
+  expect(closed).not.toHaveBeenCalled()
+
+  let answer = (): void => undefined
+  vi.mocked(projectsApi.remove).mockReturnValueOnce(new Promise((resolve) => (answer = () => resolve({}))))
+  await deleteFar()
+  expect(closed).not.toHaveBeenCalled()
+  answer()
+  await settle()
+  expect(closed.mock.calls).toEqual([['env-mini:c1']])
+  closed.mockRestore()
+  useWorkspaceStore.setState({ chatViews: [] })
 })
 
 test('a project on a machine that is away still opens, and can’t be changed', () => {

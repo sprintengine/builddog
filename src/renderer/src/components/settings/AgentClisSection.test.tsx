@@ -5,9 +5,15 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { ExecutionHostId, ExecutionHostSettings } from '../../../../shared/execution-host'
 import type { AgentsMachine, MachineCliAvailability } from './agentsMachine'
+import type { WindowManagedPolicy } from '../../studio/managedPolicy'
 
 const fixtures = vi.hoisted(() => ({
   state: {} as Record<string, unknown>,
+  managed: null as WindowManagedPolicy | null,
+}))
+vi.mock('../../studio/managedPolicy', async (original) => ({
+  ...(await original<typeof import('../../studio/managedPolicy')>()),
+  useManagedPolicy: () => fixtures.managed,
 }))
 vi.mock('../../store/workspaceStore', () => ({
   useWorkspaceStore: Object.assign((select: (state: Record<string, unknown>) => unknown) => select(fixtures.state), {
@@ -78,6 +84,7 @@ const availabilityReads: unknown[] = []
 const advisoryReads: unknown[] = []
 
 beforeEach(() => {
+  fixtures.managed = null
   hostWrites.length = 0
   runtimeWrites.length = 0
   methodCalls.length = 0
@@ -675,4 +682,19 @@ test('a Refresh that skipped the CLI says why, where it used to say nothing', as
   const refresh = Array.from(section.querySelectorAll('button')).find((button) => button.textContent === 'Refresh')!
   await act(async () => refresh.click())
   expect(section.textContent).toContain("Codex isn't installed on this machine.")
+})
+
+test('an agent that the policy refuses is listed only where it is installed, with the reason and nothing to press', async () => {
+  fixtures.managed = {
+    policy: { version: 1, organization: 'Acme', limits: { agents: { allow: ['gemini'] } } },
+    organization: 'Acme',
+    supportUrl: null,
+  }
+  await renderSection(LOCAL, null)
+  // Claude Code isn't installed on this PC, so it isn't offered.
+  expect(rowNames()).toEqual(['Codex', 'Gemini'])
+  const codex = nameSpan('Codex').closest('li')!
+  expect(codex.textContent).toContain('Acme doesn’t allow this agent on this computer.')
+  expect(codex.querySelector('button')).toBeNull()
+  expect(nameSpan('Gemini').closest('li')!.textContent).not.toContain('Acme')
 })

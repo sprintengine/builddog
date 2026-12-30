@@ -55,7 +55,7 @@ export function isExtensionsRowId(value: unknown): value is ExtensionsRowId {
 /**
  * The installed doors' rows, by row id, with the module that owns each. An
  * installed door's row id is its surface id, which is the same id that its
- * module's `registerDoorBadge({ rowId })` names and its `notify` rows target.
+ * module's `notify` rows target.
  */
 export type InstalledDoorRows = ReadonlyMap<string, string>
 

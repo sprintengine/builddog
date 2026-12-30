@@ -7,6 +7,7 @@ import { showToast } from '../../../../store/toastStore'
 import { projectLeadingTo } from '../../../projects/projectsModel'
 import { currentEnvironments } from '../../../../hooks/useEnvironments'
 import { environmentChatSourceViews, environmentIdOfRoute } from '../../../workspace/otherMachines/environmentChatsNow'
+import { followedEnvironmentChats } from '../../../../studio/environmentChats'
 import { chatSourcesAvailable, WINDOW_STUDIO_ROUTE } from '../../../../studio/environmentStudio'
 import type { QueuedTurn } from '../composerQueue'
 import type { ResidentChat } from '../../../residents/residentChat'
@@ -121,11 +122,15 @@ export function useHeldByArtifact(chat: PaneChat, rootAgentId: string): boolean 
 
 // ── What goes with a chat from its place to the dialog, and back ────────────
 
+/** The time that the person picked for the draft to be sent at. */
+export type PickedSendTime = { at: number; atLimitReset: boolean }
+
 /** What a chat view holds that its draft on disk does not. */
 export type HandedOver = {
   attachments: ConversationImageAttachment[]
   queuedTurns: QueuedTurn[]
   queueHeld: boolean
+  sendTime: PickedSendTime | null
 }
 
 /** The view that takes it is drawn next. One that never comes leaves the chat as any closed view does. */
@@ -167,8 +172,24 @@ export function useLentResident(): ResidentChat | null {
   return useSyncExternalStore(subscribe, read, read)
 }
 
-/** The chat that a link names, on the machine that has it; null when this window reaches no such machine. */
-export function chatOfLink(link: Pick<ArtifactLink, 'environmentId' | 'chatId'>): PaneChat | null {
+/** Whether a link names this chat, as the machine that the chat is read from says who it is. */
+function namesChat(link: Pick<ArtifactLink, 'environmentId' | 'chatId'>, { environment, chatId }: PaneChat): boolean {
+  if (!environment || chatId !== link.chatId) return false
+  const source = followedEnvironmentChats().find((each) => each.route === environment.route)
+  return source?.environmentId() === link.environmentId
+}
+
+/**
+ * The chat that a link names, on the machine that has it; null when this
+ * window reaches no such machine. `from` is the chat that the link is in. A
+ * dog bot's chat is in no list of chats, so a link to something of its own is
+ * known by that.
+ */
+export function chatOfLink(
+  link: Pick<ArtifactLink, 'environmentId' | 'chatId'>,
+  from: ArtifactOwner | null = null,
+): PaneChat | null {
+  if (from && namesChat(link, from.chat)) return from.chat
   if (link.environmentId === localConversationTransport.environment.id)
     return paneChatOfView({ route: null, chatId: link.chatId })
   if (!chatSourcesAvailable()) return null
@@ -199,7 +220,7 @@ function throughProject(link: ArtifactLink): ArtifactLink {
  */
 export function openArtifactLink(named: ArtifactLink, from: ArtifactOwner | null): void {
   const link = throughProject(named)
-  const chat = chatOfLink(link)
+  const chat = chatOfLink(link, from)
   if (!chat) {
     showToast({ tone: 'error', title: copy.panels.agentChat.artifacts.machineAway })
     return

@@ -21,7 +21,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { PaletteCommandGroup, PaletteScope } from '../commandPaletteSearch'
-import type { Workspace } from '../../../../shared/workspace'
 import { errorMessage } from '../../../../shared/errors'
 
 /**
@@ -30,7 +29,7 @@ import { errorMessage } from '../../../../shared/errors'
  * rest of the product already uses for the same thing: the compose mark the
  * sidebar's "New chat" wears, the generic file tile, the search glyph, the
  * settings gear, the remote-machine glyph, and for a chat the agent CLI's
- * mark in the sidebar's round chip (or the workspace type's icon when no
+ * mark in the sidebar's round chip (or a terminal glyph when no
  * agent has run in it). A command wears the glyph of the panel or the thing
  * that it is about (`commandMark.ts`).
  */
@@ -42,7 +41,7 @@ export type PaletteRowMark =
   | { kind: 'settings' }
   | { kind: 'remote' }
   /** A chat; `project` is the look of the project whose chat it is. */
-  | { kind: 'chat'; workspaceId: string; mode: Workspace['mode']; project?: { glyph: string; hue: number } }
+  | { kind: 'chat'; workspaceId: string; project?: { glyph: string; hue: number } }
   | { kind: 'project'; glyph: string; hue: number }
   | { kind: 'new-project' }
 

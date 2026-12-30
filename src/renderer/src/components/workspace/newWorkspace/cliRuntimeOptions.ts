@@ -1,4 +1,6 @@
 import { isCustomAgentCli } from '../../../../../shared/custom-agents'
+import { policyAllowsAgent } from '../../../../../shared/policy/policy-limits'
+import type { ManagedPolicy } from '../../../../../shared/policy/policy-schema'
 import { customAgentName } from '../../../utils/customAgentNames'
 import type {
   AgentCli,
@@ -208,6 +210,18 @@ export function orderInstalledPlugins(entries: PluginCatalogEntry[] | null | und
     ordered.push(entry)
   }
   return ordered
+}
+
+/**
+ * The rows without the CLIs that the managed policy refuses, but for those
+ * that are installed already: they stay, and their row says why they don't run.
+ */
+export function withoutRefusedClis<T extends { id: string }>(
+  entries: readonly T[],
+  policy: ManagedPolicy | null,
+  installed: (id: string) => boolean,
+): T[] {
+  return entries.filter((entry) => policyAllowsAgent(policy, entry.id) || installed(entry.id))
 }
 
 // Effective invocation override shown on a plugin's settings row: its command

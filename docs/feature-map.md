@@ -2630,7 +2630,7 @@ updates in `src/main/update-service.ts`; the spellchecker in `src/main/spellchec
 `src/main/window-factory.ts` and `src/main/automation/browser-tools.ts`; containers in
 `src/main/environments/container/container-policy.ts`; SSH machines in `src/main/environments/ssh/ssh-policy.ts`; agent launches, their environment and their permission cap
 in `src/main/agent-policy.ts`, `src/main/terminal-launch.ts`, `src/main/conversation-runtime.ts` and
-`src/server/core/studio-cli-runtimes.ts`; the hosted feeds in `src/server/policy/feed-policy.ts`; extensions in
+`src/server/core/studio-cli-runtimes.ts`; installing and updating an agent CLI in `src/main/cli-runtime-install.ts`; the hosted feeds in `src/server/policy/feed-policy.ts`; extensions in
 `src/server/extensions/extension-policy.ts` and `src/server/extensions/extension-plan.ts` (the `policy_blocked`
 reason); remote control in `src/server/policy/remote-control-policy.ts` and
 `src/main/automation/tailnet/tailnet-service.ts`; the home machine in `src/server/policy/home-machine-policy.ts`; the CLI version check in `src/main/cli-version-advisory-service.ts`

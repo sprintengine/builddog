@@ -97,7 +97,7 @@ import {
   useOpenSubagentsPanel,
   useStopSubagent,
 } from './subagentStatus'
-import { StopGlyph } from './stopGlyph'
+import { StopAgentButton } from './stopAgentButton'
 import { ChatSignIn, type ChatSignInFlow } from './ChatSignIn'
 import { failureSignsIn } from './cliSignIn'
 import { isCustomAgentCli } from '../../../../../shared/custom-agents'
@@ -1612,44 +1612,6 @@ export function MessageTimestamp({ at }: { at?: number }) {
         <span aria-hidden="true">{formatMessageTime(at)}</span>
         <span className="sr-only">{full}</span>
       </time>
-    </Tooltip>
-  )
-}
-
-// Stops this agent alone; the chat and its turn go on. Shown beside a lane or
-// on an agent's card while the agent runs, and held as stopping once asked.
-// It goes with the agent's end, which is how a stop shows that it worked: the
-// agent reports itself stopped. A stop the chat refused (said where the chat
-// says any refusal), or that never reached it, offers it again.
-export function StopAgentButton({
-  laneId,
-  stop,
-  size = 'xs',
-}: {
-  laneId: string
-  stop: (laneId: string) => Promise<boolean>
-  /** `md` in an agent's own box, the size a chat's Stop is there; `sm` on a row of the Subagents list. */
-  size?: 'xs' | 'sm' | 'md'
-}) {
-  const [stopping, setStopping] = useState(false)
-  return (
-    <Tooltip content={stopping ? words.stoppingThisAgent : words.stopThisAgent}>
-      <IconButton
-        size={size}
-        aria-label={stopping ? words.stoppingThisAgent2 : words.stopThisAgent}
-        busy={stopping}
-        className="shrink-0"
-        onClick={() => {
-          setStopping(true)
-          void stop(laneId)
-            .catch(() => false)
-            .then((asked) => {
-              if (!asked) setStopping(false)
-            })
-        }}
-      >
-        <StopGlyph className={size === 'xs' ? 'icon-xs' : 'icon-sm'} />
-      </IconButton>
     </Tooltip>
   )
 }

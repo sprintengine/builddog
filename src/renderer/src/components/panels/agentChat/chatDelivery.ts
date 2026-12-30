@@ -1,7 +1,7 @@
 import { extensionQuoteToken } from '../../../../../shared/chat-quotes'
 import { requestConversationItem } from '../../../utils/conversationHistoryNavigation'
 import { mountedChatViewFor, whenChatViewMounted } from './mountedChatViews'
-import { uncoverChat } from './subagentViewStack'
+import { subagentInView, uncoverChat } from './subagentViewStack'
 import { uncoverProjectChat } from '../../workspace/pane/projectSide'
 import type { SurfaceChatQuoted, SurfaceChatShown } from '../../../../../../packages/surface-reader/src/session'
 
@@ -26,13 +26,16 @@ export async function quoteInChat(reach: Reach, agentId: string, text: string): 
   if (extensionQuoteToken(text, 1) === null) return 'too-long'
   const layerId = await reach()
   if (layerId === null) return false
-  // The box is the chat's own, so a sub-agent drawn over the chat gives way to it.
-  uncoverChat(layerId, agentId)
-  uncoverProjectChat(layerId)
+  // The box is the chat's own, so a sub-agent drawn over the chat gives way to it, unless the quote is for that one.
+  if (!subagentInView(layerId, agentId)) {
+    uncoverChat(layerId, agentId)
+    uncoverProjectChat(layerId)
+  }
   await whenChatViewMounted(layerId, agentId)
   // A view that had to be drawn takes its draft and its composer in the render after it registers.
   await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))
   const view = mountedChatViewFor(layerId, agentId)
   if (!view?.insertExtensionQuote) return false
-  return view.insertExtensionQuote(text) ? true : 'too-long'
+  const inserted = view.insertExtensionQuote(text)
+  return inserted === 'no-box' ? false : inserted || 'too-long'
 }

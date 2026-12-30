@@ -1,7 +1,4 @@
 import { useState } from 'react'
-import type { ModuleEnablementOverrides } from '../../../shared/modules/manifest'
-import { getRendererHost, selectModuleEnabled } from '../modules'
-import type { Workspace } from '../../../shared/workspace'
 import { PROJECT_MARK_CLASS, projectColorStyle, type ProjectColor } from '../utils/projectColor'
 
 type IconProps = {
@@ -44,44 +41,6 @@ export function NoProjectGlyph({ className }: IconProps) {
       />
     </svg>
   )
-}
-
-// Resolve a workspace mode to its registered type definition, but only when the
-// owning module is enabled. Disabled or unknown modes (and shell-owned
-// 'standard') resolve to undefined so callers degrade to the generic/standard
-// presentation. The registry is read at render time — never during module init —
-// so the components→modules reference here does not create an initialization
-// cycle with the workspace-type modules that import these icon components.
-export function resolveEnabledWorkspaceType(mode: Workspace['mode'], moduleOverrides: ModuleEnablementOverrides) {
-  const definition = getRendererHost().getWorkspaceType(mode)
-  if (!definition) return undefined
-  return selectModuleEnabled(moduleOverrides, definition.moduleId) ? definition : undefined
-}
-
-// Workspace-type identity glyph, resolved through the registry. When
-// `moduleOverrides` is supplied the lookup is enablement-gated, so a disabled
-// module degrades to the generic standard glyph (the workspace tabs and sidebar
-// rows pass it); without it the icon resolves ungated (an unknown/standard id
-// still falls back to the generic glyph). This component deliberately takes the
-// overrides as a prop rather than reading the workspace store, so this
-// universally-imported leaf icon module never pulls the store (and flexlayout-react)
-// into utility/test bundles.
-//
-// A project's own logo never lands here: it belongs to the FOLDER the chats sit
-// under, not to each chat (owner, 2026-09-02) — see `FolderTypeIcon` below.
-export function WorkspaceTypeIcon({
-  mode,
-  className,
-  moduleOverrides,
-}: IconProps & {
-  mode: Workspace['mode']
-  moduleOverrides?: ModuleEnablementOverrides
-}) {
-  const definition = moduleOverrides
-    ? resolveEnabledWorkspaceType(mode, moduleOverrides)
-    : getRendererHost().getWorkspaceType(mode)
-  const Icon = definition?.icon ?? StandardWorkspaceTypeIcon
-  return <Icon className={className} />
 }
 
 // A git branch, for the sidebar row's meta line.
@@ -493,7 +452,8 @@ export function FolderTypeIcon({
   return <ProjectFolderGlyph className={className} color={color} unfiled={unfiled} />
 }
 
-function StandardWorkspaceTypeIcon({ className }: IconProps) {
+// The mark of a chat that no agent has run in yet.
+export function WorkspaceTypeIcon({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <rect x="4" y="5.5" width="16" height="13" rx="2.2" stroke="currentColor" strokeWidth={iconStroke} />

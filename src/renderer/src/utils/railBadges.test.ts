@@ -65,12 +65,7 @@ test('railBadges', async () => {
   assert.equal(
     extensionsRowOfNotification(note({ source: 'agents' })),
     null,
-    'core knows no module source — a door-badge contribution supplies the source map',
-  )
-  assert.equal(
-    extensionsRowOfNotification(note({ source: 'agents' }), { agents: 'skills' }),
-    'skills',
-    'an unnamed notice falls to the module’s own row via the contributed source map',
+    'a source that no part owns badges no row',
   )
   assert.equal(
     extensionsRowOfNotification(note({ source: 'agents', extensionsRow: 'plugins' })),
@@ -91,17 +86,12 @@ test('railBadges', async () => {
   )
   assert.equal(CORE_NOTIFICATION_SOURCE_ROWS.agents, undefined, 'the core map has no module rows')
 
-  const MODULE_SOURCE_ROWS = { agents: 'skills' as const }
-
-  const byRow = unreadByExtensionsRow(
-    [
-      ...list,
-      note({ id: 'g', source: 'cli', read: true }),
-      note({ id: 'h', source: 'agents', extensionsRow: 'plugins' }),
-      note({ id: 'i', source: 'agents' }),
-    ],
-    MODULE_SOURCE_ROWS,
-  )
+  const byRow = unreadByExtensionsRow([
+    ...list,
+    note({ id: 'g', source: 'cli', read: true }),
+    note({ id: 'h', source: 'agents', extensionsRow: 'plugins' }),
+    note({ id: 'i', source: 'marketplace', extensionsRow: 'skills' }),
+  ])
   assert.deepEqual(
     Object.fromEntries(Object.entries(byRow).map(([row, rows]) => [row, rows.map((n) => n.id)])),
     { plugins: ['c', 'h'], skills: ['i'] },
@@ -116,19 +106,9 @@ test('railBadges', async () => {
     label: 'Plugins: 1 new',
     detail: '1 new',
   })
-  assert.deepEqual(
-    extensionsRowBadge({ label: 'Skills', unread: [note({ id: 'd', source: 'marketplace' })], waiting: 2 }),
-    { count: 3, tone: 'warn', label: 'Skills: 2 waiting on you, 1 new', detail: '2 waiting on you, 1 new' },
-    'something waiting on you is gold and the label keeps the two apart',
-  )
   assert.equal(
-    extensionsRowBadge({
-      label: 'Plugins',
-      unread: [note({ id: 'e', level: 'error', source: 'marketplace' })],
-      waiting: 1,
-    })?.tone,
+    extensionsRowBadge({ label: 'Plugins', unread: [note({ id: 'e', level: 'error', source: 'marketplace' })] })?.tone,
     'error',
-    'a failure still outranks a wait',
   )
   assert.equal(
     extensionsRowBadge({ label: 'Plugins', unread: [note({ id: 'w', level: 'warning', source: 'marketplace' })] })
@@ -186,44 +166,30 @@ test("a module's notify rows badge only that module's own door rows", () => {
     ['acme.insights', 'acme.insights'],
     ['acme.insights-usage', 'acme.insights'],
   ])
-  const moduleRows = { doors, fallbackByModule: {} }
 
+  assert.equal(extensionsRowOfNotification(moduleRow({ extensionsRow: 'acme.radar' }), doors), 'acme.radar')
   assert.equal(
-    extensionsRowOfNotification(moduleRow({ extensionsRow: 'acme.radar' }), undefined, moduleRows),
-    'acme.radar',
-  )
-  assert.equal(
-    extensionsRowOfNotification(moduleRow({ extensionsRow: 'acme.insights' }), undefined, moduleRows),
+    extensionsRowOfNotification(moduleRow({ extensionsRow: 'acme.insights' }), doors),
     'acme.radar',
     "a target on another module's door falls back to the module's own one door",
   )
-  assert.equal(
-    extensionsRowOfNotification(moduleRow({}), undefined, moduleRows),
-    'acme.radar',
-    'one door takes its news',
-  )
+  assert.equal(extensionsRowOfNotification(moduleRow({}), doors), 'acme.radar', 'one door takes its news')
   const insights = moduleRow({ sourceModule: { id: 'acme.insights', name: 'Insights' } })
-  assert.equal(extensionsRowOfNotification(insights, undefined, moduleRows), null, 'two doors and no claim: no row')
-  assert.equal(
-    extensionsRowOfNotification(insights, undefined, { doors, fallbackByModule: { 'acme.insights': 'acme.insights' } }),
-    'acme.insights',
-    'the badge claimed the untargeted news',
-  )
+  assert.equal(extensionsRowOfNotification(insights, doors), null, 'two doors and no target: no row')
   assert.equal(
     extensionsRowOfNotification(moduleRow({ extensionsRow: 'plugins' })),
     null,
     'a module row never lands on a fixed row',
   )
   assert.equal(
-    extensionsRowOfNotification(note({ source: 'marketplace', extensionsRow: 'acme.radar' }), undefined, moduleRows),
+    extensionsRowOfNotification(note({ source: 'marketplace', extensionsRow: 'acme.radar' }), doors),
     'plugins',
     "a core row cannot be pointed at a module's door",
   )
 
   const byRow = unreadByExtensionsRow(
     [moduleRow({ id: 'a', extensionsRow: 'acme.radar' }), moduleRow({ id: 'b', read: true }), note({ id: 'c' })],
-    undefined,
-    moduleRows,
+    doors,
   )
   assert.deepEqual(Object.fromEntries(Object.entries(byRow).map(([row, rows]) => [row, rows.map((n) => n.id)])), {
     plugins: ['c'],

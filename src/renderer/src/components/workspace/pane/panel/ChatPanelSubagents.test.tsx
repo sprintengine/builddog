@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import type { SubagentFamily, SubagentFamilyMember } from '../../../panels/agentChat/subagentFamily'
+import type { SubagentFamily, SubagentFamilyMember } from '../../../panels/agentChat/subagentFamilyMember'
 import { ChatPanelParentLink, ChatPanelSubagents, subagentsInOrder } from './ChatPanelSubagents'
 
 const lane = {

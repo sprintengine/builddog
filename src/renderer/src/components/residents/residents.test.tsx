@@ -36,6 +36,18 @@ import { goToResidentOfLink, goToResidentsPlace } from './residentsPlace'
 // view itself has tests of its own, so here it only says which chat it was
 // given and draws what the page puts at its foot.
 
+const managed = vi.hoisted(() => ({ policy: null as unknown }))
+vi.mock('../../studio/managedPolicy', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../studio/managedPolicy')>()
+  return {
+    ...real,
+    useManagedPolicy: (api?: object) => {
+      const own = real.useManagedPolicy(api)
+      return managed.policy ? { policy: managed.policy, organization: 'Acme', supportUrl: null } : own
+    },
+  }
+})
+
 const lessMotion = vi.hoisted(() => ({ asked: false }))
 vi.mock('../panels/agentChat/reducedMotion', () => ({ prefersReducedMotion: () => lessMotion.asked }))
 vi.mock('../panels/AgentChatView', () => ({
@@ -467,6 +479,20 @@ test('a look for a newer version that is refused says why', async () => {
   expect(host.textContent).toContain('Your organization turned updates off.')
   expect(host.textContent).not.toContain('You already have the newest version.')
   useAppUpdateStore.setState({ state: null })
+})
+
+test('a policy that turns updates off says who did, in place of a look for a newer version', async () => {
+  managed.policy = { limits: { updates: { enabled: false } } }
+  try {
+    studio.answers['residents.computer.check'] = () => ({ problem: { words: 'This version can’t.', canFix: false } })
+    studio.answers['residents.list'] = () => snapshotOf({ residents: [] })
+    await show()
+    expect(host.textContent).toContain('This version can’t.')
+    expect(host.textContent).toContain('Acme manages BuildDog on this computer and has turned updates off.')
+    expect(named('Check for updates')).toHaveLength(0)
+  } finally {
+    managed.policy = null
+  }
 })
 
 test('the window buttons get a ground only while a painting is on screen', async () => {

@@ -36,7 +36,6 @@ import { folderIdentityKey, useFolderRepositoryIdentities } from './useFolderRep
 import { FolderIdentityIcon } from './FolderIdentityIcon'
 import { ProjectIconDialog } from './sidebar/ProjectIconDialog'
 import { selectModuleEnabled } from '../../modules'
-import type { WorkspaceTypeRowAction } from '../../modules/renderer-host'
 import { FOCUS_RING_CLASS } from '../ui/tokens'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebarWidth'
 import { IconButton, InlineNotice, RowButton, StatusDot, Tooltip } from '../ui'
@@ -181,7 +180,6 @@ import {
   canRegenerateRemoteTitle,
   canRegenerateTitleOf,
   localChatMoveUnavailable,
-  workspaceTypeRowActions,
   type ChatMarkChange,
   type ChatMoveOffer,
   type ChatMoveProject,
@@ -522,7 +520,6 @@ function WorkspaceSidebar({
   const moveOpenFileToWorkspace = useWorkspaceStore((s) => s.moveOpenFileToWorkspace)
   // Which modules are off: a chat whose type belongs to one wears the generic
   // glyph instead of its tool's icon.
-  const moduleOverrides = useWorkspaceStore((s) => s.appSettings.modules)
   // The two-line row's second line:
   // live terminals grouped per workspace for the agent-head stack, and the slow
   // per-workspace git poll for branch + ±lines.
@@ -768,11 +765,6 @@ function WorkspaceSidebar({
   // The chat whose row menu is open, by the same key.
   const [chatMenu, setChatMenu] = useState<{ key: string; x: number; y: number } | null>(null)
   const [folderMenu, setFolderMenu] = useState<{ folderKey: string; x: number; y: number } | null>(null)
-  const [pendingTypeAction, setPendingTypeAction] = useState<{
-    workspaceId: WorkspaceId
-    action: WorkspaceTypeRowAction
-  } | null>(null)
-  const [typeActionBusy, setTypeActionBusy] = useState(false)
   const [confirmForget, setConfirmForget] = useState<string | null>(null)
   const [iconFolder, setIconFolder] = useState<{ path: string; hue: number | null } | null>(null)
 
@@ -1147,9 +1139,9 @@ function WorkspaceSidebar({
   // What each machine is called in this window: the name the person gave it, else its short host name.
   const nameMachine = useMachineNamer()
   const { sources: environmentSources, link: remoteLink, refresh: refreshRemote } = remoteSessions
-  const listedRows = useEnvironmentChatRows(moduleOverrides)
+  const listedRows = useEnvironmentChatRows()
   // The chats this computer has settled, for the one in front, which keeps its row until it is left (`isShelved`).
-  const settledRows = useEnvironmentChatRows(moduleOverrides, true)
+  const settledRows = useEnvironmentChatRows(true)
   // What this computer's list says of its own chats' agents, which a row draws where no session is left to say it.
   const listedAgentsRef = useRef<ReadonlyMap<string, readonly ConversationSessionSummary[]> | null>(null)
   const listedAgents = useMemo(() => {
@@ -1212,14 +1204,12 @@ function WorkspaceSidebar({
   const localRailWorkspaces = useMemo(
     () =>
       localChatRows(
-        workspaces.filter(
-          (workspace) => !isHiddenFromRail(workspace, moduleOverrides) && !projectChats.has(workspace.id),
-        ),
+        workspaces.filter((workspace) => !isHiddenFromRail(workspace) && !projectChats.has(workspace.id)),
         listedRows,
         settledRows,
         localBrowseAskedAt,
       ),
-    [workspaces, moduleOverrides, projectChats, listedRows, settledRows, localBrowseAskedAt],
+    [workspaces, projectChats, listedRows, settledRows, localBrowseAskedAt],
   )
 
   // Holding the number keys' modifier labels the rows they open. Off while the
@@ -2350,19 +2340,6 @@ function WorkspaceSidebar({
     return () => window.removeEventListener('keydown', renameFromKey)
   }, [renameFromKey])
 
-  const runWorkspaceTypeRowAction = useCallback(
-    async (workspaceId: WorkspaceId, action: WorkspaceTypeRowAction) => {
-      if (typeActionBusy) return
-      setTypeActionBusy(true)
-      try {
-        await action.run(workspaceId)
-      } finally {
-        setTypeActionBusy(false)
-      }
-    },
-    [typeActionBusy],
-  )
-
   const handleRowDragStart = (event: React.DragEvent, workspace: Workspace, fKey: string) => {
     dragRef.current = { type: 'workspace', id: workspace.id, folderKey: fKey }
     // A move within the list; a copy into a composer, which types the chat's
@@ -2757,7 +2734,6 @@ function WorkspaceSidebar({
         rowConversationPullRequests={conversationPullRequests[workspace.id]}
         chatLinePullRequestsByAgent={conversationLinePullRequests[workspace.id]}
         rowLocalServers={workspaceLocalServers[workspace.id]}
-        moduleOverrides={moduleOverrides}
         bulkSelected={bulk.selected ? bulk.selected.has(workspace.id) : undefined}
         renameValue={renaming?.key === workspace.id ? renaming.value : null}
         renameInputRef={renameInputRef}
@@ -3408,7 +3384,6 @@ function WorkspaceSidebar({
           canMarkUnread={canMarkWorkspaceUnread(workspace)}
           local={{
             workspace,
-            moduleOverrides,
             schedule: schedule ? { paused: schedule.pausedAt !== undefined } : null,
             canDelete: onDeleteSettledChat !== undefined,
           }}
@@ -3463,14 +3438,7 @@ function WorkspaceSidebar({
               return
             }
             close()
-            if (action.startsWith('type-action:')) {
-              const actionId = action.slice('type-action:'.length)
-              const typeAction = workspaceTypeRowActions(workspace, moduleOverrides).find(
-                (candidate) => candidate.id === actionId,
-              )
-              if (typeAction?.confirm) setPendingTypeAction({ workspaceId: workspace.id, action: typeAction })
-              else if (typeAction) void runWorkspaceTypeRowAction(workspace.id, typeAction)
-            } else if (action === 'delete-settled') onDeleteSettledChat?.(workspace.id)
+            if (action === 'delete-settled') onDeleteSettledChat?.(workspace.id)
             else if (action === 'open') onSelectWorkspace(workspace.id)
             else if (action === 'mark-unread') markUnread(workspace)
             else if (action === 'rename') startRename(workspace.id)
@@ -3931,50 +3899,6 @@ function WorkspaceSidebar({
           }}
         />
       ) : null}
-
-      {/* Type-contributed row-action confirm */}
-      <Modal
-        open={pendingTypeAction !== null}
-        onClose={() => setPendingTypeAction(null)}
-        labelledBy="ws-type-action-title"
-        size="confirm"
-      >
-        {pendingTypeAction
-          ? (() => {
-              const workspace = workspaceById.get(pendingTypeAction.workspaceId)
-              const copy = pendingTypeAction.action.confirm?.({ name: workspace?.name ?? 'workspace' })
-              if (!copy) return null
-              return (
-                <>
-                  <ModalHeader
-                    titleId="ws-type-action-title"
-                    title={copy.title}
-                    onClose={() => setPendingTypeAction(null)}
-                  />
-                  <ModalBody>
-                    <p className="text-body leading-5 text-[color:var(--text-default)]">{copy.body}</p>
-                  </ModalBody>
-                  <ModalFooter>
-                    <ModalButton onClick={() => setPendingTypeAction(null)} disabled={typeActionBusy}>
-                      {copy.cancelLabel ?? appCopy.workspace.workspaceSidebar.cancel}
-                    </ModalButton>
-                    <ModalButton
-                      variant="danger"
-                      disabled={typeActionBusy}
-                      onClick={() => {
-                        const pending = pendingTypeAction
-                        setPendingTypeAction(null)
-                        if (pending) void runWorkspaceTypeRowAction(pending.workspaceId, pending.action)
-                      }}
-                    >
-                      {copy.confirmLabel}
-                    </ModalButton>
-                  </ModalFooter>
-                </>
-              )
-            })()
-          : null}
-      </Modal>
 
       {/* Mounted only while open: the sidebar re-renders on every chat switch,
           and a closed dialog has no business rendering with it. */}

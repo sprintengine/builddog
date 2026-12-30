@@ -6,6 +6,9 @@ import { plainReason } from '../../../utils/reportFailure'
 import { LoadingLine } from '../../ui'
 import { encodeQrCode } from '../../../../../shared/qr-code'
 import type { TailnetPairingOfferView, TailnetRemoteStatus } from '../../../../../shared/tailnet'
+import { policyAllows } from '../../../../../shared/policy/policy-limits'
+import { useManagedPolicy } from '../../../studio/managedPolicy'
+import { ManagedByLine } from '../../settings/ManagedByLine'
 import { tailnetApi } from '../../../studio/tailnet'
 import { STANDARD_SCOPES } from '../../remote/scopePickerModel'
 import { QrSquare } from '../../settings/RemoteTailnetSettingsTab'
@@ -55,10 +58,12 @@ function PhoneBody() {
   }, [tryAgain])
 
   const readiness = tailnetReadiness(status)
+  const managed = useManagedPolicy()
+  const heldBy = managed && !policyAllows(managed.policy, 'remoteControl') ? managed : null
 
   // Until Tailscale is running, look again every few seconds, so that the step
   // carries on by itself once it is.
-  const watching = readiness.state === 'no-tailnet'
+  const watching = !heldBy && readiness.state === 'no-tailnet'
   useEffect(() => {
     if (!watching) return
     const timer = setInterval(() => void read().catch(() => undefined), TAILSCALE_WATCH_MS)
@@ -107,6 +112,18 @@ function PhoneBody() {
     ? status?.devices.find((device) => device.origin.kind === 'code' && !pairedBefore.has(device.id))
     : undefined
   if (newlyPaired) return <SetupOk>{words.paired(newlyPaired.name)}</SetupOk>
+
+  // Turning it on would only be refused, so the step says who switched it off.
+  if (heldBy)
+    return (
+      <SetupCard>
+        <SetupRow
+          title={
+            <ManagedByLine managed={heldBy}>{copy.server.policy.remoteControlOff(heldBy.organization)}</ManagedByLine>
+          }
+        />
+      </SetupCard>
+    )
 
   switch (readiness.state) {
     case 'loading':

@@ -648,6 +648,8 @@ export class ExtensionWorkers implements KernelWorkerPort {
             throw error
           }
           const next = this.recordFailure(entry, words.itFailedToStart(errorMessage(error)))
+          // An open panel was told of the restart before this one, and hears of no other way that it ended.
+          this.options.surfaces?.stopped(entry.spec.extensionId, entry.message ?? null)
           if (next === null) throw new Error(entry.message)
           delay = next
         }

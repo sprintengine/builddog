@@ -24,7 +24,7 @@ import { useConversationImportScan } from '../onboarding/useConversationImportSc
 import { useFirstRunSetup } from '../setup/firstRunSetup'
 import { importableCount } from '../onboarding/conversationImport'
 import { EmptyState as KitEmptyState, PrimaryButton } from '../ui'
-import { MODAL_SURFACE_SELECTOR, Modal, questionDialogOpen } from '../ui/Modal'
+import { MODAL_SURFACE_SELECTOR, questionDialogOpen } from '../ui/Modal'
 import { SuspenseFallback } from '../ui/SuspenseFallback'
 import { useNotificationStore } from '../../store/notificationStore'
 import { generatedWorkspaceTitleRequester } from '../../store/generatedWorkspaceTitle'
@@ -101,7 +101,6 @@ import type {
   AgentExecution,
   Workspace,
   WorkspaceId,
-  WorkspaceMode,
   WorkspaceWindowId,
   WorkspaceWindowState,
 } from '../../../../shared/workspace'
@@ -199,6 +198,7 @@ import {
   layerOfAddress,
   windowChatsRead,
 } from './otherMachines/environmentChatsNow'
+import { agentsAboveOnRoute } from './otherMachines/pairedSubagents'
 import { setWindowRouteChatOpener } from '../../modules/window-tab-focus'
 import {
   machineNameOfRoute,
@@ -293,13 +293,8 @@ import {
 import { layoutTemplateChoices } from './pane/layoutTemplates'
 import { APPLY_LAYOUT_TEMPLATE_MENU_COMMAND } from '../../../../shared/app-menu-bar'
 import { GlobalSurfaceBarSlotContext } from './globalSurface/surfaceBarSlot'
-import { ModalSurfaceFrame } from './globalSurface/GlobalSurfaceShell'
 import { GlobalSurfaceErrorBoundary } from './globalSurface/surfaceErrorBoundary'
-import {
-  doorLabelForSurfaceId,
-  resolveActiveDoorSurface,
-  resolveActiveModalSurface,
-} from './globalSurface/absentDoorSurface'
+import { doorLabelForSurfaceId, resolveActiveDoorSurface } from './globalSurface/absentDoorSurface'
 import {
   ContextRailColumn,
   ContextRailSlotContext,
@@ -371,8 +366,6 @@ import {
 } from './workspaceLayoutRetention'
 import { restoreDetachedWorkspaceWindowsOnStartup } from './workspaceWindowRestore'
 import { LAYOUT_TEMPLATES } from '../../../../shared/layouts/templates'
-import { collectWorkspaceTypeSupervisors } from '../../modules/workspace-type-supervisors'
-import { WorkspaceTypeSupervisorHost } from '../../modules/WorkspaceTypeSupervisorHost'
 import { RendererCommandDispatcher } from '../../commands/commandDispatcher'
 import { getCommandDefinition } from '../../commands/commandRegistry'
 import { getElectronAccelerator } from '../../commands/effectiveKeybindings'
@@ -767,16 +760,6 @@ export default function WorkspaceManager() {
   const extensionsFilter = useWorkspaceStore((s) => s.extensionsPage.filter)
   const openSettingsOverlay = useWorkspaceStore((s) => s.openSettingsOverlay)
   const closeSettingsOverlay = useWorkspaceStore((s) => s.closeSettingsOverlay)
-  // The modal surface floating over this window (doors→modals, 2026-09-01):
-  // its registered id, or null. A float, not a mount kind — the card region
-  // keeps whatever owns it underneath.
-  const activeModalSurface = useWorkspaceStore((s) => s.activeModalSurface)
-  // The workspace the open modal was opened from (the pane strip passes its
-  // own). Handed to the surface body below — a modal floats over the window
-  // rather than inside a workspace card, so this is the only thing that tells
-  // it which workspace it is acting on.
-  const activeModalSurfaceWorkspaceId = useWorkspaceStore((s) => s.activeModalSurfaceWorkspaceId)
-  const closeModalSurface = useWorkspaceStore((s) => s.closeModalSurface)
   // The door-routed full-page surface for this window (global-surfaces epic 1704):
   // its registered id, or null when a workspace owns the card region.
   const activeGlobalSurface = useWorkspaceStore((s) => s.activeGlobalSurface)
@@ -858,17 +841,16 @@ export default function WorkspaceManager() {
     () => workspaces.filter((workspace) => visibleWorkspaceIdSet.has(workspace.id)),
     [visibleWorkspaceIdSet, workspaces],
   )
-  // Rail-navigable subset of this window's workspaces: rail-hidden workspaces —
-  // the background Automations host, and any workspace type that declares
-  // itself hidden — stay assigned and mounted (they are in `visibleWorkspaces`)
+  // Rail-navigable subset of this window's workspaces: rail-hidden workspaces
+  // (a long-lived agent's own chat) stay assigned and mounted (they are in `visibleWorkspaces`)
   // but are never a rail row, a keyboard switch target, or counted toward "has a
   // workspace". Sequential switching and the empty-state derive from this list so
   // a profile holding only hidden workspaces never strands the user on one.
   // Explicit activation (the T5 reveal path) still works and still renders the
   // workspace whole — see `windowActiveWorkspaceId` below.
   const railWorkspaces = useMemo(
-    () => visibleWorkspaces.filter((workspace) => !isHiddenFromRail(workspace, moduleEnablement)),
-    [visibleWorkspaces, moduleEnablement],
+    () => visibleWorkspaces.filter((workspace) => !isHiddenFromRail(workspace)),
+    [visibleWorkspaces],
   )
   // The layers of views no record here stands for: another machine's chats,
   // opened by their address (`layerIdOfChatView`). Drawn as every chat is;
@@ -999,7 +981,6 @@ export default function WorkspaceManager() {
   const [paletteTarget, setPaletteTarget] = useState<PaletteAgentTarget | null>(null)
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
   const [usageLimitsOpen, setUsageLimitsOpen] = useState(false)
-  const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [terminalSessions, setTerminalSessions] = useState<TerminalSessionSnapshot[]>([])
   // Conversation (chat) agents live outside the terminal runtime; their
@@ -1077,20 +1058,8 @@ export default function WorkspaceManager() {
     const scopes: CommandScope[] = ['global']
     if (!workspaceActionsEnabled) return scopes
     scopes.push('workspace', 'workspace-navigation')
-    // Generic module panel scope: the active mode's owning module (via the
-    // workspace-type registry) gets `panel:<moduleId>` — this is how module
-    // commands gate on "my workspace is active" without a shell enum arm per
-    // module.
-    const owningModule = getRendererHost().getWorkspaceTypeModule(activeLayer.mode)
-    if (owningModule && moduleEnabled(owningModule)) {
-      scopes.push(`panel:${owningModule}`)
-    }
     return scopes
-    // moduleRegistryGeneration: a late third-party load re-derives the
-    // registry-backed panel scope for the already-active workspace.
-    // moduleEnabled: a live module toggle must drop its panel scope
-    // without a reload.
-  }, [activeLayer, workspaceActionsEnabled, moduleRegistryGeneration, moduleEnabled])
+  }, [workspaceActionsEnabled])
   // The published context view module availability predicates evaluate
   // against — shared by the dispatcher and the palette so both agree.
   const moduleCommandContext = useMemo(
@@ -1205,10 +1174,6 @@ export default function WorkspaceManager() {
     lastFocusedAtByWorkspaceId: workspaceLayoutLastFocusedAtRef.current,
     warmLimit: WORKSPACE_LAYOUT_WARM_HIDDEN_LIMIT,
   })
-  const workspaceTypeSupervisors = useMemo(
-    () => collectWorkspaceTypeSupervisors(getRendererHost().getWorkspaceTypes(moduleEnabled), isPrimaryWorkspaceWindow),
-    [moduleEnabled, isPrimaryWorkspaceWindow, moduleRegistryGeneration],
-  )
   // The merge point output for keyboard dispatch: shell registry + enabled
   // module commands. Recomputed when enablement changes, so toggling a module
   // adds/removes its keybindings without a reload.
@@ -1315,22 +1280,6 @@ export default function WorkspaceManager() {
   const stepNavigation = useWindowNavigationHistory(currentNavLocation, {
     inPlace: settingsSectionInPlace || (activeGlobalSurface === PROJECTS_SURFACE_ID && projectsPlaceMovedInPlace()),
   })
-
-  // Resolve the active MODAL surface (doors→modals, 2026-09-01) to its
-  // registered entry, gated on the owning module's live enablement. An id
-  // whose surface is unregistered or whose module is disabled resolves to the
-  // explicit absence explainer inside the modal — a deep-link opener (a run
-  // notification for a since-disabled module) must produce feedback, never a
-  // silent no-op. The trigger glyphs are enablement-filtered and never hit it.
-  const activeModalSurfaceEntry = useMemo(() => {
-    if (!activeModalSurface) return null
-    return resolveActiveModalSurface(
-      activeModalSurface,
-      (id) => getRendererHost().getModalSurface(id),
-      moduleEnabled,
-      (target) => openExtensionsSurface(target),
-    )
-  }, [activeModalSurface, moduleEnabled, moduleRegistryGeneration, openExtensionsSurface])
 
   // The first-run "you have no agent CLI" card. Two halves:
   //   - shouldShowFirstRunCliCard is the honest answer to "does this machine
@@ -1558,15 +1507,6 @@ export default function WorkspaceManager() {
   const surfaceExit = useMemo<SurfaceExit>(
     () => ({ leave: (close) => (close ? surfaceTrigger.leave(close) : leaveGlobalSurface()) }),
     [surfaceTrigger, leaveGlobalSurface],
-  )
-
-  // The modal host's exit: the same SurfaceExit contract the door host provides,
-  // so one surface component (GlobalSurfaceShell's bar chevron included) leaves
-  // correctly from either host. No trigger-focus bookkeeping here — Modal itself
-  // restores focus to the element that opened it.
-  const modalSurfaceExit = useMemo<SurfaceExit>(
-    () => ({ leave: (close) => (close ?? closeModalSurface)() }),
-    [closeModalSurface],
   )
 
   // A door has to hold the keyboard to have a keyboard exit at all.
@@ -1835,7 +1775,6 @@ export default function WorkspaceManager() {
   const openSettings = useCallback(
     (checkForUpdates = false, targetTab: string | null = null) => {
       openSettingsOverlay({ initialTab: targetTab, checkForUpdates })
-      setViewMenuOpen(false)
       setAccountOpen(false)
     },
     [openSettingsOverlay],
@@ -2481,7 +2420,7 @@ export default function WorkspaceManager() {
           // A launch into a standard workspace is something the operator asked
           // for and gets the view; a launch into a rail-hidden host (Automations,
           // a module's background host) gets its tab without moving anyone into it.
-          { activateWorkspace: !host || !isHiddenFromRail(host, useWorkspaceStore.getState().appSettings.modules) },
+          { activateWorkspace: !host || !isHiddenFromRail(host) },
         )
       }
       for (const projected of projectLaunchedAgentSessions(sessions)) {
@@ -3140,14 +3079,10 @@ export default function WorkspaceManager() {
       presentNewChatPanel(folderPath, connector, forcedSelection)
       // The panel mounts inside the workspace-card container, which is inert and
       // painted over while a door surface is active — the door closes first or
-      // this click is a visible no-op. An
-      // open modal (a connector "New chat" comes from the Plugins modal) closes
-      // for the same reason: the panel would open behind its scrim.
-      // closeModalSurface also clears the settings request.
+      // this click is a visible no-op.
       closeGlobalSurface()
-      closeModalSurface()
     },
-    [closeGlobalSurface, closeModalSurface, presentNewChatPanel],
+    [closeGlobalSurface, presentNewChatPanel],
   )
   // New chat always begins a new draft (owner, 2026-12-06). When the window's
   // draft has something in it, whether its door is open or parked behind a
@@ -3353,7 +3288,6 @@ export default function WorkspaceManager() {
       // layout, so the hosting surface — the Plugins modal, or a door in the
       // no-host fallback — must close first or the new tab lands behind it.
       closeGlobalSurface()
-      closeModalSurface()
       void addNewCliAgent(resolveTemplateAgentCli(null, lastSelectedCli, agentCliCatalog), [skill])
     },
   }
@@ -3439,7 +3373,6 @@ export default function WorkspaceManager() {
         setPaletteTarget(request.target ?? null)
         setShowPalette(true)
         setAccountOpen(false)
-        setViewMenuOpen(false)
       }),
     [],
   )
@@ -3916,7 +3849,6 @@ export default function WorkspaceManager() {
         setPaletteTarget(null)
         setShowPalette(true)
         setAccountOpen(false)
-        setViewMenuOpen(false)
         return true
       }
       if (commandId === 'diagnostics.open') {
@@ -4705,7 +4637,6 @@ export default function WorkspaceManager() {
     const found = route === null ? null : remoteScheduledAgentNow(route, id)
     if (!local && !found) return
     closeGlobalSurface()
-    closeModalSurface()
     setNewChatPanelState({
       folderPath: local?.folderPath ?? null,
       folderLabel: local ? newChatFolderLabel(local.folderPath) : null,
@@ -4868,17 +4799,22 @@ export default function WorkspaceManager() {
     })
   }, [openSettingsOverlay])
   // A chat that a door on another machine names (SurfaceDoorPane): opened from
-  // that machine's row, as a click on it in the sidebar opens it.
+  // that machine's row, as a click on it in the sidebar opens it. A sub-agent
+  // has no row, and opens in the chat of the agent at its top.
   useEffect(() => {
-    setWindowRouteChatOpener(({ route, workspaceId, agentId }) => {
+    setWindowRouteChatOpener(async ({ route, workspaceId, agentId }) => {
+      const under = await agentsAboveOnRoute(route, workspaceId, agentId)
+      const top = under?.[0]
       const state = useWorkspaceStore.getState()
       const environmentId = environmentIdOfRoute(currentEnvironments(), environmentChatSourceViews())(route)
       const row = chatOnRoute(environmentChatsNow(state), route, environmentId, workspaceId)
-      if (!row) return Promise.resolve(null)
-      const { layerId, landed } = openEnvironmentChatAt(openSpecOfConversation(row, agentId), undefined, {
+      if (!row) return null
+      const { layerId, landed } = openEnvironmentChatAt(openSpecOfConversation(row, top ?? agentId), undefined, {
         revealAgent: true,
       })
-      return landed.then((shown) => (shown ? layerId : null))
+      if (!(await landed)) return null
+      if (under && top) openLinkedSubagent(layerId, under, agentId)
+      return layerId
     })
     return () => setWindowRouteChatOpener(null)
   }, [openEnvironmentChatAt])
@@ -4927,7 +4863,6 @@ export default function WorkspaceManager() {
         localEnvironmentId: ids?.local ?? null,
         getChat: (chatId) =>
           chatHereOfRows(rows, chatId, {
-            hidden: (mode) => isHiddenFromRail({ mode: mode as WorkspaceMode }, state.appSettings.modules),
             windowAgents: state.workspaces.find((candidate) => candidate.id === chatId)?.agents,
           }),
         holderOf: (chatId) => windowOfWorkspace(state, chatId)?.id ?? null,
@@ -5081,9 +5016,6 @@ export default function WorkspaceManager() {
   const openUsageDashboard = useStableCallback(() => openGlobalSurface(USAGE_SURFACE_ID))
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[color:var(--bg-canvas)] text-[color:var(--text-strong)]">
-      {workspaceTypeSupervisors.map((supervisor) => (
-        <WorkspaceTypeSupervisorHost key={supervisor.key} supervisor={supervisor} />
-      ))}
       {/* The one toast region (design-system/components/toast) + its app-level
           producers. Fixed-position; its place in this tree carries no layout. */}
       <React.Suspense fallback={null}>
@@ -5543,62 +5475,6 @@ export default function WorkspaceManager() {
                       <ConversationImportCard scan={conversationImportScan} onDone={markConversationImportOffered} />
                     </React.Suspense>
                   ) : null}
-                  {/* Fifth mount kind (doors→modals, 2026-09-01): a modal surface floats
-            over whatever owns the region — a workspace, a door, the empty state
-            — in the shipped Modal shell: workbench width, panel layout, the
-            darkening scrim (blurred only while no terminal is in view —
-            terminals render at 60fps behind it), FocusTrap, Escape/scrim close, focus restored to
-            the element that opened it. Reviews and a module's own modals live
-            here — pick-and-close tasks over work that stays put; every
-            destination the shell's own chrome offers is a door in the mount
-            above (Extensions drawer ruling, 2026-09-05). With no bar/rail slot providers
-            in scope, GlobalSurfaceShell renders its documented inline fallback
-            — bar on top, aside rail beside the canvas — which is exactly the
-            modal-interior anatomy. */}
-                  {activeModalSurfaceEntry ? (
-                    <Modal
-                      // Keyed by surface id: swapping one modal surface for another must
-                      // remount the Modal so its FocusTrap and initial-focus effect
-                      // re-run — an in-place body swap dropped focus to <body>, outside
-                      // the trap, with the background reachable on Tab.
-                      key={activeModalSurfaceEntry.id}
-                      open
-                      onClose={closeModalSurface}
-                      label={activeModalSurfaceEntry.label}
-                      size="workbench"
-                      layout="panel"
-                      // The page recedes behind a workbench (owner ruling
-                      // 2026-11-03): blurred as well as dimmed, on the
-                      // palette's terms — never over a terminal in view.
-                      backdrop="glass"
-                    >
-                      {/* The frame owns the modal chrome contract (owner, 2026-09-01:
-                one close mechanism — an X in the title bar): it provides the
-                context the shell's bar claims, and renders the same bar itself
-                while nothing claims it — a body loading in Suspense, or a
-                third-party body that never renders GlobalSurfaceShell. */}
-                      <ModalSurfaceFrame label={activeModalSurfaceEntry.label} close={closeModalSurface}>
-                        <SurfaceExitContext.Provider value={modalSurfaceExit}>
-                          {/* A modal-surface failure stays contained (same contract as the
-                  door boundary): the fallback offers Close/Reload
-                  inside the dialog instead of white-screening the renderer. */}
-                          <GlobalSurfaceErrorBoundary
-                            surfaceId={activeModalSurfaceEntry.id}
-                            surfaceLabel={activeModalSurfaceEntry.label}
-                            onClose={closeModalSurface}
-                          >
-                            <React.Suspense
-                              fallback={<SuspenseFallback label={appCopy.workspace.workspaceManager.loadingSurface} />}
-                            >
-                              <activeModalSurfaceEntry.Component
-                                workspaceId={activeModalSurfaceWorkspaceId ?? undefined}
-                              />
-                            </React.Suspense>
-                          </GlobalSurfaceErrorBoundary>
-                        </SurfaceExitContext.Provider>
-                      </ModalSurfaceFrame>
-                    </Modal>
-                  ) : null}
                 </div>
               </div>
             </div>
@@ -5630,15 +5506,7 @@ export default function WorkspaceManager() {
                   />
                 )
               }
-              actionsSlot={
-                <BandActions
-                  activeWorkspace={activeLayer}
-                  workspaceActionsEnabled={workspaceActionsEnabled}
-                  viewMenuOpen={viewMenuOpen}
-                  setViewMenuOpen={setViewMenuOpen}
-                  onViewMenuOpened={() => setAccountOpen(false)}
-                />
-              }
+              actionsSlot={<BandActions />}
             />
           </div>
           <React.Suspense fallback={null}>

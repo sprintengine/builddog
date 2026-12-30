@@ -43,7 +43,23 @@ vi.mock('../setupAgents', async (original) => ({
   useSetupAgentInstalls: () => (cli: string) => installs.status[cli],
 }))
 
+const managed = vi.hoisted(() => ({ allow: null as string[] | null }))
+vi.mock('../../../studio/managedPolicy', async (original) => {
+  const answer = () =>
+    managed.allow && {
+      policy: { version: 1, organization: 'Acme', limits: { agents: { allow: managed.allow } } },
+      organization: 'Acme',
+      supportUrl: null,
+    }
+  return {
+    ...(await original<typeof import('../../../studio/managedPolicy')>()),
+    useManagedPolicy: answer,
+    windowManagedPolicy: answer,
+  }
+})
+
 const { step, needsSignIn } = await import('./signIn')
+const { step: agentsStep } = await import('./agents')
 
 function entry(id: string, displayName: string): PluginCatalogEntry {
   return {
@@ -67,6 +83,7 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   fixtures.setup = 'builddog'
   fixtures.readFails = false
+  managed.allow = null
   fixtures.signedIn = { 'claude-code': true, codex: true }
   installs.status = {}
   // Claude Code and Codex are on this computer, and Cursor is not.
@@ -128,8 +145,8 @@ const frame = {
   writeState: () => undefined,
 }
 
-async function show() {
-  const Body = step.Body!
+async function show(shown = step) {
+  const Body = shown.Body!
   await act(async () =>
     root.render(
       <SetupFrameContext.Provider value={frame}>
@@ -194,4 +211,18 @@ test('a sign-in can be cancelled by a person who closed the page', async () => {
   await act(async () => end({ ok: false, message: 'Stopped.' }))
   expect(button('Sign in to Codex').textContent).toBe('Sign in')
   expect(host.textContent).not.toContain('Stopped.')
+})
+
+test('an agent that the policy refuses is no step to sign in to', async () => {
+  fixtures.signedIn = { 'claude-code': true, codex: false }
+  managed.allow = ['claude-code']
+  expect(await step.shows!()).toBe(false)
+})
+
+test('the agents step offers no agent that the policy refuses, and says why one that is here does not run', async () => {
+  managed.allow = ['claude-code']
+  await show(agentsStep)
+  expect(host.textContent).toContain('Acme doesn’t allow this agent on this computer.')
+  expect(host.textContent).not.toContain('Cursor')
+  expect(host.querySelector('[aria-label*="Codex"]')).toBeNull()
 })

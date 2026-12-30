@@ -64,7 +64,7 @@ function open(autoCompact: { on: boolean; claude: boolean; byDefault?: boolean }
         color={null}
         snoozedUntil={null}
         autoSettle={false}
-        local={{ workspace: chat('claude-agent'), moduleOverrides: {}, schedule: null, canDelete: false }}
+        local={{ workspace: chat('claude-agent'), schedule: null, canDelete: false }}
         chatLink={null}
         isDetachedWindow={false}
         now={0}

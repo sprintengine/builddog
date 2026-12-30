@@ -211,6 +211,16 @@ export function standsBeside(workspaceId: string, agentId: string): boolean {
   )
 }
 
+/** Whether a subagent's chat is the one that its stack shows now, wherever the stack stands. */
+export function subagentInView(workspaceId: string, agentId: string): boolean {
+  const prefix = `${workspaceId}\0`
+  for (const [key, views] of stacks) {
+    const top = views.at(-1)
+    if (key.startsWith(prefix) && top?.kind === 'chat' && top.agentId === agentId) return true
+  }
+  return false
+}
+
 /** Take away what hides the chat. A subagent at its right hides nothing and stays. */
 export function uncoverChat(workspaceId: string, rootAgentId: string): void {
   if (readCoveringSubagentViews(workspaceId, rootAgentId).length > 0) write(workspaceId, rootAgentId, [])

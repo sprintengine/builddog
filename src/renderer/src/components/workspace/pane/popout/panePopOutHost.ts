@@ -253,13 +253,10 @@ const POP_OUT_OPEN_FIELDS = ['title', 'url', 'diff', 'document'] as const
 /**
  * The rows a pop-out window's "+" offers: the pane's own list, less what a
  * window cannot open. A terminal tab is opened in the pane, which starts its
- * pty, and a row that floats a modal surface (Reviews) needs the window that
- * hosts the modals; neither is a tab the owner would hand this window.
+ * pty.
  */
 export function popOutAddKinds(kinds: readonly PaneKindDefinition[]): PaneKindDefinition[] {
-  return kinds.filter(
-    (definition) => !definition.modalSurfaceId && POP_OUT_OPEN_KINDS.has(definition.kind as WorkspacePaneTabKind),
-  )
+  return kinds.filter((definition) => POP_OUT_OPEN_KINDS.has(definition.kind as WorkspacePaneTabKind))
 }
 const POP_OUT_PATCH_FIELDS = ['title', 'url', 'faviconUrl', 'diff', 'document', 'viewport', 'attachOnly'] as const
 

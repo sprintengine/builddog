@@ -126,6 +126,7 @@ import {
   useAgentReportedModels,
   withAgentReportedModels,
 } from '../workspace/agentComposer/agentReportedModels'
+import { policyAllows } from '../../../../shared/policy/policy-limits'
 import { useMachineManagedPolicy } from '../../studio/machineManagedPolicy'
 import { useAgentCliCatalogOptions, useLaunchableCliOptions } from '../workspace/agentComposer/useAgentComposer'
 import { conversationCliRuntimesFor } from '../workspace/newWorkspace/cliRuntimeOptions'
@@ -282,6 +283,7 @@ import {
   NoChatBeside,
   takeHandedOver,
   useHeldByArtifact,
+  type PickedSendTime,
 } from './agentChat/artifacts/openArtifact'
 import {
   forwardPasteToComposer,
@@ -1234,6 +1236,18 @@ function ConversationChatBodyAt({
   // pressed Stop, a message ahead of the rest is back in the composer, or these
   // are left from a view that closed. Send now on one sends that one alone.
   const [queueHeld, setQueueHeld] = useState(false)
+  // When the draft is to be sent, picked from the "+" (Schedule); null sends
+  // it as usual. While set, Enter and the send button schedule the draft
+  // instead: main keeps it and sends it into this chat at that time, whether
+  // or not this view is open then. `atLimitReset` says that the time picked is
+  // when the usage limit resets.
+  const [sendTime, setSendTime] = useState<PickedSendTime | null>(null)
+  const sendAt = sendTime?.at ?? null
+  const sendAtLimit = sendTime?.atLimitReset ?? false
+  const setSendAt = useCallback(
+    (at: number | null) => setSendTime(at === null ? null : { at, atLimitReset: false }),
+    [],
+  )
   // What was left in the queue when a view of this chat closed (a pane
   // switched away, a reload, a quit) never went, and does not go by itself
   // now. One message comes back to the composer, ahead of anything typed
@@ -1248,6 +1262,7 @@ function ConversationChatBodyAt({
       setAttachments((current) => [...handed.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
       setQueuedTurns((current) => [...handed.queuedTurns, ...current])
       setQueueHeld(handed.queueHeld)
+      setSendTime(handed.sendTime)
       return
     }
     if (!left.length) return
@@ -1284,7 +1299,7 @@ function ConversationChatBodyAt({
   const handingOverRef = useRef<() => void>(() => undefined)
   handingOverRef.current = () => {
     if (address && (inArtifact || (owner && heldByArtifact(owner.chat, owner.rootAgentId))))
-      handOver(address, agentId, { attachments, queuedTurns, queueHeld })
+      handOver(address, agentId, { attachments, queuedTurns, queueHeld, sendTime })
   }
   useEffect(() => () => handingOverRef.current(), [])
   // The queue lives in this view, and is kept in the draft store beside it,
@@ -1297,11 +1312,6 @@ function ConversationChatBodyAt({
   useEffect(() => {
     if (queueHeld && !queuedTurns.length) setQueueHeld(false)
   }, [queueHeld, queuedTurns.length])
-  // When the draft is to be sent, picked from the "+" (Schedule); null sends
-  // it as usual. While set, Enter and the send button schedule the draft
-  // instead: main keeps it and sends it into this chat at that time, whether
-  // or not this view is open then.
-  const [sendAt, setSendAt] = useState<number | null>(null)
   // The local id of a queued message handed to the running turn (a steer),
   // until its own `user_message` arrives. One is delivered at a time, and the
   // queue holds its next message until then.
@@ -4169,8 +4179,9 @@ function ConversationChatBodyAt({
   }
   // An extension's text (chatDelivery.ts): the same chip, or a blockquote for a
   // machine that does not read a quote's token.
-  const insertExtensionQuoteRef = useRef<(text: string) => boolean>(() => false)
+  const insertExtensionQuoteRef = useRef<(text: string) => boolean | 'no-box'>(() => false)
   insertExtensionQuoteRef.current = (text) => {
+    if (binding.subagent?.blocked) return 'no-box'
     if (transport.capabilities.quotes) {
       if (!chatQuotes.insertFromExtension(text)) return false
     } else {
@@ -5598,7 +5609,6 @@ function ConversationChatBodyAt({
   // Read whether or not a time is picked: the "+" menu's Schedule page offers it.
   const scheduleLimitSnapshot =
     scheduleOffered && hostUsageLimits ? selectUsageLimitSnapshot(hostUsageLimits.state, scheduleLimitProvider) : null
-  const [sendAtLimit, setSendAtLimit] = useState(false)
   const limitResetAt = limitResetSendAt(scheduleLimitSnapshot, Date.now())
   const sendAtLimitReset = useMemo<SendAtLimitReset | null>(
     () =>
@@ -5607,20 +5617,12 @@ function ConversationChatBodyAt({
             at: limitResetAt,
             on: sendAtLimit,
             onPick: () => {
-              setSendAt(limitResetAt)
-              setSendAtLimit(true)
+              setSendTime({ at: limitResetAt, atLimitReset: true })
             },
           }
         : null,
     [limitResetAt, sendAtLimit],
   )
-  const pickSendAt = useCallback((at: number) => {
-    setSendAtLimit(false)
-    setSendAt(at)
-  }, [])
-  useEffect(() => {
-    if (sendAt === null) setSendAtLimit(false)
-  }, [sendAt])
   // The "+" menu's Schedule row and its pages: a time picked there is the
   // tag's time, and the send then schedules, as the tag's own editor leaves it.
   const scheduleOption = useMemo<ScheduleMenuModel | undefined>(
@@ -5644,17 +5646,21 @@ function ConversationChatBodyAt({
             timezone: localTimeZone(),
             onPick: (pick) => {
               if (pick.kind === 'limit-reset') sendAtLimitReset?.onPick()
-              else if (pick.kind === 'once') pickSendAt(pick.at)
+              else if (pick.kind === 'once') setSendAt(pick.at)
             },
             onClear: () => setSendAt(null),
           }
         : undefined,
-    [scheduleOffered, sendAt, sendAtLimit, scheduleBlocked, limitResetAt, sendAtLimitReset, pickSendAt],
+    [scheduleOffered, sendAt, sendAtLimit, scheduleBlocked, limitResetAt, sendAtLimitReset, setSendAt],
   )
   // A chat that stops offering it (moved to another machine) sends as usual.
+  // One that does not offer it yet has only just been drawn, and may have been
+  // handed the time that was picked before an artifact was opened or closed.
+  const scheduleWasOfferedRef = useRef(false)
   useEffect(() => {
-    if (!scheduleOffered) setSendAt(null)
-  }, [scheduleOffered])
+    if (scheduleWasOfferedRef.current && !scheduleOffered) setSendAt(null)
+    scheduleWasOfferedRef.current = scheduleOffered
+  }, [scheduleOffered, setSendAt])
   // A paired machine's scheduled message is sent early, or deleted, over
   // there; a refusal is said here in that machine's words.
   const askHostScheduled = useCallback(
@@ -5701,7 +5707,7 @@ function ConversationChatBodyAt({
         composerRef.current?.focus()
       })
     },
-    [setDraft, askHostScheduled],
+    [setDraft, setSendAt, askHostScheduled],
   )
   scheduleDraftRef.current = async () => {
     if (sendAt === null) return
@@ -5776,6 +5782,7 @@ function ConversationChatBodyAt({
   // not offer the share runs a BuildDog too old to be asked.
   const shareLocalServer = transport.shareLocalServer
   const { hostLocalServerShare } = transport.capabilities
+  const sharingHeldBy = managed && !policyAllows(managed.policy, 'remoteControl') ? managed.organization : undefined
   const serversElsewhere = useMemo<LocalServersElsewhere | null>(() => {
     if (remoteMachineName === null) return null
     const ask = shareLocalServer
@@ -5784,8 +5791,9 @@ function ConversationChatBodyAt({
     return {
       machineName: remoteMachineName,
       ...localServerShareOf({ operate, hostLocalServerShare, share: ask }),
+      heldBy: sharingHeldBy,
     }
-  }, [remoteMachineName, shareLocalServer, operate, hostLocalServerShare, chatKey])
+  }, [remoteMachineName, shareLocalServer, operate, hostLocalServerShare, chatKey, sharingHeldBy])
   const stripLocalServers = useMemo(
     () =>
       conversationLocalServers.length > 0
@@ -7205,7 +7213,7 @@ function ConversationChatBodyAt({
                   {sendAt !== null ? (
                     <SendTimeTag
                       at={sendAt}
-                      onChange={pickSendAt}
+                      onChange={setSendAt}
                       onRemove={() => setSendAt(null)}
                       limitReset={sendAtLimitReset}
                     />

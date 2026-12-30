@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../../modules'
+import { onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../../modules'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import type { WorkspacePaneTabKind } from '../../../../../shared/workspace'
 import { extensionPanelRows } from '../../extensions/extensionPanelRows'
@@ -46,8 +46,6 @@ function usePaneKinds(workspaceId: string) {
   const kinds = useMemo(
     () =>
       composePaneKinds(
-        // A module's own surface is this window's, and shows nothing of a chat on another machine.
-        machinePanels ? [] : getRendererHost().getModalSurfaceLaunchers(),
         (moduleId) => selectModuleEnabled(moduleOverrides, moduleId),
         machinePanels ?? extensionPanelRows(),
         ofProject,
@@ -59,14 +57,9 @@ function usePaneKinds(workspaceId: string) {
   return useMemo(() => withoutTerminal(kinds, noTerminal), [kinds, noTerminal])
 }
 
-/**
- * Opens a tool of one kind. A kind that names a modal surface floats it over
- * the page instead of opening a tab (Reviews). Everything else is a tab of the
- * layout.
- */
+/** Opens a tool of one kind, as a tab of the layout. */
 function useOpenPaneKind(workspaceId: string, kinds: readonly PaneKindDefinition[]) {
   const openPaneTab = useWorkspaceStore((s) => s.openPaneTab)
-  const openModalSurface = useWorkspaceStore((s) => s.openModalSurface)
   return useCallback(
     (kind: PaneLaunchKind) => {
       const definition = kinds.find((candidate) => candidate.kind === kind)
@@ -74,14 +67,10 @@ function useOpenPaneKind(workspaceId: string, kinds: readonly PaneKindDefinition
         openPaneTab(workspaceId, { kind: 'extension', extension: definition.extensionPanel, title: definition.label })
         return
       }
-      if (definition?.modalSurfaceId) {
-        openModalSurface(definition.modalSurfaceId, { workspaceId })
-        return
-      }
       if (kind === 'diff') openDiffTab(workspaceId)
       else openPaneTab(workspaceId, { kind: kind as WorkspacePaneTabKind })
     },
-    [kinds, openModalSurface, openPaneTab, workspaceId],
+    [kinds, openPaneTab, workspaceId],
   )
 }
 

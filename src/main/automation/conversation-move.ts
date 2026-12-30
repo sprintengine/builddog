@@ -4,13 +4,12 @@ import { conversationStorageSegment } from '../conversation-index'
 import { ensureWorkspaceStoreDir, workspaceStorePath } from '../workspace-store'
 import type { WorkspaceRegistryActor, WorkspaceRegistryRecord } from '../../shared/workspace-registry'
 import type { WorkspaceFieldsPatch, WorkspaceSyncCommandResult } from '../../shared/workspace-sync'
-import type { ConversationEvent } from '../../shared/conversation-runtime'
 import { LOCAL_HOST_ID } from '../../shared/execution-host'
 import { comparablePath } from '../../shared/host-paths'
 import { isMachinePath } from '../../shared/machine-paths'
 import { isProjectlessChatsRoot } from '../../shared/projectless-chats'
 import { workspaceProjectRootOf } from '../../shared/worktree-paths'
-import { OWN_SETTLE_GRACE_MS } from './conversation-lifecycle'
+import { createHeldForTurnEnd } from './held-for-turn-end'
 import { copy } from '../../shared/copy'
 import { errorMessage } from '../../shared/errors'
 
@@ -31,8 +30,8 @@ import { errorMessage } from '../../shared/errors'
 //
 // An agent asks from inside the chat, mid-turn, and its turn writes to the
 // transcript the move carries away: the move waits for that turn to end, as
-// an agent settling its own chat does (conversation-lifecycle.ts), and is let
-// go on the same signs that the chat has moved on.
+// an agent settling its own chat does (held-for-turn-end.ts), and is let go on
+// the same signs that the chat has moved on.
 //
 // Not a hook on the agent's `cd`: agents read other folders all the time, and
 // only the agent knows when a folder has become the chat's work.
@@ -90,26 +89,17 @@ export type ConversationMoveResult =
     }
   | ConversationMoveFailure
 
-type PendingMove = {
-  agentId: string
-  folderPath: string
-  actor: WorkspaceRegistryActor
-  cancel: (() => void) | null
-}
+type PendingMove = { agentId: string; folderPath: string; actor: WorkspaceRegistryActor }
 
 export type ConversationMove = ReturnType<typeof createConversationMove>
 
 export function createConversationMove(deps: ConversationMoveDeps) {
-  const schedule =
-    deps.schedule ??
-    ((job: () => void, ms: number) => {
-      const timer = setTimeout(job, ms)
-      timer.unref?.()
-      return () => clearTimeout(timer)
-    })
-  // In memory only, as a settle waiting on a turn is: a restart ends the turn,
-  // and the agent, told the move waits on it, can ask again.
-  const pending = new Map<string, PendingMove>()
+  // Moves that agents asked for on their own chats, by workspace.
+  const pending = createHeldForTurnEnd<PendingMove>({
+    keyOf: (event) => event.workspaceId,
+    carryOut: moveAfterTurn,
+    schedule: deps.schedule,
+  })
   const projectOf = (folderPath: string) => workspaceProjectRootOf({ folderPath }) ?? folderPath
 
   function refusal(record: WorkspaceRegistryRecord): ConversationMoveFailure | null {
@@ -165,7 +155,7 @@ export function createConversationMove(deps: ConversationMoveDeps) {
     const done = { ok: true as const, workspaceId, folderPath, project: projectOf(folderPath) }
     const here = record.folderPath?.trim() ? comparablePath(record.folderPath) === comparablePath(folderPath) : false
     if (here) {
-      dropPending(workspaceId)
+      pending.drop(workspaceId)
       return done
     }
     if (
@@ -173,8 +163,7 @@ export function createConversationMove(deps: ConversationMoveDeps) {
       deps.isWorking(workspaceId) &&
       deps.onlyTurnOf?.(workspaceId, caller.agentId)
     ) {
-      dropPending(workspaceId)
-      pending.set(workspaceId, { agentId: caller.agentId, folderPath, actor, cancel: null })
+      pending.hold(workspaceId, { agentId: caller.agentId, folderPath, actor })
       return { ...done, movesWhenTurnEnds: true }
     }
     if (deps.isWorking(workspaceId))
@@ -183,7 +172,7 @@ export function createConversationMove(deps: ConversationMoveDeps) {
         code: 'working',
         message: copy.main.automation.conversationMove.anAgentInThisChat,
       }
-    dropPending(workspaceId)
+    pending.drop(workspaceId)
     return carryOut(record, folderPath, actor)
   }
 
@@ -233,64 +222,26 @@ export function createConversationMove(deps: ConversationMoveDeps) {
     })
   }
 
-  function dropPending(workspaceId: string): void {
-    pending.get(workspaceId)?.cancel?.()
-    pending.delete(workspaceId)
-  }
-
-  /**
-   * Make a move the chat's agent asked for, once its turn completes, or let it
-   * go: by the rules a settle waiting on a turn keeps. A message to the chat,
-   * a new turn, or the asking turn failing or being stopped leaves the chat
-   * where it is.
-   */
-  function onConversationEvent(event: ConversationEvent): void {
-    const waiting = pending.get(event.workspaceId)
-    if (!waiting) return
-    const own = event.agentId === waiting.agentId
-    switch (event.type) {
-      case 'user_message':
-        dropPending(event.workspaceId)
-        return
-      case 'turn_started':
-        if (!own || waiting.cancel) dropPending(event.workspaceId)
-        return
-      case 'turn_failed':
-      case 'session_closed':
-        if (own) dropPending(event.workspaceId)
-        return
-      case 'turn_completed':
-        if (!own || event.payload?.steered === true || waiting.cancel) return
-        waiting.cancel = schedule(() => {
-          if (pending.get(event.workspaceId) !== waiting) return
-          pending.delete(event.workspaceId)
-          const record = deps.getRecord(event.workspaceId)
-          // not-copy: the reason goes only to the diagnostics log, which no window shows.
-          const why = !record
-            ? 'the chat is gone'
-            : deps.messageWaiting?.(event.workspaceId)
-              ? 'a message is waiting to go in'
-              : deps.isWorking(event.workspaceId)
-                ? 'an agent there is working'
-                : (refusal(record)?.message ?? null)
-          if (why || !record) {
-            deps.log?.(`A chat its agent asked to move to ${waiting.folderPath} was left where it is: ${why}`)
-            return
-          }
-          void carryOut(record, waiting.folderPath, waiting.actor).then((result) => {
-            if (!result.ok)
-              deps.log?.(
-                `A chat its agent asked to move to ${waiting.folderPath} was left where it is: ${result.message}`,
-              )
-          })
-        }, OWN_SETTLE_GRACE_MS)
-        return
-    }
+  function moveAfterTurn(workspaceId: string, { folderPath, actor }: PendingMove): void {
+    const record = deps.getRecord(workspaceId)
+    const leftWhereItIs = (why: string) =>
+      deps.log?.(`A chat its agent asked to move to ${folderPath} was left where it is: ${why}`)
+    // not-copy: the reason goes only to the diagnostics log, which no window shows.
+    if (!record) return leftWhereItIs('the chat is gone')
+    // not-copy: the diagnostics log, as above.
+    if (deps.messageWaiting?.(workspaceId)) return leftWhereItIs('a message is waiting to go in')
+    // not-copy: the diagnostics log, as above.
+    if (deps.isWorking(workspaceId)) return leftWhereItIs('an agent there is working')
+    const refused = refusal(record)
+    if (refused) return leftWhereItIs(refused.message)
+    void carryOut(record, folderPath, actor).then((result) => {
+      if (!result.ok) leftWhereItIs(result.message)
+    })
   }
 
   return {
     move,
-    onConversationEvent,
+    onConversationEvent: pending.onConversationEvent,
     /** The folder a move waits on the asking agent's turn to go to. Exposed for tests. */
     movesWhenTurnEnds: (workspaceId: string) => pending.get(workspaceId)?.folderPath ?? null,
   }

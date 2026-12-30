@@ -14,7 +14,11 @@ import { cliForConversationProvider, conversationProviderForCli } from '../../sh
 import { agentSignInName } from '../../../packages/client-runtime/src/public'
 import { createSubagentSignIns } from '../../main/subagent-sign-in'
 import { isMintedAgentId } from '../../shared/agent-ids'
-import { getWorkspaceChangeSummary, lastKnownCheckoutSummary } from '../../main/workspace-change-summary'
+import {
+  getWorkspaceChangeSummary,
+  invalidateCheckoutSummary,
+  lastKnownCheckoutSummary,
+} from '../../main/workspace-change-summary'
 import { isMachinePath } from '../../shared/machine-paths'
 import { isWorkspaceTombstoned } from '../../shared/workspace-registry'
 import { canonicalRoute, shownChatIdsByRoute } from '../../shared/workspace-sync'
@@ -949,13 +953,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       .catch((error: unknown) => {
         console.warn('[studio-core] open turns could not be closed:', error instanceof Error ? error.message : error)
       })
-  // What only the runtime's owner does with it: the idle threshold, and the
-  // flush and shutdown at the end. Everything else goes through the backend.
+  // What only the runtime's owner does with it: the flush and the shutdown at
+  // the end. Everything else goes through the backend.
   // Set before any chat is stopped: a session that closes for a stop frees no
   // place for a sub-agent that waits for one.
   let shuttingDown = false
   const conversationOwner = {
-    setIdleThresholdMs: (value: unknown) => conversationRuntime.setIdleThresholdMs(value),
     flushTranscripts: () => conversationRuntime.flushTranscripts(),
     // Each WSL server drains its own chats, within the quit's ten seconds,
     // beside this process's, once it has ended what this desktop's WSL
@@ -1054,6 +1057,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   createSubagentAnswers({
     onEvent: (listener) => conversations.onEvent(listener),
     agentOf: (chat) => workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId],
+    before: async (chat) => {
+      const key = subagentKey(chat)
+      const read = key && (await conversationRuntime.readTranscript(key, { all: true, closeOpenTurns: false }))
+      return read?.ok ? read.events : []
+    },
     keep: keepSubagentAnswer,
   })
   conversationRuntime.onSessionIdle((summary) => subagents.onSessionIdle(summary))
@@ -1393,6 +1401,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         conversationWorkingRoot(record?.agents[agentId], record?.folderPath)
       )
     },
+    dropCounts: invalidateCheckoutSummary,
     resolveCheckout: resolveCheckoutForCwd,
     noteActivity: (gitRoot) => getGitRepoWatch().noteActivity(gitRoot),
   })

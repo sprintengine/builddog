@@ -4,7 +4,7 @@
 // boundary and take the workspace, the top bar or the whole sidebar down with
 // it. Here it stays the module's failure.
 //
-// Doors and modal surfaces keep their own boundary (globalSurface/
+// Doors keep their own boundary (globalSurface/
 // surfaceErrorBoundary.tsx): they own the card region, so their fallback is a
 // full canvas state. A contribution sits among the shell's controls, so its
 // fallback is compact — an inline notice for a panel, and for a control in a

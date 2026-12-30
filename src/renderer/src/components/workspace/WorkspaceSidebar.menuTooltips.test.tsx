@@ -62,7 +62,7 @@ test('every item of a chat’s menu, here or on a paired machine, has a tooltip'
       color: null,
       snoozedUntil: typeof workspace.snoozedUntil === 'number' ? workspace.snoozedUntil : null,
       autoSettle: workspace.autoSettleEnabled === true,
-      local: { workspace, moduleOverrides: {}, schedule, canDelete },
+      local: { workspace, schedule, canDelete },
       chatLink: 'builddog://chat/env-here/ws1',
       isDetachedWindow: false,
       now,

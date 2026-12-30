@@ -179,7 +179,7 @@ export function SessionsPopover({
                     className="flex items-center gap-2 px-2.5 py-1.5 text-meta font-semibold"
                     style={{ color: headerColor }}
                   >
-                    {workspace ? <WorkspaceTypeIcon mode={workspace.mode} className="size-icon-xs shrink-0" /> : null}
+                    {workspace ? <WorkspaceTypeIcon className="size-icon-xs shrink-0" /> : null}
                     <TruncatedText as="span" text={group.group.label} className="min-w-0" />
                     {starred ? (
                       <StarGlyph

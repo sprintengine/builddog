@@ -15,6 +15,7 @@ function setUp(
     agents?: Record<string, AgentState>
     launch?: (request: ConversationLaunchRequest) => unknown
     elsewhere?: Pick<SubagentsElsewhere, 'launch' | 'away'>
+    sendTask?: SubagentStarterDeps['sendTask']
   } = {},
 ) {
   const agents = options.agents ?? { lead: { name: 'Lead' } as AgentState }
@@ -60,7 +61,7 @@ function setUp(
       },
     },
     reportFailed: ({ agentId }, message) => told.push(`${agentId}: ${message}`),
-    sendTask: async (_chat, message) => (sent.push(message), { ok: true }),
+    sendTask: options.sendTask ?? (async (_chat, message) => (sent.push(message), { ok: true })),
     rest: async (sessionId) => rested.push(sessionId),
     ...(options.elsewhere
       ? {
@@ -325,4 +326,33 @@ test('one whose machine is away holds no place, and one that waits for it is pas
   await settled()
   expect(made).toEqual([one.agentId, far.agentId])
   expect(h.told).toEqual([])
+})
+
+test('a next task that is refused is told to the parent once, whether it waited or not', async () => {
+  let ranFirst = false
+  const h = setUp({
+    sendTask: async ({ agentId }) => {
+      // A turn that ran says itself how it ended.
+      if (ranFirst) h.end(agentId, 'failed', 'The turn failed.')
+      return { ok: false, message: 'This chat runs looser than that.' }
+    },
+  })
+  const one = await h.add('one')
+  if (!one.ok) throw new Error(one.message)
+  h.end(one.agentId, 'completed')
+  expect(h.starter.resume({ workspaceId: 'ws', agentId: one.agentId }, 'More', { kind: 'nobody' })).not.toBeNull()
+  await settled()
+  expect(h.told).toEqual([`${one.agentId}: This chat runs looser than that.`])
+
+  h.end(one.agentId, 'completed')
+  h.starter.waitToResume({ workspaceId: 'ws', agentId: one.agentId }, 'More')
+  h.starter.pump('ws')
+  await settled()
+  expect(h.told).toHaveLength(2)
+
+  ranFirst = true
+  h.end(one.agentId, 'completed')
+  h.starter.resume({ workspaceId: 'ws', agentId: one.agentId }, 'More', { kind: 'nobody' })
+  await settled()
+  expect(h.told).toHaveLength(2)
 })

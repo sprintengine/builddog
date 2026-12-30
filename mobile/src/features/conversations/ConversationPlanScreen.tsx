@@ -6,6 +6,7 @@ import { Screen } from "../../components/Screen";
 import { useToast } from "../../components/Toast";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { typography, type Theme } from "../../theme/tokens";
+import { ChatAroundProvider } from "./chatAround";
 import { planBody, planTitle } from "./conversationLogic";
 import { useLiveConversation, type LiveConversationKey } from "./liveConversation";
 import { copy } from "../../../../src/shared/copy";
@@ -49,12 +50,14 @@ export function ConversationPlanScreen({
       ) : (
         <>
           {plan.status !== "pending" ? <Text style={styles.meta}>{STATUS[plan.status]}</Text> : null}
-          <MarkdownDocument
-            body={planBody(plan.plan) || plan.plan}
-            onLinkBlocked={onLinkBlocked}
-            files={live?.files}
-            message={requestId}
-          />
+          <ChatAroundProvider chat={conversation}>
+            <MarkdownDocument
+              body={planBody(plan.plan) || plan.plan}
+              onLinkBlocked={onLinkBlocked}
+              files={live?.files}
+              message={requestId}
+            />
+          </ChatAroundProvider>
         </>
       )}
     </Screen>

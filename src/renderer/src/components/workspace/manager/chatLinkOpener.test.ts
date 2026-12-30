@@ -188,13 +188,10 @@ test("this computer's chat is the one its own Studio lists, with its listed agen
       mode: 'standard',
       agents: [{ remoteAgentId: 'chat-agent', title: 'Art Shea' }],
     },
-    { route: 'local', workspaceId: 'w-hidden', mode: 'automations', agents: [] },
     { route: 'ssh:build-box', workspaceId: 'w2', mode: 'standard', agents: [] },
   ] as unknown as Parameters<typeof chatHereOfRows>[0]
-  const hidden = (mode: string) => mode === 'automations'
   assert.deepEqual(
     chatHereOfRows(rows, 'w1', {
-      hidden,
       windowAgents: {
         term: { name: 'Shell agent', runtimeKind: 'terminal' },
         'chat-agent': { name: 'Stale name', runtimeKind: 'conversation' },
@@ -202,10 +199,9 @@ test("this computer's chat is the one its own Studio lists, with its listed agen
     }),
     { agents: { term: { name: 'Shell agent' }, 'chat-agent': { name: 'Art Shea' } } },
   )
-  assert.equal(chatHereOfRows(rows, 'w-hidden', { hidden }), null)
   // Another environment's chat of that id is not this computer's.
-  assert.equal(chatHereOfRows(rows, 'w2', { hidden }), null)
-  assert.equal(chatHereOfRows(rows, 'w-gone', { hidden }), null)
+  assert.equal(chatHereOfRows(rows, 'w2', {}), null)
+  assert.equal(chatHereOfRows(rows, 'w-gone', {}), null)
 })
 
 test("another machine's chat a window here holds opens from the link while its machine is away", async () => {

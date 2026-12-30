@@ -1,5 +1,7 @@
 import type * as Monaco from 'monaco-editor'
 
+import { afterFirstPaint } from './afterFirstPaint'
+
 // Monaco is the largest thing the renderer bundles, and the first paint needs
 // none of it. So it is fetched after the window has painted (`main.tsx` calls
 // `loadMonacoAfterFirstPaint`), nothing at boot waits on it, and only an editor
@@ -83,18 +85,13 @@ export function monacoServedHere(): boolean {
 
 /**
  * Marks this window as one that serves Monaco, and starts the import once the
- * window has painted: two frames, so the first one is on screen, then a task of
- * its own, so the import never runs inside a frame. An editor that mounts first
- * starts the import itself and nothing is fetched twice.
+ * window has painted. An editor that mounts first starts the import itself and
+ * nothing is fetched twice.
  */
 export function loadMonacoAfterFirstPaint(): void {
   servedHere = true
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() =>
-      setTimeout(() => {
-        // A failure is already reported by the loader, and the next editor retries.
-        loadMonaco().catch(() => undefined)
-      }, 0),
-    ),
-  )
+  afterFirstPaint(() => {
+    // A failure is already reported by the loader, and the next editor retries.
+    loadMonaco().catch(() => undefined)
+  })
 }

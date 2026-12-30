@@ -244,7 +244,7 @@ test("the window's + brings the kind into the window, moving the pane's own tab 
   assert.equal((await pane())?.tabs.length, before, 'no terminal or empty document from a window')
 })
 
-test("the window's + offers the pane's kinds less a terminal and the modal rows", async () => {
+test("the window's + offers the pane's kinds less a terminal", async () => {
   const { popOutAddKinds } = await import('./panePopOutHost')
   const glyph = () => null
   const kinds = popOutAddKinds([
@@ -253,7 +253,6 @@ test("the window's + offers the pane's kinds less a terminal and the modal rows"
     { kind: 'files', label: 'Files', letter: 'F', Glyph: glyph },
     { kind: 'diff', label: 'Diff', letter: 'D', Glyph: glyph },
     { kind: 'library', label: 'Library', letter: 'I', Glyph: glyph },
-    { kind: 'reviews', label: 'Reviews', letter: 'R', Glyph: glyph, modalSurfaceId: 'reviews' },
   ])
   assert.deepEqual(
     kinds.map((definition) => definition.kind),

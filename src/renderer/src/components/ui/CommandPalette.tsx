@@ -28,7 +28,6 @@ import {
   orderPaletteCommands,
   PALETTE_SCOPE_ORDER,
   stepPaletteSelection,
-  workspaceSearchKeywords,
   workspaceSwitchRowId,
   type PaletteCommandGroup,
   type PaletteScope,
@@ -318,7 +317,7 @@ export default function CommandPalette({
   // This computer's are the ones this window holds: its views' keys, which
   // for this computer's chats are their addresses (`windowChatViews.ts`);
   // every other environment's are by address, opened as their row opens them.
-  const environmentRows = useEnvironmentChatRows(moduleEnablement)
+  const environmentRows = useEnvironmentChatRows()
   const heldChats = useWorkspaceStore(
     (state) => state.workspaceWindows.find((windowState) => windowState.id === workspaceWindowId)?.chats,
   )
@@ -786,7 +785,7 @@ export default function CommandPalette({
             keywords: [
               // not-copy: search keywords that the palette matches against what a person types; they are never shown.
               'switch to',
-              here ? workspaceSearchKeywords(modeOfRow(row)) : row.machineName,
+              here ? modeOfRow(row) : row.machineName,
               project && appCopy.projects.project,
               facts.folderPath,
               chatSearchKeywords(here ? (chatPullRequests.get(id) ?? []) : facts.pullRequests, facts.branch),
@@ -796,7 +795,6 @@ export default function CommandPalette({
             mark: {
               kind: 'chat',
               workspaceId: id,
-              mode: modeOfRow(row),
               ...(project && { project: { glyph: project.glyph, hue: project.hue } }),
             },
             group: 'agents',

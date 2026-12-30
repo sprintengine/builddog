@@ -43,14 +43,10 @@ export type {
 export type { CliPermissionPreset } from './cli-permission-preset'
 export type WorkspaceId = string
 export type WorkspaceWindowId = string
-export const STANDARD_WORKSPACE_MODE = 'standard'
-
-export type BundledWorkspaceMode = typeof STANDARD_WORKSPACE_MODE
 
 // Lifted to the shared layer so shared contracts can name the mode without
-// importing the renderer; `STANDARD_WORKSPACE_MODE` is its `'standard'` member.
-// Module-registered types that hide from the rail set
-// `WorkspaceTypeDefinition.hiddenFromRail`. Imported here (so this module's own
+// importing the renderer.
+// Imported here (so this module's own
 // references resolve) and re-exported so every existing import site keeps
 // resolving here.
 import type { WorkspaceMode } from './workspace-mode'

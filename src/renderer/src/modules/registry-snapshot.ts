@@ -33,9 +33,7 @@ import { copy } from '../../../shared/copy'
 // module's surfaces silently vanish from the very report that explains why the
 // module is off.
 export type ModuleSurfaceRegistry = {
-  getWorkspaceTypes(moduleEnabled?: (moduleId: string) => boolean): ReadonlyArray<{ id: string; moduleId: string }>
   getGlobalSurfaces(moduleEnabled?: (moduleId: string) => boolean): ReadonlyArray<{ id: string; moduleId: string }>
-  getModalSurfaces(moduleEnabled?: (moduleId: string) => boolean): ReadonlyArray<{ id: string; moduleId: string }>
   getSettingsSections(moduleEnabled?: (moduleId: string) => boolean): ReadonlyArray<{ id: string; moduleId: string }>
   getModuleCommands(moduleEnabled?: (moduleId: string) => boolean): ReadonlyArray<{ id: string; moduleId: string }>
   getTopBarItems(moduleEnabled?: (moduleId: string) => boolean): ReadonlyArray<{ id: string; moduleId: string }>
@@ -64,9 +62,7 @@ export function collectModuleSurfaces(registry: ModuleSurfaceRegistry): Record<s
   ): void => {
     for (const entry of registered) surfacesFor(entry.moduleId)[kind].push(entry.id)
   }
-  collect('workspaceTypes', registry.getWorkspaceTypes())
   collect('globalSurfaces', registry.getGlobalSurfaces())
-  collect('modalSurfaces', registry.getModalSurfaces())
   collect('settingsSections', registry.getSettingsSections())
   collect('commands', registry.getModuleCommands())
   collect('topBarItems', registry.getTopBarItems())

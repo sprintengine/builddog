@@ -8,7 +8,7 @@
 // changes nothing, because moving that chat's window would show the person
 // nothing here.
 
-import { isSubagentRecord } from '../../../shared/agent-state'
+import { agentsAbove } from '../../../shared/conversation/subagentPath'
 import type { ChatView } from '../../../shared/chat-views'
 import type { Workspace, WorkspaceWindowState } from '../../../shared/workspace'
 import { chatViewByKey, workspaceOfChatView } from '../store/windowChatViews'
@@ -39,8 +39,13 @@ export type HeldChat = {
   viewKey: string
   /** The working root that file paths resolve against; null with no folder, and for a chat on a paired machine. */
   workingRoot: string | null
-  /** The chat agents that this window can show in it, which are never terminal agents or subagents. */
-  agents: Array<{ id: string; name: string }>
+  /**
+   * The chat agents that this window can show in it, which are never terminal
+   * agents. `under` is on a sub-agent: the agents above it, the chat's own first.
+   */
+  agents: Array<{ id: string; name: string; under?: string[] }>
+  /** Where the chat is, for one on a paired machine, whose sub-agents only that machine knows. */
+  paired?: { route: string; chatId: string }
 }
 
 export type WorkspaceTabPorts = {
@@ -166,8 +171,9 @@ export type HeldChatSources = {
  * The chat that window `windowId` holds under `workspaceId`, which names it by
  * the layer the window shows it as or by its address. Only the views in that
  * window's own record count, so a chat that another window holds is not found.
- * A chat on this machine has its record's chat agents. A chat on a paired
- * machine has no record here, so it has the agents that its machine lists.
+ * A chat on this machine has its record's chat agents, sub-agents included. A
+ * chat on a paired machine has no record here, so it has the agents that its
+ * machine lists, which leaves its sub-agents out.
  */
 export function heldChatOfWindow(
   state: HeldChatState,
@@ -188,9 +194,10 @@ export function heldChatOfWindow(
         layerId,
         viewKey: view.key,
         workingRoot: sources.workingRoot(record),
-        agents: Object.entries(record.agents)
-          .filter(([, agent]) => !isSubagentRecord(agent) && agent.runtimeKind === 'conversation')
-          .map(([id, agent]) => ({ id, name: agent.name })),
+        agents: Object.entries(record.agents).flatMap(([id, agent]) => {
+          const under = agent.runtimeKind === 'conversation' ? agentsAbove(record.agents, id) : null
+          return under ? [{ id, name: agent.name, ...(under.length > 0 ? { under } : {}) }] : []
+        }),
       }
     }
     return {
@@ -201,6 +208,7 @@ export function heldChatOfWindow(
         view.route === null
           ? []
           : sources.listedAgents(view.route, view.chatId).map((agent) => ({ id: agent.agentId, name: agent.name })),
+      ...(view.route === null ? {} : { paired: { route: view.route, chatId: view.chatId } }),
     }
   }
   return null
@@ -212,10 +220,12 @@ export type WindowTabFocusDeps = {
   windowId: string
   state: () => HeldChatState
   sources: HeldChatSources
-  /** Bring a chat that this window holds to its front, which closes an open door or modal surface. */
+  /** Bring a chat that this window holds to its front, which closes an open door. */
   bringForward: (layerId: string) => void
   /** Bring an agent's tab forward in a layer now, or when the layer mounts, adding it when the layout has none. */
   revealAgentTab: (layerId: string, agentId: string, name: string, viewKey: string) => void
+  /** Open a sub-agent in the tab of the chat it works for; `under` is the agents above it, the chat's own first. */
+  openSubagent: (layerId: string, under: readonly string[], agentId: string) => void
   /** Select the tab that shows a file in a layer whose layout is mounted; false when there is none. */
   selectFileTab: (layerId: string, absolutePath: string) => boolean
   /**
@@ -228,15 +238,21 @@ export type WindowTabFocusDeps = {
 /**
  * Tab focus for one window. A chat on any machine takes one path, as the
  * sidebar opens a chat by its address: the chat comes to the front of this
- * window, and then its agent's tab comes forward. A file's tab is selected
+ * window, and then its agent's tab comes forward. A sub-agent has no tab, so
+ * it opens in the tab of the agent at its top. A file's tab is selected
  * first, and the chat comes forward only when the tab was there.
  */
 export function createWindowTabFocuser(deps: WindowTabFocusDeps): ModuleTabFocuser {
   return createModuleTabFocuser({
     heldChat: (workspaceId) => heldChatOfWindow(deps.state(), deps.windowId, workspaceId, deps.sources),
     revealAgentTab: (chat, agentId, name) => {
+      const agentAt = (id: string) => chat.agents.find((agent) => agent.id === id)
+      const under = agentAt(agentId)?.under
+      const top = under ? agentAt(under[0]!) : { id: agentId, name }
+      if (!top) return false
       deps.bringForward(chat.layerId)
-      deps.revealAgentTab(chat.layerId, agentId, name, chat.viewKey)
+      deps.revealAgentTab(chat.layerId, top.id, top.name, chat.viewKey)
+      if (under) deps.openSubagent(chat.layerId, under, agentId)
       return true
     },
     focusFileTab: (chat, absolutePath, at) => {

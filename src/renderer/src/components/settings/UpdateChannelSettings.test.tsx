@@ -3,10 +3,16 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, test } from 'vitest'
+import { afterEach, beforeEach, test, vi } from 'vitest'
 
 import type { AppUpdateCheckResult, AppUpdateTrack } from '../../../../shared/electron-api'
 import { UpdateChannelSettings } from './UpdateChannelSettings'
+
+const managed = vi.hoisted(() => ({ policy: null as unknown }))
+vi.mock('../../studio/managedPolicy', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../studio/managedPolicy')>()),
+  useManagedPolicy: () => (managed.policy ? { policy: managed.policy, organization: 'Acme', supportUrl: null } : null),
+}))
 
 // Settings › General, the update channel row: it reads the channel main
 // resolved, writes a pick back through main, and hands the state that check
@@ -81,6 +87,7 @@ beforeEach(() => {
   root = createRoot(container)
   setCalls = []
   results = []
+  managed.policy = null
 })
 
 afterEach(async () => {
@@ -102,10 +109,12 @@ test('shows the channel main resolved, with the warning nightly carries', async 
 })
 
 test('picking a channel saves it through main and hands back the state its check produced', async () => {
+  let followed: AppUpdateTrack = 'stable'
   install({
-    updateGetChannel: async () => ({ channel: 'stable', chosen: false }),
+    updateGetChannel: async () => ({ channel: followed, chosen: false }),
     updateSetChannel: async (channel) => {
       setCalls.push(channel)
+      followed = channel
       return resultFor(channel)
     },
   })
@@ -136,4 +145,31 @@ test('a pick main refuses goes back to the channel that was showing', async () =
   await act(async () => radio('Nightly').click())
   assert.equal(radio('Stable').getAttribute('aria-checked'), 'true')
   assert.equal(results.length, 0)
+})
+
+test('a policy that allows only stable updates says so before a press, and Nightly cannot be picked', async () => {
+  managed.policy = { limits: { updates: { allowNightly: false } } }
+  install({
+    updateGetChannel: async () => ({ channel: 'stable', chosen: false }),
+    updateSetChannel: async (channel) => {
+      setCalls.push(channel)
+      return { ...resultFor('stable'), ok: false }
+    },
+  })
+  await mount()
+  assert.match(container.textContent ?? '', /Acme manages BuildDog on this computer and allows only stable updates\./)
+  assert.equal(radio('Nightly').disabled, true)
+  await act(async () => radio('Nightly').click())
+  assert.deepEqual(setCalls, [])
+  assert.equal(radio('Stable').getAttribute('aria-checked'), 'true')
+})
+
+test('a channel that main did not take up is not shown as chosen', async () => {
+  install({
+    updateGetChannel: async () => ({ channel: 'stable', chosen: false }),
+    updateSetChannel: async () => ({ ...resultFor('stable'), ok: false }),
+  })
+  await mount()
+  await act(async () => radio('Nightly').click())
+  assert.equal(radio('Stable').getAttribute('aria-checked'), 'true')
 })

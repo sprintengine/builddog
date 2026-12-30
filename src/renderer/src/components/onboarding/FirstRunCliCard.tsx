@@ -18,12 +18,13 @@ import {
   shownInstall,
 } from '../settings/CliInstall'
 import { useCliInstalls } from '../settings/cliInstalls'
-import { orderInstalledPlugins, shownCliVersion } from '../workspace/newWorkspace/cliRuntimeOptions'
+import { orderInstalledPlugins, shownCliVersion, withoutRefusedClis } from '../workspace/newWorkspace/cliRuntimeOptions'
 import { Disclosure } from '../ui/Disclosure'
 import { splitAgentRows } from '../setup/setupAgents'
 import { FirstRunCard } from './FirstRunCard'
 import { copy as appCopy } from '../../../../shared/copy'
 import type { PluginCatalogEntry } from '../../../../shared/workspace'
+import { useManagedPolicy } from '../../studio/managedPolicy'
 
 // The one question that survived the onboarding wizard.
 //
@@ -53,11 +54,15 @@ export default function FirstRunCliCard({
   const cliAvailability = useWorkspaceStore((s) => s.cliAvailability)
   const cliAvailabilityStatus = useWorkspaceStore((s) => s.cliAvailabilityStatus)
   const cliAvailabilityError = useWorkspaceStore((s) => s.cliAvailabilityError)
+  const policy = useManagedPolicy()?.policy ?? null
   const rows = useMemo(() => {
     // Ordered as if nothing were installed, so a row stays where it is when its install ends.
-    const { first, rest } = splitAgentRows(orderInstalledPlugins(pluginCatalogEntries), {})
+    const { first, rest } = splitAgentRows(
+      withoutRefusedClis(orderInstalledPlugins(pluginCatalogEntries), policy, () => false),
+      {},
+    )
     return [...first, ...rest]
-  }, [pluginCatalogEntries])
+  }, [pluginCatalogEntries, policy])
   // One CLI open at a time — the point is to install one, not to compare four
   // expanded forms at once.
   const [openCli, setOpenCli] = useState<string | null>(null)

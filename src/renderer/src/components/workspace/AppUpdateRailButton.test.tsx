@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
 import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { AppUpdateCheckResult, AppUpdateState } from '../../../../shared/electron-api'
 import { useAppUpdateStore } from '../../store/appUpdateStore'
 import { AppUpdateRailButton } from './AppUpdateRailButton'
 import { resetAppUpdateToastForTests } from './manager/appUpdateToast'
+
+const managed = vi.hoisted(() => ({ policy: null as unknown }))
+vi.mock('../../studio/managedPolicy', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../studio/managedPolicy')>()),
+  useManagedPolicy: () => (managed.policy ? { policy: managed.policy, organization: 'Acme', supportUrl: null } : null),
+}))
 
 // The rail's update glyph pressed through its steps: check, download, restart.
 
@@ -41,6 +47,7 @@ const answer = (): Promise<AppUpdateCheckResult> =>
 
 beforeEach(() => {
   calls = []
+  managed.policy = null
   resetAppUpdateToastForTests()
   ;(window as unknown as { api: unknown }).api = {
     updateCheck: () => (calls.push('check'), answer()),
@@ -129,4 +136,10 @@ test('a downloaded release restarts into it when pressed', async () => {
   expect(button()?.dataset.updatePhase).toBe('ready')
   await click()
   expect(calls).toEqual(['install'])
+})
+
+test('nothing on the rail under a policy that turns updates off', async () => {
+  managed.policy = { limits: { updates: { enabled: false } } }
+  await render({})
+  expect(button()).toBe(null)
 })

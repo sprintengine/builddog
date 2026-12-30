@@ -6,10 +6,10 @@ import {
   type SubagentFamily,
   type SubagentFamilyMember,
   type SubagentFamilyParent,
-} from '../../../panels/agentChat/subagentFamily'
+} from '../../../panels/agentChat/subagentFamilyMember'
 import { SubagentIcon } from '../../../panels/agentChat/subagentIcon'
 import { LaneGlyph } from '../../../panels/agentChat/subagentStatus'
-import { StopAgentButton } from '../../../panels/agentChat/timelineRows'
+import { StopAgentButton } from '../../../panels/agentChat/stopAgentButton'
 import { PanelGroup, PanelRow } from './PanelRow'
 import { copy } from '../../../../../../shared/copy'
 

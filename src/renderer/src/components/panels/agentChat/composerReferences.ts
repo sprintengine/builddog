@@ -13,7 +13,6 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { basename } from '../../../../../shared/paths'
 import { PROJECTLESS_CHATS_LABEL, projectlessScopeOf } from '../../../../../shared/projectless-chats'
 import { sameRepository } from '../../../../../shared/repository-identity'
-import { isHiddenFromRail } from '../../../utils/workspaceVisibility'
 import { environmentChatsNow } from '../../workspace/otherMachines/environmentChatsNow'
 import type { RemoteConversation } from '../../workspace/otherMachines/remoteSessionsModel'
 import { useConversationTransport } from './conversationTransport'
@@ -96,7 +95,7 @@ export function useComposerReferences(
     const state = useWorkspaceStore.getState()
     const rows = environmentChatsNow(state).filter(
       // A project's thread is named by its project's agent, as one on the project's own machine is.
-      (row) => !row.threadElsewhere && !isHiddenFromRail({ mode: row.mode as never }, state.appSettings.modules),
+      (row) => !row.threadElsewhere,
     )
     return kind === 'mention'
       ? { chats: chatReferenceRows(nameableChats(rows, route, chatId), route), pullRequests: NONE }

@@ -32,6 +32,7 @@ import {
   cliRuntimeOnMachine,
   orderInstalledPlugins,
   shownCliVersion,
+  withoutRefusedClis,
 } from '../workspace/newWorkspace/cliRuntimeOptions'
 import { orderInstalledFirst, type AgentsMachine, type MachineCliAvailability } from './agentsMachine'
 import { CliInstallButton, cliInstallLine, CliInstallOptions, CliInstallStatus, shownInstall } from './CliInstall'
@@ -41,6 +42,8 @@ import { useCliModelManifest } from '../../store/cliModelManifestStore'
 import { CliModelList } from './CliModelList'
 import type { CliModelRefreshOutcome } from './modelDiscoveryLine'
 import { useCliVersionChecks } from './useCliVersionChecks'
+import { useManagedPolicy } from '../../studio/managedPolicy'
+import { policyAllowsAgent } from '../../../../shared/policy/policy-limits'
 import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import type { SettingsUpdateBadge } from '../../utils/settingsUpdateBadges'
 import { isImeKey } from '../../utils/imeKey'
@@ -369,10 +372,16 @@ export function AgentClisSection({
   // working in (typing an override, installing) must not move under them when
   // a probe of the half-typed command answers "missing", or when the install
   // it is running succeeds.
+  // A distribution's server is given this computer's policy, so one policy holds for every machine listed here.
+  const managed = useManagedPolicy()
   const heldOrder = useRef<{ machineId: string; ids: string[]; absent: ReadonlySet<string> } | null>(null)
   const rows = useMemo(() => {
     const fresh = orderInstalledFirst(
-      installedPluginRows.map((plugin) => ({
+      withoutRefusedClis(
+        installedPluginRows,
+        managed?.policy ?? null,
+        (id) => cliAvailability[id]?.installed === true,
+      ).map((plugin) => ({
         plugin,
         state: resolveCliProviderState(cliAvailability[plugin.id], cliAvailabilityStatus),
       })),
@@ -393,7 +402,7 @@ export function AgentClisSection({
       absent: new Set(fresh.filter((row) => row.state.health === 'missing').map((row) => row.plugin.id)),
     }
     return fresh
-  }, [installedPluginRows, cliAvailability, cliAvailabilityStatus, selectedCliId, installing, machine.id])
+  }, [installedPluginRows, cliAvailability, cliAvailabilityStatus, selectedCliId, installing, machine.id, managed])
 
   // Two lists: the agents that are here, and the ones that could be. Together
   // they gave a tool nobody has the same weight as the ones in use. A row
@@ -411,6 +420,7 @@ export function AgentClisSection({
     const behind = state.installed && advisory?.status === 'behind_latest' && !!advisory.latestVersion
     const updateRun = cliUpdateRuns[cliUpdateRunKey(machine.id, plugin.id)]
     const run = shownInstall(installs.get(plugin.id, machine.id), state.installed)
+    const refusedBy = managed && !policyAllowsAgent(managed.policy, plugin.id) ? managed.organization : null
     const commandFieldId = wsl ? `machine-cli-${wsl}-${plugin.id}` : `cli-command-${plugin.id}`
     return (
       <ProviderRow
@@ -443,45 +453,50 @@ export function AgentClisSection({
         name={plugin.displayName}
         version={shownCliVersion(plugin.id, state.version)}
         stateLine={
-          cliInstallLine(run) ?? (
-            <>
-              <CliProviderStateLine
-                state={state}
-                binary={plugin.binary}
-                machineLabel={showMachine && wsl ? machine.label : null}
-                // Deliberately not the reason: a failed batch probe
-                // wipes every entry, so the reason is one fact for the
-                // whole list and the section states it once above the
-                // list rather than nine times down the rows.
-                probeError={null}
-              />
-              {/* Provenance, only where it distinguishes: a plugin
+          refusedBy
+            ? appCopy.settings.agentClisSection.notAllowed(refusedBy)
+            : (cliInstallLine(run) ?? (
+                <>
+                  <CliProviderStateLine
+                    state={state}
+                    binary={plugin.binary}
+                    machineLabel={showMachine && wsl ? machine.label : null}
+                    // Deliberately not the reason: a failed batch probe
+                    // wipes every entry, so the reason is one fact for the
+                    // whole list and the section states it once above the
+                    // list rather than nine times down the rows.
+                    probeError={null}
+                  />
+                  {/* Provenance, only where it distinguishes: a plugin
                         the user installed from a folder is the one this list
                         cannot otherwise explain. */}
-              {plugin.source === 'bundled' ? null : (
-                <>
-                  {' · '}
-                  {appCopy.settings.agentClisSection.installedFromAFolder}
-                </>
-              )}
-              {/* The version advisory: the newest the registry
+                  {plugin.source === 'bundled' ? null : (
+                    <>
+                      {' · '}
+                      {appCopy.settings.agentClisSection.installedFromAFolder}
+                    </>
+                  )}
+                  {/* The version advisory: the newest the registry
                         publishes. Nothing here for a CLI that is current or
                         unknown. */}
-              {behind ? (
-                <>
-                  {' '}
-                  <MicroChip>{appCopy.settings.agentClisSection.updateAvailableChip(advisory.latestVersion)}</MicroChip>
+                  {behind ? (
+                    <>
+                      {' '}
+                      <MicroChip>
+                        {appCopy.settings.agentClisSection.updateAvailableChip(advisory.latestVersion)}
+                      </MicroChip>
+                    </>
+                  ) : null}
                 </>
-              ) : null}
-            </>
-          )
+              ))
         }
         // An install's progress, or why it failed, without opening the row.
         status={
           run ? <CliInstallStatus cli={plugin.id} name={plugin.displayName} hostId={machine.id} offerSignIn /> : null
         }
         expanded={selectedCliId === plugin.id}
-        onExpandedChange={(next) => openRow(next ? plugin.id : null)}
+        // There is nothing to set up for one that may not run.
+        onExpandedChange={refusedBy ? undefined : (next) => openRow(next ? plugin.id : null)}
         // Install is offered only on a definitive negative probe. A
         // CLI whose probe never completed may well be installed, so
         // offering to install it would be a fake affordance — those

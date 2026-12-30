@@ -383,26 +383,20 @@ export type WorkspacesSlice = WorkspacesSliceState & WorkspacesSliceActions
 // activeGlobalSurface is owned by the settings slice but cleared here: activating
 // a workspace must return the card region from a door-routed full-page surface to
 // that workspace (the sidebar's one-selected-thing invariant, global-surfaces
-// epic 1704). activeModalSurface clears with it (doors→modals, 2026-09-01): a
-// reveal must land on a visible workspace, not one behind a scrim. The combined
-// store carries both fields; the carrier widens to reach them.
+// epic 1704). The combined store carries the field; the carrier widens to reach
+// it.
 type WorkspacesSliceCarrier = WorkspacesSliceState & {
   appSettings: AppSettings
   activeGlobalSurface: string | null
-  activeModalSurface: string | null
-  activeModalSurfaceWorkspaceId: string | null
 }
 type WorkspacesSliceSet = (mutator: (state: WorkspacesSliceCarrier) => void) => void
 
-// The one activation-side dismissal of routed/floating surfaces: activating a
-// workspace returns the card region from a door AND closes any modal, so the
-// workspace lands visible (doors→modals, 2026-09-01). Every activation path
-// calls this — a new path that forgets it re-opens the invisible-reveal bug.
+// The one activation-side dismissal of a routed surface: activating a workspace
+// returns the card region from a door, so the workspace lands visible. Every
+// activation path calls this. A new path that forgets it re-opens the bug where
+// a revealed workspace stays hidden.
 function clearRoutedSurfaces(state: WorkspacesSliceCarrier): void {
   state.activeGlobalSurface = null
-  state.activeModalSurface = null
-  // The opener workspace is part of the modal, and goes when it does.
-  state.activeModalSurfaceWorkspaceId = null
 }
 
 // What opening a chat means beyond pointing a window at it, said in one place

@@ -6780,9 +6780,6 @@ export const en = {
         `${surface} is not available — the shell has not wired the agent-runtime backend.`,
       rendererPanelIsAlreadyRegistered: (componentId: unknown) =>
         `Renderer panel "${componentId}" is already registered.`,
-      workspaceTypeIdMustBe: 'Workspace type id must be a non-empty string.',
-      workspaceTypeStandardIsShell: 'Workspace type "standard" is shell-owned and cannot be registered.',
-      workspaceTypeIsAlreadyRegistered: (id: unknown) => `Workspace type "${id}" is already registered.`,
       fileActionIdMustBe: 'File action id must be a non-empty string.',
       fileActionIsAlreadyRegistered: (id: unknown) => `File action "${id}" is already registered.`,
       extensionMayOnlyRegisterA: (moduleId: unknown, source: unknown) =>
@@ -6801,9 +6798,6 @@ export const en = {
       settingsSectionIdMustBe: 'Settings section id must be a non-empty string.',
       settingsSectionIsAlreadyRegistered: (id: unknown, moduleId: unknown) =>
         `Settings section "${id}" is already registered by module "${moduleId}".`,
-      doorBadgeRowIdMust: 'Door badge row id must be a non-empty string.',
-      doorBadgeForRowIs: (rowId: unknown, moduleId: unknown) =>
-        `Door badge for row "${rowId}" is already registered by module "${moduleId}".`,
       topBarItemIdMust: 'Top bar item id must be a non-empty string.',
       topBarItemIsAlready: (id: unknown, moduleId: unknown) =>
         `Top bar item "${id}" is already registered by module "${moduleId}".`,
@@ -6815,16 +6809,6 @@ export const en = {
         `Global surface "${id}" declares an unknown railPlacement "${railPlacement}"; use "sidebar" or "inline".`,
       globalSurfaceIsAlreadyRegistered: (id: unknown, moduleId: unknown) =>
         `Global surface "${id}" is already registered by module "${moduleId}".`,
-      modalSurfaceIdMustBe: 'Modal surface id must be a non-empty string.',
-      modalSurfaceIdSettingsIs: 'Modal surface id "settings" is reserved for the app\'s own Settings.',
-      modalSurfaceIdUsageIs: 'Modal surface id "usage" is reserved for the app\'s own usage dashboard.',
-      modalSurfaceMustHaveA: (id: unknown) => `Modal surface "${id}" must have a non-empty label.`,
-      modalSurfaceIsAlreadyRegistered: (id: unknown, moduleId: unknown) =>
-        `Modal surface "${id}" is already registered by module "${moduleId}".`,
-      modalSurfaceHasALauncher: (id: unknown) => `Modal surface "${id}" has a launcher with an empty label.`,
-      modalSurfaceHasALauncher2: (id: unknown, letter: unknown) =>
-        `Modal surface "${id}" has a launcher letter "${letter}"; it must be exactly one character.`,
-      modalSurfaceHasALauncher3: (id: unknown) => `Modal surface "${id}" has a launcher without a Glyph component.`,
       toastRequiresAPayloadObject: 'toast(...) requires a payload object.',
       toastToneMustBeNeutral: 'toast(...) tone must be "neutral", "accent", "good", "warn" or "error".',
       toastRequiresANonEmpty: 'toast(...) requires a non-empty message.',
@@ -12141,6 +12125,7 @@ export const en = {
       retry: 'Try again',
       noAgentPluginsAreInstalled: 'No agent plugins are installed.',
       refresh: 'Refresh',
+      notAllowed: (organization: string) => `${organization} doesn’t allow this agent on this computer.`,
       agentCLIs: 'Agent CLIs',
       agentCLIsOn: (label: unknown) => `Agent CLIs on ${label}`,
       updateAvailable: (displayName: unknown, latestVersion: unknown) =>
@@ -19127,7 +19112,6 @@ export const en = {
       chatsWantYou: (count: unknown) => `${count} chats want you`,
       n1NewInExtensions: '1 new in Extensions',
       newInExtensions: (count: unknown) => `${count} new in Extensions`,
-      waitingOnYou: (count: number) => `${count} waiting on you`,
       newCount: (count: number) => `${count} new`,
     },
     // src/renderer/src/utils/scheduledAgentsPause.ts
@@ -20088,11 +20072,6 @@ export const en = {
       extensions: 'Extensions',
     },
     // src/renderer/src/components/workspace/BandActions.tsx
-    bandActions: {
-      view: 'View',
-      panels: (label: string) => `${label} panels`,
-      toggleWorkspacePanels: 'Toggle workspace panels',
-    },
     // src/renderer/src/components/workspace/ChatAppToolsMenuItems.tsx
     chatAppToolsMenuItems: {
       toolsFrom: 'Tools from ',
@@ -20590,7 +20569,6 @@ export const en = {
       },
       // src/renderer/src/components/workspace/globalSurface/GlobalSurfaceShell.tsx
       globalSurfaceShell: {
-        close: 'Close',
         list: (ariaLabel: unknown) => `${ariaLabel} list`,
         back: 'Back',
       },
@@ -20658,6 +20636,8 @@ export const en = {
       endedByASignal: 'Ended by a signal',
       theAgentDidntSayHow: "The agent didn't say how to start it, so BuildDog can't run it again.",
       itListensOnOnlySo: (machineName: unknown) => `It only opens on ${machineName}, not here.`,
+      remoteControlIsOffThere: (organization: string, machineName: string) =>
+        `${organization} has turned off remote control on ${machineName}, so you can’t open it here.`,
       linkCopied: 'Link copied',
       tailnetLinkCopied: 'Tailnet link copied',
       didNotStart: (title: unknown) => `${title} did not start`,
@@ -20756,10 +20736,7 @@ export const en = {
     // src/renderer/src/components/workspace/ModuleAbsenceSurfaces.tsx
     moduleAbsenceSurfaces: {
       moduleNotInstalled: 'Extension not installed',
-      isTurnedOff: (label: unknown) => `${label} is turned off`,
       isnTInstalled: (label: unknown) => `${label} isn’t installed`,
-      thisWorkspaceNeedsTheModule: (label: unknown) =>
-        `This workspace needs the ${label} extension. Your work is still saved. Turn the extension back on to continue.`,
       thisWorkspaceNeedsTheModule2: (label: unknown) =>
         `This workspace needs the ${label} extension. Your work is still saved. Install the extension to continue.`,
       doorModuleNotInstalled: 'Extension not installed',
@@ -21730,7 +21707,6 @@ export const en = {
       cliRuntime: (cli: string) => `${cli} runtime`,
       chatAgent: 'Chat agent',
       newAgent: 'New agent',
-      openModuleSettings: 'Open extension settings',
       tabActions: (getName: unknown) => `Tab actions: ${getName}`,
       rename: 'Rename',
       hideTab: 'Hide tab',
@@ -21953,7 +21929,6 @@ export const en = {
       pullRequestIsStillWatched: (title: unknown) => `${title}'s pull request is still watched`,
       autoSettleWasNotChangedFor: (title: unknown) => `Auto-settle was not changed for ${title}`,
       autoCompactWasNotChangedFor: (title: unknown) => `Auto compact was not changed for ${title}`,
-      lastTyped: (label: string, ago: string | null) => `${label}${ago ? ` · last typed ${ago}` : ''}`,
     },
     // src/renderer/src/components/workspace/BandPanelToggle.tsx
     bandPanelToggle: {

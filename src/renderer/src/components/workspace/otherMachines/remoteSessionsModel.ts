@@ -582,6 +582,41 @@ export function lastKnownOfSource(
   return remoteLastKnownOf(source.entry, environment ? environmentStatus(environment).kind : null)
 }
 
+/**
+ * Each followed source with the environment that its route reaches, and
+ * whether it is the one that is drawn. One environment followed by two routes (a
+ * machine both paired and saved over SSH, whose copy here names the other
+ * route) lists the same things twice, at the same addresses: they are drawn
+ * once, from its best route, or the first followed when that is not among the
+ * sources. Its chats and its projects both choose here, so that a project
+ * names the route that its chat's row does.
+ */
+export function resolveSources(
+  sources: readonly EnvironmentChatSourceView[],
+  environments: readonly EnvironmentEntry[],
+): { source: EnvironmentChatSourceView; environment: EnvironmentEntry | null; chosen: boolean }[] {
+  const resolved = sources.map((followed) => {
+    const route = parseEnvironmentRoute(followed.route)
+    const environment = route ? environmentOfRoute(environments, route) : null
+    // Its id as the list says it, until its own Studio has: what it lists is keyed by address either way.
+    const source = followed.environmentId
+      ? followed
+      : { ...followed, environmentId: environment?.environmentId ?? null }
+    return { source, environment }
+  })
+  const drawnBy = new Map<string, string>()
+  for (const { source, environment } of resolved) {
+    const id = source.environmentId
+    if (!id) continue
+    const best = environment ? environmentRouteOf(environment) : null
+    if (!drawnBy.has(id) || source.route === best) drawnBy.set(id, source.route)
+  }
+  return resolved.map((each) => ({
+    ...each,
+    chosen: !each.source.environmentId || drawnBy.get(each.source.environmentId) === each.source.route,
+  }))
+}
+
 const latestOf = (values: Array<number | null | undefined>): number | null => {
   const known = values.filter((value): value is number => typeof value === 'number' && value > 0)
   return known.length > 0 ? Math.max(...known) : null
@@ -770,8 +805,6 @@ export function environmentChatRows(input: {
   environments: readonly EnvironmentEntry[]
   /** The layers this desktop's windows show other environments' chats in, by chat key (`chatLayersByAddress`). */
   layers: ReadonlyMap<string, string>
-  /** A workspace kind whose workspaces are kept off the sidebar (`isHiddenFromRail`). */
-  hiddenMode?: (mode: string | null) => boolean
   onTailnet?: boolean
   reachedOverTailnet?: (route: string) => boolean
   /**
@@ -783,32 +816,13 @@ export function environmentChatRows(input: {
   /**
    * The chats each environment has settled instead, each with its `settledAt`,
    * for Settings ▸ Settled chats: the rows the sidebar leaves out, by the
-   * same environments and the same hidden kinds.
+   * same environments.
    */
   settled?: boolean
 }): RemoteConversation[] {
-  const { environments, layers, hiddenMode, onTailnet = true, reachedOverTailnet, settled = false } = input
+  const { environments, layers, onTailnet = true, reachedOverTailnet, settled = false } = input
   const reachable = input.sources.filter((followed) => onTailnet || !reachedOverTailnet?.(followed.route))
-  const resolved = reachable.map((followed) => {
-    const route = parseEnvironmentRoute(followed.route)
-    const environment = route ? environmentOfRoute(environments, route) : null
-    // Its id as the list says it, until its own Studio has: its rows are keyed by address either way.
-    const source = followed.environmentId
-      ? followed
-      : { ...followed, environmentId: environment?.environmentId ?? null }
-    return { source, environment }
-  })
-  // One environment followed by two routes (a machine both paired and saved
-  // over SSH, whose copy here names the other route) lists the same chats
-  // twice, at the same addresses: they are drawn once, from its best route
-  // that can be reached now.
-  const drawnBy = new Map<string, string>()
-  for (const { source, environment } of resolved) {
-    const id = source.environmentId
-    if (!id) continue
-    const best = environment ? environmentRouteOf(environment) : null
-    if (!drawnBy.has(id) || source.route === best) drawnBy.set(id, source.route)
-  }
+  const resolved = resolveSources(reachable, environments)
   // A project's threads go where the project can be opened. One whose machine is away, or is not drawn now, takes
   // none out of here: the threads run on, and could be read and answered nowhere.
   const threads = threadsElsewhereOf(
@@ -817,8 +831,8 @@ export function environmentChatRows(input: {
     ),
   )
   const lists: RemoteConversation[][] = []
-  for (const { source, environment } of resolved) {
-    if (source.environmentId && drawnBy.get(source.environmentId) !== source.route) continue
+  for (const { source, environment, chosen } of resolved) {
+    if (!chosen) continue
     const { entry } = source
     const browse = entry.browse
     const lastKnown = lastKnownOfSource(source, environment)
@@ -871,7 +885,6 @@ export function environmentChatRows(input: {
           !projectOf.has(workspace.id) &&
           !isThreadElsewhere(threads, source.environmentId, workspace.id, workspace.agentIds ?? []) &&
           !workspace.projectId &&
-          !hiddenMode?.(workspace.mode) &&
           !elsewhere?.has(workspace.id)
         )
           chats.push({ ...chatOf(source, workspace, [], rest), settledAt: workspace.settledAt })
@@ -880,13 +893,7 @@ export function environmentChatRows(input: {
     }
     const drawn = new Set<string>()
     for (const workspace of browse?.workspaces ?? []) {
-      if (
-        resting.has(workspace.id) ||
-        unlisted.has(workspace.id) ||
-        hiddenMode?.(workspace.mode) ||
-        elsewhere?.has(workspace.id)
-      )
-        continue
+      if (resting.has(workspace.id) || unlisted.has(workspace.id) || elsewhere?.has(workspace.id)) continue
       const agents = agentsByChat.get(workspace.id) ?? []
       if (!workspace.row && agents.length === 0) continue
       drawn.add(workspace.id)

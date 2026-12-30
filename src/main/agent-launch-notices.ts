@@ -287,6 +287,10 @@ type ChildLink = {
   toldTurn?: number
   /** When the last end that was told happened, as the child's record says it. */
   toldAt?: number
+  /** When the end happened whose result is being read, to be told. */
+  readingAt?: number
+  /** A follow-up to its task ended while that was read, so it is at rest once that is told. */
+  followedUp?: boolean
 }
 
 type ParentState = {
@@ -504,7 +508,9 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
           }
           // What it reports by itself, after its task had ended, is news
           // whatever was told or heard of the end before.
-          if (event.payload?.ownReport === true && (child.reported !== null || child.dismissed)) childWentToWork(child)
+          if (event.payload?.ownReport === true) {
+            if (child.reported !== null || child.dismissed) childWentToWork(child)
+          } else if (endsFollowUp(child, event)) break
           reportTurnEnd(child, event.type === 'turn_failed' ? 'failed' : 'finished', {
             at: event.createdAt,
             again: event.payload?.ownReport === true,
@@ -560,6 +566,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     child.reported = null
     child.dismissed = false
     child.turns += 1
+    child.followedUp = false
     // A question the child was answered on is no longer news.
     const parent = parents.get(child.parentKey)
     const sessionId = child.identity.sessionId
@@ -570,12 +577,33 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     if (changed) save()
   }
 
+  /**
+   * Whether this turn answered what a person wrote to a sub-agent whose task
+   * was done. That is their conversation: its result is still the task's, which
+   * its parent has been told, or is about to be.
+   */
+  function endsFollowUp(child: ChildLink, event: ConversationEvent): boolean {
+    if (!child.identity.subagent) return false
+    // The record has this turn's end by now, where it was the task's own.
+    const end = deps.readChild?.(child.identity)?.end
+    if (end?.status !== 'completed' || end.at === undefined || end.at >= event.createdAt) return false
+    if (child.readingAt === end.at) child.followedUp = true
+    else {
+      child.reported = 'finished'
+      child.toldAt = end.at
+      save()
+    }
+    return true
+  }
+
   function reportTurnEnd(child: ChildLink, kind: LaunchNoticeKind, end: { at?: number; again?: boolean }): void {
     const tail = deps.readChatReply?.(child.identity.sessionId)
     if (!child.identity.subagent || !deps.readSubagentResult) return report(child, kind, tail)
     const stoppedBefore = child.reported === 'stopped'
     const turn = child.turns
+    child.readingAt = end.at
     const tell = (reply?: string, truncated?: boolean): void => {
+      if (child.readingAt === end.at) child.readingAt = undefined
       // Its next turn ended meanwhile, and was read sooner.
       if (child.toldTurn !== undefined && child.toldTurn > turn) return
       child.toldTurn = turn
@@ -588,7 +616,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
       report(child, kind, both, cut)
       // It went on while this was read, as one does that its own background
       // work wakes: the end of that turn is news of its own.
-      if (child.turns !== turn) child.reported = null
+      if (child.turns !== turn && !child.followedUp) child.reported = null
     }
     void deps.readSubagentResult(child.identity).then(
       (result) => {

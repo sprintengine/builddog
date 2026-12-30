@@ -120,6 +120,7 @@ import { OpenSourceLicencesRow } from './OpenSourceLicences'
 import { useCliVersionChecks } from './useCliVersionChecks'
 import { ManagedByLine } from './ManagedByLine'
 import { useManagedPolicy } from '../../studio/managedPolicy'
+import { policyAllows } from '../../../../shared/policy/policy-limits'
 import { useSettingsUpdateBadges } from './useSettingsUpdateBadges'
 import { subscribeAppUpdateState, useAppUpdateStore } from '../../store/appUpdateStore'
 import type { SettingsUpdateBadge } from '../../utils/settingsUpdateBadges'
@@ -401,6 +402,7 @@ export default function SettingsPanel({
   // The organisation's managed policy may lock the version check, or only set its default.
   const cliVersionChecks = useCliVersionChecks()
   const managed = useManagedPolicy()
+  const updatesHeldBy = managed && !policyAllows(managed.policy, 'updates') ? managed : null
   const installedPluginRows = useMemo(() => orderInstalledPlugins(pluginCatalogEntries), [pluginCatalogEntries])
   const projectKnowledgeRoots = useWorkspaceStore(
     (s) => s.appSettings.projectKnowledgeRoots ?? EMPTY_PROJECT_KNOWLEDGE_ROOTS,
@@ -1075,6 +1077,7 @@ export default function SettingsPanel({
               <AppVersionRow
                 state={updateState}
                 pending={updateAction.busy('update')}
+                heldBy={updatesHeldBy}
                 onCheck={() => void checkForUpdates()}
                 onDownload={() =>
                   void askUpdater(appCopy.settings.appVersionRow.couldNotDownload, () => window.api.updateDownload())
@@ -1097,8 +1100,8 @@ export default function SettingsPanel({
           {/* Everything below is about the app's own process, which a browser tab has none of. */}
           {ownsApp ? (
             <SettingCard className="mt-5">
-              <UpdateChannelSettings onResult={onUpdateChannelResult} />
-              {updateState ? (
+              {updatesHeldBy ? null : <UpdateChannelSettings onResult={onUpdateChannelResult} />}
+              {updateState && !updatesHeldBy ? (
                 <SettingToggle
                   label={appCopy.settings.settingsPanel.downloadUpdatesAutomatically}
                   enabled={updateState.autoDownload}

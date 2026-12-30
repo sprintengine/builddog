@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 
-import { NO_FAMILY, type SubagentFamily } from './subagentFamily'
+import { NO_FAMILY, type SubagentFamily } from './subagentFamilyMember'
 
 // The family of the chat each tab is viewing, for the agent's card, which
 // stands in the pane column, outside every chat's context. `SubagentChatHost`

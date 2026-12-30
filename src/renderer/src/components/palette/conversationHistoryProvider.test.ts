@@ -33,7 +33,7 @@ function place(badge: string | null, search: ChatSearchPlace['search'], opened: 
         ? null
         : {
             id: `switch-${badge ?? 'here'}:${chat.workspaceId}`,
-            mark: { kind: 'chat', workspaceId: chat.workspaceId, mode: 'standard' },
+            mark: { kind: 'chat', workspaceId: chat.workspaceId },
             open: (match) => void opened.push(`${badge ?? 'here'}:${chat.workspaceId}@${match.agentId}/${match.seq}`),
           },
   }

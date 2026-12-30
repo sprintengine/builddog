@@ -63,7 +63,7 @@ export type ExtensionFrameClient = {
   toast(params: Record<string, unknown>): void
   chatDraft(params: Record<string, unknown>): Promise<unknown>
   openDoor(id: string): boolean
-  focusTab(input: ModuleFocusTabInput): boolean
+  focusTab(input: ModuleFocusTabInput): boolean | Promise<boolean>
   /** Bring a chat to the front at one of its items. */
   showChatItem(input: { workspaceId: string; id: string; item: string }): Promise<SurfaceChatShown>
   /** Bring a chat to the front with a quote in its message box, unsent. */
@@ -285,7 +285,7 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
         return shown === false ? { focused: false } : { focused: true, found: shown === true }
       }
       return {
-        focused: options.client.focusTab({
+        focused: await options.client.focusTab({
           workspaceId,
           kind,
           id,

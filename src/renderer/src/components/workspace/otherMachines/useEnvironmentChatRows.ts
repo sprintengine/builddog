@@ -1,7 +1,6 @@
 import { useMemo, useRef } from 'react'
 
-import type { ModuleEnablementOverrides } from '../../../../../shared/modules/manifest'
-import type { Workspace, WorkspaceMode } from '../../../../../shared/workspace'
+import type { Workspace } from '../../../../../shared/workspace'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import type { ChatView } from '../../../../../shared/chat-views'
 import { useEnvironments } from '../../../hooks/useEnvironments'
@@ -12,7 +11,6 @@ import {
   usePendingUserMessages,
   withPendingChatChanges,
 } from '../../../studio/pendingChatChanges'
-import { isHiddenFromRail } from '../../../utils/workspaceVisibility'
 import { environmentIdOfRoute } from './environmentChatsNow'
 import { environmentChatKey, environmentChatRows, type RemoteConversation } from './remoteSessionsModel'
 import { layerIdOfChatView } from '../../../store/windowChatViews'
@@ -51,7 +49,7 @@ function otherMachinesLayers(state: LayerState): string {
 /**
  * Every followed environment's chats as rows, by address, kept current as
  * each environment's source moves, this computer's own Studio's included: the
- * rows the sidebar draws (the same environments, the same hidden kinds, none
+ * rows the sidebar draws (the same environments, none
  * of a paired desktop's while this device is off the tailnet), for a list that
  * shows them beside it (the palette), or the chats each has settled (Settings
  * ▸ Settled chats). Each wears the changes asked of it that its list does not
@@ -59,7 +57,6 @@ function otherMachinesLayers(state: LayerState): string {
  * list says that message (`pendingChatChanges.ts`).
  */
 export function useEnvironmentChatRows(
-  moduleOverrides: ModuleEnablementOverrides | undefined,
   /** The chats each environment has settled instead (Settings ▸ Settled chats). */
   settled = false,
 ): readonly RemoteConversation[] {
@@ -78,7 +75,6 @@ export function useEnvironmentChatRows(
         sources,
         environments,
         layers: layersByAddress(layersText, environmentIdOfRoute(environments, sources)),
-        hiddenMode: (mode) => mode !== null && isHiddenFromRail({ mode: mode as WorkspaceMode }, moduleOverrides),
         onTailnet: link !== 'down',
         reachedOverTailnet,
         settled,
@@ -86,7 +82,7 @@ export function useEnvironmentChatRows(
       }),
     )
     return drawn.current
-  }, [sources, environments, layersText, moduleOverrides, link, settled, made])
+  }, [sources, environments, layersText, link, settled, made])
   return useMemo(() => withPendingChatChanges(rows, pending, messages), [rows, pending, messages])
 }
 

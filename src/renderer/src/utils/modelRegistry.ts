@@ -748,7 +748,7 @@ export function focusComponentTab(workspaceId: string, component: string): boole
   return focusTabWhere(workspaceId, isComponentTab(component))
 }
 
-export function hasComponentTab(workspaceId: string, component: string): boolean {
+function hasComponentTab(workspaceId: string, component: string): boolean {
   const model = models.get(workspaceId)
   return model !== undefined && firstTabWhere(model, isComponentTab(component)) !== null
 }
@@ -853,13 +853,6 @@ export function visibleTerminalTabInLayout(model: IJsonModel | undefined | null)
 
 export function removeComponentTab(workspaceId: string, component: string): boolean {
   return removeTabsWhere(workspaceId, isComponentTab(component))
-}
-
-export function toggleComponentTab(workspaceId: string, component: string, name: string): boolean {
-  if (hasComponentTab(workspaceId, component)) {
-    return removeComponentTab(workspaceId, component)
-  }
-  return focusOrAddComponentTab(workspaceId, component, name)
 }
 
 // The Editor panel toggle (also the command-palette/menu route). The Editor

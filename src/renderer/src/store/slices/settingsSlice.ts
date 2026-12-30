@@ -918,25 +918,6 @@ export interface SettingsSliceState {
   // rather than floating a dialog over it, so opening a door and activating a
   // workspace are mutually exclusive — the sidebar selection invariant.
   activeGlobalSurface: string | null
-  // The active modal surface for this window (doors→modals, 2026-09-01): a
-  // registered modal-surface id (a module's) or null. Automations, Design and
-  // Plugins left this field for `activeGlobalSurface` (Extensions drawer
-  // ruling, 2026-09-05), and Settings, Usage and the plugins and skills
-  // catalogue followed (pages, not pop-ups, 2026-12-03): the product's own
-  // destinations route the card region rather than floating over it. Per-window and transient like
-  // activeGlobalSurface, but a FLOAT, not a mount kind: the modal shell sits
-  // over whatever owns the card region — a workspace or a door — and closing
-  // it lands exactly where the user was. One modal at a time: opening one
-  // replaces another. Activating a workspace clears it (workspacesSlice), so
-  // a reveal always lands on a visible workspace.
-  activeModalSurface: string | null
-  // The workspace the open modal was opened FROM, when its opener had one (the
-  // pane strip passes its own; a command or a notification passes none). A
-  // sibling field rather than a shape change on `activeModalSurface`, so every
-  // existing reader of "which modal is open?" keeps reading one string. It is
-  // set, cleared and survived exactly as that field is — the two are only ever
-  // written together.
-  activeModalSurfaceWorkspaceId: string | null
   // How the chat rail lists conversations by default (2026-09-07): `projects`
   // is the folder tree — a header per project over its
   // chats; `all` is one stream of every chat, newest activity first, with each
@@ -1045,18 +1026,6 @@ export interface SettingsSliceActions {
   // active workspace. Activating a workspace clears it too (see workspacesSlice).
   openGlobalSurface: (surfaceId: string) => void
   closeGlobalSurface: () => void
-  // Open/close the modal surface registered under `surfaceId` (doors→modals,
-  // 2026-09-01). The generic entry for the surfaces that stayed modals —
-  // Reviews from the pane strip, a third party's. Settings and Usage are pages
-  // now, and an old caller that still names one lands on the page. One
-  // modal at a time — opening one replaces another — and opening a DOOR closes
-  // the modal (see openGlobalSurface), so a routed destination is never hidden
-  // behind the scrim.
-  // `options.workspaceId` records the workspace the opener acted from; the
-  // shell hands it to the surface's body, which is how a modal that acts on a
-  // workspace knows which one without guessing at the active row.
-  openModalSurface: (surfaceId: string, options?: { workspaceId?: string }) => void
-  closeModalSurface: () => void
   setCliRuntime: (cli: AgentCli, update: Partial<CliRuntimeSettings>) => void
   setHostSettings: (hostId: ExecutionHostId, settings: ExecutionHostSettings | null) => void
   /** One machine's kind and colour (Settings › Machines); `null` returns it to the defaults. */
@@ -1277,11 +1246,6 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     // page but Settings, whose sections take its column, so a page names no
     // sidebar of its own.
     state.activeGlobalSurface = surfaceId
-    // A door open closes any modal (doors→modals, 2026-09-01): the door
-    // routes the card region, and leaving it under the modal's scrim made
-    // history back/forward look dead — the destination mounted invisibly.
-    state.activeModalSurface = null
-    state.activeModalSurfaceWorkspaceId = null
   }
   const openGlobalSurface = (surfaceId: string) => set((state) => showGlobalSurface(state, surfaceId))
   return {
@@ -1289,8 +1253,6 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     settingsOverlay: { initialTab: null, checkForUpdatesRequestId: null },
     extensionsPage: { filter: 'all', query: '' },
     activeGlobalSurface: null,
-    activeModalSurface: null,
-    activeModalSurfaceWorkspaceId: null,
     chatListView: 'all',
     sidebarShows: 'both',
     chatRowLayout: DEFAULT_CHAT_ROW_LAYOUT,
@@ -1444,26 +1406,6 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     closeGlobalSurface: () =>
       set((state) => {
         state.activeGlobalSurface = null
-      }),
-
-    openModalSurface: (surfaceId, options) => {
-      // Settings and Usage are pages, not pop-ups (owner, 2026-12-03). A caller
-      // that still asks for either as a modal gets the page rather than
-      // nothing: a modal by these ids would have no body to show.
-      if (surfaceId === SETTINGS_SURFACE_ID || surfaceId === USAGE_SURFACE_ID) {
-        openGlobalSurface(surfaceId)
-        return
-      }
-      set((state) => {
-        state.activeModalSurface = surfaceId
-        state.activeModalSurfaceWorkspaceId = options?.workspaceId ?? null
-      })
-    },
-
-    closeModalSurface: () =>
-      set((state) => {
-        state.activeModalSurface = null
-        state.activeModalSurfaceWorkspaceId = null
       }),
 
     // The launch settings below (CLI runtimes, MCP servers, the last-selected

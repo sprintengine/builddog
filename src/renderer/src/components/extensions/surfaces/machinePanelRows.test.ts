@@ -47,10 +47,10 @@ test('a panel of an extension installed only on the chat’s machine is offered,
   } as unknown as ExtensionContributionsResult
   // This window runs no extension at all.
   const nothingRunsHere = (moduleId: string) => !moduleId.includes('.')
-  const offered = composePaneKinds([], nothingRunsHere, surfacePanelRowsOf(result)).at(-1)
+  const offered = composePaneKinds(nothingRunsHere, surfacePanelRowsOf(result)).at(-1)
   assert.deepEqual(offered?.extensionPanel, { key: 'remote.only', panel: 'board' })
   const Glyph = (): null => null
-  const own = composePaneKinds([], nothingRunsHere, [{ key: 'local.tasks', panel: 'tasks', title: 'Tasks', Glyph }])
+  const own = composePaneKinds(nothingRunsHere, [{ key: 'local.tasks', panel: 'tasks', title: 'Tasks', Glyph }])
   assert.equal(
     own.some((kind) => kind.extensionPanel),
     false,

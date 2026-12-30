@@ -2,15 +2,18 @@ import { useCallback, useState, type JSX } from 'react'
 
 import type { ResidentComputerCheck } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
+import { policyAllows } from '../../../../shared/policy/policy-limits'
 import { clientSupports } from '../../clientCapabilities'
 import { useAppUpdateStore } from '../../store/appUpdateStore'
 import { WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../studio/environmentStudio'
+import { useManagedPolicy } from '../../studio/managedPolicy'
 import { ownDesktopName, residentsApi } from '../../studio/residents'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useAction } from '../actions/useAction'
 import { useRead, type Read } from '../actions/useRead'
 import { DogGlyph } from '../dog/DogGlyph'
 import { appVersionRowAction } from '../settings/AppVersionRow'
+import { ManagedByLine } from '../settings/ManagedByLine'
 import { EmptyState, OutlineButton, PrimaryButton } from '../ui'
 
 const words = copy.residents
@@ -47,9 +50,22 @@ export function ComputerProblemActions({
   onCheck: () => void
 }): JSX.Element | null {
   const openSettings = useWorkspaceStore((state) => state.openSettingsOverlay)
+  const managed = useManagedPolicy()
   const here = isHere(desktop)
   // Another computer's app is updated there, and a browser tab has none to update.
-  if (!problem.canFix) return here && clientSupports('window-controls') ? <GetNewerVersion /> : null
+  if (!problem.canFix) {
+    if (!here || !clientSupports('window-controls')) return null
+    // A check would only be refused, so this says who turned updates off, as Settings does.
+    if (managed && !policyAllows(managed.policy, 'updates'))
+      return (
+        <span className="max-w-[46ch] text-meta leading-5 text-[color:var(--text-muted)]">
+          <ManagedByLine managed={managed}>
+            {copy.main.updateService.updatesOffByPolicy(managed.organization)}
+          </ManagedByLine>
+        </span>
+      )
+    return <GetNewerVersion />
+  }
   return (
     <>
       <OutlineButton size="md" onClick={onCheck} busy={checking}>
