@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { View } from "react-native";
 import { Circle, Path, Rect } from "react-native-svg";
 
 import { FileTypeGlyph, iconSize, MachineGlyph, ScheduleIcon } from "../../components/glyphs";
@@ -16,7 +15,7 @@ import {
   type ChatActionsPage,
   type PhoneThisChat,
 } from "./ChatActionsSheet";
-import { START_AS_LABELS, type AttachSource, type ComposerOption, type StartAs } from "./composerOptions";
+import type { AttachSource, ComposerOption } from "./composerOptions";
 import { KnowledgeBaseOption, KnowledgeBasePageView, type PhoneKnowledgeBase } from "./KnowledgeBaseSheet";
 import { knowledgePageTitle, type KnowledgeBasePage } from "./knowledgeBaseLogic";
 
@@ -75,7 +74,6 @@ export function ComposerOptionsPopout({
   onClose,
   onAttach,
   onSchedule,
-  onStartAs,
   onContainer,
   schedule,
   thisChat,
@@ -88,7 +86,6 @@ export function ComposerOptionsPopout({
   onAttach: (source: AttachSource) => void;
   /** The schedule's own sheet: the Schedule row without a page, or the page's Custom…. */
   onSchedule?: () => void;
-  onStartAs?: (kind: StartAs) => void;
   /** New's Container row: a fresh container on the desktop, turned on or off. */
   onContainer?: () => void;
   /** The Schedule row's page of quick times, as the desktop's "+" menu has it. */
@@ -163,18 +160,7 @@ export function ComposerOptionsPopout({
       ))}
       {attach.length > 0 && settled ? <PopoutDivider /> : null}
       {settings.map((row) =>
-        row.kind === "start-as" ? (
-          <View accessibilityLabel={row.label} accessibilityRole="radiogroup" key="start-as">
-            {row.choices.map((choice) => (
-              <SheetOption
-                key={choice}
-                label={START_AS_LABELS[choice]}
-                onPress={() => onStartAs?.(choice)}
-                selected={choice === row.selected}
-              />
-            ))}
-          </View>
-        ) : row.kind === "container" ? (
+        row.kind === "container" ? (
           <SheetOption
             disabled={row.disabledReason !== null}
             icon={<MachineGlyph colour="neutral" ink={colors.textMuted} kind="container" size={iconSize.sm} />}

@@ -10001,15 +10001,11 @@ export const en = {
       },
       // mobile/src/features/conversations/composerOptions.ts
       composerOptions: {
-        startAs: 'Start as',
         schedule: 'Schedule',
         chooseAnImageSmallerThan: (round: unknown) => `Choose an image smaller than ${round} MB.`,
         chooseAJPEGPNGGIF: 'Choose a JPEG, PNG, GIF, or WebP image.',
         mostOneMessageTakes: (max: number, files: boolean) =>
           `You can add up to ${max} ${files ? 'attachments' : 'pictures'} to one message.`,
-        conversation: 'Conversation',
-        terminalAgent: 'Terminal agent',
-        terminal: 'Terminal',
         choosePhotos: 'Choose photos',
         takeAPhoto: 'Take a photo',
         chooseAFile: 'Choose a file',
