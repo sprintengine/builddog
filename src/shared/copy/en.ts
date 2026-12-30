@@ -5196,6 +5196,10 @@ export const en = {
         `${organization} manages BuildDog on this computer and limits what agents may do without asking. An agent can’t be given tools here that need no approval.`,
       startedWithoutUnaskedTools: (organization: string) =>
         `${organization} manages BuildDog on this computer and limits what agents may do without asking. This chat was to use some tools without approval. They follow its permission level instead.`,
+      onlyAPersonAllows: (organization: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. Only a person can allow this request, in the chat that it belongs to.`,
+      nobodyCanAllow: (organization: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. This agent asked to use a tool, and its chat is not shown anywhere, so nobody can allow it. The agent was stopped.`,
       savedRulesNotAllowed: (organization: string) =>
         `${organization} manages BuildDog on this computer and wants you to be asked before every change. You can allow this once.`,
       terminalCannotBeHeldToTheCap: (organization: string, cli: string) =>
@@ -16552,6 +16556,7 @@ export const en = {
       historyIsInvalid: 'history is invalid.',
       approvedIsRequired: 'approved is required.',
       permissionDecisionIsInvalid: 'Permission decision is invalid.',
+      requestKindIsInvalid: 'The kind of request is not valid.',
       answersMustMapQuestionText: 'answers must map question text to answer strings.',
       permissionPresetMustBe: (presets: readonly string[]) => `permissionPreset must be ${presets.join(' or ')}.`,
     },

@@ -414,6 +414,10 @@ export function parseRespondToRequestInput(
     return { ok: false, message: copy.server.conversationIpcInputs.approvedIsRequired }
   if (input.decision !== undefined && !isConversationApprovalDecision(input.decision))
     return { ok: false, message: copy.server.conversationIpcInputs.permissionDecisionIsInvalid }
+  // Handed on, so that the runtime refuses an answer meant for another kind of request.
+  const { requestKind } = input
+  if (requestKind !== undefined && requestKind !== 'tool' && requestKind !== 'question' && requestKind !== 'plan')
+    return { ok: false, message: copy.server.conversationIpcInputs.requestKindIsInvalid }
   let answers: Record<string, string> | undefined
   if ('answers' in input && input.answers !== undefined) {
     if (!isRecord(input.answers) || Object.values(input.answers).some((value) => typeof value !== 'string')) {
@@ -428,6 +432,7 @@ export function parseRespondToRequestInput(
       requestId: input.requestId,
       approved: input.approved,
       ...(input.decision === undefined ? {} : { decision: input.decision }),
+      ...(requestKind === undefined ? {} : { requestKind }),
       ...(answers ? { answers } : {}),
     },
   }

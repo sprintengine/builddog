@@ -167,6 +167,8 @@ test('under a cap of Manual no saved rule answers and none can be saved, and the
     const refused = await runtime.respondToRequest({ ...held, approved: true, decision })
     assert.match(refused.ok ? '' : refused.message, /Acme manages BuildDog.*You can allow this once/u)
   }
+  // A tool request that a program calls a question is still a tool request.
+  assert.equal((await runtime.respondToRequest({ ...held, approved: true, requestKind: 'question' })).ok, false)
   assert.ok((await runtime.respondToRequest({ ...held, approved: true, decision: 'once' })).ok)
   assert.equal((await rules.list()).length, 1, 'the rule is kept')
 

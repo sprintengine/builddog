@@ -21,7 +21,9 @@ import {
 import type { ConversationSessionFrame } from '../../shared/conversation-runtime'
 import type { StudioUpdates } from '../update/studio-updates'
 import { STUDIO_PROTOCOL_VERSION, STUDIO_SCOPES, type StudioGrant } from '../../../packages/studio-protocol/src/public'
+import { setMachinePolicyForTests } from '../policy/machine-policy'
 import { studioWindowGrant } from './studio-frame-port'
+import type { StudioChatBackend } from './studio-rpc-types'
 import { createStudioRpcRouter, studioCommandFingerprint } from './studio-rpc-router'
 import {
   OWNER_TOKEN,
@@ -1137,4 +1139,44 @@ test('a client held to known folders starts a chat only where it may change file
     [project],
     'only the project reached the backend: a store is read from, never a place an agent starts',
   )
+})
+
+test('under a managed cap a paired app may only deny a tool request, and a device or the owner may allow it', async () => {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { agents: { maxPermissionMode: 'auto' } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  cleanups.push(async () => setMachinePolicyForTests({ state: 'unmanaged' }))
+  const responded: unknown[] = []
+  const chat = {
+    respond: async (input: unknown) => {
+      responded.push(input)
+      return { ok: false, message: 'not live' }
+    },
+  } as unknown as StudioChatBackend
+  const { path, auth, backend } = await serve({ chat })
+  backend.presets.set('agent-1', 'manual')
+  const answer = (client: Awaited<ReturnType<typeof open>>, id: string, decision: string) =>
+    request(client, id, 'conversation.resolveApproval', { key, commandId: `cmd-${id}`, requestId: 'req-1', decision })
+  const app = await open(path, pairFakeClient(auth, 'sla_app', ['conversation:operate'], 'bypass'))
+  for (const decision of ['once', 'conversation']) {
+    const refused = await answer(app, `app-${decision}`, decision)
+    assert.equal(!refused.ok && refused.error.code, 'ceiling_exceeded')
+    assert.match(!refused.ok ? refused.error.message : '', /Acme manages BuildDog.*Only a person can allow/u)
+  }
+  assert.equal((await answer(app, 'app-deny', 'deny')).ok, true)
+
+  const session = { sessionId: 'conv_1', requestId: 'req-1' }
+  const direct = await request(app, 's1', 'session.respond', { ...session, commandId: 's1', approved: true })
+  assert.equal(direct.ok && (direct.result as { code?: string }).code, 'ceiling_exceeded')
+  assert.deepEqual(responded, [])
+  // Named a question, it goes on to the runtime with that name, which refuses it for a tool.
+  await request(app, 's2', 'session.respond', { ...session, commandId: 's2', approved: true, requestKind: 'question' })
+  assert.equal((responded[0] as { requestKind?: string }).requestKind, 'question')
+
+  const phone = await open(path, pairFakeClient(auth, 'tailnet:phone', ['conversation:operate'], 'bypass'))
+  assert.equal((await answer(phone, 'phone', 'once')).ok, true)
+  assert.equal((await answer(await open(path, OWNER_TOKEN), 'owner', 'once')).ok, true)
 })

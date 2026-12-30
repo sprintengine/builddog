@@ -86,6 +86,13 @@ export type StudioLocalAppStore = {
   onChanged(listener: () => void): () => void
 }
 
+const APP_ID_PREFIX = 'sla_'
+
+/** Whether a client is an app paired with this machine: a program, where a window, a browser and a device are a person's. */
+export function isLocalAppClient(clientId: string): boolean {
+  return clientId.startsWith(APP_ID_PREFIX)
+}
+
 export function ownerGrant(): StudioGrant {
   return {
     clientId: OWNER_CLIENT_ID,
@@ -264,7 +271,7 @@ export function createStudioLocalAppStore(options: {
       const app: StoredApp = earlier
         ? { ...earlier, tokenHash: hashSecret(token) }
         : {
-            id: `sla_${randomBytes(9).toString('base64url')}`,
+            id: `${APP_ID_PREFIX}${randomBytes(9).toString('base64url')}`,
             name: offer.name,
             scopes: offer.scopes,
             ceiling: offer.ceiling,

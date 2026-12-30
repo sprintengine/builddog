@@ -93,6 +93,22 @@ export function savedRulesRefusal(): string | null {
   return copy.main.agentPolicy.savedRulesNotAllowed(policy.organization)
 }
 
+/**
+ * Why a program may not allow an agent's request here, in words, or null when
+ * it may: an extension, or an app that is paired with this machine. An allow
+ * that a program gives is one that nobody was asked for, so any cap below
+ * Bypass leaves it to a person. A program may still deny, and it may still
+ * answer a question or a plan, which let no tool run.
+ */
+export function programAllowRefusal(): string | null {
+  return unaskedToolsRefusal() && copy.main.agentPolicy.onlyAPersonAllows(machinePolicy()!.organization)
+}
+
+/** The same for an agent whose chat is shown nowhere, where no person can answer either. */
+export function hiddenRequestRefusal(): string | null {
+  return unaskedToolsRefusal() && copy.main.agentPolicy.nobodyCanAllow(machinePolicy()!.organization)
+}
+
 /** What a chat says when it was asked to start with such tools and starts without them; undefined when it keeps them. */
 export function startedWithoutUnaskedTools(): string | undefined {
   return unaskedToolsRefusal()

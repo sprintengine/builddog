@@ -312,3 +312,34 @@ test('the default engine runs a runtime id on its own provider and default model
   )
   service.dispose()
 })
+
+test('under a managed cap a companion that asks to use a tool is stopped with the reason, since nobody sees its chat', async () => {
+  const { service, workspaceRoot } = await setup()
+  const handle = service.attach({ ...SPEC, workspaceRoot })
+  const events: ConversationEvent[] = []
+  const answers: Array<Promise<{ ok: boolean; message?: string }>> = []
+  handle.onEvent((event) => {
+    events.push(event)
+    // An extension that allows it the moment that it hears of it.
+    if (event.type === 'approval_requested')
+      answers.push(handle.respondToApproval({ requestId: String(event.payload?.requestId), decision: 'once' }))
+  })
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { agents: { maxPermissionMode: 'auto' } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  cleanups.push(async () => setMachinePolicyForTests({ state: 'unmanaged' }))
+  const reason = /Acme manages BuildDog.*nobody can allow it/u
+  await assert.rejects(handle.runStructured({ prompt: 'Go.', tools: 'ask', validate: notJson }), reason)
+  await assert.rejects(handle.send('Go on.'), reason)
+  assert.equal(answers.length, 2)
+  for (const answer of await Promise.all(answers)) assert.equal(answer.ok, false)
+  assert.equal(
+    events.some((event) => event.type === 'approval_resolved' && event.payload?.approved === true),
+    false,
+  )
+  // A run with no tools goes on as it does anywhere: each request is denied.
+  await assert.rejects(handle.runStructured({ prompt: 'Read.', validate: notJson }), /approval_denied/u)
+})

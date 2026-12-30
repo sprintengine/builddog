@@ -43,6 +43,8 @@ import { posix, win32 } from 'node:path'
 
 import { isLooserCliPermissionPreset, isMostPermissiveCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { copy } from '../../shared/copy'
+import { programAllowRefusal } from '../../main/agent-policy'
+import { isLocalAppClient } from '../../main/studio-rpc/studio-local-app-store'
 import { errorMessage } from '../../shared/errors'
 import {
   familyOf,
@@ -693,6 +695,14 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
   type CommandRefused = Refused<StableCode | 'ceiling_exceeded'>
 
   /**
+   * An app paired with this machine is a program: under a managed cap it may
+   * not allow a tool, since nobody would have been asked. A window, a browser
+   * and a paired device are where a person answers.
+   */
+  const appMayNotAllow = (grant: StudioGrant): string | null =>
+    isLocalAppClient(grant.clientId) ? programAllowRefusal() : null
+
+  /**
    * Carry out one conversation command, held to the tighter of the client's
    * ceiling and the call's `limit`: what it was carried as, and the runtime's
    * notice, or why it was refused. Whether the chat runs looser than that is
@@ -710,6 +720,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     const { grant, voice, fingerprint } = asking
     const key = resolve(params.key, grant)
     if (!key) return notFound(params.key)
+    const onlyAPerson = command.kind === 'resolveApproval' && command.decision !== 'deny' ? appMayNotAllow(grant) : null
+    if (onlyAPerson) return refuse('ceiling_exceeded', onlyAPerson)
     // A limit narrows the ceiling, never widens it.
     const ceiling = clampPresetToCeiling(params.limit, grant.ceiling) ?? grant.ceiling
     let carried = command
@@ -1627,8 +1639,15 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     },
     'session.interrupt': (params, asking) =>
       sessionCommand('session.interrupt', params, asking, (surface, command) => surface.interrupt(command)),
-    'session.respond': (params, asking) =>
-      sessionCommand('session.respond', params, asking, (surface, command) => surface.respond(command)),
+    // The runtime refuses an answer whose kind is not the request's own, so one
+    // that says it answers a question or a plan allows no tool. The refusal is
+    // the command's own answer, as the runtime's are.
+    'session.respond': (params, asking) => {
+      const allowsTool = params.approved && params.requestKind !== 'question' && params.requestKind !== 'plan'
+      const refused = allowsTool ? appMayNotAllow(asking.grant) : null
+      if (refused) return ok({ ok: false as const, code: 'ceiling_exceeded' as const, message: refused })
+      return sessionCommand('session.respond', params, asking, (surface, command) => surface.respond(command))
+    },
     'session.setPermission': (params, asking) =>
       sessionCommand('session.setPermission', params, asking, (surface, command) => surface.setPermission(command)),
     'session.setModel': (params, asking) =>

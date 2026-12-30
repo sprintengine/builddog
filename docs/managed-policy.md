@@ -299,6 +299,19 @@ rules that were saved before do nothing. They are kept, and they work again
 when the key is lifted. In a chat, the Don't ask mode of Claude Code and Grok
 runs as Manual, because that mode lets the person's own allow rules answer.
 
+While the key is `manual` or `auto`, only a person can allow an agent's request
+to use a tool. A person answers on the card, in a window, in a browser tab, on
+a paired desktop or on the phone. A program may turn a request down, and may
+answer an agent's question or its plan, but it may not allow a tool:
+
+- An extension cannot, in its own chats or in any other. Its chats are in the
+  person's list, so the person answers there. An extension's helper agent has
+  no chat that anyone can open, so BuildDog stops it when it asks to use a tool
+  and tells the extension why.
+- An app that is paired with this machine cannot.
+- An agent cannot answer for another agent, and has no tool for it at any
+  level. A person answers the requests of a sub-agent.
+
 A CLI can keep allow rules of its own, in its own configuration. In a chat on
 Claude Code, Kimi K3, Z.AI or OpenCode, those rules do not skip a request at
 `manual`. BuildDog cannot switch them off for a chat on Codex or Grok, or for any
