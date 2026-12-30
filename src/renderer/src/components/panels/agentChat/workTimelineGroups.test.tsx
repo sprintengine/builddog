@@ -88,7 +88,8 @@ test('a run at work is one line that says what it does now, and a failure still 
   expect(html.match(/<button/g)).toHaveLength(1)
   expect(html).not.toContain('data-tool-kind')
   expect(html).not.toContain('Read 2 files')
-  expect(html.replace(/<[^>]+>/g, '')).toMatch(/Running npm script test….*1 failed/)
+  expect(html).toContain('aria-label="Running npm script test…, 1 failed"')
+  expect(html).toContain('>Running npm script test…<')
   // Between two steps it is thinking.
   expect(renderToStaticMarkup(<WorkTimeline tools={[tool('a')]} live />)).toContain('Thinking…')
 })
