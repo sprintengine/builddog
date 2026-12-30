@@ -1,8 +1,8 @@
-import { copyFile, mkdtemp, readFile, rm, stat, utimes } from 'fs/promises'
+import { copyFile, mkdtemp, rm, stat, utimes } from 'fs/promises'
 import { tmpdir } from 'os'
 import { isAbsolute, join, resolve } from 'path'
 
-import { parseNumstatZ, readBranchFacts, scopeOfFacts } from './git-branch-span'
+import { countLines, parseNumstatZ, readBranchFacts, scopeOfFacts } from './git-branch-span'
 import { isInsideRepo, runGitCommand } from './git-utils'
 import type {
   BranchStep,
@@ -26,9 +26,6 @@ import type {
  * re-identifies commits, and a cached strip would then be confidently wrong
  * about work that no longer exists under those hashes.
  */
-
-/** Untracked files bigger than this are listed without a line count. */
-const UNTRACKED_COUNT_LIMIT_BYTES = 1_000_000
 
 /**
  * Above this many untracked files the uncommitted reading lists them as new
@@ -427,23 +424,6 @@ async function listUntracked(cwd: string): Promise<string[] | null> {
   // the diff's repo-relative ones.
   const listed = await runGitCommand(cwd, ['ls-files', '--others', '--exclude-standard', '--full-name', '-z'])
   return listed.ok ? listed.stdout.split('\0').filter(Boolean) : null
-}
-
-async function countLines(absolutePath: string): Promise<number> {
-  try {
-    // Asked before the read: an untracked video or archive may be gigabytes.
-    if ((await stat(absolutePath)).size > UNTRACKED_COUNT_LIMIT_BYTES) return 0
-    const buffer = await readFile(absolutePath)
-    // A NUL byte near the start is git's own binary heuristic, and a binary file
-    // has no lines to count.
-    if (buffer.subarray(0, 8000).includes(0)) return 0
-    const text = buffer.toString('utf8')
-    if (text.length === 0) return 0
-    const lines = text.split('\n').length
-    return text.endsWith('\n') ? lines - 1 : lines
-  } catch {
-    return 0
-  }
 }
 
 /**

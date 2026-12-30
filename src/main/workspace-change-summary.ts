@@ -1,7 +1,7 @@
-import { readFile, stat } from 'fs/promises'
 import { join } from 'path'
 
 import {
+  countLines,
   diffWorkingTreeFrom,
   readBranchSpan,
   scopeOfFacts,
@@ -126,8 +126,6 @@ async function folderFallback(checkoutPath: string, span: BranchSpan): Promise<W
   }
 }
 
-/** An untracked file bigger than this is counted as a file with no lines. */
-const UNTRACKED_COUNT_LIMIT_BYTES = 1_000_000
 /**
  * How many untracked files are opened to count their lines. A build output
  * directory someone forgot to ignore is thousands of files; listing them is one
@@ -208,30 +206,6 @@ async function readUncommitted(
     for (const count of lines) reading.additions += count
   }
   return reading
-}
-
-/**
- * A new file's lines. Capped, and zero for anything binary or unreadable: a
- * binary blob is one changed file carrying no lines, which is what `git diff`
- * itself says about one. Line endings are irrelevant — splitting on `\n` counts
- * a CRLF file the same way git does.
- */
-async function countLines(absolutePath: string): Promise<number> {
-  try {
-    // Asked before the read: an untracked video or archive may be gigabytes.
-    if ((await stat(absolutePath)).size > UNTRACKED_COUNT_LIMIT_BYTES) return 0
-    const buffer = await readFile(absolutePath)
-    // A NUL byte near the start is git's own binary heuristic.
-    if (buffer.subarray(0, 8000).includes(0)) return 0
-    const text = buffer.toString('utf8')
-    if (text.length === 0) return 0
-    const lines = text.split('\n').length
-    return text.endsWith('\n') ? lines - 1 : lines
-  } catch {
-    // A symlink to nowhere, a file deleted between the listing and the read, a
-    // permission we do not have: no lines, still a file.
-    return 0
-  }
 }
 
 /**
