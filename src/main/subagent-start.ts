@@ -43,7 +43,7 @@ export type SubagentStarterDeps = {
   maxRunning(parent: ChatRef): number
   linkLaunchedAgent?: (link: LaunchedAgentLink) => LaunchLinkResult
   subagents?: Pick<SubagentLifecycle, 'fail' | 'beginRound'>
-  /** Tell the parent of one that waited and then could not start: its call was answered long ago. */
+  /** Tell the parent of one that could not start, or not take its next task, after its call was answered. */
   reportFailed?(chat: ChatRef, message: string): void
   sendTask?: (
     chat: ChatRef,
@@ -305,12 +305,19 @@ export function createSubagentStarter(deps: SubagentStarterDeps) {
     )
     // Settles when the round's turn does: a refusal, or a send that never
     // reached the chat, ends the round as failed, which a turn that ran has
-    // already ended (and then this changes nothing).
+    // already ended (and then this changes nothing). The parent's call was
+    // answered long ago, and no turn says that this one never began.
+    const refused = (message: string, why?: { failure?: AgentFailure; task: string }) => {
+      const now = deps.agentsOf(chat.workspaceId)?.[chat.agentId]
+      const ended = !now || now.subagentEnd !== undefined || now.subagentRound?.n !== round.n
+      lifecycle.fail(chat, message, why)
+      if (!ended) deps.reportFailed?.(chat, message)
+    }
     void deps.sendTask(chat, task, startedBy).then(
       (sent) => {
-        if (!sent.ok) lifecycle.fail(chat, sent.message, { ...(sent.failure ? { failure: sent.failure } : {}), task })
+        if (!sent.ok) refused(sent.message, { ...(sent.failure ? { failure: sent.failure } : {}), task })
       },
-      (error: unknown) => lifecycle.fail(chat, errorMessage(error, words.theTaskDidNotReach)),
+      (error: unknown) => refused(errorMessage(error, words.theTaskDidNotReach)),
     )
     return { round, linked }
   }

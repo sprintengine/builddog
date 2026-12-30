@@ -1587,3 +1587,16 @@ test('a sub-agent here that answered a person after its task is not told as stop
   await after.notices.restore()
   assert.equal(after.notices.pendingCount(CHAT_PARENT), 0)
 })
+
+test('a next task that was refused for want of a sign-in is told as that, once', async () => {
+  const signIn = { name: 'Grok', offered: true }
+  const h = harness({
+    chats: [chat({ status: 'ready', phase: 'idle' })],
+    readChild: () => ({ waiting: false, end: { at: 1, status: 'failed', signIn } }),
+  })
+  h.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+  h.notices.subagentFailed({ workspaceId: 'ws-1', agentId: REVIEWER.agentId }, 'Not signed in.')
+  await settle()
+  assert.equal(h.turns.length, 1)
+  assert.match(h.turns[0]!.message, /Grok is not signed in, and the person has been shown a sign-in/u)
+})
