@@ -3362,6 +3362,7 @@ export const en = {
           `A scheduled message can have at most ${maxLength} characters.`,
         aScheduledMessageNeedsA: 'Choose when to send this message.',
         thisChatAlreadyHasAs: 'This chat can’t have any more scheduled messages.',
+        itsTimePassedWhileOff: 'its time passed while nothing could run at a set time on this machine',
         theChatRefusedIt: 'the chat didn’t accept it',
       },
     },
@@ -5192,6 +5193,18 @@ export const en = {
         `${organization} manages BuildDog on this computer and doesn’t allow agents that people add themselves.`,
       customCannotBeHeldToTheCap: (organization: string) =>
         `${organization} manages BuildDog on this computer and wants agents to ask before they act. BuildDog can’t make an agent that you added do that, so it doesn’t run here.`,
+      unaskedToolsNotAllowed: (organization: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. An agent can’t be given tools here that need no approval.`,
+      startedWithoutUnaskedTools: (organization: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. This chat was to use some tools without approval. They follow its permission level instead.`,
+      onlyAPersonAllows: (organization: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. Only a person can allow this request, in the chat that it belongs to.`,
+      onlyAPersonTypes: (organization: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. Only a person can type into a terminal that an agent runs in, because what is typed there can allow a request.`,
+      nobodyCanAllow: (organization: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. This agent asked to use a tool, and its chat is not shown anywhere, so nobody can allow it. The agent was stopped.`,
+      savedRulesNotAllowed: (organization: string) =>
+        `${organization} manages BuildDog on this computer and wants you to be asked before every change. You can allow this once.`,
       terminalCannotBeHeldToTheCap: (organization: string, cli: string) =>
         `${organization} manages BuildDog on this computer and limits what agents may do without asking. BuildDog can’t hold ${cli} to that limit in a terminal at this permission level, so it didn’t start. Choose another permission level or another agent.`,
     },
@@ -8099,11 +8112,46 @@ export const en = {
         cancel: 'Cancel',
         tryAgain: 'Try again',
         keepItHere: 'Keep it here',
+        keptHere: (title: string) => `“${title}” stays here`,
+        mayBeInBoth: (machine: string) =>
+          `BuildDog couldn’t reach ${machine}, so the chat may be going on there too. Once ${machine} is connected, look for it there and delete the copy you don’t need.`,
         moved: (title: string, machine: string) => `“${title}” continues on ${machine}`,
-        missingFiles: (names: readonly string[]) => {
-          const shown = names.slice(0, 3).join(', ')
-          const more = names.length - 3
-          return `${names.length === 1 ? 'This attached file' : 'These attached files'} did not come along: ${shown}${more > 0 ? ` and ${more} more` : ''}. A chat takes files of up to 25 MB each and 100 MB in all. Folders, and files that were moved or deleted, stay behind.`
+        /** What did not come along with the chat; empty when all of it did. */
+        leftBehind: ({
+          missingFiles: files = [],
+          missingArtifacts: artifacts = [],
+          missingSurfaces: surfaces = [],
+          missingPullRequests: pullRequests = [],
+        }: {
+          missingFiles?: readonly string[]
+          missingArtifacts?: readonly string[]
+          missingSurfaces?: readonly string[]
+          missingPullRequests?: readonly string[]
+        }) => {
+          const listed = (names: readonly string[]) =>
+            `${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`
+          return [
+            ...(files.length
+              ? [
+                  `${files.length === 1 ? 'This attached file' : 'These attached files'} did not come along: ${listed(files)}. A chat takes files of up to 25 MB each and 100 MB in all. Folders, and files that were moved or deleted, stay behind.`,
+                ]
+              : []),
+            ...(artifacts.length
+              ? [
+                  `${artifacts.length === 1 ? 'This artifact' : 'These artifacts'} did not come along: ${listed(artifacts)}. The chat’s artifacts are too large to move all of them. You can still open ${artifacts.length === 1 ? 'it' : 'them'} in the chat on the machine that it left.`,
+                ]
+              : []),
+            ...(surfaces.length
+              ? [
+                  `${surfaces.length === 1 ? 'One card' : `${surfaces.length} cards`} that the agent showed in the chat did not come along, because the cards are too large to move all of them. You can still see ${surfaces.length === 1 ? 'it' : 'them'} in the chat on the machine that it left.`,
+                ]
+              : []),
+            ...(pullRequests.length
+              ? [
+                  `${pullRequests.length === 1 ? 'This pull request isn’t' : 'These pull requests aren’t'} linked to the chat there: ${listed(pullRequests)}. Another chat on that machine may already have ${pullRequests.length === 1 ? 'it' : 'them'}.`,
+                ]
+              : []),
+          ].join(' ')
         },
         askTitle: (title: string, machine: string) => `Continue “${title}” on ${machine}?`,
         whatMoves: (machine: string) =>
@@ -12649,6 +12697,7 @@ export const en = {
       loadingChatPermissions: 'Loading chat permissions…',
       revoke: (label: unknown) => `Revoke ${label}`,
       noRememberedPermissions: 'No remembered permissions.',
+      onHold: (organization: string) => `On hold, because ${organization} wants you to be asked every time.`,
       on: 'On ',
       revokeOn: (label: unknown, machineName: unknown) => `Revoke ${label} on ${machineName}`,
       removing: 'Removing…',
@@ -14502,6 +14551,10 @@ export const en = {
           'Whether dog bots may be used. They also need limits.containers.enabled, because they run in a container.',
         longLivedAgentsWorkWithChats:
           'Whether dog bots may read, start and write to the person’s other chats, on every machine that this one reaches. When it is allowed, it is still off until the person turns it on.',
+        schedules:
+          'Work that agents do at a set time: scheduled agents, the routines of projects and dog bots, and messages that people schedule for later.',
+        schedulesEnabled:
+          'Whether agents may start work at a set time. When it is false, what is saved already is kept and does not run, and nothing new can be scheduled.',
         browser: 'The browser pane and the browser tools that agents use.',
         browserEnabled: 'Whether the browser pane and the agents’ browser tools may be used.',
         catalogueImages:
@@ -15835,6 +15888,9 @@ export const en = {
         `${organization} has turned off remote control on this machine, so you can’t reach, share or pair it over Tailscale.`,
       pairedMachinesOff: (organization: string) =>
         `${organization} has turned off remote control on this machine, so it can’t connect to your other machines over Tailscale.`,
+      // Drawn after other words too, where the first letter is made small, so the name does not come first.
+      schedulesOff: (organization: string) =>
+        `On this machine, ${organization} doesn’t let agents start work at a set time.`,
       homeMachineOff: (organization: string) =>
         `${organization} has turned off sharing settings with your other computers on this machine.`,
       homeMachineOffThere: (organization: string, machine: string) =>
@@ -15863,8 +15919,12 @@ export const en = {
       noSuchVersion: (id: string, version?: number) =>
         version === undefined ? `This chat has no artifact "${id}".` : `"${id}" has no version ${version} any more.`,
       pictureHasNoEdits: 'A picture cannot be changed with edits. Save the new one by its path.',
-      editNotFound: (index: number) =>
-        `Nothing was saved: the text that edit ${index} looks for is not in the newest version. Read it with artifact.read.`,
+      editNotFound: (index: number, holdsRedacted: boolean) =>
+        `Nothing was saved: the text that edit ${index} looks for is not in the newest version. Read it with artifact.read.${
+          holdsRedacted
+            ? ' A secret that the person saved is kept there as [redacted], so write [redacted] in its place in find.'
+            : ''
+        }`,
       editNotUnique: (index: number) =>
         `Nothing was saved: the text that edit ${index} looks for is there more than once. Give more of the text around it.`,
       tooLong: (characters: number) =>
@@ -16506,6 +16566,7 @@ export const en = {
       historyIsInvalid: 'history is invalid.',
       approvedIsRequired: 'approved is required.',
       permissionDecisionIsInvalid: 'Permission decision is invalid.',
+      requestKindIsInvalid: 'The kind of request is not valid.',
       answersMustMapQuestionText: 'answers must map question text to answer strings.',
       permissionPresetMustBe: (presets: readonly string[]) => `permissionPreset must be ${presets.join(' or ')}.`,
     },
@@ -17613,6 +17674,7 @@ export const en = {
       studioScheduledAgents: {
         theChatIsNoLonger: 'The chat is no longer there.',
         theChatDidNotTake: 'The chat didn’t accept it.',
+        itsTimePassedWhileOff: 'Its time passed while nothing could run at a set time on this machine.',
       },
       // src/server/core/studio-scheduled-messages.ts
       studioScheduledMessages: {
@@ -21897,6 +21959,8 @@ export const en = {
         count === 0
           ? 'The files on your disk are kept.'
           : `Removes ${count === 1 ? 'its chat' : `its ${count} chats`} from BuildDog and stops any agent working in ${count === 1 ? 'it' : 'them'}. You can’t undo this. The files on your disk are kept.`,
+      projectsNotKnownYet:
+        'BuildDog is still finding out which of these chats belong to a project of yours, so it can’t remove the folder yet. Try again in a moment.',
       chatsStillWorking: (names: string, more: number) =>
         `Working now: ${names}${more > 0 ? ` and ${more} more` : ''}.`,
       cancel: 'Cancel',

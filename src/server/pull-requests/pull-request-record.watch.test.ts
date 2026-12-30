@@ -10,6 +10,7 @@ import type { PullRequestStateRead } from '../../main/github/branch-pull-request
 import type { PullRequestWatchRead, WatchedCheck } from '../../main/github/pull-request-watch-read'
 import {
   createPullRequestRecord,
+  parseMovedPullRequests,
   RATE_LIMIT_FALLBACK_HOLD_MS,
   RATE_LIMIT_MAX_HOLD_MS,
   WATCH_MAX_AGE_MS,
@@ -142,6 +143,35 @@ async function setUp(extra: Partial<PullRequestRecordOptions> = {}) {
   }
 }
 
+test('a watch that comes with a chat goes on from what the chat was told, and brings the news it was not told', async () => {
+  const there = await setUp()
+  there.answer(watchRead({ checks: [check('Build', 'failed')] }))
+  await there.record.watch(CHAT, { url: PR })
+  await there.record.flush()
+  assert.equal(there.news.length, 1)
+  const packed = parseMovedPullRequests(JSON.parse(JSON.stringify(await there.record.pack(CHAT))))
+  const nobody = async () => false
+
+  const here = await setUp()
+  here.answer(watchRead({ checks: [check('Build', 'failed')] }))
+  assert.deepEqual(await here.record.receive(OTHER_CHAT, packed, nobody), [])
+  await here.record.flush()
+  // Nothing is said before the chat's first message here; the news waits for it.
+  assert.equal(here.news.length, 0)
+  assert.deepEqual(await here.record.untoldWakes.chats(), [OTHER_CHAT])
+  await here.probe()
+  assert.equal(here.watchReads.length, 1)
+  assert.equal(here.news.length, 0, 'the same failure is not found twice')
+
+  // Another chat has it now.
+  const refused = await here.record.receive(CHAT, packed, nobody)
+  assert.deepEqual(
+    refused.map((entry) => entry.url),
+    [PR],
+  )
+  assert.equal(here.record.watches()[0]?.conversation.agentId, OTHER_CHAT.agentId)
+})
+
 test('watching links the pull request to the asking chat, and reads it with the watch’s read', async () => {
   const { record, stateReads, watchReads } = await setUp()
   const outcome = await record.watch(CHAT, { url: `${PR}/checks` })
@@ -152,7 +182,10 @@ test('watching links the pull request to the asking chat, and reads it with the 
     record.forConversation(CHAT).map((entry) => entry.url),
     [PR],
   )
-  assert.ok(watchReads.includes(PR), 'the first read is taken at once')
+  assert.ok(
+    watchReads.some((url) => url === PR),
+    'the first read is taken at once',
+  )
   const [entry] = record.forConversation(CHAT)
   assert.equal(entry.watch?.waitingOn, 'checks')
   assert.equal(record.forWorkspace('ws-1')[0].watch?.waitingOn, 'checks', 'the row reads it too')

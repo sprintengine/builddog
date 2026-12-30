@@ -309,7 +309,9 @@ A chat goes on on another machine with `chatTransfer.*` (capability
 project's code and starts an agent). The two machines do not ask each other
 anything: the client carries the chat. `begin` on the chat's machine ends its
 session, stops it from taking messages and packs its conversation and its work,
-and answers `busy` while its agent works. It answers `conflict` while the chat
+and answers `busy` while its agent works or waits for the person's answer, to a
+`secret.ask` too. The passwords and keys that the person saved for the agent
+stay behind, and the agent is told so. It answers `conflict` while the chat
 has a message scheduled for later, which would otherwise stay behind. `read` gives the package in parts of
 512 KB, `receive` takes them on the other machine and answers how many bytes it
 holds, and `arrive` makes the worktree and the chat there. The chat keeps its
@@ -318,13 +320,20 @@ skill that the other machine lacks. The files that the person attached to its
 messages come along, up to 25 MB each and 100 MB in all. The other machine
 keeps them where it keeps a device's files and changes their paths in the
 messages. A file that git carries with the work is not sent twice. `arrive`
-names the attached files that did not come in `missingFiles`, and the client
-says so. `finish` then tells
-the first machine where the chat went, and `cancel` gives the chat back.
+names the attached files that did not come in `missingFiles`, and the artifacts
+that were too large to come in `missingArtifacts`, by title. The surfaces that
+its agent drew come along, up to 16 MB with the newest first, and
+`missingSurfaces` has the ids of the rest. The pull requests
+that the chat opened come along too, with the watches on them, which go on from
+what the agent was last told. `missingPullRequests` names the ones that another
+chat on that machine already has. The client says what stayed behind, and the
+agent is told. `finish` then tells the first machine where the chat went, and
+`cancel` gives the chat back.
 `check` says whether a transfer has arrived. Every step may be asked again
 after a dropped connection, under the transfer's one id. A client gives a chat
-back only when the other machine is known not to have it, so a chat never goes
-on in two places. `begin` answers `again` for a move that was begun before, and
+back by itself only when the other machine is known not to have it. A person
+can still keep it with "Keep it here" while the other machine cannot be asked.
+The chat may then go on in both places, and the client says so. `begin` answers `again` for a move that was begun before, and
 the client then asks `check` first. The transcript says it with `chat_transferred` (`moving`,
 `moved` or `stayed`), which a client that does not know it leaves out.
 
@@ -973,9 +982,10 @@ id — around the conversation contract, which it depends on and re-exports rath
 than copies: a stream's frames are the conversation lane's own server frames,
 and a command's params are read by the lane's own validator.
 
-`STUDIO_PROTOCOL_VERSION` is 2 (since 2026-12-26, when an install method that
-cannot run began to say what it `needs`, and a git branch's `ahead` to count the
-commits that no remote has), and a peer on any other version is refused;
+`STUDIO_PROTOCOL_VERSION` is 3 (since 2026-12-30, when a project's server began
+to name the agent of a chat that it starts on another machine, and a chat that
+moves to take its pull requests and its agent's surfaces along), and a peer on
+any other version is refused;
 `checkStudioProtocolVersion` refuses it at the
 handshake, naming both numbers, and the server answers that refusal as `bye {
 code: 'unsupported_protocol_version' }`, or, to a client that asked to be kept,

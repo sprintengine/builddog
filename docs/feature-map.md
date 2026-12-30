@@ -2622,7 +2622,8 @@ feed at an internal mirror): the schema, the checks and the questions that every
 `src/shared/policy/` (`policy-schema.ts`, `policy-validate.ts`, `policy-limits.ts`). The policy is read from the
 machine's one source, which fails closed, by `src/server/policy/policy-source.ts`, and is kept for the process by
 `src/server/policy/machine-policy.ts`. Main reads it in `src/main/app-lifecycle.ts` and the server in
-`src/server/studio-server.ts` and `src/server/desktop/desktop-server.ts`, each before anything that it governs. A
+`src/server/studio-server.ts` and `src/server/desktop/desktop-server.ts`, each before anything that it governs.
+`src/server/installed-build.ts` says whether a server may read a development policy file. A
 client learns it from the server's welcome (`policy` in `packages/studio-protocol/src/envelope.ts`), read by
 `src/renderer/src/studio/managedPolicy.ts` and `src/renderer/src/studio/policyFeatures.ts`. The line under a locked
 setting, with its link to the support page, is `src/renderer/src/components/settings/ManagedByLine.tsx`. Where each key is held:
@@ -2633,7 +2634,11 @@ in `src/main/agent-policy.ts`, `src/main/terminal-launch.ts`, `src/main/conversa
 `src/server/core/studio-cli-runtimes.ts`; installing and updating an agent CLI in `src/main/cli-runtime-install.ts`; the hosted feeds in `src/server/policy/feed-policy.ts`; extensions in
 `src/server/extensions/extension-policy.ts` and `src/server/extensions/extension-plan.ts` (the `policy_blocked`
 reason); remote control in `src/server/policy/remote-control-policy.ts` and
-`src/main/automation/tailnet/tailnet-service.ts`; the home machine in `src/server/policy/home-machine-policy.ts`; the CLI version check in `src/main/cli-version-advisory-service.ts`
+`src/main/automation/tailnet/tailnet-service.ts`; the home machine in `src/server/policy/home-machine-policy.ts`; work at a set time in
+`src/server/policy/schedules-policy.ts`, which `src/server/core/studio-scheduled-agents.ts`,
+`src/server/residents/routine-book.ts`, `src/server/projects/project-routines.ts`,
+`src/server/residents/residents-service.ts` and `src/main/scheduled-messages/scheduled-messages.ts` ask, with what a window
+leaves out in `src/renderer/src/studio/schedulesPolicy.ts` and what the phone does in `mobile/src/api/chatOffers.ts`; the CLI version check in `src/main/cli-version-advisory-service.ts`
 and the window's switch in `src/renderer/src/components/settings/useCliVersionChecks.ts`. What a picker offers under the
 policy of the machine that the agent will run on is `src/renderer/src/components/workspace/newWorkspace/policyCliOptions.ts`,
 with that machine's policy from `src/renderer/src/studio/machineManagedPolicy.ts`. The server CLI's `policy check`,

@@ -3,7 +3,7 @@ import { afterEach, test, vi } from 'vitest'
 
 import { fakePairedStudios, PAIRED_STUDIO_CAPABILITIES } from './environmentStudio.double'
 import { closeEnvironmentStudios, configureEnvironmentStudio } from './environmentStudio'
-import { createPairedScheduledAgent, pairedScheduledAgentAction } from './pairedSchedules'
+import { createPairedScheduledAgent, pairedScheduledAgentAction, pairedScheduledAgents } from './pairedSchedules'
 
 // A schedule asked of another machine has one outcome. A machine away refuses
 // it here and nothing is made there on its return (the client would
@@ -142,4 +142,16 @@ test('pausing, running or deleting one while its machine is away is refused, not
   assert.equal(paused.ok, false)
   assert.match(paused.ok ? '' : paused.message, /nothing was paused\./u)
   assert.equal(studio.calls.filter((call) => call.method === 'schedules.pause').length, 0)
+})
+
+test('a machine’s list says whether its own policy lets nothing run at a set time', async () => {
+  const studio = fakePairedStudios(api, { 'schedules.list': () => ({ schedules: [], pausedAll: null }) })
+  const turnedOff = async () => {
+    const listed = await pairedScheduledAgents(MACHINE)
+    assert.ok(listed.ok)
+    return listed.turnedOff
+  }
+  assert.equal(await turnedOff(), false)
+  studio.policy = { version: 1, organization: 'Acme', limits: { schedules: { enabled: false } } }
+  assert.equal(await turnedOff(), true)
 })

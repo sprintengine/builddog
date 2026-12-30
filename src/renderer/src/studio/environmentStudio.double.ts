@@ -58,6 +58,8 @@ export type PairedStudiosDouble = {
   scopes: StudioScope[]
   /** Whether the connection is its owner's, as an SSH machine's for the desktop that set it up is. */
   owner: boolean
+  /** The managed policy that each machine's welcome carries; null for none. */
+  policy: { version: 1; organization: string; limits?: object } | null
   /** Refuse a machine's connection, as a ticket refused or a machine away does; null connects. */
   refuse: (connectionId: string) => StudioError | null
   /** The changes asked, reads left out, each without its command id. */
@@ -191,6 +193,7 @@ export function fakePairedStudios(
     conversationCapabilities: new Set(options.conversationCapabilities ?? []),
     scopes: options.scopes ?? ALL_SCOPES,
     owner: options.owner ?? false,
+    policy: null,
     refuse: () => null,
     served: new Map(),
     writes: () =>
@@ -231,6 +234,15 @@ export function fakePairedStudios(
           scopes: double.scopes,
           ceiling: 'bypass',
         },
+        ...(double.policy
+          ? {
+              policy: {
+                organization: double.policy.organization,
+                fingerprint: '0123456789abcdef',
+                document: double.policy,
+              },
+            }
+          : {}),
       })
       let said: { as: string; welcome: ReturnType<typeof sayWelcome> } | null = null
       const welcome = (): ReturnType<typeof sayWelcome> => {
@@ -239,6 +251,7 @@ export function fakePairedStudios(
           [...double.conversationCapabilities],
           double.scopes,
           double.owner,
+          double.policy,
         ])
         if (said?.as !== as) said = { as, welcome: sayWelcome() }
         return said.welcome

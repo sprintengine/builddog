@@ -8,6 +8,7 @@ import { removeTestFolder, testDatabaseAt } from '../../../tests/studio-database
 
 import { scheduledAgentsSwitchModule } from '../../main/modules/scheduled-agents-switch'
 import type { ConversationLaunchRequest } from '../../main/conversation-launch-service'
+import { setMachinePolicyForTests } from '../policy/machine-policy'
 import type { StudioPlatform } from '../platform/platform'
 import { createStudioSchedulesDomain } from '../schedules/schedules-domain'
 import { createStudioSchedulesHandlers } from '../rpc/studio-schedules'
@@ -27,9 +28,9 @@ afterEach(async () => {
 const dataDirs = new WeakMap<object, string>()
 const agentsDataDir = (agents: object) => dataDirs.get(agents)!
 
-function scheduledAgents(launch: StudioScheduledAgentsDeps['launch'] = notLaunched) {
-  const dataDir = mkdtempSync(join(tmpdir(), 'scheduled-agents-'))
-  folders.push(dataDir)
+function scheduledAgents(launch: StudioScheduledAgentsDeps['launch'] = notLaunched, kept?: string) {
+  const dataDir = kept ?? mkdtempSync(join(tmpdir(), 'scheduled-agents-'))
+  if (!kept) folders.push(dataDir)
   const agents = createStudioScheduledAgents({
     platform: { paths: { dataDir: () => dataDir } } as unknown as Pick<StudioPlatform, 'paths'>,
     database: testDatabaseAt(dataDir),
@@ -211,4 +212,77 @@ test('deleting a schedule on a server deletes the pictures and files it kept', a
   assert.ok(existsSync(folder))
   assert.ok((await domain.remove(made.value.id)).ok)
   assert.equal(existsSync(folder), false)
+})
+
+/** The machine's policy lets nothing run at a set time, or says nothing about it. */
+const schedulesOff = (off: boolean) =>
+  setMachinePolicyForTests(
+    off
+      ? {
+          state: 'managed',
+          policy: { version: 1, organization: 'Acme', limits: { schedules: { enabled: false } } },
+          source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+          fingerprint: '0123456789abcdef',
+        }
+      : { state: 'unmanaged' },
+  )
+afterEach(() => schedulesOff(false))
+
+// The three starts are three runs of BuildDog on one data folder: before the
+// policy, under it, and after it was lifted.
+test('under a policy that lets nothing run at a set time, schedules are kept, and none of them runs late after', async () => {
+  const launched: ConversationLaunchRequest[] = []
+  const launch: StudioScheduledAgentsDeps['launch'] = async (request) => {
+    launched.push(request)
+    return { ok: false, message: 'not in this test' } as never
+  }
+  const draft = { folderPath: '/home/dev/repo', hostId: null, prompt: 'Triage.', cli: 'claude-code' }
+  const daily = { cron: '0 9 * * *', timezone: 'UTC' }
+  const before = scheduledAgents(launch)
+  await before.service.loaded()
+  const make = async (schedule: Record<string, unknown>) => {
+    const made = await before.service.create({ ...draft, schedule })
+    assert.ok(made.ok, JSON.stringify(made))
+    return made.agent.id
+  }
+  const soon = [await make({ ...daily, once: Date.now() + 300 }), await make({ ...daily, once: Date.now() + 300 })]
+  const later = await make({ ...daily, once: Date.now() + 60 * 60_000 })
+  const repeating = await make(daily)
+
+  schedulesOff(true)
+  const reason = 'On this machine, Acme doesn’t let agents start work at a set time'
+  const held = scheduledAgents(launch, agentsDataDir(before))
+  await held.start()
+  assert.equal(held.running(), false)
+  assert.deepEqual(held.upcoming(), [])
+  assert.deepEqual(
+    held.service.list().map(({ waiting, nextRunAt }) => [waiting, nextRunAt]),
+    [1, 2, 3, 4].map(() => [reason, null]),
+  )
+  const refused = { ok: false, message: `${reason}.` }
+  assert.deepEqual(await held.service.runNow(repeating), refused)
+  assert.deepEqual(await held.service.create({ ...draft, schedule: daily }), refused)
+  assert.deepEqual(await held.service.update(repeating, { ...draft, schedule: daily }), refused)
+  assert.equal((await held.service.pause(repeating)).ok, true)
+  assert.deepEqual(await held.service.resume(repeating), refused)
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  await held.stop()
+  assert.equal(launched.length, 0)
+
+  schedulesOff(false)
+  const after = scheduledAgents(launch, agentsDataDir(before))
+  await after.start()
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  assert.equal(launched.length, 0, 'the two that came due meanwhile do not run late')
+  for (const id of soon) {
+    const agent = after.service.get(id)!
+    assert.ok(agent.lastRun && !agent.lastRun.ok)
+    assert.match(agent.lastRun.message, /^Its time passed/u)
+    assert.equal(agent.nextRunAt, null)
+  }
+  assert.equal(typeof after.service.get(later)!.nextRunAt, 'number')
+  assert.equal((await after.service.resume(repeating)).ok, true)
+  assert.equal((await after.service.runNow(soon[0]!)).ok, true, 'the person may still run one')
+  assert.equal(launched.length, 1)
+  await after.stop()
 })

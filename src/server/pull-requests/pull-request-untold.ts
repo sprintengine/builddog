@@ -119,13 +119,10 @@ export function createPullRequestUntoldWakes(): PullRequestUntoldWakes {
   }
 }
 
-/** One stored piece of untold news; null when it is not one this build wrote for `url`. */
-function parseUntold(value: unknown, url: string): PullRequestUntoldWake | null {
-  if (!isRecord(value) || !isRecord(value.conversation) || !isRecord(value.wake)) return null
-  const { workspaceId, agentId } = value.conversation
-  if (typeof workspaceId !== 'string' || !workspaceId || typeof agentId !== 'string' || !agentId) return null
-  const wake = value.wake
+/** A wake that a build of this version made for `url`, or null. */
+export function parsePullRequestWake(wake: unknown, url: string): PullRequestWake | null {
   if (
+    !isRecord(wake) ||
     wake.url !== url ||
     typeof wake.number !== 'number' ||
     typeof wake.repo !== 'string' ||
@@ -133,11 +130,21 @@ function parseUntold(value: unknown, url: string): PullRequestUntoldWake | null 
     !wake.news.every((news) => isRecord(news) && typeof news.kind === 'string')
   )
     return null
+  // Written by this build from a wake it made; the fields it reads past are its own.
+  return wake as unknown as PullRequestWake
+}
+
+/** One stored piece of untold news; null when it is not one this build wrote for `url`. */
+function parseUntold(value: unknown, url: string): PullRequestUntoldWake | null {
+  if (!isRecord(value) || !isRecord(value.conversation)) return null
+  const { workspaceId, agentId } = value.conversation
+  if (typeof workspaceId !== 'string' || !workspaceId || typeof agentId !== 'string' || !agentId) return null
+  const wake = parsePullRequestWake(value.wake, url)
+  if (!wake) return null
   if (value.commandId !== undefined && typeof value.commandId !== 'string') return null
   return {
     conversation: { workspaceId, agentId },
-    // Written by this build from a wake it made; the fields it reads past are its own.
-    wake: wake as unknown as PullRequestWake,
+    wake,
     ...(typeof value.commandId === 'string' ? { commandId: value.commandId } : {}),
   }
 }

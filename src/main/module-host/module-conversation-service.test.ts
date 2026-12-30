@@ -1,4 +1,5 @@
 import { testChatDatabase } from '../../../tests/studio-database'
+import { setMachinePolicyForTests } from '../../server/policy/machine-policy'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -1233,4 +1234,42 @@ test('a follow let go before its chat is known never starts', async () => {
   workspaces.push(loaded)
   workspacesChanged()
   assert.equal(follows.length, 0)
+})
+
+test('under a managed cap an extension may deny a request and answer a question or a plan, and only a person allows a tool', async () => {
+  const { registry, calls } = harness({ reviews: OPERATE })
+  const service = conversationsOf(registry.registry, 'reviews')
+  const created = await service.create({ workspaceId: 'ws-1', cli: 'claude-code' })
+  assert.ok(created.ok)
+  const ref = { workspaceId: 'ws-1', agentId: created.conversation.agentId }
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { agents: { maxPermissionMode: 'auto' } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    for (const input of [{ decision: 'once' }, { decision: 'conversation' }, { approved: true }] as const) {
+      const refused = await service.respondToApproval(ref, { requestId: 'r1', ...input })
+      assert.equal(!refused.ok && refused.code, 'not_permitted')
+      assert.match(!refused.ok ? refused.message : '', /Acme manages BuildDog.*Only a person can allow this request/u)
+    }
+    assert.deepEqual(calls.responses, [])
+    assert.ok((await service.respondToApproval(ref, { requestId: 'r2', decision: 'deny' })).ok)
+    // An older extension answers a question this way: the runtime checks that it is one.
+    assert.ok((await service.respondToApproval(ref, { requestId: 'r3', approved: true, answers: { q: 'a' } })).ok)
+    assert.ok((await service.answerQuestion!(ref, { requestId: 'r4', answers: { q: 'a' } })).ok)
+    assert.ok((await service.resolvePlan!(ref, { requestId: 'r5', decision: 'approve' })).ok)
+    assert.deepEqual(
+      calls.responses.map(({ approved, requestKind }) => [approved, requestKind]),
+      [
+        [false, undefined],
+        [true, 'question'],
+        [true, 'question'],
+        [true, 'plan'],
+      ],
+    )
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
 })

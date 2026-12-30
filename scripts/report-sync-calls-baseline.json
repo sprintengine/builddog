@@ -400,8 +400,11 @@
   "src/server/home-machine/home-machine-service.ts": {
     "setInterval": 1
   },
+  "src/server/installed-build.ts": {
+    "fs": 1
+  },
   "src/server/main.ts": {
-    "fs": 2
+    "fs": 1
   },
   "src/server/platform/agent-config-dirs.ts": {
     "fs": 1

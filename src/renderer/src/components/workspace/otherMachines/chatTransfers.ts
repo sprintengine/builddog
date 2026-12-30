@@ -262,19 +262,21 @@ function settled(
   again?: () => void,
 ): void {
   if (!result.ok) {
-    if (!result.cancelled)
+    if (result.mayBeInBoth)
+      showToast({ tone: 'warn', title: words.keptHere(title), description: words.mayBeInBoth(machine) })
+    else if (!result.cancelled)
       refused(title, machine, result.stayed ? result.message : words.mayHaveArrived(result.message), again)
     return
   }
   const place = { environmentId, workspaceId: result.arrival.workspaceId }
-  const missing = result.arrival.missingFiles
+  const leftBehind = words.leftBehind(result.arrival)
   const front = inFront.get(key)?.() ?? false
   if (front) openTransferredChat(place)
-  if (front && !missing?.length) return
+  if (front && !leftBehind) return
   showToast({
-    tone: missing?.length ? 'warn' : 'good',
+    tone: leftBehind ? 'warn' : 'good',
     title: words.moved(title, machine),
-    ...(missing?.length ? { description: words.missingFiles(missing) } : {}),
+    ...(leftBehind ? { description: leftBehind } : {}),
     ...(front ? {} : { actions: [{ id: 'open', label: words.open, run: () => openTransferredChat(place) }] }),
   })
 }

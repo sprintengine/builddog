@@ -74,6 +74,8 @@ export type RemoteBrowseEntry = {
   conversations?: MeshConversation[]
   /** The projects the machine keeps, as it last said them; absent from one that keeps none. */
   projects?: readonly StudioProject[]
+  /** Those are its own word, and not the ones this window kept from last time (`EnvironmentRows.projectsHeard`). */
+  projectsHeard?: true
   /**
    * The machine's Studio keeps its chats' records for this one
    * (`chat-lifecycle`): their rest and read state, and the row menu's marks.

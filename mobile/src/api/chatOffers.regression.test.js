@@ -19,7 +19,8 @@ const welcome = ({ studio = ["conversations", "conversation-sessions", "session-
 test("before the desktop has said anything, nothing is offered", () => {
   const offers = phoneChatOffers(null);
   assert.equal(offers.said, false);
-  for (const [name, value] of Object.entries(offers)) assert.equal(value, false, name);
+  // The one that is words is null while there is nothing to say.
+  for (const [name, value] of Object.entries(offers)) assert.equal(value, name === "schedulesOff" ? null : false, name);
 });
 
 test("a pairing that may drive its chats is offered what the desktop serves, and only that", () => {
@@ -113,4 +114,19 @@ test("the files that a reply names are read only by a pairing that the desktop l
   assert.equal(phoneChatOffers(welcome({ studio, scopes: ["conversation:read", "files:read"] })).linkedFiles, true);
   assert.equal(phoneChatOffers(welcome({ studio, scopes: ["conversation:read"] })).linkedFiles, false);
   assert.equal(phoneChatOffers(welcome({ studio: ["conversations"], scopes: ["conversation:read", "files:read"] })).linkedFiles, false);
+});
+
+test("where the desktop's policy lets nothing run at a set time, the phone has its reason in words", () => {
+  const under = (limits) => ({
+    ...welcome(),
+    policy: { organization: "Acme", fingerprint: "0123456789abcdef", document: { version: 1, organization: "Acme", limits } },
+  });
+  assert.equal(phoneChatOffers(welcome()).schedulesOff, null);
+  assert.equal(phoneChatOffers(under({ containers: { enabled: false } })).schedulesOff, null);
+  assert.equal(
+    phoneChatOffers(under({ schedules: { enabled: false } })).schedulesOff,
+    "On this machine, Acme doesn’t let agents start work at a set time.",
+  );
+  // A policy that this app cannot read leaves the choices in, and the desktop still refuses.
+  assert.equal(phoneChatOffers(under({ schedules: { enabled: false }, later: {} })).schedulesOff, null);
 });

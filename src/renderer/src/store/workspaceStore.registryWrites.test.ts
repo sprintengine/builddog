@@ -179,7 +179,13 @@ test('forgetting a project removes its chats from main, for other windows and th
   const other = { ...workspace('elsewhere', {}), folderPath: '/other' }
   app.bus.adoptWorkspace(other, 'primary', '/other', 'system')
 
-  app.store.getState().forgetFolder('/repo')
+  app.store.getState().forgetFolder(
+    '/repo',
+    app.store
+      .getState()
+      .workspaces.filter((ws) => ws.folderPath === '/repo')
+      .map((ws) => ws.id),
+  )
 
   assert.equal(
     app.store.getState().workspaces.some((ws) => ws.folderPath === '/repo'),

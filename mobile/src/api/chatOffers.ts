@@ -21,6 +21,9 @@ import {
   studioGrantAllowsTopic,
   type StudioWelcomeFrame,
 } from "../../../packages/studio-protocol/src/public";
+import { copy } from "../../../src/shared/copy";
+import { policyAllows } from "../../../src/shared/policy/policy-limits";
+import { validateManagedPolicy } from "../../../src/shared/policy/policy-validate";
 import { desktopStudio, desktopWelcome, onDesktopWelcome, studioTargetOf, type DesktopTarget } from "./desktopStudio";
 
 // What the phone offers in a desktop's chats, read from what that desktop's
@@ -111,10 +114,23 @@ export type PhoneChatOffers = ChatCapabilities & {
   projects: boolean;
   /** It may make, change and delete them too, and start a project's chat. */
   makeProjects: boolean;
+  /**
+   * Why no agent may start work at a set time there, in words, or null when it
+   * may: the managed policy of that machine (docs/managed-policy.md,
+   * `limits.schedules`). What is saved there stays listed. The machine refuses
+   * what would make or run one as well, so this only leaves the choices out.
+   */
+  schedulesOff: string | null;
 };
 
+function schedulesOffOf(policy: StudioWelcomeFrame["policy"]): string | null {
+  if (!policy) return null;
+  const read = validateManagedPolicy(policy.document);
+  return read.ok && !policyAllows(read.policy, "schedules") ? copy.server.policy.schedulesOff(policy.organization) : null;
+}
+
 /** The phone's chat flags from a desktop's welcome; everything off before there is one. */
-export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities" | "conversation" | "grant"> | null): PhoneChatOffers {
+export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities" | "conversation" | "grant" | "policy"> | null): PhoneChatOffers {
   const chat = negotiateChatCapabilities(welcome ? { via: "studio", welcome } : null);
   const serves = (name: string) => welcome?.conversation.capabilities.includes(name) === true;
   const follow = !!welcome && studioGrantAllowsTopic(welcome.grant, "conversation.session");
@@ -189,6 +205,7 @@ export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities"
       welcome.capabilities.includes(STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY) &&
       studioOffers(welcome, "schedules.create") &&
       studioOffers(welcome, "uploads.begin"),
+    schedulesOff: schedulesOffOf(welcome?.policy),
   };
 }
 
@@ -259,9 +276,10 @@ export function useChatOffersOf(
 }
 
 /** Everything a desktop's chats may do, for the screenshot harness's fake desktop. */
-export const ALL_CHAT_OFFERS: PhoneChatOffers = Object.freeze(
-  Object.fromEntries(Object.keys(NOTHING).map((name) => [name, name !== "downscale"])) as PhoneChatOffers,
-);
+export const ALL_CHAT_OFFERS: PhoneChatOffers = Object.freeze({
+  ...(Object.fromEntries(Object.keys(NOTHING).map((name) => [name, name !== "downscale"])) as unknown as PhoneChatOffers),
+  schedulesOff: null,
+});
 
 // One object per welcome, so a screen that reads the flags is not drawn again
 // for a welcome that said nothing new.

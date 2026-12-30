@@ -168,9 +168,8 @@ export async function startWebFrontDoor(input: {
   })
   // A removed browser's previews close with it.
   const stopPreviewRevocations = sessions.onRevoked((sessionId) => void previews.closeSession(sessionId))
-  // A removed browser's uploads go with it.
   const uploads = createWebUploads({ dataDir })
-  const stopUploadRevocations = sessions.onRevoked((sessionId) => uploads.forgetSession(sessionId))
+  const stopUploadRevocations = sessions.onRevoked(uploads.sessionEnded)
 
   // Devices: the browsers paired here, and the ones asking by approval.
   const pairRequests = createPairRequests({ sessions })

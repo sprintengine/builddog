@@ -25,6 +25,12 @@ import { requestExtensionPage } from './extensionPageRequest'
 vi.mock('../../studio/extensions', () => import('../../studio/extensions.double'))
 adoptExtensionsDouble(() => (window as unknown as { api?: object }).api)
 
+const window_ = vi.hoisted(() => ({ managed: null as unknown }))
+vi.mock('../../studio/managedPolicy', async (original) => ({
+  ...(await original<object>()),
+  useManagedPolicy: () => window_.managed,
+}))
+
 const registry = {
   getWorkspaceTypeModule: () => null,
 }
@@ -717,6 +723,26 @@ test('a built-in row shows what the Studio runs, and a switch the Studio refused
   expect(enableCalls).toContainEqual([manifest.id, false])
   expect(toasted()).toContain('Couldn’t save your choice.')
   expect(useWorkspaceStore.getState().appSettings.modules?.[manifest.id]).toBe(true)
+})
+
+test('the Scheduled agents switch is off and locked where the policy lets nothing run at a set time', async () => {
+  window_.managed = {
+    policy: { version: 1, organization: 'Acme', limits: { schedules: { enabled: false } } },
+    organization: 'Acme',
+    supportUrl: null,
+  }
+  try {
+    await mount()
+    await click(button('Built in', panel()))
+    const row = [...list('Built in')!.querySelectorAll('li')].find((li) =>
+      li.textContent?.includes('Scheduled agents'),
+    )!
+    const toggle = row.querySelector<HTMLButtonElement>('[role="switch"]')!
+    expect([toggle.getAttribute('aria-checked'), toggle.disabled]).toEqual(['false', true])
+    expect(row.textContent).toContain('Acme manages this setting.')
+  } finally {
+    window_.managed = null
+  }
 })
 
 test('a module added from a folder is uninstalled by the Studio, and forgotten here', async () => {

@@ -315,10 +315,6 @@ export function installIntegrationLedger(ledger: IntegrationLedger | null): void
   installed = ledger
 }
 
-export function integrationLedger(): IntegrationLedger | null {
-  return installed
-}
-
 /** Record writes; never throws and never delays the writer. */
 export function recordIntegrationWrite(...writes: IntegrationWrite[]): void {
   const ledger = installed

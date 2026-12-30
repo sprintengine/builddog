@@ -19,6 +19,7 @@ export type PolicyFeature =
   | 'sshMachines'
   | 'containers'
   | 'longLivedAgents'
+  | 'schedules'
   | 'browser'
   | 'catalogueImages'
   | 'spellcheck'

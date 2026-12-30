@@ -357,3 +357,45 @@ test('a deleted project asks for its chats on other machines to go, and so does 
   assert.deepEqual(listed.at(-1), ['two'], 'its own until it goes, and not an ordinary chat meanwhile')
   assert.equal(existsSync(join(root, 'billing')), false)
 })
+
+test('the steps of a turn on another machine are no write each, and go with the next change or a clean stop', async () => {
+  const { projects, root, started } = setUp()
+  const made = await projects.create({ name: 'Billing', ...looks, repositories: [] })
+  assert.ok(made.ok)
+  const { id } = made.result.project
+  await projects.startChat(id, started('ws-1', id))
+  const summary = { sessionId: 's', phase: 'running', updatedAt: 1, currentToolTitle: 'Read a file' }
+  const thread = { ...far('one'), summary }
+  projects.elsewhere.add('ws-1', thread as never)
+  await projects.elsewhere.written()
+  const file = join(root, 'billing', 'project.json')
+  const onDisk = () => JSON.parse(readFileSync(file, 'utf8')).elsewhere[0]
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 60))
+  const set = (next: object) => assert.ok(projects.elsewhere.set('ws-1', 'one', next as never))
+  assert.equal(onDisk().summary.updatedAt, 1)
+
+  const step = (updatedAt: number) => ({
+    ...thread,
+    summary: { ...summary, updatedAt, currentToolTitle: `Step ${updatedAt}`, lastAssistantTail: `Said ${updatedAt}` },
+  })
+  for (let at = 2; at < 10; at += 1) set(step(at))
+  await settled()
+  assert.equal(onDisk().summary.updatedAt, 1, 'nothing was written for the steps')
+  assert.equal(projects.elsewhere.of('ws-1')[0]!.summary!.updatedAt, 9, 'and everyone reads them at once')
+
+  // How far it was heard is what a restart goes on from. It is written, with the steps before it.
+  set({ ...step(9), heard: { seq: 7, from: 0 } })
+  await settled()
+  assert.deepEqual([onDisk().heard.seq, onDisk().summary.updatedAt], [7, 9])
+  // So is a phase that moved together with a step.
+  const asks = { ...step(10), heard: { seq: 7, from: 0 } }
+  set({ ...asks, summary: { ...asks.summary, phase: 'waiting_for_input' } })
+  await settled()
+  assert.equal(onDisk().summary.phase, 'waiting_for_input')
+
+  set({ ...asks, summary: { ...asks.summary, phase: 'waiting_for_input', updatedAt: 11 } })
+  await settled()
+  assert.equal(onDisk().summary.updatedAt, 10)
+  await projects.dispose()
+  assert.equal(onDisk().summary.updatedAt, 11, 'a clean stop leaves nothing behind')
+})

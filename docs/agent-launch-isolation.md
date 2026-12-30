@@ -188,11 +188,14 @@ it names the app directly.
   (`src/main/integrations/launcher.ts`).
 - **The ledger.** Every file, entry and piece of machine state the app writes
   outside userData — hook blocks, gateway entries, settings keys, plugin and
-  skill copies, git excludes, worktree locks, tailnet shares, the protocol
+  skill copies, git excludes, worktree locks, the protocol
   registration, the launcher — is recorded in `integration-ledger.json` in
   userData as it is written, with how our part is recognised
   (`src/main/integrations/ledger.ts`). A WSL distribution's entries are
-  mirrored into its own `~/.builddog/integration-ledger.json`. Every quit
+  mirrored into its own `~/.builddog/integration-ledger.json`. A dev server
+  shared on the tailnet is listed in `tailnet-shares.json`, a file of the same
+  shape that the server process writes
+  (`src/main/automation/tailnet/tailnet-share-record.ts`). Every quit
   takes out what a launch writes again when it next needs it
   (`SESSION_INTEGRATION_KINDS`).
 - **The launch files** (`<userData>/agent-integration/launch/`: the

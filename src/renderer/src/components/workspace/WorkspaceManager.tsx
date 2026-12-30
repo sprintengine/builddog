@@ -105,7 +105,7 @@ import type {
   WorkspaceWindowState,
 } from '../../../../shared/workspace'
 import { useCliModelManifest } from '../../store/cliModelManifestStore'
-import { agentWorktreePaths, workspaceProjectRoot, worktreeIdFromPath } from '../../utils/workspaceWorktree'
+import { agentWorktreePaths, worktreeIdFromPath } from '../../utils/workspaceWorktree'
 import { ensureSkillForAgent, skillsSpawnAgentPatch } from '../../utils/skillInvocation'
 import { cliPermissionModeLaunch, cliPermissionModePatch, resolveCliPermissionPreset } from '../ui'
 import type { RepositoryCloneInput, RepositoryCloneResult, WorkspaceSkill } from '../../../../shared/electron-api'
@@ -2494,23 +2494,16 @@ export default function WorkspaceManager() {
   }, [])
 
   const handleForgetFolder = useCallback(
-    (folderPath: string) => {
-      const normalize = (value: string) => value.replace(/\\/g, '/').replace(/\/+$/u, '').toLowerCase()
-      const targetKey = normalize(folderPath)
-      workspaces.forEach((workspace) => {
-        // The same predicate the store's forgetFolder uses: the project the
-        // workspace files under, so a worktree chat's terminals are terminated
-        // along with the parent's rather than outliving the record.
-        const projectRoot = workspaceProjectRoot(workspace)
-        if (projectRoot && normalize(projectRoot) === targetKey) {
-          // Nothing on disk is touched afterwards, so the kills run in the
-          // background rather than holding the folder out of the sidebar.
-          void terminateWorkspaceTerminals(workspace)
-        }
-      })
-      forgetFolder(folderPath)
+    (folderPath: string, chats: readonly Workspace[]) => {
+      // Nothing on disk is touched afterwards, so the kills run in the
+      // background rather than holding the folder out of the sidebar.
+      for (const workspace of chats) void terminateWorkspaceTerminals(workspace)
+      forgetFolder(
+        folderPath,
+        chats.map((workspace) => workspace.id),
+      )
     },
-    [workspaces, forgetFolder],
+    [forgetFolder],
   )
 
   const moveWorkspaceToNewWindow = useCallback(

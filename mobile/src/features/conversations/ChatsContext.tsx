@@ -69,6 +69,7 @@ import { orderedProjects, projectKey, withProjectThreads, type PhoneProject } fr
 import {
   keepChatHere,
   moveChatToMachine,
+  transferNotice,
   transferProject,
   type TransferChat,
   type TransferMachine,
@@ -234,6 +235,8 @@ export interface ChatsValue {
   keepTransferredChat: (chat: TransferChat, transfer: ConversationTransfer) => Promise<void>;
   /** What this phone calls the machine of an environment; null for one whose chats it does not list. */
   transferPlaceName: (to: { environmentId: string }) => string | null;
+  /** Why nothing runs at a set time on a chat's server (its policy), in words, or null when it may. */
+  schedulesOff: (deviceId: string) => string | null;
   /**
    * Stars the chat, picks its highlight colour, switches its Auto-settle or
    * Auto compact, or renames it on its desktop, as the desktop's row menu
@@ -1347,6 +1350,13 @@ export function ChatsProvider({
       }),
     [chatClients, placeOffersOf],
   );
+  const schedulesOff = useCallback(
+    (deviceId: string) => {
+      const client = chatClients.find(({ session }) => session.deviceId === deviceId);
+      return client ? placeOffersOf(client.session).schedulesOff : null;
+    },
+    [chatClients, placeOffersOf],
+  );
   const transferPlaceName = useCallback(
     (to: { environmentId: string }) =>
       transferPlaces.find((place) => place.environmentId === to.environmentId)?.name ?? null,
@@ -1371,23 +1381,13 @@ export function ChatsProvider({
   );
   const sayTransferred = useCallback(
     (chat: TransferChat, to: { environmentId: string; name: string }, result: ChatTransferResult | null) => {
-      const words = copy.panels.agentChat.chatTransfer;
       void refresh();
-      if (!result || (!result.ok && result.cancelled)) return;
-      if (!result.ok) {
-        toastRef.current.show({
-          title: words.couldNotMove(chat.title, to.name),
-          message: result.stayed ? result.message : words.mayHaveArrived(result.message),
-          tone: "error",
-        });
-        return;
-      }
-      const link = chatLinkFor({ environmentId: to.environmentId, chatId: result.arrival.workspaceId });
-      const missing = result.arrival.missingFiles;
+      const notice = result && transferNotice(chat.title, to.name, result);
+      if (!notice) return;
+      const link = result.ok ? chatLinkFor({ environmentId: to.environmentId, chatId: result.arrival.workspaceId }) : null;
+      const words = copy.panels.agentChat.chatTransfer;
       toastRef.current.show({
-        title: words.moved(chat.title, to.name),
-        ...(missing?.length ? { message: words.missingFiles(missing) } : {}),
-        tone: missing?.length ? "warn" : "success",
+        ...notice,
         ...(link ? { action: { label: words.open, onPress: () => void Linking.openURL(link).catch(() => undefined) } } : {}),
       });
     },
@@ -1584,6 +1584,7 @@ export function ChatsProvider({
       resumeTransfer,
       keepTransferredChat,
       transferPlaceName,
+      schedulesOff,
       changeChat,
       saidPlaces,
       visitChat,
@@ -1629,6 +1630,7 @@ export function ChatsProvider({
       resumeTransfer,
       keepTransferredChat,
       transferPlaceName,
+      schedulesOff,
       moveChat,
       changeChat,
       saidPlaces,

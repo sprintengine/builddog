@@ -384,7 +384,7 @@ test('workspaceStore.persistence', async () => {
     workspaceRegistryEmptyState: null,
   })
   await new Promise<void>((resolve) => setTimeout(resolve, 50))
-  useWorkspaceStore.getState().forgetFolder(persistedWorkspace.folderPath!)
+  useWorkspaceStore.getState().forgetFolder(persistedWorkspace.folderPath!, [persistedWorkspace.id])
   await new Promise<void>((resolve) => setTimeout(resolve, 50))
 
   const afterForget = useWorkspaceStore.getState()

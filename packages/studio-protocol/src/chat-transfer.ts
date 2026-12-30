@@ -39,12 +39,20 @@ export type StudioChatTransferPlace = {
  * The chat that a transfer made. `branch` is null when the work arrived on no
  * branch. `missingFiles` names the files attached to its messages that did not
  * come along: one that was gone, that is no regular file, or that was too large.
+ * `missingArtifacts` has the titles of the artifacts that were too large to come
+ * along, and `missingSurfaces` the ids of the surfaces that its agent drew and
+ * that were too large. `missingPullRequests` names the pull requests that could not be linked
+ * to the chat there (`owner/name#12`), because another chat there has them. Each
+ * is left out when there are none.
  */
 export type StudioChatTransferArrival = {
   workspaceId: string
   agentId: string
   branch: string | null
   missingFiles?: string[]
+  missingArtifacts?: string[]
+  missingSurfaces?: string[]
+  missingPullRequests?: string[]
 }
 
 type Step = { transferId: string; commandId: string }

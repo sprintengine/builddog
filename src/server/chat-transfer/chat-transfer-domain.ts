@@ -21,6 +21,7 @@ import { parseCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { cliForConversationProvider, conversationPermissionModes } from '../../shared/conversation-harness'
 import type { ConversationEvent, ConversationKey } from '../../shared/conversation-runtime'
 import { copy } from '../../shared/copy'
+import type { BranchPullRequest } from '../../shared/git/pull-request'
 import { SOLO_CHAT_TEMPLATE_AGENT_ID, SOLO_CHAT_TEMPLATE_ID } from '../../shared/layouts/templates'
 import type { Workspace, WorkspaceWorktree } from '../../shared/workspace'
 import type { WorkspaceFieldsPatch } from '../../shared/workspace-sync'
@@ -28,6 +29,8 @@ import { slugifyWorktreeName, worktreeContainerPath, workspaceProjectRootOf } fr
 import type { StudioDatabase } from '../db/database'
 import { withArtifactsOf } from '../artifacts/artifact-links'
 import type { MovedArtifact } from '../artifacts/artifacts'
+import type { MovedSurface } from '../agent-surfaces/agent-surfaces'
+import type { MovedPullRequest } from '../pull-requests/pull-request-record'
 import { machinePolicy } from '../policy/machine-policy'
 import { canPackWork, ChatTransferError, packWork, unpackWork, type LeftWorktree } from './transfer-git'
 import { packFiles, placeFiles } from './transfer-files'
@@ -83,9 +86,26 @@ export type ChatTransferDeps = {
   readPictures(events: readonly ConversationEvent[]): Promise<Record<string, { mediaType: string; dataBase64: string }>>
   /** This machine's id, as links to its chats' artifacts name it. */
   environmentId(): string
-  /** What the chat's agent saved under a name, to go with it, and the way to keep what came. */
-  packArtifacts(chat: Chat): Promise<MovedArtifact[]>
+  /**
+   * What the chat's agent saved under a name, to go with it, with the titles of
+   * what is too large to go, and the way to keep what came.
+   */
+  packArtifacts(chat: Chat): Promise<{ packed: MovedArtifact[]; missing: string[] }>
   keepArtifacts(chat: Chat, moved: readonly MovedArtifact[]): Promise<void>
+  /** What the chat's agent drew in it, to go with it, with the ids of what is too large to go. */
+  packSurfaces(chat: Chat): Promise<{ packed: MovedSurface[]; missing: string[] }>
+  keepSurfaces(chat: Chat, moved: readonly MovedSurface[]): Promise<void>
+  /** The pull requests that the chat opened, with the watches on them, to go with it. */
+  packPullRequests(chat: Chat): Promise<MovedPullRequest[]>
+  /**
+   * Give them to the chat that arrived. One that another chat here has stays
+   * with that one, unless `left` says that it went away. Answers those.
+   */
+  keepPullRequests(
+    chat: Chat,
+    moved: readonly MovedPullRequest[],
+    left: (owner: Chat) => Promise<boolean>,
+  ): Promise<BranchPullRequest[]>
   /** Whether a message is held for the chat, to go in when its turn ends. */
   messageWaiting(workspaceId: string): boolean
   /** Whether the person has a message that goes to the chat later, at a time or when a usage limit resets. */
@@ -262,6 +282,8 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       const cameBy = (await byChat(chat, 'in'))?.id
       const attached = await fileOf('out', row.id, 'files')
       const files = await packFiles({ events: left.events, root, tree: work.tree, outFile: attached })
+      const artifacts = await deps.packArtifacts(chat)
+      const surfaces = await deps.packSurfaces(chat)
       const bytes = await writeTransferPackage(
         await fileOf('out', row.id, 'package'),
         {
@@ -285,7 +307,11 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
           ...(cameBy ? { cameBy } : {}),
           events: left.events,
           attachments: await deps.readPictures(left.events),
-          artifacts: await deps.packArtifacts(chat),
+          artifacts: artifacts.packed,
+          ...(artifacts.missing.length ? { missingArtifacts: artifacts.missing } : {}),
+          surfaces: surfaces.packed,
+          ...(surfaces.missing.length ? { missingSurfaces: surfaces.missing } : {}),
+          pullRequests: await deps.packPullRequests(chat),
           ...files,
         },
         attached,
@@ -309,6 +335,21 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       if (error instanceof ChatTransferError) return refused('conflict', error.message)
       throw error
     }
+  }
+
+  /**
+   * Link the pull requests that came with a chat. The names of those that could
+   * not be linked: the chat goes on without them, and is told.
+   */
+  async function keepPullRequests(chat: Chat, moved: readonly MovedPullRequest[]): Promise<string[]> {
+    // A chat that went from here still has what it opened here, and it is this chat when this one comes back.
+    const left = async (owner: Chat) =>
+      !deps.record(owner.workspaceId)?.agents[owner.agentId] || (await byChat(owner, 'out'))?.state === 'moved'
+    const kept = await deps.keepPullRequests(chat, moved, left).catch((error: unknown) => {
+      deps.log(`A chat that moved here has not got its pull requests: ${errorMessage(error)}`)
+      return moved.map(({ entry }) => entry)
+    })
+    return kept.map(({ repoKey, number }) => `${repoKey.replace(/^github\.com\//u, '')}#${number}`)
   }
 
   async function arrive(input: Parameters<ChatTransferDomain['arrive']>[0]): ReturnType<ChatTransferDomain['arrive']> {
@@ -412,7 +453,9 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       discardFiles = placed.discard
       const here = { workspaceId, agentId }
       await deps.keepArtifacts(here, manifest.artifacts ?? [])
+      await deps.keepSurfaces(here, manifest.surfaces)
       const [first] = placed.events
+      const cameAlong = new Set(manifest.artifacts?.map(({ id }) => id))
       const written = await runtime.receiveTranscript({
         key: { workspaceRoot: folderPath, workspaceId, agentId },
         providerId: chat.providerId,
@@ -422,17 +465,22 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
               placed.events,
               { environmentId: from.environmentId, workspaceId: first.workspaceId, agentId: first.agentId },
               { environmentId: deps.environmentId(), ...here },
+              (artifactId) => cameAlong.has(artifactId),
             )
           : [],
         attachments: manifest.attachments,
         fromMachine: from.name,
       })
       if (!written.ok) throw new ChatTransferError(written.message)
+      const unlinked = await keepPullRequests(here, manifest.pullRequests)
       const value: StudioChatTransferArrival = {
         workspaceId,
         agentId,
         branch: unpacked.branch,
         ...(placed.missing.length ? { missingFiles: placed.missing } : {}),
+        ...(manifest.missingArtifacts ? { missingArtifacts: manifest.missingArtifacts } : {}),
+        ...(manifest.missingSurfaces ? { missingSurfaces: manifest.missingSurfaces } : {}),
+        ...(unlinked.length ? { missingPullRequests: unlinked } : {}),
       }
       await write('in', { id: transferId, workspaceId, agentId, state: 'arrived', body: value })
       undo = null
@@ -441,11 +489,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       await dropFiles('in', transferId)
       // The answer does not wait for the turn that this starts.
       void deps
-        .send(
-          { workspaceId: value.workspaceId, agentId },
-          carryOnMessage(from.name, value.branch, placed.missing),
-          `transfer:${transferId}`,
-        )
+        .send({ workspaceId: value.workspaceId, agentId }, carryOnMessage(from.name, value), `transfer:${transferId}`)
         .catch((error: unknown) => deps.log(`A chat that moved here was not told to carry on: ${errorMessage(error)}`))
       return { ok: true, value }
     } catch (error) {
@@ -531,17 +575,46 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
 }
 
 /** What a chat's agent is told when the chat has come to its machine. */
-function carryOnMessage(machine: string, branch: string | null, missingFiles: readonly string[]): string {
-  const named = missingFiles.slice(0, 20).map((name) => JSON.stringify(name))
-  const more = missingFiles.length - named.length
+function carryOnMessage(
+  machine: string,
+  {
+    branch,
+    missingFiles = [],
+    missingArtifacts = [],
+    missingSurfaces = [],
+    missingPullRequests = [],
+  }: StudioChatTransferArrival,
+): string {
+  const listed = (names: readonly string[]) => {
+    const more = names.length - 20
+    const shown = names.slice(0, 20).map((name) => JSON.stringify(name))
+    return `${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}`
+  }
+  const left: string[] = []
+  // not-copy: the agent reads this as its input.
+  if (missingFiles.length)
+    left.push(`These attached files did not come along, so nothing is at their paths: ${listed(missingFiles)}.`)
+  // not-copy: the agent reads this as its input.
+  if (missingArtifacts.length)
+    left.push(
+      `These artifacts were too large to come along, so artifact.read does not find them here: ${listed(missingArtifacts)}. Save one again if it is still needed.`,
+    )
+  // not-copy: the agent reads this as its input.
+  if (missingSurfaces.length)
+    left.push(
+      `These surfaces that you drew were too large to come along, so nobody sees or answers them here: ${listed(missingSurfaces)}. Show one again if it is still needed.`,
+    )
+  // not-copy: the agent reads this as its input.
+  if (missingPullRequests.length)
+    left.push(
+      `These pull requests are not linked to this chat here, and BuildDog does not watch them for you: ${listed(missingPullRequests)}. Read them yourself if you need to know how they stand.`,
+    )
   // not-copy: the agent reads this as its input, and the chat draws it as BuildDog's own message.
   return `This chat was just moved here from another machine (${machine}), with its conversation and its uncommitted work. ${
     branch
       ? `The work is on the branch ${branch}`
       : 'The work is on a detached HEAD, because its branch is checked out elsewhere here'
   }, in the folder you are in now. Paths from before the move are the other machine's, files that git ignores did not come along, and nothing that ran there runs here. The files that the person attached are the exception: the conversation names each one by its path on this machine.${
-    named.length
-      ? ` These attached files did not come along, so nothing is at their paths: ${named.join(', ')}${more > 0 ? ` and ${more} more` : ''}.`
-      : ''
-  } Continue where it left off. If nothing was left to do, say so in one line and wait.`
+    left.length ? ` ${left.join(' ')}` : ''
+  } A password or key that the person saved for you there did not come along: ask for it again if you need it. Continue where it left off. If nothing was left to do, say so in one line and wait.`
 }

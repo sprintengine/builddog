@@ -451,11 +451,18 @@ artifact, and deletes them with their chat. When a chat's older versions weigh
 more than `MAX_OLDER_BYTES` together, the oldest go first; the newest version of
 each artifact stays. A fork gets what its chat had saved by the point that it
 was forked at, and a chat that moves to another machine takes its artifacts
-along, the newest versions first when there is too much. In both, links to the
-chat's own artifacts are rewritten to name the new chat
+along, up to 32 MB. The newest version of each one goes before any older version,
+and the person and the agent are told which artifacts stayed behind. In both, links to the
+chat's own artifacts are rewritten to name the new chat, except a link to one
+that stayed behind, which still opens it in the old chat
 (`artifact-links.ts`). Every client reads them over that chat's
 own connection (`artifacts.list`, `artifacts.read`), so a chat on a paired
 machine, in a browser tab or on the phone shows the same.
+
+A secret that the person saved on that server is written as `[redacted]` in an
+artifact's content, title and notes, as it is in the chat's own record. That
+goes for a save, an edit, a fork, and a chat that arrives from another machine
+or leaves for one. A picture's bytes are not looked at.
 
 In the chat a save is a card with the name, the version and a preview. An older
 save keeps its line and loses its preview once a newer version is there. The

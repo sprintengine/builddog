@@ -53,6 +53,7 @@ import { workspaceProjectRootOf } from '../../../../../shared/worktree-paths'
 import { composerTokenAt } from '../../../../../shared/conversation/composerTrigger'
 import { policyAllowsPermissionLevel } from '../../../../../shared/policy/policy-limits'
 import { useMachineManagedPolicy } from '../../../studio/machineManagedPolicy'
+import { schedulesRefusalOf } from '../../../studio/schedulesPolicy'
 import { permissionUnderPolicy } from '../newWorkspace/policyCliOptions'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import type { ContainerHost } from '../../../../../shared/containers'
@@ -1260,7 +1261,9 @@ export default function NewAgentPanel({
   const remoteSelectable = remoteCapable && chatAvailable && selection.kind !== 'terminal'
   // Scheduling is the door's, and needs a chat to start: a run happens with
   // nobody at it, which a terminal cannot do.
-  const scheduleOffered = hostChoosable && scheduledAgentsEnabled && chatAvailable && !extensionMode
+  // Not offered where the policy of the machine that would keep it lets nothing run at a set time.
+  const scheduleOffered =
+    hostChoosable && scheduledAgentsEnabled && chatAvailable && !extensionMode && !schedulesRefusalOf(managed)
   const scheduled = mode === 'scheduled' && (scheduleOffered || editing !== null)
   // Both run as a chat: a scheduled agent's runs have nobody at them, and an
   // extension is built with its skill in a conversation.

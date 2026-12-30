@@ -48,6 +48,8 @@ export type RemoteScheduledMachine = {
   pausedAll: ScheduledAgentsPause | null
   /** The pairing may run, pause, resume and close its schedules (`workspace:operate`). */
   operable: boolean
+  /** That machine's policy lets nothing run at a set time: its schedules are kept, and each says why it waits. */
+  turnedOff: boolean
 }
 
 /** What a toast says of an action that went through. */
@@ -146,7 +148,7 @@ export function useRemoteScheduledAgents({
   environments: readonly EnvironmentEntry[]
 }): RemoteScheduledMachine[] {
   const [lists, setLists] = useState<
-    ReadonlyMap<string, { agents: ScheduledAgentView[]; pausedAll: ScheduledAgentsPause | null; operate: boolean }>
+    ReadonlyMap<string, Pick<RemoteScheduledMachine, 'agents' | 'pausedAll' | 'turnedOff'> & { operate: boolean }>
   >(() => new Map())
   const listsRef = useRef(lists)
   listsRef.current = lists
@@ -178,7 +180,12 @@ export function useRemoteScheduledAgents({
         // A machine that did not answer keeps what it last said, as its rows do.
         if (!result.ok) return
         setLists((current) =>
-          new Map(current).set(route, { agents: result.agents, pausedAll: result.pausedAll, operate: result.operate }),
+          new Map(current).set(route, {
+            agents: result.agents,
+            pausedAll: result.pausedAll,
+            operate: result.operate,
+            turnedOff: result.turnedOff,
+          }),
         )
       })
       .catch(() => undefined)
@@ -210,7 +217,7 @@ export function useRemoteScheduledAgents({
             const { agents, pausedAll } = scheduledAgentsOf(state)
             setLists((current) => {
               const known = current.get(route)
-              return known ? new Map(current).set(route, { agents, pausedAll, operate: known.operate }) : current
+              return known ? new Map(current).set(route, { ...known, agents, pausedAll }) : current
             })
           },
         }) ?? (() => undefined)
@@ -253,6 +260,7 @@ export function useRemoteScheduledAgents({
             agents: list.agents,
             pausedAll: list.pausedAll,
             operable: list.operate,
+            turnedOff: list.turnedOff,
           },
         ]
       }),

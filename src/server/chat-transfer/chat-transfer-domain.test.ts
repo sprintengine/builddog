@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
-import type { StudioChatTransferPlace } from '../../../packages/studio-protocol/src/public'
+import type { StudioAgentSurfacePush, StudioChatTransferPlace } from '../../../packages/studio-protocol/src/public'
 import {
   createTailnetFileUploads,
   MOVED_FILES_OWNER,
@@ -19,7 +19,9 @@ import type { ConversationProviderAdapter } from '../../main/providers/conversat
 import { defaultAgent, type AgentState } from '../../shared/agent-state'
 import type { ConversationEvent } from '../../shared/conversation-runtime'
 import { openTestDatabase } from '../../../tests/studio-database'
+import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createArtifacts } from '../artifacts/artifacts'
+import { createPullRequestRecord } from '../pull-requests/pull-request-record'
 import { setMachinePolicyForTests } from '../policy/machine-policy'
 import { uploadOwnerDir } from '../web/web-uploads'
 import { createChatTransferDomain, type ChatTransferChatRecord } from './chat-transfer-domain'
@@ -95,7 +97,15 @@ async function machine(dir: string, name: string, origin: string) {
   const sent: Sent[] = []
   const hold: { until?: Promise<void> } = {}
   const told: string[] = []
-  const flags = { installed: true, failCreate: false, scheduled: false, project: false }
+  const flags = {
+    installed: true,
+    failCreate: false,
+    scheduled: false,
+    project: false,
+    secretAsked: false,
+    artifactBytes: 1024 * 1024,
+    surfaceBytes: 1024 * 1024,
+  }
   const dataDir = join(dir, `${name}-data`)
   await mkdir(dataDir)
   const database = openTestDatabase(await mkdtemp(join(dir, `${name}-db-`)))
@@ -106,11 +116,22 @@ async function machine(dir: string, name: string, origin: string) {
     attachmentStore: new ConversationAttachmentStore(dataDir),
     uploadRoots: [join(dataDir, TAILNET_UPLOADS_DIRNAME)],
     chatAway: (chat) => transfers.away(chat),
+    personAwaitedSince: () => (flags.secretAsked ? 1 : undefined),
     secretStore: { getStatus: async () => ({ ok: false, message: 'unused' }) },
   })
   runtimes.push(runtime)
   let made = 0
   const artifacts = createArtifacts({ database })
+  const surfaces = createAgentSurfaces({ database, deliver: () => ({ ok: true }) })
+  const pullRequests = createPullRequestRecord({
+    database,
+    reads: {
+      readPullRequestState: async () => ({ settled: false, reason: 'gh-missing' }),
+      readPullRequestWatch: async () => ({ settled: false, reason: 'gh-missing' }),
+      readRateLimitReset: async () => null,
+    },
+    logWarning: () => undefined,
+  })
   const transfers = createChatTransferDomain({
     database,
     dataDir: () => dataDir,
@@ -118,8 +139,12 @@ async function machine(dir: string, name: string, origin: string) {
     runtime,
     readPictures: (events) => readChatPictures(runtime, events),
     environmentId: () => `env-${name}`,
-    packArtifacts: (chat) => artifacts.pack(chat),
+    packArtifacts: (chat) => artifacts.pack(chat, flags.artifactBytes),
     keepArtifacts: (chat, moved) => artifacts.unpack(chat, moved),
+    packSurfaces: (chat) => surfaces.pack(chat, flags.surfaceBytes),
+    keepSurfaces: (chat, moved) => surfaces.unpack(chat, moved),
+    packPullRequests: (chat) => pullRequests.pack(chat),
+    keepPullRequests: (chat, moved, left) => pullRequests.receive(chat, moved, left),
     messageWaiting: () => false,
     messageScheduled: () => flags.scheduled,
     ofProject: () => flags.project,
@@ -193,6 +218,8 @@ async function machine(dir: string, name: string, origin: string) {
     runtime,
     transfers,
     artifacts,
+    surfaces,
+    pullRequests,
     say,
     place: { environmentId: `env-${name}`, name } as StudioChatTransferPlace,
     newChat: (folderPath = root) => {
@@ -250,7 +277,13 @@ async function move(from: Machine, to: Machine, chat: { workspaceId: string; age
   assert.ok(arrived.ok, JSON.stringify(arrived))
   const there = { workspaceId: arrived.value.workspaceId, agentId: arrived.value.agentId }
   assert.ok((await from.transfers.finish(transferId, { ...to.place, ...there })).ok)
-  return { transferId, bytes, chat: there, missing: arrived.value.missingFiles }
+  return { transferId, bytes, chat: there, missing: arrived.value.missingFiles, arrived: arrived.value }
+}
+async function until(done: () => boolean): Promise<void> {
+  for (let tries = 0; !done(); tries++) {
+    if (tries > 400) throw new Error('it never happened')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
 }
 const settledTurns = (on: Machine, count: number) =>
   assert.doesNotReject(async () => {
@@ -273,6 +306,121 @@ test('a chat’s artifacts go with it, and the links to them name the chat that 
   const said = JSON.stringify(await desk.read(out.chat))
   assert.ok(said.includes(`builddog://artifact/env-desk/${workspaceId}/${agentId}/plan`))
   assert.ok(!said.includes('builddog://artifact/env-laptop'))
+})
+
+test('artifacts that are too large to go with a chat are named to the person and the agent', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  await laptop.artifacts.save(chat, { id: 'big', title: 'Big "plan"', format: 'document', content: 'x'.repeat(50) })
+  await laptop.artifacts.save(chat, { id: 'small', title: 'Small', format: 'document', content: 'small' })
+  laptop.flags.artifactBytes = 20
+  const linkTo = (id: string) => `builddog://artifact/env-laptop/chat/agent/${id}`
+  assert.ok((await laptop.say(chat, `Look at [one](${linkTo('big')}) and [two](${linkTo('small')})`))?.ok)
+
+  const out = await move(laptop, desk, chat)
+  await settledTurns(desk, 1)
+  assert.deepEqual(out.arrived.missingArtifacts, ['Big "plan"'])
+  assert.deepEqual((await desk.transfers.check(out.transferId)).arrived, out.arrived)
+  assert.deepEqual(
+    (await desk.artifacts.list(out.chat)).map(({ id }) => id),
+    ['small'],
+  )
+  assert.match(desk.told[0]!, /artifacts were too large to come along.*: "Big \\"plan\\""\. /u)
+
+  // The one that stayed behind still opens where it is.
+  const said = JSON.stringify(await desk.read(out.chat))
+  assert.ok(said.includes(linkTo('big')))
+  assert.ok(!said.includes(linkTo('small')))
+  assert.ok(said.includes(`builddog://artifact/env-desk/${out.chat.workspaceId}/${out.chat.agentId}/small`))
+
+  // On its way back all of them fit, so nothing is said.
+  const back = await move(desk, laptop, out.chat)
+  await settledTurns(laptop, 2)
+  assert.ok(!('missingArtifacts' in back.arrived))
+  assert.doesNotMatch(laptop.told[0]!, /too large/u)
+})
+
+test('what the agent drew in a chat goes with it, and what is too large is named', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  assert.ok((await laptop.say(chat, 'Ask me'))?.ok)
+  const draw = async (surfaceId: string, text: string) =>
+    assert.ok(
+      (
+        await laptop.surfaces.show(chat, {
+          surfaceId,
+          components: [{ id: 'root', component: 'Text', text }],
+          data: { env: 'staging' },
+          mode: 'ask',
+        })
+      ).ok,
+    )
+  await draw('big', 'x'.repeat(2_000))
+  await draw('small', 'Deploy?')
+  laptop.flags.surfaceBytes = 1_500
+
+  const out = await move(laptop, desk, chat)
+  await settledTurns(desk, 1)
+  assert.deepEqual(out.arrived.missingSurfaces, ['big'])
+  assert.match(desk.told[0]!, /surfaces that you drew were too large to come along.*: "big"\. /u)
+  const pushed: StudioAgentSurfacePush[] = []
+  const followed = desk.surfaces.open({
+    connectionId: 'c1',
+    chat: out.chat,
+    surfaceId: 'small',
+    invoker: () => ({ name: null, mayAnswer: true }),
+    push: (payload) => pushed.push(payload),
+  })
+  assert.ok(followed.ok)
+  await until(() => pushed.length >= 3)
+  assert.match(JSON.stringify(pushed), /Deploy\?/u)
+  // It still waits for the person's answer.
+  assert.deepEqual(pushed.at(-1), { type: 'state', state: 'open', mode: 'ask' })
+})
+
+test('a chat’s pull requests and the watches on them go with it, and come back with it', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  const url = (number: number) => `https://github.com/acme/app/pull/${number}`
+  assert.ok((await laptop.say(chat, 'Look after these'))?.ok)
+  await laptop.pullRequests.noteOpened(chat, { url: url(1), title: 'First' })
+  assert.ok((await laptop.pullRequests.watch(chat, { url: url(2) })).ok)
+
+  const out = await move(laptop, desk, chat)
+  await settledTurns(desk, 1)
+  const here = (on: Machine, of: typeof chat) =>
+    on.pullRequests
+      .forConversation(of)
+      .map((entry) => [entry.number, entry.title, Boolean(entry.watch)])
+      .sort()
+  assert.deepEqual(here(desk, out.chat), [
+    [1, 'First', false],
+    [2, '', true],
+  ])
+  assert.ok(!('missingPullRequests' in out.arrived))
+
+  // The chat that it left still has them, and the one that comes back is another: it gets them.
+  const back = await move(desk, laptop, out.chat)
+  await settledTurns(laptop, 2)
+  assert.equal(here(laptop, back.chat).length, 2)
+  assert.deepEqual(laptop.pullRequests.watches(), [{ conversation: back.chat, url: url(2) }])
+  assert.ok(!('missingPullRequests' in back.arrived))
+})
+
+test('a pull request that another chat there has does not stop a move, and is named', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  const url = 'https://github.com/acme/app/pull/1'
+  assert.ok((await laptop.say(chat, 'Look after this'))?.ok)
+  assert.ok((await laptop.pullRequests.watch(chat, { url })).ok)
+  const other = desk.newChat()
+  assert.ok((await desk.pullRequests.noteOpened(other, { url })).ok)
+
+  const out = await move(laptop, desk, chat)
+  await settledTurns(desk, 1)
+  assert.deepEqual(out.arrived.missingPullRequests, ['acme/app#1'])
+  assert.match(desk.told[0]!, /pull requests are not linked to this chat here.*"acme\/app#1"/u)
+  assert.equal(desk.pullRequests.forConversation(other).length, 1)
 })
 
 test('a chat goes on on the other machine with its messages, picture and work, and comes back to where it was', async () => {
@@ -511,6 +659,23 @@ const attachedIn = (events: readonly ConversationEvent[]) =>
       ? ((event.payload?.files ?? []) as Array<{ path: string }>).map(({ path }) => path)
       : [],
   )
+
+test('a chat whose agent waits for a password moves once it is answered, and the agent is told to ask again there', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  await laptop.say(chat, 'Look at this')
+  laptop.flags.secretAsked = true
+  const refused = await laptop.transfers.begin(chat, desk.place)
+  // The client waits on `busy`, as it does for an open question.
+  assert.ok(!refused.ok && refused.code === 'busy', JSON.stringify(refused))
+  assert.match(refused.message, /Answer the agent/u)
+  assert.equal(await laptop.transfers.away(chat), null)
+
+  laptop.flags.secretAsked = false
+  await move(laptop, desk, chat)
+  await settledTurns(desk, 1)
+  assert.match(desk.told[0]!, /password or key .* did not come along.*ask for it again/u)
+})
 
 test('attached files go with the chat, on to the next machine and back, and the agent is told where they are', async () => {
   const { laptop, desk } = await setup()

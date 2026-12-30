@@ -60,6 +60,18 @@ vi.mock('@legendapp/list/react', () => ({
 
 // Decoding an image needs a real <img> and canvas, which jsdom lacks; what the
 // pane does with the decoded attachment is what these tests drive.
+// The policy of the machine that the chat is on, where a test gives it one.
+const machinePolicy = vi.hoisted(() => ({ managed: null as unknown }))
+vi.mock('../../../studio/machineManagedPolicy', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../studio/machineManagedPolicy')>()
+  return {
+    ...actual,
+    useMachineManagedPolicy: (...of: Parameters<typeof actual.useMachineManagedPolicy>) => {
+      const said = actual.useMachineManagedPolicy(...of)
+      return (machinePolicy.managed as typeof said) ?? said
+    },
+  }
+})
 vi.mock('./imageAttachments', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./imageAttachments')>()),
   readImageAttachment: async (file: File, id: string) => ({
@@ -3793,6 +3805,42 @@ test('no Schedule for a machine that does not keep scheduled messages, or a pair
     } finally {
       await chat.unmount()
     }
+  }
+})
+
+test('where the machine’s policy lets nothing go at a set time, "+" has no Schedule, and what is kept there says why', async () => {
+  machinePolicy.managed = {
+    policy: { version: 1, organization: 'Acme', limits: { schedules: { enabled: false } } },
+    organization: 'Acme',
+    supportUrl: null,
+  }
+  const chat = await mountRemote({ access: 'operate', scheduledSends: true })
+  try {
+    await chat.act(async () => chat.host.querySelector<HTMLButtonElement>('[data-composer-options]')!.click())
+    expect(chat.document.querySelector('[role="menu"][aria-label="Options"]')).not.toBeNull()
+    expect(chat.document.querySelector('[data-composer-schedule]')).toBeNull()
+    const failure = 'On this machine, Acme doesn’t let agents start work at a set time'
+    await chat.act(async () =>
+      chat.emit({
+        type: 'scheduled',
+        messages: [{ id: 'sm-1', text: 'Start the migration.', sendAt: 5, createdAt: 1, failure }],
+      }),
+    )
+    await chat.act(async () => chat.host.querySelector<HTMLButtonElement>('[data-chat-pill="scheduled"]')!.click())
+    const tray = chat.host.querySelector('[role="group"][aria-label="Scheduled message"]')
+    expect(tray?.textContent).toContain('Start the migration.')
+    expect(tray?.textContent).toContain('on this machine, Acme doesn’t let agents start work')
+    // Taken back to edit, it goes as an ordinary message: there is no time to give it.
+    const edit = Array.from(tray!.querySelectorAll('button')).find(
+      (item) => item.textContent?.trim() === 'Start the migration.',
+    )!
+    await chat.act(async () => edit.click())
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(chat.draft()).toContain('Start the migration.')
+    expect(chat.host.querySelector('[data-send-time-tag="true"]')).toBeNull()
+  } finally {
+    machinePolicy.managed = null
+    await chat.unmount()
   }
 })
 

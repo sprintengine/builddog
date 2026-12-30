@@ -62,6 +62,7 @@ function browseEntryOf(snapshot: EnvironmentChatsSnapshot): RemoteBrowseEntry {
     ...(rows.browseAskedAt !== undefined ? { browseAskedAt: rows.browseAskedAt } : {}),
     ...(rows.conversations ? { conversations: rows.conversations } : {}),
     ...(rows.projects ? { projects: rows.projects } : {}),
+    ...(rows.projectsHeard ? { projectsHeard: true as const } : {}),
     ...(chatRecord ? { lifecycle: chatRecord.lifecycle, manage: chatManageOf(chatRecord) } : {}),
     ...(rows.access !== undefined ? { access: rows.access } : {}),
     ...(rows.listedAt !== undefined ? { listedAt: rows.listedAt } : {}),

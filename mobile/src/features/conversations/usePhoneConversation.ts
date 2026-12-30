@@ -325,8 +325,9 @@ export function usePhoneConversation(
   // Whether the desktop holds queued messages, and their pictures and files as well.
   const holdsQueued = offers.hostQueue;
   const holdsAttachments = offers.hostQueueAttachments;
-  // Whether the desktop keeps messages scheduled into a chat.
-  const holdsScheduled = offers.hostSchedule;
+  // Whether the desktop takes messages scheduled into a chat. Where its policy
+  // lets nothing go at a set time, the ones it keeps already stay listed.
+  const holdsScheduled = offers.hostSchedule && offers.schedulesOff === null;
   const takesSteer = offers.steer;
   const takesDeclines = offers.declineSends;
   // Whether an agent of this chat can be stopped by itself from here, or told

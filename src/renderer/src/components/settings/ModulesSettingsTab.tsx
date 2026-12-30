@@ -8,7 +8,9 @@ import { confirmAction } from '../actions/confirmAction'
 import { UnreadableRow, WaitingLine } from '../actions/StateRows'
 import { useAction } from '../actions/useAction'
 import { studioModuleSwitchStore, useWorkspaceStore } from '../../store/workspaceStore'
+import { useManagedPolicy } from '../../studio/managedPolicy'
 import { windowModuleSwitches } from '../../studio/moduleSwitches'
+import { schedulesRefusalOf } from '../../studio/schedulesPolicy'
 import type { StudioCatalogueView, StudioModuleSummary } from '../../../../../packages/studio-protocol/src/public'
 import { ChevronDownIcon, FolderPlusIcon, GitBranchGlyph, ProjectFolderGlyph } from '../AppIcons'
 import {
@@ -211,12 +213,15 @@ function useStudioModules(): {
 function BuiltInRow({
   manifest,
   enabled,
+  lockedBy,
   studio,
   busy,
   onToggle,
 }: {
   manifest: CapabilityManifest
   enabled: boolean
+  /** The organisation whose policy turns it off; null when the person decides. */
+  lockedBy: string | null
   /** What the window's Studio says of it, when it holds it. */
   studio: StudioModuleSummary | undefined
   busy: boolean
@@ -224,8 +229,9 @@ function BuiltInRow({
 }): JSX.Element {
   const comingSoon = COMING_SOON_IDS.has(manifest.id)
   // On, but not running where the Studio is: say so rather than show a switch that lies.
-  const notRunning =
-    studio && studio.enabled && !studio.running
+  const notRunning = lockedBy
+    ? appCopy.settings.settingsPanel.managedBy(lockedBy)
+    : studio && studio.enabled && !studio.running
       ? (studio.blocked ?? appCopy.settings.modulesSettingsTab.notRunningYet)
       : null
   return (
@@ -252,8 +258,8 @@ function BuiltInRow({
         </span>
       ) : (
         <Switch
-          checked={enabled}
-          disabled={busy}
+          checked={enabled && !lockedBy}
+          disabled={busy || lockedBy !== null}
           onChange={onToggle}
           ariaLabel={appCopy.settings.modulesSettingsTab.enable(manifest.displayName)}
         />
@@ -265,6 +271,8 @@ function BuiltInRow({
 export function ModulesSettingsTab(): JSX.Element {
   const windowOverrides = useWorkspaceStore((state) => state.appSettings.modules)
   const studioModules = useStudioModules()
+  const managed = useManagedPolicy()
+  const schedulesLockedBy = managed && schedulesRefusalOf(managed) ? managed.organization : null
   const setModuleEnabled = studioModules.switchModule
   const machines = useExtensionsMachines()
   const [machineTarget, setMachineTarget] = useState<EnvironmentTarget | null>(null)
@@ -798,6 +806,7 @@ export function ModulesSettingsTab(): JSX.Element {
                         enabled={
                           studioModules.modules.get(manifest.id)?.enabled ?? selectModuleEnabled(overrides, manifest.id)
                         }
+                        lockedBy={manifest.id === 'scheduled-agents' ? schedulesLockedBy : null}
                         studio={studioModules.modules.get(manifest.id)}
                         busy={studioModules.switching(manifest.id)}
                         onToggle={(next) => setModuleEnabled(manifest.id, next)}

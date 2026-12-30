@@ -34,6 +34,8 @@ function domain() {
   const routines: unknown[][] = []
   const routineAsked = (asked: unknown[]) => {
     routines.push(asked)
+    if (asked[1] === 'r-off')
+      return { ok: false as const, error: { code: 'unavailable' as const, message: 'Acme does not allow it.' } }
     return asked[1] === 'r-1'
       ? ({ ok: true, result: undefined } as never)
       : { ok: false as const, error: { code: 'not_found' as const, message: 'No such routine.' } }
@@ -156,9 +158,12 @@ test('a routine is paused and deleted once for each command, and one that is gon
   assert.equal((await owner.request('projects.routine.delete', { ...pause, commandId: 'c-2' })).ok, true)
   const gone = await owner.request('projects.routine.delete', { id: 'p-1', routineId: 'r-9', commandId: 'c-3' })
   assert.deepEqual(gone.ok ? null : [gone.error?.code, gone.error?.message], ['not_found', 'No such routine.'])
+  const off = await owner.request('projects.routine.pause', { ...pause, routineId: 'r-off', commandId: 'c-4' })
+  assert.deepEqual(off.ok ? null : [off.error?.code, off.error?.message], ['unavailable', 'Acme does not allow it.'])
   assert.deepEqual(routines, [
     ['p-1', 'r-1', true],
     ['p-1', 'r-1'],
     ['p-1', 'r-9'],
+    ['p-1', 'r-off', true],
   ])
 })

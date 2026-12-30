@@ -8,7 +8,9 @@ Group Policy or Intune on Windows, and a file on Linux.
 
 There is one build of BuildDog. A managed machine runs the same app as anyone
 else, and the policy decides what it may do. The person at the machine cannot
-change the policy, and BuildDog never runs without a policy that you deployed.
+change the policy, and the app does not start when it cannot apply the policy
+that you deployed. "The limits of the design" below says what a policy cannot
+stop.
 
 `docs/network-and-data.md` lists every connection that BuildDog makes, and
 says which policy key stops each one. Read the two together.
@@ -67,6 +69,11 @@ To withdraw the policy, remove its values. Group Policy can leave the key
 value anywhere as no policy, and starts as it does on a machine that you do not
 manage. A single value that is left anywhere below the key still counts as a
 policy, and BuildDog does not start when that policy is not complete.
+
+You can withdraw one entry in the same way, such as the list
+`limits\agents\allow`. An empty key that stays behind counts as an entry that is
+not set, and not as a list that allows nothing. A list that holds a blank value
+is refused.
 
 ### Linux
 
@@ -193,10 +200,35 @@ BuildDog server cannot check where they came from.
 | `limits.containers.enabled`            | true or false | true                         | Whether chats may run inside a container on this machine.                                                                                                                                                                                                                                                                                                                                                                                 |
 | `limits.longLivedAgents.enabled`       | true or false | true                         | Whether dog bots, the person's long-lived agents, may be used. They also need `limits.containers.enabled`, and have a browser only where `limits.browser.enabled` allows it.                                                                                                                                                                                                                                                              |
 | `limits.longLivedAgents.workWithChats` | true or false | true                         | Whether dog bots may read, start and write to the person's other chats, on every machine that this one reaches. When it is allowed, it is still off until the person turns it on.                                                                                                                                                                                                                                                         |
+| `limits.schedules.enabled`             | true or false | true                         | Whether agents may start work at a set time: scheduled agents, the routines of projects and dog bots, and messages that a person schedules for later. When it is false, what is saved already is kept and does not run, and nothing new can be scheduled.                                                                                                                                                                                 |
 | `limits.browser.enabled`               | true or false | true                         | Whether the browser pane and the browser tools that agents use may be used.                                                                                                                                                                                                                                                                                                                                                               |
 | `limits.catalogueImages.enabled`       | true or false | true                         | Whether BuildDog downloads the pictures that catalogues name on the web, such as a plugin's logo or the GitHub avatar of the account behind a skill source. When it is off, each entry wears its initials.                                                                                                                                                                                                                                |
 | `limits.spellcheck.enabled`            | true or false | true                         | Whether the windows, and the pages in the browser pane, check spelling as people type.                                                                                                                                                                                                                                                                                                                                                    |
 | `limits.spellcheck.dictionaryUrl`      | https link    | Electron's dictionary server | An internal copy of the spelling dictionaries to download them from.                                                                                                                                                                                                                                                                                                                                                                      |
+
+When the key is false, a start of BuildDog also withdraws the dev servers that
+were shared from this machine before. It withdraws only the ones on its own
+list, and only while the port still points where the list says. When Tailscale
+does not answer, the next start tries again. Some earlier versions of the
+desktop app did not keep that list. A dev server that was shared from one of
+them stays shared until someone turns it off with
+`tailscale serve --https=<port> off`.
+
+When `limits.schedules.enabled` is false, the machine that keeps a schedule
+refuses to make, change, resume or run it, whoever asks: a window, the phone, an
+extension or an agent. What is saved stays in the lists with the reason, and can
+be paused or deleted. When you allow it again, nothing that was missed runs
+late. Repeating schedules and routines go on at their next time. A one-time
+schedule or message whose time passed says so, and waits for the person to run
+it or delete it.
+
+The key does not stop work that has no set time. A message that waits for the
+end of a turn still goes, a person can still send a saved message themselves,
+and a chat still carries on after a usage limit or a restart, or when a pull
+request that it watches has news. The key also does not cover the timers that an
+agent CLI keeps inside a running chat, such as Claude Code's own. A BuildDog
+that is older than this key refuses a policy that has it, so update BuildDog
+first.
 
 A BuildDog server that you start with `studio-server serve --web` follows
 `limits.remoteControl.enabled` too. When the key is false, the server does not
@@ -230,7 +262,7 @@ own spellchecker and downloads nothing.
 | `limits.agents.allow`             | list of text                 | any     | The only agent CLIs that may run, by id. BuildDog does not install or update any other either. The ids are `antigravity`, `claude-code`, `codex`, `cursor`, `grok`, `kimi-claude`, `kimi-code`, `muse`, `opencode` and `zai`.                                                                                                                                            |
 | `limits.agents.allowCustom`       | true or false                | true    | Whether people may add agents of their own: any program that speaks the Agent Client Protocol. When it is false, none can be added, and the ones that are there do not run.                                                                                                                                                                                              |
 | `limits.agents.env`               | variables for each agent CLI | none    | Environment variables that BuildDog sets for every launch of an agent CLI, by the CLI's id. They are set last, over the person's own. For example, `CLAUDE_CODE_USE_BEDROCK` set to `1` for `claude-code` routes Claude Code through your own Amazon Bedrock account.                                                                                                    |
-| `limits.agents.maxPermissionMode` | `manual`, `auto` or `bypass` | none    | The most that an agent may do without asking. A launch that asks for more is started at this level. A launch that leaves the level to the CLI's own configuration starts at `manual`, because the policy cannot tell how much that configuration allows. `manual` asks before every change, `auto` edits files in the workspace without asking, and `bypass` never asks. |
+| `limits.agents.maxPermissionMode` | `manual`, `auto` or `bypass` | none    | The most that an agent may do without asking. A launch that asks for more is started at this level. A launch that leaves the level to the CLI's own configuration starts at `manual`, because the policy cannot tell how much that configuration allows. `manual` asks before every change, `auto` allows more, as the table for each CLI says, and `bypass` never asks. |
 | `limits.agentTelemetry.enabled`   | true or false                | true    | Whether agent CLIs may send telemetry to their vendors. When it is false, BuildDog starts every agent CLI with the switches that turn its telemetry off.                                                                                                                                                                                                                 |
 
 An agent that a person added has an id that starts with `acp-` and is made from
@@ -242,11 +274,76 @@ BuildDog cannot make these agents ask before they act, so none of them runs
 while `limits.agents.maxPermissionMode` is `manual` or `auto`. A BuildDog that is
 older than the key refuses a policy that has it, so update BuildDog first.
 
+`auto` is each CLI's own middle level, and it can run commands without asking.
+Read this table before you choose it:
+
+| CLI                  | What `auto` allows without asking a person                                                                                                                                                                 |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude-code`        | Any tool call that Claude Code's own classifier judges safe, commands included. It turns the risky ones back to the agent. Where the plan or the model does not offer this mode, Claude Code asks instead. |
+| `grok`               | Any tool call that Grok's own classifier judges safe, commands included. It holds the risky ones back, and in a chat a person is asked about those.                                                        |
+| `codex`              | Edits and commands inside the workspace sandbox, with no network. Codex's own reviewer, not a person, judges each request to go past the sandbox.                                                          |
+| `cursor`             | Any tool call that Cursor's own classifier judges safe, commands included. It asks about the rest.                                                                                                         |
+| `kimi-claude`, `zai` | Edits to files in the workspace. Commands ask, except the ones that Claude Code knows to be safe.                                                                                                          |
+| `opencode`           | Edits to files in the project. Commands, web requests and anything outside the project ask.                                                                                                                |
+| `antigravity`        | In a terminal, what Antigravity decides needs no approval. A chat does not start at this level.                                                                                                            |
+| `kimi-code`          | In a chat, routine edits and commands. A command that Kimi Code reads as dangerous, a file of secrets and the git folder ask. A terminal agent does not start at this level.                               |
+| `muse`               | Nothing, because Muse has no flag for the level and does not start at it.                                                                                                                                  |
+
+A person may also pick a CLI's own mode at this level: Accept edits, where edits
+go through and commands ask, or Codex's Workspace mode, which works like its
+`auto` except that a person is asked to go past the sandbox. In a chat,
+BuildDog also answers some requests itself at `auto`: edits and lookups inside
+the workspace, and the tools of the MCP servers that the person connected. It
+never does that for a tool that starts another agent or publishes files. If
+people must be asked before every change, choose `manual`.
+
 Some agent CLIs have no flag for a level. Cursor and Antigravity have none for
-`manual`, and Kimi Code has none for `manual` or `auto`. A terminal agent on
-such a CLI does not start at that level, and BuildDog says why, because the CLI
-would otherwise run by its own rules. Cursor's Ask and Plan modes and
+`manual`, and Kimi Code and Muse have none for `manual` or `auto`. A terminal
+agent on such a CLI does not start at that level, and BuildDog says why, because
+the CLI would otherwise run by its own rules. Cursor's Ask and Plan modes and
 Antigravity's Plan mode only read, so they still start under `manual`.
+
+An extension or another program can ask for a chat with tools that it uses
+without approval. While `limits.agents.maxPermissionMode` is `manual` or `auto`,
+the chat starts without them and says so. An extension's own helper agent
+cannot allow every tool by itself either: BuildDog refuses that run and says
+why.
+
+While the key is `manual`, an answer that a person saved in BuildDog does not
+answer for them. "Always allow" and "Allow for this conversation" are not
+offered on a request, in a window, in a browser or on the phone, and the
+rules that were saved before do nothing. They are kept, and they work again
+when the key is lifted. In a chat, the Don't ask mode of Claude Code and Grok
+runs as Manual, because that mode lets the person's own allow rules answer.
+
+While the key is `manual` or `auto`, only a person can allow an agent's request
+to use a tool. A person answers on the card, in a window, in a browser tab, on
+a paired desktop or on the phone. A program may turn a request down, and may
+answer an agent's question or its plan, but it may not allow a tool:
+
+- An extension cannot, in its own chats or in any other. Its chats are in the
+  person's list, so the person answers there. An extension's helper agent has
+  no chat that anyone can open, so BuildDog stops it when it asks to use a tool
+  and tells the extension why.
+- An extension cannot type into a terminal that BuildDog runs an agent in,
+  because the agent's CLI asks there and a key can be the answer. It can still
+  read that terminal, and type into a terminal with no agent.
+- An app that is paired with this machine cannot. It reaches no terminal either.
+- An agent cannot answer for another agent, and has no tool for it at any
+  level. A person answers the requests of a sub-agent.
+
+BuildDog cannot recognise an agent that was started by hand in a plain shell,
+whether a person or an extension typed the command. To BuildDog that is a
+terminal with no agent, so an extension that may type into terminals can answer
+such an agent. To close that too, set `limits.extensions.allowWorkers` to false:
+only an extension that runs its own code in a worker can reach a terminal.
+
+A CLI can keep allow rules of its own, in its own configuration. In a chat on
+Claude Code, Kimi K3, Z.AI or OpenCode, those rules do not skip a request at
+`manual`. BuildDog cannot switch them off for a chat on Codex or Grok, or for any
+CLI in a terminal, where the CLI can also offer to remember an answer itself.
+If that matters, manage those rules with the CLI's own configuration, or leave
+the CLI out of `limits.agents.allow`.
 
 When `limits.agentTelemetry.enabled` is false, every agent CLI is started with
 these environment variables: `DISABLE_TELEMETRY=1`,
@@ -343,8 +440,9 @@ to a BuildDog, the server's first answer carries the policy: the
 organisation, the support link, the fingerprint and the keys. The values of
 the environment variables in `limits.agents.env` stay on the machine, and only
 their names travel. A desktop window and a browser tab use the policy to lock settings
-and to leave out what the policy switches off. The phone does not read it: it
-shows the server's reason when the server refuses something. A chat on a paired machine is governed by the
+and to leave out what the policy switches off. The phone reads one key from it,
+`limits.schedules.enabled`, to leave out the choices to schedule something. For
+everything else it shows the server's reason when the server refuses something. A chat on a paired machine is governed by the
 policy of the machine that it runs on.
 
 In Settings, the line under a locked setting names your organisation. When the
@@ -360,6 +458,12 @@ bots, SSH machines and agents that a person adds do not.
   server is the one that starts the agents. When the desktop has no policy,
   it sends none, and each of those servers keeps the policy of its own
   machine.
+- A server takes a delivered policy from whoever starts it, because it cannot
+  tell a desktop from a person. Someone who can run programs on a machine can
+  start a BuildDog server from a shell with a policy of their own, as a desktop
+  would, and that server does not follow the machine's policy. The desktop app
+  always follows it. To close this, stop people from running BuildDog's server
+  themselves, with the tool that controls which programs may run.
 - A desktop with a policy does not use a server that runs under a different
   policy. One that the desktop started is started again with the desktop's
   policy. One that was started some other way, such as from the command line

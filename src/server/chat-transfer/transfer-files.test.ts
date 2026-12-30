@@ -43,6 +43,8 @@ const manifestOf = (files: TransferManifest['files']): TransferManifest => ({
   subfolder: '',
   events: [],
   attachments: {},
+  surfaces: [],
+  pullRequests: [],
   files,
   inWork: [],
 })

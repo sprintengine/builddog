@@ -29,6 +29,19 @@ vi.mock('../../../studio/agentSetup', () => import('../../../studio/agentSetup.d
 // machine's Studio would answer it (`newChatMemory.*`): kept here by folder,
 // with every ask and write recorded. This window's own machine is read from
 // the store's launch settings instead, which the checks set directly.
+// The policy of the machine that is picked, where a check gives it one.
+const machinePolicy = vi.hoisted(() => ({ managed: null as unknown }))
+vi.mock('../../../studio/machineManagedPolicy', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../studio/machineManagedPolicy')>()
+  return {
+    ...actual,
+    useMachineManagedPolicy: (...of: Parameters<typeof actual.useMachineManagedPolicy>) => {
+      const said = actual.useMachineManagedPolicy(...of)
+      return (machinePolicy.managed as typeof said) ?? said
+    },
+  }
+})
+
 const newChatMemory = vi.hoisted(() => ({
   worktree: new Map<string, boolean>(),
   // While set, a machine is asked and never answers.
@@ -5253,6 +5266,29 @@ test('NewAgentPanel', async () => {
     }
     const sendButton = (view: Harness): HTMLElement | undefined =>
       [...view.container.querySelectorAll<HTMLElement>('[data-new-chat-composer] button')].pop()
+
+    await check('no Schedule on a machine whose policy lets nothing run at a set time', async () => {
+      seedStore()
+      resetRememberedMachineForTests()
+      const offered = async () => {
+        const door = await scheduleDoor()
+        await settle()
+        const row = await scheduleRow(door.view)
+        door.view.unmount()
+        return row !== null
+      }
+      assert.equal(await offered(), true)
+      machinePolicy.managed = {
+        policy: { version: 1, organization: 'Acme', limits: { schedules: { enabled: false } } },
+        organization: 'Acme',
+        supportUrl: null,
+      }
+      try {
+        assert.equal(await offered(), false)
+      } finally {
+        machinePolicy.managed = null
+      }
+    })
 
     await check(
       'a chat agent in a WSL distribution is scheduled on that distribution, by its folder, and run by its scheduler',

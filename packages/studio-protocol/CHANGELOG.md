@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed (protocol version 3)
+
+`STUDIO_PROTOCOL_VERSION` and `STUDIO_PROTOCOL_MIN_SUPPORTED` are 3, so a peer
+on version 2 is refused with both versions named. Builds that speak version 2
+differ in what they know: some drop `agentId` from `conversation.create`, and a
+project then follows an agent that its thread's machine does not have. The
+package of a chat that moves, and the answer to its arrival, also gained the
+fields that are listed below.
+
 ### Changed (protocol version 2)
 
 `STUDIO_PROTOCOL_VERSION` and `STUDIO_PROTOCOL_MIN_SUPPORTED` are 2, so a peer
@@ -21,6 +30,28 @@ New beside them: `cliRuntimes.cancelInstall` with `CliInstallResult.problem`
 (`CLI_INSTALL_PROBLEMS`) and `.cancelled`, `git.workingChats`, `git.stopAction`
 with the `actionId` that a push, fetch or pull may carry, `create` on
 `git.switchBranch`, and `residents.computer.check`.
+
+### Added (a moved chat keeps its agent's surfaces)
+
+- The package that `chatTransfer.read` gives has the surfaces that the chat's
+  agent drew, up to 16 MB, the newest first. The result of `chatTransfer.arrive`,
+  and `arrived` in the result of `chatTransfer.check`, have `missingSurfaces`: the
+  ids of the ones that did not fit. It is left out when there are none.
+
+### Added (a moved chat keeps its pull requests)
+
+- The package that `chatTransfer.read` gives has the pull requests that the chat
+  opened, with the watches on them. The result of `chatTransfer.arrive`, and
+  `arrived` in the result of `chatTransfer.check`, have `missingPullRequests`:
+  the ones (`owner/name#12`) that another chat on that machine already has. It
+  is left out when there are none.
+
+### Added (a moved chat says which artifacts stayed behind)
+
+- The result of `chatTransfer.arrive`, and `arrived` in the result of
+  `chatTransfer.check`, have `missingArtifacts`: the titles of the artifacts that
+  were too large to come along. It is left out when there are none. The package
+  that `chatTransfer.read` gives carries the same list.
 
 ### Added (a project's threads on other machines)
 

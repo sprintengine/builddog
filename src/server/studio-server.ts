@@ -31,6 +31,7 @@ import { runShutdownLegs, type ShutdownLegProgress } from './bootstrap/serve'
 import { readStudioEnvironmentId } from './environment/environment-id'
 import { copy } from '../shared/copy'
 import { RESIDENT_TOOL_TIMEOUT_MS } from './residents/computer/resident-screens'
+import { isSelfContainedBuild, runsAsInstalledBuild } from './installed-build'
 import { loadMachinePolicy, recordLoadedPolicy } from './policy/machine-policy'
 import type { WebFrontDoor, WebFrontDoorOptions } from './web/web-front-door'
 import type { StudioUpdates } from './update/studio-updates'
@@ -205,16 +206,10 @@ export const EXTENSIONS_FOLDER = 'installed-extensions'
 // built in fails there, by name, and not at a chat.
 const RUNTIME_PACKAGES = ['@anthropic-ai/claude-agent-sdk', '@agentclientprotocol/sdk', 'es-module-lexer', 'sucrase']
 
-/**
- * Baked in by scripts/build-server.mjs: true for the WSL tree, which inlines
- * every dependency, the runtime packages included, so there is nothing to
- * look for beside it.
- */
-declare const __STUDIO_SERVER_SELF_CONTAINED__: boolean | undefined
-
 /** The runtime packages this process cannot resolve from where its code is. */
 export function missingRuntimePackages(resolve: (name: string) => unknown = require.resolve): string[] {
-  if (typeof __STUDIO_SERVER_SELF_CONTAINED__ !== 'undefined' && __STUDIO_SERVER_SELF_CONTAINED__) return []
+  // The WSL tree inlines every dependency, so there is nothing to look for beside it.
+  if (isSelfContainedBuild()) return []
   return RUNTIME_PACKAGES.filter((name) => {
     try {
       resolve(name)
@@ -230,7 +225,9 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
   // starts before it is known. One that cannot be applied stops the server.
   try {
     await loadMachinePolicy({
-      packaged: options.packaged,
+      // `--packaged` says where the resources are. Whether a development policy
+      // may be read is the build's own to say, and never the caller's.
+      packaged: options.packaged || runsAsInstalledBuild(),
       ...(options.deliveredPolicy !== undefined ? { delivered: options.deliveredPolicy } : {}),
     })
   } catch (error) {

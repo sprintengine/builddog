@@ -637,6 +637,30 @@ test('a request nothing can be remembered for still offers to allow and switch m
   expect(plain).toContain('Allow once')
 })
 
+test('a card offers to remember nothing when the chat’s own server says that it keeps no rule', () => {
+  const card = (entry: Approval) =>
+    renderToStaticMarkup(
+      <ConversationPermissionCard
+        entry={entry}
+        workspaceRoot="/Users/dev/project"
+        onApprove={() => undefined}
+        busy={false}
+      />,
+    )
+  expect(card(request('kept', { rememberable: true }))).toContain('Remember permission')
+  expect(card(request('older-server'))).toContain('Remember permission')
+  expect(card(request('held', { rememberable: false }))).not.toContain('Remember permission')
+  // A paired machine's chat has no folder here, and its own server says the same.
+  const paired = renderToStaticMarkup(
+    <ConversationPermissionCard
+      entry={request('paired', { rememberable: false, cwd: '/Users/dev/there' })}
+      onApprove={() => undefined}
+      busy={false}
+    />,
+  )
+  expect(paired).not.toContain('Remember permission')
+})
+
 test('a question arriving mid-sentence in a text field does not take focus either', async () => {
   let field: HTMLInputElement
   await mountDock(

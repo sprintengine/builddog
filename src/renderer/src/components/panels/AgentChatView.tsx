@@ -128,6 +128,7 @@ import {
 } from '../workspace/agentComposer/agentReportedModels'
 import { policyAllows } from '../../../../shared/policy/policy-limits'
 import { useMachineManagedPolicy } from '../../studio/machineManagedPolicy'
+import { schedulesRefusalOf } from '../../studio/schedulesPolicy'
 import { useAgentCliCatalogOptions, useLaunchableCliOptions } from '../workspace/agentComposer/useAgentComposer'
 import { conversationCliRuntimesFor } from '../workspace/newWorkspace/cliRuntimeOptions'
 import {
@@ -5591,7 +5592,10 @@ function ConversationChatBodyAt({
   // says it keeps.
   const hostSchedule =
     transport.capabilities.hostSchedule && transport.scheduleSend ? (binding.hostSchedule ?? null) : null
-  const scheduleOffered = operate && hostSchedule !== null
+  const scheduledShown = operate && hostSchedule !== null
+  // Not offered where that machine's policy lets nothing go at a set time. What
+  // is saved there already stays in the tray, with the reason.
+  const scheduleOffered = scheduledShown && !schedulesRefusalOf(managed)
   // What a scheduled message carries is its text: a picture or a file staged
   // with it is the moment's, and is not kept for later.
   const scheduleBlocked =
@@ -5653,14 +5657,16 @@ function ConversationChatBodyAt({
         : undefined,
     [scheduleOffered, sendAt, sendAtLimit, scheduleBlocked, limitResetAt, sendAtLimitReset, setSendAt],
   )
-  // A chat that stops offering it (moved to another machine) sends as usual.
-  // One that does not offer it yet has only just been drawn, and may have been
-  // handed the time that was picked before an artifact was opened or closed.
+  // A chat that stops offering it (moved to another machine) sends as usual, and
+  // so does a kept message that is taken back to edit where the policy lets
+  // nothing be scheduled. A chat whose server has not said yet has only just
+  // been drawn, and keeps the time that it was handed when an artifact was
+  // opened or closed.
   const scheduleWasOfferedRef = useRef(false)
   useEffect(() => {
-    if (scheduleWasOfferedRef.current && !scheduleOffered) setSendAt(null)
+    if (sendAt !== null && !scheduleOffered && (scheduleWasOfferedRef.current || scheduledShown)) setSendAt(null)
     scheduleWasOfferedRef.current = scheduleOffered
-  }, [scheduleOffered, setSendAt])
+  }, [scheduleOffered, scheduledShown, sendAt, setSendAt])
   // A paired machine's scheduled message is sent early, or deleted, over
   // there; a refusal is said here in that machine's words.
   const askHostScheduled = useCallback(
@@ -5910,7 +5916,7 @@ function ConversationChatBodyAt({
     sessionId !== null && !projection.activeTurn ? projection.backgroundTasks : NO_BACKGROUND_TASKS
   const pillScheduled = useMemo(
     (): ChatPillScheduled | null =>
-      scheduleOffered && hostSchedule
+      scheduledShown && hostSchedule
         ? {
             messages: hostSchedule.messages,
             machineName: hostSchedule.machineName,
@@ -5919,7 +5925,7 @@ function ConversationChatBodyAt({
             onDelete: deleteHostScheduled,
           }
         : null,
-    [scheduleOffered, hostSchedule, sendHostScheduledNow, editScheduledMessage, deleteHostScheduled],
+    [scheduledShown, hostSchedule, sendHostScheduledNow, editScheduledMessage, deleteHostScheduled],
   )
   const interruptRef = useRef(interrupt)
   interruptRef.current = interrupt

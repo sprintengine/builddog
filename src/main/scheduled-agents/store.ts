@@ -24,6 +24,11 @@
 // down before it makes anything, keyed by the command id its first message
 // goes under (`ScheduledRunRecord`), and leaves once that message is answered.
 // A plain record, keyed as the chat's own receipt is.
+//
+// `turnedOff` is written while the machine's policy lets nothing run at a set
+// time (server/policy/schedules-policy.ts). The first start that may run
+// schedules again finds it, and lets the one-time schedules that came due
+// meanwhile go by instead of running them late.
 
 import { randomUUID } from 'node:crypto'
 
@@ -49,6 +54,7 @@ type StoreFile = {
   agents: ScheduledAgent[]
   pausedAll?: ScheduledAgentsPause
   runs?: Record<string, ScheduledRunRecord>
+  turnedOff?: true
 }
 
 /**
@@ -132,6 +138,9 @@ export type ScheduledAgentsStore = {
   /** Every scheduled agent paused, as the file says it, expired or not; null when they are not. */
   pausedAll(): ScheduledAgentsPause | null
   setPausedAll(pause: ScheduledAgentsPause | null): Promise<void>
+  /** Whether the last start wrote down that this machine's policy lets no schedule run. */
+  turnedOff(): boolean
+  setTurnedOff(off: boolean): Promise<void>
 }
 
 export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions): ScheduledAgentsStore {
@@ -142,6 +151,7 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
   let heldBack: unknown[] = []
   let pausedAll: ScheduledAgentsPause | null = null
   let runs: Record<string, ScheduledRunRecord> = {}
+  let turnedOff = false
   // Why the file could not be read, while it could not: nothing is written over it.
   let unreadable: string | null = null
   let ready: Promise<void> | null = null
@@ -174,6 +184,7 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
       heldBack = parsed.heldBack
       pausedAll = parsed.pausedAll
       runs = parsed.runs
+      turnedOff = parsed.turnedOff
       return
     }
     // Written by a version this build does not know: never written over.
@@ -195,6 +206,7 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
       agents: [...agents, ...heldBack] as ScheduledAgent[],
       ...(pausedAll ? { pausedAll } : {}),
       ...(Object.keys(runs).length > 0 ? { runs } : {}),
+      ...(turnedOff ? { turnedOff } : {}),
     }
     writing = writing.catch(() => undefined).then(() => options.storage.write(JSON.stringify(snapshot)))
     return writing
@@ -334,6 +346,13 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
       pausedAll = pause
       await persist()
     },
+    turnedOff: () => turnedOff,
+    async setTurnedOff(off) {
+      await writable()
+      if (turnedOff === off) return
+      turnedOff = off
+      await persist()
+    },
   }
 }
 
@@ -374,6 +393,7 @@ function parseStoreFile(
   heldBack: unknown[]
   pausedAll: ScheduledAgentsPause | null
   runs: Record<string, ScheduledRunRecord>
+  turnedOff: boolean
 } | null {
   if (!isRecord(input) || !Array.isArray(input.agents)) return null
   if (typeof input.version === 'number' && input.version > FILE_VERSION) return null
@@ -393,7 +413,13 @@ function parseStoreFile(
     }
     agents.push(read.agent)
   }
-  return { agents, heldBack, pausedAll: parsePausedAll(input.pausedAll), runs: parseRuns(input.runs, warn) }
+  return {
+    agents,
+    heldBack,
+    pausedAll: parsePausedAll(input.pausedAll),
+    runs: parseRuns(input.runs, warn),
+    turnedOff: input.turnedOff === true,
+  }
 }
 
 // A run record this build would not have written is dropped with a warning:

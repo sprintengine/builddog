@@ -110,6 +110,12 @@ export type ScheduledAgentsServiceDeps = {
   attachments?: ScheduledAttachments
   /** Why this machine cannot run a schedule now (the scheduler's `waitingFor`); absent, every one can. */
   waitingFor?: (agent: ScheduledAgent) => string | null
+  /**
+   * Why no schedule may run on this machine at all, in a sentence for the
+   * person (its managed policy); null when they may. While it says so, nothing
+   * is made, changed, resumed or run, and each schedule says why it waits.
+   */
+  refusal?: () => string | null
   /** The platform a `wsl:` machine is read on; this process's own unless a test says. */
   platform?: string
 }
@@ -136,7 +142,14 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
   const listeners = new Set<(agents: ScheduledAgentView[]) => void>()
   const runListeners = new Set<(agent: ScheduledAgentView, run: ScheduledAgentRun) => void>()
 
+  const refusal = (): { ok: false; message: string } | null => {
+    const message = deps.refusal?.() ?? null
+    return message === null ? null : { ok: false, message }
+  }
   const view = (agent: ScheduledAgent): ScheduledAgentView => {
+    // Shown inside a line of its own, so without the sentence's full stop.
+    const off = refusal()?.message.replace(/\.$/u, '')
+    if (off) return { ...agent, nextRunAt: null, waiting: off }
     const waiting = deps.waitingFor?.(agent) ?? null
     return { ...agent, nextRunAt: deps.scheduler.nextRunAt(agent.id), ...(waiting ? { waiting } : {}) }
   }
@@ -209,6 +222,8 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
       return agent ? view(agent) : null
     },
     async create(input, options) {
+      const off = refusal()
+      if (off) return off
       const validated = validateScheduledAgentDraft(input, now())
       if (!validated.ok) return validated
       const elsewhere = scheduleOfAnotherMachine(validated.draft, deps.platform)
@@ -248,6 +263,8 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
     async update(id, input, options) {
       await deps.store.load()
       if (!reachable(id, options?.ownerModuleId)) return notFound(id)
+      const off = refusal()
+      if (off) return off
       const validated = validateScheduledAgentDraft(input, now())
       if (!validated.ok) return validated
       const elsewhere = scheduleOfAnotherMachine(validated.draft, deps.platform)
@@ -314,6 +331,8 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
     async runNow(id, options) {
       await deps.store.load()
       if (!reachable(id, options?.ownerModuleId)) return notFound(id)
+      const off = refusal()
+      if (off) return off
       const fired = await deps.scheduler.runNow(id)
       if (fired.ok) return { ok: true, run: fired.run }
       if (fired.refused === 'unknown') return notFound(id)
@@ -353,6 +372,8 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
       await deps.store.load()
       const agent = reachable(id, options?.ownerModuleId)
       if (!agent) return notFound(id)
+      const off = refusal()
+      if (off) return off
       if (agent.pausedAt === undefined) return { ok: true, agent: view(agent) }
       let resumed: ScheduledAgent | null
       try {
@@ -392,6 +413,8 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
     },
     async resumeAll(ended) {
       await deps.store.load()
+      const off = refusal()
+      if (off) return off
       const current = deps.store.pausedAll()
       if (!current) return { ok: true }
       if (ended && (current.since !== ended.since || current.until !== ended.until)) return { ok: true }

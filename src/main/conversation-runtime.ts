@@ -238,7 +238,12 @@ import type { ConversationPromptHookAs } from '../shared/conversation-runtime'
 import { activeInvoker, nobodyInvoker, type ExtensionInvoker } from './module-host/extension-invocation'
 import { fitEffort, modelEfforts, type ChatModelTraits } from '../shared/chat-model-traits'
 import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../shared/conversation-harness'
-import { agentPolicyRefusal, withPolicyPermissionCap } from './agent-policy'
+import {
+  agentPolicyRefusal,
+  savedRulesRefusal,
+  startedWithoutUnaskedTools,
+  withPolicyPermissionCap,
+} from './agent-policy'
 import { machinePolicy } from '../server/policy/machine-policy'
 import { policyPermissionCap } from '../shared/policy/policy-limits'
 import { isBeyondLimit, type CallerLimit } from '../shared/permission-ceiling'
@@ -847,8 +852,8 @@ export class ConversationRuntime {
   private readonly resolveSkills: ConversationSkillsResolver
   private readonly prepareChatFolder: NonNullable<ConversationRuntimeOptions['prepareChatFolder']>
   private readonly agentContextFor: (workspaceRoot: string) => Promise<readonly string[]>
-  // The knowledge-base notices each chat has been told, by its transcript.
-  private readonly knowledgeNoticesSaid = new Set<string>()
+  // The notices that a chat is told once, not at each start, by its transcript.
+  private readonly noticesSaid = new Set<string>()
   private readonly worktreeLeases: WorktreeLeases
   // Starts waiting for their folder's hold, by session id, or by chat for a
   // session start or a revert (`chatWaitKey`): see `holdChatFolder`.
@@ -1140,6 +1145,8 @@ export class ConversationRuntime {
     // no chat here, from any client, and a chat starts no looser than its cap.
     const refusedByPolicy = agentPolicyRefusal(cliForConversationProvider(input.providerId))
     if (refusedByPolicy) return { ok: false, message: refusedByPolicy }
+    // It starts without the tools that the cap does not let it use unasked, and says so.
+    const withoutTools = input.allowedTools?.length ? startedWithoutUnaskedTools() : undefined
     input = withPolicyPermissionCap(input)
     const path = transcriptPath(input)
     // A rewind writes the marker the next start forks from; a start that read
@@ -1186,7 +1193,10 @@ export class ConversationRuntime {
           const refused = await this.launchRefusal(input)
           if (refused) return { ok: false, message: refused }
         }
-        return await this.startSessionNow(input)
+        const started = await this.startSessionNow(input)
+        const session = started.ok ? this.sessions.get(started.session.sessionId) : undefined
+        if (session && withoutTools) await this.sayNoticeOnce(session, withoutTools)
+        return started
       } finally {
         folderHold.release()
       }
@@ -1343,7 +1353,7 @@ export class ConversationRuntime {
     if (knowledge.standing && knowledge.standing !== session.standing)
       session.memoryOwed = { standing: knowledge.standing }
     session.standing = knowledge.standing
-    await this.sayKnowledgeNotice(session, knowledge.notice)
+    await this.sayNoticeOnce(session, knowledge.notice)
   }
 
   /**
@@ -1373,11 +1383,11 @@ export class ConversationRuntime {
    * Said once a run of the app per chat: a chat that wakes from idle again
    * and again, on a laptop that is offline, is not told it each time.
    */
-  private async sayKnowledgeNotice(session: RuntimeSession, notice: string | undefined): Promise<void> {
+  private async sayNoticeOnce(session: RuntimeSession, notice: string | undefined): Promise<void> {
     if (!notice) return
     const key = `${transcriptPath(session)}\0${notice}`
-    if (this.knowledgeNoticesSaid.has(key)) return
-    this.knowledgeNoticesSaid.add(key)
+    if (this.noticesSaid.has(key)) return
+    this.noticesSaid.add(key)
     await this.emit(session, this.eventForSession(session, 'session_updated', { notice }), {})
   }
 
@@ -1611,7 +1621,7 @@ export class ConversationRuntime {
           this.eventForSession(session, 'session_updated', { permissionPreset: 'none', notice: fellBack }),
           {},
         )
-      await this.sayKnowledgeNotice(session, knowledge.notice)
+      await this.sayNoticeOnce(session, knowledge.notice)
       // Shells and monitors the transcript left running belonged to a process
       // that is gone, and so did its agents.
       for (const task of session.backgroundTasks ?? [])
@@ -2712,6 +2722,10 @@ export class ConversationRuntime {
     const early = beyondLimit(session, input)
     if (early) return early
     const held: HeldToLimit | undefined = input.limit ? { ...callerLimitOf(input), refused: null } : undefined
+    if (input.approved && (input.decision === 'conversation' || input.decision === 'always')) {
+      const refusedByPolicy = savedRulesRefusal()
+      if (refusedByPolicy) return { ok: false, message: refusedByPolicy }
+    }
     let remembered: ConversationApprovalRule | null = null
     session.answeredApprovals.add(input.requestId)
     if (input.approved && (input.decision === 'conversation' || input.decision === 'always')) {
@@ -4150,9 +4164,11 @@ export class ConversationRuntime {
       session.approvalRequests.set(requestId, request)
       // Whether "allow for this conversation" can be remembered, in the words
       // this app's own menu uses: a client on another machine has no
-      // workspace root to work either out from.
+      // workspace root to work either out from. Under a managed cap of Manual
+      // nothing can be remembered, and no rule from before answers.
+      const rulesAnswer = savedRulesRefusal() === null
       if (request.requestKind === 'tool') {
-        const candidate = this.rememberable(request, session.workspaceRoot)
+        const candidate = rulesAnswer ? this.rememberable(request, session.workspaceRoot) : null
         stamped.payload = {
           ...stamped.payload,
           rememberable: candidate !== null,
@@ -4165,8 +4181,11 @@ export class ConversationRuntime {
       // A remembered rule first, then the chat's permission mode: a request
       // either one answers never reaches the person.
       session.unpublishedApprovals.add(requestId)
-      const rule = await this.approvalRules
-        .match(session.workspaceRoot, session.sessionId, request)
+      const rule = await (
+        rulesAnswer
+          ? this.approvalRules.match(session.workspaceRoot, session.sessionId, request)
+          : Promise.resolve(null)
+      )
         .catch(() => null)
         .finally(() => session.unpublishedApprovals.delete(requestId))
       const mode = session.permissionPreset
@@ -6463,7 +6482,10 @@ export class ConversationRuntime {
       const live = this.liveSessionFor(path)
       const waits =
         (live ? handoffRefusal(live) : null) ??
-        (live?.openQuestions.size || (!live && this.asksOpenQuestion(read))
+        // A password or key that the agent asked for waits too: the ask is kept here, and would stay behind.
+        (live?.openQuestions.size ||
+        (!live && this.asksOpenQuestion(read)) ||
+        this.options.personAwaitedSince?.(key) !== undefined
           ? copy.main.conversationRuntime.answerWhatTheAgentIs
           : null) ??
         (this.options.hasOpenSubagents?.(key) ? copy.main.conversationRuntime.anAgentOfThisChatStillWorks : null)

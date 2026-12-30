@@ -258,7 +258,12 @@ export function NewChatScreen({
   const availability = chatLaunchAvailability(offers, { machineName: target.desktopName });
   // A schedule runs in a project or a folder: under no project there is none to name.
   const scheduleOffered =
-    !!onScheduled && !project && !!session && canOperateSchedules(session) && target.start.kind !== "none";
+    !!onScheduled &&
+    !project &&
+    !!session &&
+    canOperateSchedules(session) &&
+    offers.schedulesOff === null &&
+    target.start.kind !== "none";
 
   const [prompt, setPrompt] = useState("");
   // The prompt is a draft until Start, so dictation can fill it; the words are

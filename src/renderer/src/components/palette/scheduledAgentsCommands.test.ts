@@ -90,3 +90,11 @@ test('a pause of them all is said with its end, or without one', () => {
   assert.equal(tomorrow?.until, new Date(2026, 9, 1, 9, 0).getTime())
   assert.equal(resumed?.until, null)
 })
+
+test('where the policy lets nothing run at a set time, the palette only shows them', () => {
+  const rows = scheduledAgentPaletteCommands([agent('sa-1', 'Triage')], null, NOW, recorder().actions, true)
+  assert.deepEqual(
+    rows.map((row) => row.label),
+    ['Show scheduled agents'],
+  )
+})

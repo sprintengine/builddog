@@ -39,18 +39,89 @@ export function agentPolicyRefusal(cli: string | null | undefined): string | nul
 /**
  * A launch's permission level, held to the policy's cap. A level that the cap
  * takes down loses the CLI's own mode too, because that mode belonged to the
- * looser level.
+ * looser level. The tools that the launch asked to use without asking go as
+ * well when the cap does not allow that (`unaskedToolsRefusal`), so no caller
+ * has to remember them.
  */
-export function withPolicyPermissionCap<T extends { permissionPreset?: CliPermissionPreset; permissionMode?: string }>(
-  input: T,
-): T {
+export function withPolicyPermissionCap<
+  T extends { permissionPreset?: CliPermissionPreset; permissionMode?: string; allowedTools?: string[] },
+>(input: T): T {
   const policy = machinePolicy()
   if (!policy) return input
+  if (input.allowedTools && unaskedToolsRefusal()) {
+    const { allowedTools: _tools, ...rest } = input
+    input = rest as T
+  }
+  // Don't ask is a mode of the Manual level that lets the person's own allow
+  // rules in the CLI answer, so a cap of Manual runs the plain level instead.
+  if (input.permissionMode === DONT_ASK_MODE && savedRulesRefusal()) {
+    const { permissionMode: _mode, ...rest } = input
+    input = rest as T
+  }
   const asked = input.permissionPreset ?? DEFAULT_CLI_PERMISSION_PRESET
   const capped = capPermissionPreset(policy, asked)
   if (capped === asked) return input
   const { permissionMode: _mode, ...rest } = input
   return { ...rest, permissionPreset: capped } as T
+}
+
+/**
+ * Why nobody may name tools here that an agent uses without asking, in words,
+ * or null when they may. Such a tool runs as it would under Bypass, so any cap
+ * below Bypass refuses it.
+ */
+export function unaskedToolsRefusal(): string | null {
+  const policy = machinePolicy()
+  const cap = policyPermissionCap(policy)
+  if (!policy || !cap || cap === 'bypass') return null
+  return copy.main.agentPolicy.unaskedToolsNotAllowed(policy.organization)
+}
+
+/** The mode in which Claude Code and Grok run what the person's own allow rules cover and refuse the rest. */
+const DONT_ASK_MODE = 'dontAsk'
+
+/**
+ * Why a rule that a person saved ("Always allow", or "Allow for this
+ * conversation") does not answer for them here, in words, or null when it
+ * does. A cap of Manual promises that a person is asked before every change,
+ * and a saved rule is an answer that was given before. The rules are kept, and
+ * work again when the cap is lifted.
+ */
+export function savedRulesRefusal(): string | null {
+  const policy = machinePolicy()
+  if (!policy || policyPermissionCap(policy) !== 'manual') return null
+  return copy.main.agentPolicy.savedRulesNotAllowed(policy.organization)
+}
+
+/**
+ * Why a program may not allow an agent's request here, in words, or null when
+ * it may: an extension, or an app that is paired with this machine. An allow
+ * that a program gives is one that nobody was asked for, so any cap below
+ * Bypass leaves it to a person. A program may still deny, and it may still
+ * answer a question or a plan, which let no tool run.
+ */
+export function programAllowRefusal(): string | null {
+  return unaskedToolsRefusal() && copy.main.agentPolicy.onlyAPersonAllows(machinePolicy()!.organization)
+}
+
+/**
+ * The same for a terminal that BuildDog runs an agent in, where the CLI asks in
+ * the terminal itself: a key that a program sends there can be the allow.
+ */
+export function programTypingRefusal(): string | null {
+  return unaskedToolsRefusal() && copy.main.agentPolicy.onlyAPersonTypes(machinePolicy()!.organization)
+}
+
+/** The same for an agent whose chat is shown nowhere, where no person can answer either. */
+export function hiddenRequestRefusal(): string | null {
+  return unaskedToolsRefusal() && copy.main.agentPolicy.nobodyCanAllow(machinePolicy()!.organization)
+}
+
+/** What a chat says when it was asked to start with such tools and starts without them; undefined when it keeps them. */
+export function startedWithoutUnaskedTools(): string | undefined {
+  return unaskedToolsRefusal()
+    ? copy.main.agentPolicy.startedWithoutUnaskedTools(machinePolicy()!.organization)
+    : undefined
 }
 
 /**

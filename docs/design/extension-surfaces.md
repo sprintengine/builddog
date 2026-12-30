@@ -1126,7 +1126,9 @@ than a ```visual block (`SURFACES_INSTRUCTION`).
 
 The surface is a record of its chat, kept in the data folder's database
 (`agent_surfaces`, one row per surface by the chat and the id that the agent
-gave it, the newest 2,000 kept). Every client that follows the chat draws the
+gave it, the newest 2,000 kept). A chat that moves to another machine takes its
+surfaces along, up to 16 MB with the newest first, and the person and the agent
+are told which ones stayed behind. Every client that follows the chat draws the
 same surface, after a reconnect, on a paired machine and in a browser tab. A
 client follows one with `agentSurfaces.surface` (`conversation:read`) and
 presses it with `agentSurfaces.act` (`conversation:operate`, as a send in the

@@ -20,14 +20,15 @@ import { replyPreviewText } from '../../shared/conversation/replyPreview'
 import { copy } from '../../shared/copy'
 import { errorMessage } from '../../shared/errors'
 import type { SecretCipher } from '../platform/secret-cipher'
+import { schedulesRefusal } from '../policy/schedules-policy'
 import type { ResidentAnswer, StudioResidents } from '../rpc/studio-residents'
 import type { ResidentsComputerPort } from './computer-port'
 import { chatLeavesView, createResidentChats, type ResidentReach } from './chat-tools'
 import { createResidentKeys, KEY_TOOLSET, residentKeyView, type ResidentKeysDeps } from './key-tools'
 import { followResidents, type ResidentsFollower } from './residents-follow'
 import { openResidentsStore, type KeptResident } from './residents-store'
-import { createRoutineBook } from './routine-book'
-import { nextRoutineRun, REAL_CLOCK, type RoutineTimerClock } from './routine-schedule'
+import { createRoutineBook, settleRoutineTimes } from './routine-book'
+import { REAL_CLOCK, type RoutineTimerClock } from './routine-schedule'
 import { ROUTINE_TOOLSET, routineTools } from './routine-tools'
 
 // The person's long-lived agents, as the desktop's server keeps them
@@ -485,9 +486,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
     if (on !== active) {
       active = on
       if (on) {
-        const now = clock.now()
-        for (const routine of record.routines)
-          if (routine.pausedAt === null) routine.nextAt ??= nextRoutineRun(routine.schedule, now)
+        settleRoutineTimes(record.routines, clock.now())
       } else {
         book.clear()
         // As with a pause, the times that pass while they are off are not made up.
@@ -605,6 +604,8 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
         const known = id === undefined ? null : routineBy(id)
         if (known === undefined || (known && known.residentId !== residentId))
           return refused('not_found', words.noSuchRoutine)
+        const off = schedulesRefusal()
+        if (off) return refused('unavailable', off)
         const chosen = book.choose(known, { title, prompt, schedule })
         if (!chosen.ok) return refused('invalid_params', chosen.message)
         const routine: ResidentRoutine = known
@@ -617,12 +618,16 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
       }),
     pauseRoutine: (id, paused) =>
       withRoutine(id, (routine) => {
+        const off = paused ? null : schedulesRefusal()
+        if (off) return refused('unavailable', off)
         book.pause(routine, paused)
         return { ok: true, result: { routine: book.view(routine) } }
       }),
     // Answered at once, because the container may take minutes to start. How it went is the routine's last run.
     runRoutine: (id) =>
       withRoutine(id, (routine) => {
+        const off = schedulesRefusal()
+        if (off) return refused('unavailable', off)
         if (book.isRunning(id)) return refused('conflict', words.alreadyStarting)
         void book.run(routine, `routine:${id}:${randomUUID()}`, true)
         changed()

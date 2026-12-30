@@ -50,6 +50,9 @@ vi.mock('../../studio/managedPolicy', async (importOriginal) => {
 
 const lessMotion = vi.hoisted(() => ({ asked: false }))
 vi.mock('../panels/agentChat/reducedMotion', () => ({ prefersReducedMotion: () => lessMotion.asked }))
+// The policy of the desktop that keeps the dog bots, where a test gives it one.
+const desktopPolicy = vi.hoisted(() => ({ managed: null as unknown }))
+vi.mock('../../studio/machineManagedPolicy', () => ({ useMachineManagedPolicy: () => desktopPolicy.managed }))
 vi.mock('../panels/AgentChatView', () => ({
   default: function Chat({
     chat,
@@ -794,6 +797,39 @@ test('its row menu leads to its routines, and they open once', async () => {
   expect(open()).not.toBeNull()
   await press('Routines')
   expect(open()).toBeNull()
+})
+
+test('where the policy lets nothing run at a set time, a dog bot’s routines stay and none is added or run', async () => {
+  desktopPolicy.managed = {
+    policy: { version: 1, organization: 'Acme', limits: { schedules: { enabled: false } } },
+    organization: 'Acme',
+    supportUrl: null,
+  }
+  studio.answers['residents.list'] = () =>
+    snapshotOf({
+      routines: [
+        {
+          id: 'rt-1',
+          residentId: 'r-1',
+          title: 'Download new invoices',
+          prompt: 'Get them.',
+          schedule: { cron: '0 8 * * 1', timezone: 'UTC' },
+          pausedAt: null,
+          nextAt: null,
+          lastRun: null,
+        },
+      ],
+    })
+  await show()
+  await press('Routines')
+  expect(document.body.textContent).toContain('On this machine, Acme doesn’t let agents start work at a set time.')
+  expect([...document.querySelectorAll('button')].map((each) => each.textContent)).not.toContain('Add a routine')
+  await press('Actions for Download new invoices')
+  expect([...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual([
+    'Pause',
+    'Delete',
+  ])
+  desktopPolicy.managed = null
 })
 
 test('a routine is added on a schedule, paused and run', async () => {

@@ -10,6 +10,7 @@ import {
   type JsonObject,
 } from '../../../packages/extension-sdk/src/surfaces/model'
 import {
+  isStudioAgentSurfaceId,
   STUDIO_SURFACE_LIMITS,
   type StudioAgentSurfacePress,
   type StudioAgentSurfacePush,
@@ -18,6 +19,7 @@ import {
 } from '../../../packages/studio-protocol/src/public'
 import type { JsonValue } from '../../../packages/extension-sdk/src/json-value'
 import { copy } from '../../shared/copy'
+import type { SecretMask } from '../agent-secrets/secret-mask'
 import type { StudioDatabase } from '../db/database'
 import { checkAgentSurface, surfaceSnapshotMessages, type AgentSurfaceChecked } from './agent-surface-check'
 import { errorMessage } from '../../shared/errors'
@@ -66,6 +68,8 @@ const MAX_CACHED = 64
 /** The most changes of the data model in one update: an envelope holds at most 256 messages. */
 export const AGENT_SURFACE_MAX_PATCHES = 200
 const RECORD_VERSION = 1
+/** The most that the surfaces weigh, as JSON, that go with a chat to another machine. */
+const MAX_MOVED_SURFACE_BYTES = 16 * 1024 * 1024
 
 export type AgentSurfaceChat = { workspaceId: string; agentId: string }
 export type AgentSurfaceMode = 'show' | 'ask'
@@ -92,6 +96,54 @@ type SurfaceRecord = {
   sent?: StudioAgentSurfacePress
   createdAt: number
   updatedAt: number
+}
+
+/** A surface as it goes with its chat to another machine. */
+export type MovedSurface = Pick<
+  SurfaceRecord,
+  'surfaceId' | 'mode' | 'state' | 'components' | 'data' | 'choice' | 'sent' | 'createdAt'
+>
+
+/** The surfaces that came in a chat's package from another machine; what is not in shape is left out. */
+export function parseMovedSurfaces(value: unknown): MovedSurface[] {
+  if (!Array.isArray(value)) return []
+  return value.slice(0, MAX_SURFACES).flatMap((each): MovedSurface[] => {
+    if (!isRecord(each) || !isStudioAgentSurfaceId(each.surfaceId)) return []
+    const { surfaceId, mode, state, components, data, choice, sent, createdAt } = each
+    if (mode !== 'show' && mode !== 'ask') return []
+    if (state !== 'open' && state !== 'answered' && state !== 'closed') return []
+    if (!Array.isArray(components) || !components.every(isRecord) || !isRecord(data)) return []
+    const press = pressIn(choice)
+    if (state === 'answered' && !press) return []
+    const last = pressIn(sent)
+    return [
+      {
+        surfaceId,
+        mode,
+        state,
+        components,
+        data: data as JsonObject,
+        ...(press && isRecord(choice)
+          ? {
+              choice: {
+                ...press,
+                action: typeof choice.action === 'string' ? choice.action : '',
+                context: isRecord(choice.context) ? (choice.context as JsonObject) : {},
+                source: typeof choice.source === 'string' ? choice.source : '',
+              },
+            }
+          : {}),
+        ...(last ? { sent: last } : {}),
+        createdAt: typeof createdAt === 'number' ? createdAt : 0,
+      },
+    ]
+  })
+}
+
+/** What a person pressed, read from another machine's package, or null. */
+function pressIn(value: unknown): StudioAgentSurfacePress | null {
+  if (!isRecord(value) || typeof value.label !== 'string' || typeof value.at !== 'number') return null
+  return { label: value.label.slice(0, 200), by: typeof value.by === 'string' ? value.by : null, at: value.at }
 }
 
 /** Who presses, as the connection's grant says now. */
@@ -131,6 +183,8 @@ export type AgentSurfaceChange = {
 
 export type AgentSurfacesDeps = {
   database: StudioDatabase
+  /** Takes this machine's secrets out of what goes to another one. */
+  mask?: Pick<SecretMask, 'deep'>
   /**
    * Hold a message for the chat's agent, as the person's own words: sent once
    * its turn ends, at once when none runs. `source` names the press, so the
@@ -367,6 +421,14 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
     })
   }
 
+  /** Save a surface that the chat did not have, and draw it for whoever follows it already. */
+  async function keepNew(entry: Entry): Promise<void> {
+    await inTurn(entry, () => save(entry, true))
+    const waiting = awaiting.get(entry.key) ?? []
+    awaiting.delete(entry.key)
+    for (const viewer of waiting) attach(entry, viewer)
+  }
+
   function settleWaiters(entry: Entry, outcome: AgentSurfaceWaited): void {
     const waiting = [...entry.waiters]
     entry.waiters.clear()
@@ -507,10 +569,7 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
         createdAt: at,
         updatedAt: at,
       })
-      await inTurn(entry, () => save(entry, true))
-      const waiting = awaiting.get(key) ?? []
-      awaiting.delete(key)
-      for (const viewer of waiting) attach(entry, viewer)
+      await keepNew(entry)
       return checked
     },
 
@@ -670,6 +729,59 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
     chatOfViewer(connectionId: string, viewerId: string): AgentSurfaceChat | null {
       const held = viewers.get(viewerId)
       return held?.entry && held.viewer.connectionId === connectionId ? held.entry.record.chat : null
+    },
+
+    /**
+     * The surfaces of a chat, for the machine that it moves to: the newest
+     * first, up to `maxBytes`. `missing` has the ids of those that do not fit.
+     */
+    async pack(
+      chat: AgentSurfaceChat,
+      maxBytes = MAX_MOVED_SURFACE_BYTES,
+    ): Promise<{ packed: MovedSurface[]; missing: string[] }> {
+      await Promise.all([...entries.values()].map((entry) => sameChat(entry.record.chat, chat) && entry.turn))
+      // The keys of a chat's surfaces all start alike (`keyOf`).
+      const start = `${JSON.stringify([chat.workspaceId, chat.agentId]).slice(0, -1)},`
+      const rows = await deps.database.all<{ body: string }>(
+        'SELECT body FROM agent_surfaces WHERE substr(id, 1, ?) = ? ORDER BY updated_at DESC',
+        [start.length, start],
+      )
+      const packed: MovedSurface[] = []
+      const missing: string[] = []
+      let bytes = 0
+      for (const { body } of rows) {
+        const record = readRecord(body)
+        if (!record) continue
+        const weight = Buffer.byteLength(body)
+        if (bytes + weight > maxBytes) {
+          missing.push(record.surfaceId)
+          continue
+        }
+        bytes += weight
+        const { surfaceId, mode, state, components, data, choice, sent, createdAt } = record
+        const moved: MovedSurface = {
+          surfaceId,
+          mode,
+          state,
+          components,
+          data,
+          ...(choice ? { choice } : {}),
+          ...(sent ? { sent } : {}),
+          createdAt,
+        }
+        packed.push(deps.mask?.deep(moved) ?? moved)
+      }
+      return { packed, missing }
+    },
+
+    /** Keep the surfaces that came with a chat that moved here. */
+    async unpack(chat: AgentSurfaceChat, moved: readonly MovedSurface[]): Promise<void> {
+      // The oldest first, so that they stay the first to go when there are too many.
+      for (const surface of [...moved].reverse()) {
+        const key = keyOf(chat, surface.surfaceId)
+        if (await entryOf(chat, surface.surfaceId)) continue
+        await keepNew(hold(key, { version: RECORD_VERSION, chat, ...surface, revision: 1, updatedAt: now() }))
+      }
     },
 
     /** Resolves once every change asked for so far is done. For tests. */

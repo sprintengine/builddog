@@ -478,6 +478,7 @@ export const DESKTOP_LEFT_IN_PLACE = new Set([
   'integration-ledger.json',
   'launch-prompts',
   'shell-integration',
+  'tailnet-shares.json',
   'terminal-startup',
   'tool-bin',
   'update-channel.json',
