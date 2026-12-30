@@ -1,16 +1,10 @@
 import { useMemo } from 'react'
 
 import { useNotificationStore } from '../../store/notificationStore'
-import { extensionsRowBadge, unreadByExtensionsRow, type ModuleNotificationRows } from '../../utils/railBadges'
+import { extensionsRowBadge, unreadByExtensionsRow } from '../../utils/railBadges'
 import type { RailBadge } from './AppRail'
-import { EXTENSIONS_ROW_IDS, isExtensionsRowId, type ExtensionsRowId } from './extensionsPage'
+import { EXTENSIONS_ROW_IDS, isExtensionsRowId, type ExtensionsRowId, type InstalledDoorRows } from './extensionsPage'
 import { useExtensionDoorRows } from './extensionDoorRows'
-import {
-  doorBadgeModuleFallbackRows,
-  doorBadgeSourceRows,
-  useDoorBadgeContributions,
-  useDoorBadgeWaitingCounts,
-} from './useDoorBadges'
 import { copy } from '../../../../shared/copy'
 
 /**
@@ -25,21 +19,16 @@ const NO_BADGES: Record<ExtensionsRowId, null> = Object.fromEntries(
 ) as Record<ExtensionsRowId, null>
 
 /**
- * Where module news lands: each installed door with the module that owns it,
- * and the door each module's badge claimed for its untargeted news. Shared by
- * the counting below and the reading in `useRailBadges`, so a door counts
- * exactly what opening it reads.
+ * Where module news lands: each installed door with the module that owns it.
+ * Shared by the counting below and the reading in `useRailBadges`, so a door
+ * counts exactly what opening it reads.
  */
-export function useModuleNotificationRows(): ModuleNotificationRows {
+export function useInstalledDoorRows(): InstalledDoorRows {
   const rows = useExtensionDoorRows()
-  const doorBadges = useDoorBadgeContributions()
-  return useMemo(() => {
-    const doors = new Map<string, string>()
-    for (const row of rows) {
-      if (!isExtensionsRowId(row.rowId)) doors.set(row.rowId, row.moduleId)
-    }
-    return { doors, fallbackByModule: doorBadgeModuleFallbackRows(doorBadges) }
-  }, [rows, doorBadges])
+  return useMemo(
+    () => new Map(rows.filter((row) => !isExtensionsRowId(row.rowId)).map((row) => [row.rowId, row.moduleId])),
+    [rows],
+  )
 }
 
 // The count each part of Extensions wears (owner, 2026-09-08: "put the
@@ -52,24 +41,16 @@ export function useModuleNotificationRows(): ModuleNotificationRows {
 //                  they are not counted (owner, 2026-12-03).
 //   Plugins,
 //   Skills       — their unread news, worn by Browse plugins and skills on the page.
-//   Module doors — waiting counts from the owning module's door-badge
-//                  contribution (`rowId` = the door's surface id), plus the
-//                  module's own unread `notify` rows filed under the door.
+//   Module doors — the module's own unread `notify` rows filed under the door.
 //
 // Reading happens in `useRailBadges`, which marks a part's news read while the
 // part is on screen. This hook only counts.
 export function useExtensionsBadges(): ExtensionsBadges {
   const notifications = useNotificationStore((s) => s.notifications)
-  const doorBadges = useDoorBadgeContributions()
-  const waitingByRow = useDoorBadgeWaitingCounts()
-  const sourceRows = useMemo(() => doorBadgeSourceRows(doorBadges), [doorBadges])
-  const moduleRows = useModuleNotificationRows()
+  const doors = useInstalledDoorRows()
   const rows = useExtensionDoorRows()
 
-  const unread = useMemo(
-    () => unreadByExtensionsRow(notifications, sourceRows, moduleRows),
-    [notifications, sourceRows, moduleRows],
-  )
+  const unread = useMemo(() => unreadByExtensionsRow(notifications, doors), [notifications, doors])
   const labels = useMemo(() => {
     const byRow: Partial<Record<string, string>> = {
       plugins: copy.workspace.useExtensionsBadges.plugins,
@@ -79,21 +60,14 @@ export function useExtensionsBadges(): ExtensionsBadges {
     return byRow
   }, [rows])
 
-  // An installed door wears only its own module's waiting count: a badge
-  // another module registered under the door's id is not that door's news.
-  const badgeOwnerByRow = useMemo(() => new Map(doorBadges.map((badge) => [badge.rowId, badge.moduleId])), [doorBadges])
-
   return useMemo(() => {
     const badges: Record<string, RailBadge | null> = { ...NO_BADGES }
     for (const [rowId, label] of Object.entries(labels)) {
       // A part that is not on the page counts nothing, whatever its news says:
       // a count with nowhere to open is a count that can never be read.
       if (!label) continue
-      const doorOwner = moduleRows.doors.get(rowId)
-      const waiting =
-        doorOwner === undefined || badgeOwnerByRow.get(rowId) === doorOwner ? (waitingByRow[rowId] ?? 0) : 0
-      badges[rowId] = extensionsRowBadge({ label, unread: unread[rowId] ?? [], waiting })
+      badges[rowId] = extensionsRowBadge({ label, unread: unread[rowId] ?? [] })
     }
     return badges as ExtensionsBadges
-  }, [labels, unread, waitingByRow, moduleRows, badgeOwnerByRow])
+  }, [labels, unread])
 }

@@ -174,33 +174,6 @@ export type RegisteredSettingsSection = SettingsSectionDefinition & {
   moduleId: string
 }
 
-/**
- * A waiting-count a module contributes for one of its doors' rows.
- * The shell's badge hook reads this instead of importing a module's run index;
- * the row is absent with the module, so a count with no row never appears.
- */
-export type DoorBadgeContribution = {
-  /**
-   * The row that wears the count: a fixed id (`design`, `plugins`, `skills`)
-   * for a bundled module, or, for an installed module, the id of a global
-   * surface it registered. The Extensions page draws the row. A surface with several `views`
-   * wears it on its first row.
-   */
-  rowId: string
-  /** Live items on this door waiting on the operator. Not a React hook. */
-  getWaitingCount(): number
-  subscribe(onChange: () => void): () => void
-  /**
-   * Notification source whose unnamed rows fall to this door. An emitter that
-   * knows the row still sets `extensionsRow` on the notification itself.
-   */
-  notificationSource?: string
-}
-
-export type RegisteredDoorBadge = DoorBadgeContribution & {
-  moduleId: string
-}
-
 // A control a module contributes to the app's top bar (the title-strip control
 // cluster BandActions renders). The item is a self-contained zero-prop component that owns its full behavior — state,
 // tooltip, action — exactly like the shell's own top-bar controls; the host
@@ -399,16 +372,6 @@ export type RendererHost = {
   registerCommand(definition: ModuleCommandDefinition): void
   registerSettingsSection(definition: SettingsSectionDefinition): void
   /**
-   * Contribute the waiting-count a door's row wears on the Extensions page:
-   * `rowId` is the id of one of this module's global surfaces (or a fixed row
-   * id, for a bundled module). The shell merges it with the row's unread log news — this
-   * module's `notify` rows that name the door as their `target` — and the
-   * app rail's Extensions square sums the rows. The contribution is gone with
-   * the module, so a count with no row never appears. Duplicate `rowId` is a
-   * registration error.
-   */
-  registerDoorBadge(contribution: DoorBadgeContribution): void
-  /**
    * Contribute a control to the app's top bar (the title-strip control
    * cluster). Registered unconditionally at boot; the bar filters by this
    * module's enablement and orders by `order`, so a module toggle shows/hides
@@ -518,12 +481,6 @@ export type RendererKernel = {
    * the same across reloads. The overlay renders these after built-in tabs.
    */
   getSettingsSections(moduleEnabled?: ModuleEnabled): RegisteredSettingsSection[]
-  /**
-   * Door / nav-entry waiting-count contributions for enabled modules, in
-   * registration order. The badge hook reads these instead of a module's run
-   * index.
-   */
-  getDoorBadges(moduleEnabled?: ModuleEnabled): RegisteredDoorBadge[]
   /**
    * Contributed top-bar controls for enabled modules, sorted by `order` then
    * id so the bar reads the same across reloads. BandActions renders
@@ -690,7 +647,6 @@ export function createRendererHost(): RendererKernel {
   const notificationActionProviders = new Map<string, RegisteredNotificationActionProvider>()
   const moduleCommands = new Map<string, RegisteredModuleCommand>()
   const settingsSections = new Map<string, RegisteredSettingsSection>()
-  const doorBadges = new Map<string, RegisteredDoorBadge>()
   const topBarItems = new Map<string, RegisteredTopBarItem>()
   const globalSurfaces = new Map<string, RegisteredGlobalSurface>()
   let moduleEnabledResolver: ((moduleId: string) => boolean) | null = null
@@ -789,17 +745,6 @@ export function createRendererHost(): RendererKernel {
             )
           }
           settingsSections.set(definition.id, { ...definition, moduleId })
-        },
-        registerDoorBadge(contribution) {
-          const rowId = contribution.rowId.trim()
-          if (rowId.length === 0) {
-            throw new Error(appCopy.modules.rendererHost.doorBadgeRowIdMust)
-          }
-          const existing = doorBadges.get(rowId)
-          if (existing) {
-            throw new Error(appCopy.modules.rendererHost.doorBadgeForRowIs(rowId, existing.moduleId))
-          }
-          doorBadges.set(rowId, { ...contribution, rowId, moduleId })
         },
         registerTopBarItem(definition) {
           if (definition.id.trim().length === 0) {
@@ -1019,9 +964,6 @@ export function createRendererHost(): RendererKernel {
     getSettingsSections(moduleEnabled) {
       return listed(settingsSections, moduleEnabled, 100)
     },
-    getDoorBadges(moduleEnabled) {
-      return enabledOf(doorBadges, moduleEnabled)
-    },
     getTopBarItems(moduleEnabled) {
       return listed(topBarItems, moduleEnabled)
     },
@@ -1044,7 +986,6 @@ export function createRendererHost(): RendererKernel {
       owned(notificationActionProviders)
       owned(moduleCommands)
       owned(settingsSections)
-      owned(doorBadges)
       owned(topBarItems)
       owned(globalSurfaces)
     },

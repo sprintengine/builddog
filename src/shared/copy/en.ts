@@ -6798,9 +6798,6 @@ export const en = {
       settingsSectionIdMustBe: 'Settings section id must be a non-empty string.',
       settingsSectionIsAlreadyRegistered: (id: unknown, moduleId: unknown) =>
         `Settings section "${id}" is already registered by module "${moduleId}".`,
-      doorBadgeRowIdMust: 'Door badge row id must be a non-empty string.',
-      doorBadgeForRowIs: (rowId: unknown, moduleId: unknown) =>
-        `Door badge for row "${rowId}" is already registered by module "${moduleId}".`,
       topBarItemIdMust: 'Top bar item id must be a non-empty string.',
       topBarItemIsAlready: (id: unknown, moduleId: unknown) =>
         `Top bar item "${id}" is already registered by module "${moduleId}".`,
@@ -19115,7 +19112,6 @@ export const en = {
       chatsWantYou: (count: unknown) => `${count} chats want you`,
       n1NewInExtensions: '1 new in Extensions',
       newInExtensions: (count: unknown) => `${count} new in Extensions`,
-      waitingOnYou: (count: number) => `${count} waiting on you`,
       newCount: (count: number) => `${count} new`,
     },
     // src/renderer/src/utils/scheduledAgentsPause.ts

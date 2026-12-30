@@ -278,62 +278,6 @@ test('renderer-host', async () => {
 
   console.log('renderer host settings section tests passed')
 
-  // --- Door / nav-entry badge contributions --------------------------
-
-  const doorBadgeHost = createRendererHost()
-  doorBadgeHost.hostFor('calendar').registerDoorBadge({
-    rowId: 'calendar',
-    notificationSource: 'agents',
-    getWaitingCount: () => 2,
-    subscribe: () => () => undefined,
-  })
-  doorBadgeHost.hostFor('calendar').registerDoorBadge({
-    rowId: 'agenda',
-    getWaitingCount: () => 1,
-    subscribe: () => () => undefined,
-  })
-  assert.deepEqual(
-    doorBadgeHost.getDoorBadges().map((badge) => [badge.rowId, badge.moduleId, badge.getWaitingCount()]),
-    [
-      ['calendar', 'calendar', 2],
-      ['agenda', 'calendar', 1],
-    ],
-    'both doors contribute waiting counts under the owning module',
-  )
-  assert.equal(
-    doorBadgeHost.getDoorBadges().find((badge) => badge.rowId === 'calendar')?.notificationSource,
-    'agents',
-    'an unnamed notice of that source falls to the row via the contribution, not a core mapping',
-  )
-  assert.throws(
-    () =>
-      doorBadgeHost.hostFor('other').registerDoorBadge({
-        rowId: 'calendar',
-        getWaitingCount: () => 0,
-        subscribe: () => () => undefined,
-      }),
-    /already registered by module "calendar"/,
-    'one badge per row — a duplicate rowId fails with the holder named',
-  )
-  assert.throws(
-    () =>
-      createRendererHost()
-        .hostFor('calendar')
-        .registerDoorBadge({
-          rowId: '  ',
-          getWaitingCount: () => 0,
-          subscribe: () => () => undefined,
-        }),
-    /row id must be a non-empty string/,
-  )
-  assert.deepEqual(
-    doorBadgeHost.getDoorBadges((moduleId) => moduleId !== 'calendar').map((badge) => badge.rowId),
-    [],
-    "a disabled module's door badges are filtered out reactively",
-  )
-
-  console.log('renderer host door badge tests passed')
-
   // --- Top bar items (the title-strip host contribution point) ---------
 
   const topBarHost = createRendererHost()
