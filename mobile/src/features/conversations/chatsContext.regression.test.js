@@ -1172,6 +1172,23 @@ test("unpairing the last desktop takes its chats out of the saved list", async (
   assert.equal(savedChats.saves.at(-1)().length, 0);
 });
 
+test("unpairing one of two desktops takes its chats and projects out of the saved lists, though the other is silent", async () => {
+  const project = (id, deviceId) => ({ ...madeProject(id), deviceId, machineName: deviceId, machineMark: null, lastKnown: true });
+  const savedChats = savedList([savedRow("one", "own"), savedRow("one#m:env-ubuntu", "in-wsl"), savedRow("two", "other")]);
+  const savedProjects = savedList([project("shop", "one"), project("atlas", "two")]);
+  const h = harness();
+  for (const id of ["one", "two"]) h.desk.fail[id] = Object.assign(new Error("The desktop did not answer."), { code: "unavailable" });
+  h.render({ savedChats, savedProjects, sessions: [keeper("one"), keeper("two")], activeDeviceId: "one" });
+  await settle(h);
+  assert.equal(savedChats.saves.length + savedProjects.saves.length, 0);
+  h.render({ sessions: [keeper("two")], activeDeviceId: "two" });
+  // What is written is read as the timer fires, whether or not the list has been drawn again by then.
+  assert.deepEqual([...(savedChats.saves.at(-1)?.() ?? [])].map((row) => row.deviceId), ["two"]);
+  assert.deepEqual([...(savedProjects.saves.at(-1)?.() ?? [])].map((each) => each.id), ["atlas"]);
+  await settle(h);
+  assert.deepEqual([...savedChats.saves.at(-1)()].map((row) => row.deviceId), ["two"], "and the other desktop's chats stay for the next launch");
+});
+
 const keeper = (deviceId) => ({ ...desktop(deviceId), studioCapabilities: ["projects", "conversation-create"], studioScopes: ["conversation:create", "workspaces:read", "workspaces:operate"] });
 const projectsOf = (h) => h.value().projects.map((project) => `${project.machineName}/${project.name}${project.lastKnown ? " (old)" : ""}`);
 

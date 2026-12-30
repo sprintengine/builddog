@@ -891,11 +891,18 @@ export function ChatsProvider({
       live = false;
     };
   }, [paired, savedProjects, sessions]);
-  // The last desktop was unpaired: its chats do not stay on the phone.
+  // A desktop was unpaired: its chats and projects leave the saved lists now,
+  // not with the next answer of a desktop that is left, which may not come.
+  const savedFor = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => {
-    if (!paired && savedLists.current) savedChats?.save(() => []);
-    if (!paired && projectsDrawn.current) savedProjects?.save(() => []);
-  }, [paired, savedChats, savedProjects]);
+    const before = savedFor.current;
+    const now = new Set(sessions.map((session) => session.deviceId));
+    savedFor.current = now;
+    if ([...before].every((deviceId) => now.has(deviceId))) return;
+    const stays = ({ deviceId }: { deviceId: string }) => now.has(desktopIdOf(deviceId));
+    if (savedLists.current) savedChats?.save(() => chatsRef.current.filter(stays));
+    if (projectsDrawn.current) savedProjects?.save(() => projectsRef.current.filter(stays));
+  }, [sessions, savedChats, savedProjects]);
 
   // The read under way, and the pairings it is for. A refresh asked for while
   // one for the same pairings is in flight joins it: a cold start asked twice
