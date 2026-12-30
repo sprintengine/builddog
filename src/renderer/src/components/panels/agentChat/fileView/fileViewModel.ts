@@ -1,13 +1,10 @@
-import { isRecord } from '../../../../../../shared/records'
+import { filesInAnswer, type FileViewFile } from '../../../../../../shared/file-view'
 import type { TranscriptToolEntry } from '../conversationProjection'
 
 // The decisions behind the editor an agent's `file.view` draws in a chat,
 // kept apart from the drawing so each can be tested on its own.
 
-export type FileViewHighlight = { from: number; to: number; note?: string }
-
-/** One file the view holds: its path on the chat's machine, its name, and the lines to look at. */
-export type FileViewFile = { path: string; name: string; highlights: FileViewHighlight[] }
+export { fileViewLabels, type FileViewFile } from '../../../../../../shared/file-view'
 
 /** How long a pause in typing is before the file is saved. */
 export const FILE_VIEW_SAVE_PAUSE_MS = 800
@@ -16,65 +13,9 @@ export const FILE_VIEW_SAVE_PAUSE_MS = 800
 const FILE_VIEW_MIN_LINES = 3
 const FILE_VIEW_MAX_LINES = 18
 
-function highlightsOf(value: unknown): FileViewHighlight[] {
-  if (!Array.isArray(value)) return []
-  const ranges: FileViewHighlight[] = []
-  for (const item of value) {
-    if (!isRecord(item) || typeof item.from !== 'number' || !Number.isFinite(item.from)) continue
-    const from = Math.max(1, Math.trunc(item.from))
-    const to = typeof item.to === 'number' && Number.isFinite(item.to) ? Math.max(from, Math.trunc(item.to)) : from
-    const note = typeof item.note === 'string' && item.note.trim() ? item.note.trim() : undefined
-    ranges.push({ from, to, ...(note ? { note } : {}) })
-  }
-  return ranges.sort((a, b) => a.from - b.from)
-}
-
-const nameOf = (path: string) => path.split(/[\\/]/u).filter(Boolean).pop() ?? path
-
-/**
- * The files a `file.view` call showed, as its answer names them: each by the
- * real path the chat's Studio resolved, which is the only path it saves by.
- * Empty when the answer cannot be read (a failed call, or one cut short on
- * the wire): the call then stays its tool row.
- */
+/** The files a `file.view` call showed. None for a failed call, which stays its tool row. */
 export function fileViewFiles(tool: Pick<TranscriptToolEntry, 'output' | 'outputStatus'>): FileViewFile[] {
-  if (tool.outputStatus === 'error' || !tool.output) return []
-  let answer: unknown
-  try {
-    answer = JSON.parse(tool.output)
-  } catch {
-    return []
-  }
-  if (!isRecord(answer) || !Array.isArray(answer.files)) return []
-  const files: FileViewFile[] = []
-  for (const item of answer.files) {
-    if (!isRecord(item) || typeof item.path !== 'string' || !item.path) continue
-    if (files.some((file) => file.path === item.path)) continue
-    files.push({
-      path: item.path,
-      name: typeof item.name === 'string' && item.name ? item.name : nameOf(item.path),
-      highlights: highlightsOf(item.highlights),
-    })
-  }
-  return files
-}
-
-/**
- * The tab labels: a file's name, or, where two files share it, as many of its
- * last path parts as tell it from the others (`a/CLAUDE.md`, `b/CLAUDE.md`).
- */
-export function fileViewTabLabels(files: readonly FileViewFile[]): string[] {
-  const parts = files.map((file) => file.path.split(/[\\/]/u).filter(Boolean))
-  const tail = (index: number, depth: number) => parts[index]!.slice(-depth).join('/')
-  return files.map((file, index) => {
-    const twins = files.map((_, other) => other).filter((other) => other !== index && files[other]!.name === file.name)
-    if (twins.length === 0) return file.name
-    for (let depth = 2; depth <= parts[index]!.length; depth += 1) {
-      const label = tail(index, depth)
-      if (twins.every((other) => tail(other, depth) !== label)) return label
-    }
-    return file.path
-  })
+  return tool.outputStatus === 'error' ? [] : filesInAnswer(tool.output)
 }
 
 /** How many lines tall the editor is for a file of `lines`. */
