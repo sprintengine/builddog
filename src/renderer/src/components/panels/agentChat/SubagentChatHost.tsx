@@ -37,6 +37,8 @@ import {
   SubagentStackProvider,
   subagentViewOwner,
   takeOpened,
+  ThreadLeftProvider,
+  useKeptThreads,
   useOpenedOnStack,
   useSubagentViews,
   type SubagentView,
@@ -61,7 +63,8 @@ import { presentAgentFailure } from '../../../../../../packages/conversation-tim
 // closed. The chat where it is covered, and any sub-agent chat under the top of
 // the stack, stay mounted and hidden, as a tab that is not selected is: what
 // such a view holds (a message queued behind its turn) lives in that view, and
-// its turn may end while it is hidden. A lane is only a reading of its owner's transcript, so it has nothing
+// its turn may end while it is hidden. So do the threads that a person left
+// last in the Work tab (`KEPT_THREADS`). A lane is only a reading of its owner's transcript, so it has nothing
 // to keep and only the top one is mounted. The panel beside the tab reads who
 // the agent in view is related to from here.
 
@@ -74,6 +77,8 @@ export type SubagentChatLayer = {
   parentName: string
   crumbs: readonly SubagentChatCrumb[]
   active: boolean
+  /** It is not open: a project's Work tab keeps it drawn for when it is opened again. */
+  kept: boolean
   onCrumb: (depth: number) => void
   onBack: () => void
   /** To the chat that runs it: the view under it, or a project's own chat, which stands beside its threads. */
@@ -453,6 +458,7 @@ export function SubagentChatHost({
   children: ReactNode
 }): JSX.Element {
   const views = useSubagentViews(workspaceId, rootAgentId)
+  const keptThreads = useKeptThreads(workspaceId, rootAgentId)
   const project = useProjectAround()
   const scope = useMemo(() => ({ workspaceId, rootAgentId }), [workspaceId, rootAgentId])
   const nameOf = (view: SubagentView) => (view.kind === 'chat' ? chatName?.(view.agentId) : undefined)
@@ -504,7 +510,7 @@ export function SubagentChatHost({
   )
   const onProjectChat = useCallback(() => goToProjectChat(workspaceId, rootAgentId), [workspaceId, rootAgentId])
   const close = useCallback(() => popSubagentViewsTo(workspaceId, rootAgentId, 0), [workspaceId, rootAgentId])
-  const drawView = (view: SubagentView, depth: number, top: boolean): ReactNode => {
+  const drawView = (view: SubagentView, depth: number, top: boolean, kept: boolean): ReactNode => {
     const under = views[depth - 1]
     // A project's chat goes by the project's name, as everywhere else.
     const crumbs = subagentCrumbs(project?.name ?? rootName, views, depth, nameOf)
@@ -527,19 +533,39 @@ export function SubagentChatHost({
         />
       ) : null
     const parentAgentId = under ? subagentViewOwner(under) : rootAgentId
-    const layer = { agentId: view.agentId, parentAgentId, parentName, crumbs, active: top }
+    const layer = { agentId: view.agentId, parentAgentId, parentName, crumbs, active: top, kept }
     return renderChat({ ...layer, onCrumb, onBack, onGoToParent })
   }
-  const drawnViews = views.map((view, depth) => {
-    const top = depth === views.length - 1
-    const drawn = drawView(view, depth, top)
+  // An element that moves in the page loses its place in its scroll, so each view stays where it was first drawn.
+  const drawnOrder = useRef<readonly string[]>([])
+  const mounted = [
+    ...views.map((view, depth) => ({
+      key: viewKeyOf(view),
+      view,
+      depth,
+      top: depth === views.length - 1,
+      kept: false,
+    })),
+    ...(inWork ? keptThreads : []).map((view) => ({ key: viewKeyOf(view), view, depth: 0, top: false, kept: true })),
+  ]
+  const placeOf = (key: string) => {
+    const at = drawnOrder.current.indexOf(key)
+    return at < 0 ? drawnOrder.current.length : at
+  }
+  mounted.sort((a, b) => placeOf(a.key) - placeOf(b.key))
+  const order = mounted.map(({ key }) => key)
+  useLayoutEffect(() => {
+    drawnOrder.current = order
+  })
+  const drawnViews = mounted.map(({ key, view, depth, top, kept }) => {
+    const drawn = drawView(view, depth, top, kept)
     return drawn ? (
-      <SubagentDepthProvider key={viewKeyOf(view)} value={depth + 1}>
+      <SubagentDepthProvider key={key} value={depth + 1}>
         <div
           className={top ? 'flex h-full min-h-0 flex-col' : 'hidden'}
-          {...(inWork ? { 'data-work-view': top ? 'top' : 'under' } : {})}
+          {...(inWork ? { 'data-work-view': top ? 'top' : kept ? 'kept' : 'under' } : {})}
         >
-          {drawn}
+          <ThreadLeftProvider value={kept}>{drawn}</ThreadLeftProvider>
         </div>
       </SubagentDepthProvider>
     ) : null

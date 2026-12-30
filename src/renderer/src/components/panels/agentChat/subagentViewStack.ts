@@ -49,9 +49,70 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+/**
+ * How many of a project's threads stay drawn, out of sight, after the person
+ * left them. A thread that is opened again is then there in the first frame, at
+ * the place where it was left. One left longer ago is drawn anew, from the
+ * events that the window kept (`useConversationSession.ts`).
+ */
+export const KEPT_THREADS = 3
+
+export type KeptThread = Extract<SubagentView, { kind: 'chat' }>
+const NO_THREADS: readonly KeptThread[] = []
+/** The threads that were left in each Work tab, the one left last at the end. */
+let kept: ReadonlyMap<string, readonly KeptThread[]> = new Map()
+
+function keepThreads(key: string, threads: readonly KeptThread[]): void {
+  if (threads.length === 0 && !kept.has(key)) return
+  const next = new Map(kept)
+  if (threads.length === 0) next.delete(key)
+  else next.set(key, threads.slice(-KEPT_THREADS))
+  kept = next
+}
+
+/** The Work tabs that are open, each with the thread that stood open the last time it was closed. */
+const workTabs = new Map<string, { open: boolean; lostPlace: SubagentView | undefined }>()
+
+/**
+ * A project's Work tab is open, until what this returns is called. Hiding the
+ * side, another tab in front and a move of the tab leave it open. Closing it
+ * takes the threads off the page, where they lose their place in their scroll.
+ * So the kept ones are let go of, and the one that stood open is not kept when
+ * it is left: each is then drawn anew, at the place where it was left.
+ */
+export function openWorkTab(workspaceId: string, rootAgentId: string): () => void {
+  const key = stackKey(workspaceId, rootAgentId)
+  workTabs.set(key, { open: true, lostPlace: workTabs.get(key)?.lostPlace })
+  return () => {
+    workTabs.set(key, { open: false, lostPlace: stacks.get(key)?.[0] })
+    keepThreads(key, [])
+    for (const listener of listeners) listener()
+  }
+}
+
+/** The threads that a project's Work tab keeps drawn while they are not open. */
+export function useKeptThreads(workspaceId: string, rootAgentId: string): readonly KeptThread[] {
+  const read = () => kept.get(stackKey(workspaceId, rootAgentId)) ?? NO_THREADS
+  return useSyncExternalStore(subscribe, read, read)
+}
+
 function write(workspaceId: string, rootAgentId: string, views: readonly SubagentView[]): void {
   const next = new Map(stacks)
   const key = stackKey(workspaceId, rootAgentId)
+  if (placements.get(key) === 'work') {
+    // Only a thread of the project itself: one opened from inside another is drawn as a part of that one.
+    const left = stacks.get(key)?.[0]
+    const threads = (kept.get(key) ?? []).filter((thread) => !left || !sameView(thread, left))
+    const tab = workTabs.get(key)
+    const inPlace = tab?.open === true && !(left && tab.lostPlace && sameView(left, tab.lostPlace))
+    const all = left?.kind === 'chat' && inPlace ? [...threads, left] : threads
+    // Once it is left it is drawn anew, and has its place again.
+    if (tab?.lostPlace && !views.some((view) => sameView(view, tab.lostPlace!))) tab.lostPlace = undefined
+    keepThreads(
+      key,
+      all.filter((thread) => !views.some((view) => sameView(view, thread))),
+    )
+  }
   if (views.length === 0) next.delete(key)
   else next.set(key, views)
   stacks = next
@@ -72,6 +133,7 @@ export function placeSubagentViews(workspaceId: string, rootAgentId: string, at:
   if (at === 'over') next.delete(key)
   else next.set(key, at)
   placements = next
+  if (at !== 'work') keepThreads(key, [])
   for (const listener of listeners) listener()
 }
 
@@ -134,12 +196,18 @@ export function useSubagentBeside(workspaceId: string, rootAgentId: string): boo
   return useSyncExternalStore(subscribe, read, read)
 }
 
-/** Whether this is a subagent's chat that stands at the right of the chat it works for, in its tab or in Work. */
+/**
+ * Whether this is a subagent's chat that stands at the right of the chat it
+ * works for, in its tab or in Work, or that Work keeps drawn out of sight.
+ */
 export function standsBeside(workspaceId: string, agentId: string): boolean {
   const prefix = `${workspaceId}\0`
   return [...placements.keys()].some(
     (key) =>
-      key.startsWith(prefix) && stacks.get(key)?.some((view) => view.kind === 'chat' && view.agentId === agentId),
+      key.startsWith(prefix) &&
+      [...(stacks.get(key) ?? []), ...(kept.get(key) ?? [])].some(
+        (view) => view.kind === 'chat' && view.agentId === agentId,
+      ),
   )
 }
 
@@ -270,9 +338,16 @@ export function viewedChatOf(workspaceId: string, rootAgentId: string): string {
 export function resetSubagentViews(): void {
   stacks = new Map()
   placements = new Map()
+  kept = new Map()
+  workTabs.clear()
   opened.clear()
   for (const listener of listeners) listener()
 }
+
+/** True in a thread that was left, and that its project's Work tab keeps drawn out of sight. */
+const ThreadLeftContext = createContext(false)
+export const ThreadLeftProvider = ThreadLeftContext.Provider
+export const useThreadLeft = (): boolean => useContext(ThreadLeftContext)
 
 const SubagentStackContext = createContext<SubagentStackScope | null>(null)
 export const SubagentStackProvider = SubagentStackContext.Provider

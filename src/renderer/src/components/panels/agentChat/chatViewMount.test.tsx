@@ -16,7 +16,7 @@ import { installStudioLoopback, settleStudio } from '../../../../../../tests/stu
 // was asked to scroll to is kept, for what lands the view on a row, and where
 // it was told to start when it mounted.
 const scrolledToIndex = vi.hoisted(() => [] as { index: number; viewPosition?: number }[])
-const mountedAt = vi.hoisted(() => [] as { initialScrollIndex?: number; initialScrollAtEnd?: boolean }[])
+const mountedAt = vi.hoisted(() => [] as { initialScrollIndex?: number | object; initialScrollAtEnd?: boolean }[])
 const listedKeys = vi.hoisted(() => ({ current: [] as string[] }))
 const ListRow = memo(
   function ListRow({
@@ -61,7 +61,7 @@ vi.mock('@legendapp/list/react', () => ({
       className?: string
       contentContainerClassName?: string
       extraData?: unknown
-      initialScrollIndex?: number
+      initialScrollIndex?: number | object
       initialScrollAtEnd?: boolean
     },
     ref,
@@ -3903,6 +3903,27 @@ function answeredTurn(turnId: string, question: string, answer: string): Convers
     event('turn_completed', { turnId }),
   ]
 }
+
+test('a chat left mid-history starts at the place itself, not at the top of its row', async () => {
+  const { recalledConversationScroll, rememberConversationScroll } = await import('./conversationViewState')
+  // No environment has said its id here, so the view files its chat under no address.
+  const unfiled = ''
+  const events = [...answeredTurn('p1', 'One', 'Answer one.'), ...answeredTurn('p2', 'Two', 'Answer two.')]
+  const first = await mountChat({ events })
+  const rowId = listedKeys.current[1]!
+  await first.unmount()
+  const before = recalledConversationScroll(unfiled)
+  // 240 px past the row's top by the scroller's count, 16 of which are the list's head.
+  rememberConversationScroll(unfiled, { atEnd: false, rowId, offset: 240, head: 16 })
+  mountedAt.length = 0
+  const chat = await mountChat({ events })
+  try {
+    expect(mountedAt.at(-1)).toEqual({ initialScrollIndex: { index: 1, viewOffset: -224 }, initialScrollAtEnd: false })
+  } finally {
+    await chat.unmount()
+    rememberConversationScroll(unfiled, before ?? { offset: 0, atEnd: true })
+  }
+})
 
 test('Load earlier does not call the older replies it loads new; a reply finishing after it is', async () => {
   const older = [
