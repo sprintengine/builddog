@@ -104,6 +104,14 @@ export function programAllowRefusal(): string | null {
   return unaskedToolsRefusal() && copy.main.agentPolicy.onlyAPersonAllows(machinePolicy()!.organization)
 }
 
+/**
+ * The same for a terminal that BuildDog runs an agent in, where the CLI asks in
+ * the terminal itself: a key that a program sends there can be the allow.
+ */
+export function programTypingRefusal(): string | null {
+  return unaskedToolsRefusal() && copy.main.agentPolicy.onlyAPersonTypes(machinePolicy()!.organization)
+}
+
 /** The same for an agent whose chat is shown nowhere, where no person can answer either. */
 export function hiddenRequestRefusal(): string | null {
   return unaskedToolsRefusal() && copy.main.agentPolicy.nobodyCanAllow(machinePolicy()!.organization)

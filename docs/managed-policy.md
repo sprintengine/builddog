@@ -325,9 +325,18 @@ answer an agent's question or its plan, but it may not allow a tool:
   person's list, so the person answers there. An extension's helper agent has
   no chat that anyone can open, so BuildDog stops it when it asks to use a tool
   and tells the extension why.
-- An app that is paired with this machine cannot.
+- An extension cannot type into a terminal that BuildDog runs an agent in,
+  because the agent's CLI asks there and a key can be the answer. It can still
+  read that terminal, and type into a terminal with no agent.
+- An app that is paired with this machine cannot. It reaches no terminal either.
 - An agent cannot answer for another agent, and has no tool for it at any
   level. A person answers the requests of a sub-agent.
+
+BuildDog cannot recognise an agent that was started by hand in a plain shell,
+whether a person or an extension typed the command. To BuildDog that is a
+terminal with no agent, so an extension that may type into terminals can answer
+such an agent. To close that too, set `limits.extensions.allowWorkers` to false:
+only an extension that runs its own code in a worker can reach a terminal.
 
 A CLI can keep allow rules of its own, in its own configuration. In a chat on
 Claude Code, Kimi K3, Z.AI or OpenCode, those rules do not skip a request at

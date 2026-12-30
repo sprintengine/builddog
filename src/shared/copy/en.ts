@@ -5199,6 +5199,8 @@ export const en = {
         `${organization} manages BuildDog on this computer and limits what agents may do without asking. This chat was to use some tools without approval. They follow its permission level instead.`,
       onlyAPersonAllows: (organization: string) =>
         `${organization} manages BuildDog on this computer and limits what agents may do without asking. Only a person can allow this request, in the chat that it belongs to.`,
+      onlyAPersonTypes: (organization: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. Only a person can type into a terminal that an agent runs in, because what is typed there can allow a request.`,
       nobodyCanAllow: (organization: string) =>
         `${organization} manages BuildDog on this computer and limits what agents may do without asking. This agent asked to use a tool, and its chat is not shown anywhere, so nobody can allow it. The agent was stopped.`,
       savedRulesNotAllowed: (organization: string) =>

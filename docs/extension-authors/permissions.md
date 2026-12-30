@@ -149,6 +149,10 @@ extension's surfaces, and each extension is held to a budget of opens.
   companion's chat is shown nowhere, so a run with `tools: 'ask'`, or a `send`,
   fails with the reason when its agent asks. Denying still works, and so do
   answers to a question or a plan.
+- On such a machine, `send` of `getTerminalService` is refused with
+  `not_permitted` for a terminal that BuildDog runs an agent in, because what is
+  typed there can answer the agent's request. Reading that terminal still works,
+  and so does typing into a terminal with no agent.
 - `secrets:own` and `github:api` never hand the credential to extension
   code: a secret leaves the host only inside a request to an https origin it
   was stored with, and the GitHub token only inside a request to the GitHub
