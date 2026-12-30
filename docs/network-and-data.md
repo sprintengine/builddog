@@ -89,6 +89,18 @@ for them. Each goes only where the person pointed it.
   account's usage limits stand when the person looks at them. The request for a
   title sends the text that the title is written from. Reading the usage limits
   sends no message.
+- **Agent work that nobody is watching.** BuildDog also gives agents work with
+  nobody at the window, because someone set it up earlier. It runs the
+  scheduled agents, the routines of projects and of dog bots, and the messages
+  that a person scheduled for later, each at its time. It wakes a chat when
+  there is news about a pull request that its agent asked it to watch. It
+  carries on a chat that a usage limit stopped once the limit resets, which
+  Settings can turn off, and work that a restart cut short. Each of these is an
+  ordinary message to the agent CLI, which goes to that CLI's vendor.
+- **Tools that an agent offers to install.** An agent can offer the person one
+  of a few command-line tools, such as `gh`. The command comes from a list that
+  ships with BuildDog, and it runs in a terminal that the person can see, after
+  they press the button.
 - **MCP servers.** BuildDog writes the MCP servers that the person chose into
   each CLI's configuration, and the CLI connects to them. BuildDog itself does
   not connect to them.
@@ -99,7 +111,9 @@ for them. Each goes only where the person pointed it.
   container or started.
 - **Container chats.** The container image comes from
   `ghcr.io/sprintengine/builddog-container`, or is built on this machine from a
-  Node image pinned by digest. That build downloads packages from Debian, and
+  Node image pinned by digest. On a Mac that has Homebrew and no Docker,
+  BuildDog runs `brew install colima docker` when the person presses Install.
+  The image's build downloads packages from Debian, and
   GitHub's CLI from its releases on `github.com`, whose SHA-256 is checked.
   Inside the container, the agents are installed from npm at pinned
   versions, Cursor and Kimi Code from the vendors' versioned downloads with
@@ -120,8 +134,12 @@ for them. Each goes only where the person pointed it.
 - **Web requests with a secret.** An agent in any chat can ask the person for a
   password or a key to use on named websites. If the person gives it, BuildDog
   makes the agent's requests to those sites itself, over https and only to the
-  sites that the person saw on the card. The agent never sees the value, which
-  is kept for 24 hours at most. No policy key turns this off.
+  sites that the person saw on the card, and the agent never sees the value. An
+  agent can also ask for a secret as a file, for a command that needs it. The
+  value is then a private file in the data folder, which the agent can read, and
+  the card says so. Either value is kept for 24 hours at most. It goes sooner
+  when the person forgets it, or when the chat is settled or deleted. No policy
+  key turns this off.
 - **WSL and SSH machines.** BuildDog downloads Node.js from `nodejs.org` for the
   server that it installs there, at a pinned version whose SHA-256 is checked,
   and connects over the person's own SSH configuration. Policy:
@@ -136,10 +154,14 @@ for them. Each goes only where the person pointed it.
   the person's own `gh`, which keeps checking the open ones every one to ten
   minutes while their chats are recent. The token is never put into an agent's
   environment by BuildDog.
-- **Installing GitHub's CLI.** When the person asks for it in setup, BuildDog
-  installs `gh` with Homebrew. Without Homebrew, it asks `api.github.com` for
-  the latest release and downloads it from `github.com`, and checks it against
-  the checksums that GitHub publishes.
+- **GitLab and Gitea.** BuildDog lists repositories and opens merge requests and
+  pull requests there through the person's own `glab` and `tea`, which talk to
+  the servers that the person signed in to. BuildDog holds no token for them.
+- **Installing the CLIs of GitHub, GitLab and Gitea.** When the person asks for
+  it in setup, BuildDog installs `gh`, `glab` or `tea` with Homebrew. Without
+  Homebrew, it installs only `gh`: it asks `api.github.com` for the latest
+  release and downloads it from `github.com`, and checks it against the
+  checksums that GitHub publishes.
 - **Git.** Fetch, pull and push run on the remotes of the person's own
   repositories, when the person or an agent asks.
 - **A project's knowledge base on GitHub.** When the person chooses a repository
@@ -164,7 +186,7 @@ for them. Each goes only where the person pointed it.
   machines' usage counts for the usage page. A window opens the paired
   machines' chats over the same connection. Policy:
   `limits.remoteControl.enabled: false`, which stops everything in this point
-  and in the next two.
+  and in the next two, and the threads on paired machines in the one after.
 - **Settings shared with the home machine.** When the person has chosen one of
   their paired desktops as the home machine, each of the others compares its
   settings with it and copies what changed, in both directions. That covers
@@ -176,23 +198,72 @@ for them. Each goes only where the person pointed it.
 - **Moving a chat to another machine.** When the person moves a chat to another
   of their paired machines, its transcript, its pictures and its git work go to
   that machine.
+- **A project's threads on another machine.** A project's chat can start threads
+  on the other machines that this one reaches. The first message of such a
+  thread carries the task, and up to 8,000 characters of what the person wrote
+  in the project's chat. BuildDog keeps a connection to each machine that has a
+  thread, with no window open, and when the machine is away it tries again
+  after 5 seconds and then less and less often, up to every 5 minutes. When the
+  machine has no copy of the repository, BuildDog asks it to clone one from the
+  repository's own address, with any credentials taken out of that address. A
+  paired desktop refuses that, and its person clones the repository there.
 - **Dependencies of a worktree.** When a project has opted in, BuildDog runs the
   project's own package manager to install dependencies in a new worktree.
 
-## 4. Listeners
+## 4. The phone app
 
-| What                                        | Where it binds                                                                                                                                          | When                                                                        | Who may use it                                                                                   |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| The window's connection to its BuildDog     | `127.0.0.1`, on a random port                                                                                                                           | Always                                                                      | A window, with a one-time ticket that lasts 30 seconds. The Host and Origin headers are checked. |
-| The BuildDog owner socket                   | A Unix socket in the data folder, readable only by its owner, or a named pipe on Windows                                                                | Always                                                                      | A client that presents the owner's credential                                                    |
-| The agents' MCP gateway                     | A Unix socket in the app's data folder, or a named pipe                                                                                                 | Always                                                                      | The agents that BuildDog started                                                                 |
-| The agents' state reports                   | A Unix socket in the app's data folder, or a named pipe                                                                                                 | Always                                                                      | The agents that BuildDog started                                                                 |
-| MCP over HTTP                               | `127.0.0.1`, on a saved or random port                                                                                                                  | Only while the person has made a token for it in Settings                   | A client that presents that token                                                                |
-| Remote control                              | The machine's Tailscale address only, port 8471 by default, and a loopback port behind `tailscale serve` when HTTPS is chosen                           | Off by default. Policy: `limits.remoteControl.enabled: false` keeps it off. | Paired devices, each with a token of its own                                                     |
-| Routes to WSL, SSH and container machines   | `127.0.0.1`, on random ports, and a Unix socket for SSH passwords in a folder that only the owner can read                                              | Only while such a machine is in use                                         | This app                                                                                         |
-| A server on a WSL, SSH or container machine | `127.0.0.1` and a Unix socket on that machine. With `serve --web`, a web listener on `127.0.0.1`, reached from elsewhere only through `tailscale serve` | When that machine is used                                                   | The desktop that started it, and paired browsers                                                 |
+The phone app talks to the BuildDog of each paired machine over the tailnet.
+Two more things leave the phone:
 
-## 5. Choices that a reviewer will ask about
+- **Updates on Android.** The app reads its update manifest from the releases of
+  `github.com/sprintengine/builddog` when it opens, and at most every 15 minutes
+  when the person comes back to it. It downloads the new version from there when
+  the person asks for it. On an iPhone it does neither.
+- **Dictation.** The phone's own speech recogniser turns speech into text. The
+  app asks for recognition on the phone wherever the phone supports it. Where it
+  does not, the audio goes to the speech service that the phone uses, which is
+  Apple's or Google's. The app says which it is.
+
+The managed policy is read on computers, and no key turns these two off.
+
+## 5. Listeners
+
+| What                                        | Where it binds                                                                                                                                          | When                                                                          | Who may use it                                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| The window's connection to its BuildDog     | `127.0.0.1`, on a random port                                                                                                                           | Always                                                                        | A window, with a one-time ticket that lasts 30 seconds. The Host and Origin headers are checked. |
+| The BuildDog owner socket                   | A Unix socket in the data folder, readable only by its owner, or a named pipe on Windows                                                                | Always                                                                        | A client that presents the owner's credential                                                    |
+| The agents' MCP gateway                     | A Unix socket in the app's data folder, or a named pipe                                                                                                 | Always                                                                        | The agents that BuildDog started                                                                 |
+| The agents' state reports                   | A Unix socket in the app's data folder, or a named pipe                                                                                                 | Always                                                                        | The agents that BuildDog started                                                                 |
+| MCP over HTTP                               | `127.0.0.1`, on a saved or random port                                                                                                                  | Only while the person has made a token for it in Settings                     | A client that presents that token                                                                |
+| Remote control                              | The machine's Tailscale address only, port 8471 by default, and a loopback port behind `tailscale serve` when HTTPS is chosen                           | Off by default. Policy: `limits.remoteControl.enabled: false` keeps it off.   | Paired devices, each with a token of its own                                                     |
+| Previews in a browser tab                   | `127.0.0.1`, on a random port for each preview                                                                                                          | Only while a browser on the machine itself previews a local dev server        | That browser, with a one-time code that it exchanges for a cookie                                |
+| OpenCode's own server                       | `127.0.0.1`, on a random port                                                                                                                           | While an OpenCode chat runs, with the versions of OpenCode that work this way | BuildDog, with a password that it makes for that one server                                      |
+| Routes to WSL, SSH and container machines   | `127.0.0.1`, on random ports, and a Unix socket for SSH passwords in a folder that only the owner can read                                              | Only while such a machine is in use                                           | This app                                                                                         |
+| A server on a WSL, SSH or container machine | `127.0.0.1` and a Unix socket on that machine. With `serve --web`, a web listener on `127.0.0.1`, reached from elsewhere only through `tailscale serve` | When that machine is used                                                     | The desktop that started it, and paired browsers                                                 |
+
+## 6. Where secrets are kept
+
+- **What is sealed.** The GitHub token, the keys of AI providers, the secrets of
+  extensions, the secret values of MCP servers and of agents that the person
+  added, the tokens for paired machines, and the keys that a person gave a dog
+  bot are encrypted before they are written to the data folder.
+- **What they are sealed with.** The desktop app uses the operating system: the
+  keychain on macOS, the data protection API on Windows, and the secret service
+  on Linux. A BuildDog server that the desktop starts elsewhere is handed a key
+  by the desktop. A server that a person starts on its own keeps its key in a
+  file beside the data, which only its owner can read. That protects a copy of
+  the data without the key, and not against a program that runs as the same
+  person.
+- **When nothing can seal them.** They are not written at all, and last until
+  BuildDog stops.
+- **How long they last.** Until the person removes them. A dog bot's keys also
+  go when the dog bot is deleted. The secrets that an agent in a chat asks for
+  last for a day at most, as section 3 says.
+- **What is kept only as a hash.** The tokens that others present to this
+  machine, which are those of paired devices and of MCP over HTTP, are kept as
+  SHA-256 hashes and cannot be read back.
+
+## 7. Choices that a reviewer will ask about
 
 **Why the RunAsNode fuse stays on.** BuildDog runs its own server, its
 extension workers, the MCP bridge that agents use, the npm that it ships and
@@ -229,7 +300,7 @@ so the policy allows any `ws:` or `wss:` address and no `http:` or `https:`
 one. Pictures that a catalogue names are read by the BuildDog and handed to
 the window as data, so the window never needs to reach an outside host.
 
-## 6. The supply chain
+## 8. The supply chain
 
 - **Locked dependencies.** Installs use `npm ci`, which checks each package
   against the integrity hash that `package-lock.json` records.
