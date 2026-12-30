@@ -12695,6 +12695,7 @@ export const en = {
       loadingChatPermissions: 'Loading chat permissions…',
       revoke: (label: unknown) => `Revoke ${label}`,
       noRememberedPermissions: 'No remembered permissions.',
+      onHold: (organization: string) => `On hold, because ${organization} wants you to be asked every time.`,
       on: 'On ',
       revokeOn: (label: unknown, machineName: unknown) => `Revoke ${label} on ${machineName}`,
       removing: 'Removing…',
