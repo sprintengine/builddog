@@ -1,97 +1,12 @@
 import assert from 'node:assert/strict'
 
-import { createRendererHost, type WorkspaceTypeDefinition } from './renderer-host'
+import { createRendererHost } from './renderer-host'
 import type { NotificationActionContext } from './renderer-host'
-import type { AppNotification, LayoutTemplate } from '../../../shared/workspace'
+import type { AppNotification } from '../../../shared/workspace'
 import { COMMAND_REGISTRY } from '../commands/commandRegistry'
 import { test } from 'vitest'
 
 test('renderer-host', async () => {
-  const template: LayoutTemplate = {
-    id: 'workspace-type-test',
-    name: 'Workspace Type Test',
-    description: 'Test template',
-    layout: {
-      global: { tabSetEnableDrop: true, tabEnableClose: false },
-      borders: [],
-      layout: {
-        type: 'row',
-        children: [],
-      },
-    },
-  }
-
-  function workspaceType(id: string, pickerOrder?: number): WorkspaceTypeDefinition {
-    return {
-      id,
-      label: id,
-      description: `${id} workspace`,
-      icon() {
-        throw new Error('icon component should not be evaluated during registration')
-      },
-      accentToken: `--tool-${id}`,
-      searchTerms: [`${id}-term`],
-      createTemplate() {
-        return template
-      },
-      topBarViews: {
-        label: id,
-        views: [{ component: `${id}-view`, name: id }],
-      },
-      supervisors: [],
-      pickerOrder,
-    }
-  }
-
-  const host = createRendererHost()
-  const calendarType = workspaceType('calendar', 20)
-  const notesType = workspaceType('notes', 10)
-  const notebookType = workspaceType('notebook', 10)
-
-  host.hostFor('calendar').registerWorkspaceType(calendarType)
-  host.hostFor('notes').registerWorkspaceType(notesType)
-  host.hostFor('notebook').registerWorkspaceType(notebookType)
-
-  assert.throws(
-    () => host.hostFor('other').registerWorkspaceType(workspaceType('calendar')),
-    /Workspace type "calendar" is already registered/,
-    'duplicate workspace type ids fail clearly',
-  )
-  assert.throws(
-    () => host.hostFor('core').registerWorkspaceType(workspaceType('standard')),
-    /shell-owned/,
-    'standard stays owned by the workspace shell',
-  )
-  assert.throws(
-    () => host.hostFor('blank').registerWorkspaceType(workspaceType('')),
-    /non-empty string/,
-    'blank workspace type ids are rejected before registration',
-  )
-  assert.throws(
-    () => host.hostFor('blank').registerWorkspaceType(workspaceType('   ')),
-    /non-empty string/,
-    'whitespace-only workspace type ids are rejected before registration',
-  )
-
-  assert.equal(host.getWorkspaceType('calendar')?.moduleId, 'calendar')
-  assert.equal(host.getWorkspaceType('calendar')?.createTemplate(), template)
-  assert.equal(host.getWorkspaceTypeModule('notes'), 'notes')
-  assert.equal(host.getWorkspaceType('missing'), undefined)
-  assert.equal(host.getWorkspaceTypeModule('missing'), undefined)
-
-  assert.deepEqual(
-    host.getWorkspaceTypes().map((definition) => definition.id),
-    ['notebook', 'notes', 'calendar'],
-    'workspace types sort by pickerOrder, then id',
-  )
-  assert.deepEqual(
-    host.getWorkspaceTypes((moduleId) => moduleId !== 'notes').map((definition) => definition.id),
-    ['notebook', 'calendar'],
-    'disabled modules are filtered from workspace type listings',
-  )
-
-  console.log('renderer host workspace type tests passed')
-
   // --- File Explorer action registry ------------------------------------------
 
   const fileActionHost = createRendererHost()

@@ -43,7 +43,7 @@ export function chatSearchPlaces(input: ChatSearchPlacesInput): ChatSearchPlace[
       const workspaceRoot = workspace.folderPath
       return {
         id: workspaceSwitchRowId(workspace.id),
-        mark: { kind: 'chat', workspaceId: workspace.id, mode: workspace.mode },
+        mark: { kind: 'chat', workspaceId: workspace.id },
         open: (match) => {
           const opened = input.openThread(workspace.id)
           if (opened) requestConversationJump(opened, match.agentId, match.seq)
@@ -67,7 +67,7 @@ export function chatSearchPlaces(input: ChatSearchPlacesInput): ChatSearchPlace[
         const key = environmentChatKey(source.environmentId, source.route, chat.workspaceId)
         return {
           id: workspaceSwitchRowId(key),
-          mark: { kind: 'chat', workspaceId: key, mode: 'standard' },
+          mark: { kind: 'chat', workspaceId: key },
           open: (match) => {
             const row = environmentChatsNow(input.windows()).find(
               (candidate) => candidate.route === source.route && candidate.workspaceId === chat.workspaceId,

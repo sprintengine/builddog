@@ -11,10 +11,9 @@ import type { CapabilityManifest } from '../../../shared/modules/manifest'
 import { COMMAND_REGISTRY } from '../commands/commandRegistry'
 import { collapseDuplicateKeybindings } from '../commands/keybindings'
 import type { CommandAvailability, CommandContribution, CommandScope, ModuleCommandContext } from '../commands/types'
-import type { AppNotification, LayoutTemplate, WorkspaceModuleStateBag } from '../../../shared/workspace'
+import type { AppNotification } from '../../../shared/workspace'
 import { AGENT_RUNTIME_MODULE_ID } from './agent-runtime-id'
 import type { ModuleFocusTabInput, ModuleTabFocuser } from './workspace-tabs'
-import type { WorkspaceRunGlyph, WorkspaceRunGlyphProviderInput } from '../utils/workspaceRunGlyph'
 import type { ModuleOpenChatInput, ModuleOpenChatResult } from '../../../shared/modules/conversation-service'
 import { getWorkspaceChatOpener } from './chat-opener'
 import { copy as appCopy } from '../../../shared/copy'
@@ -34,100 +33,6 @@ export type WorkspacePanelProps = {
 // same way in JSX, and lazy keeps a disabled feature's bundle off the wire.
 export type WorkspacePanelComponent =
   ComponentType<WorkspacePanelProps> | LazyExoticComponent<ComponentType<WorkspacePanelProps>>
-
-export type WorkspaceTypeIconComponent = ComponentType<{ className?: string }>
-
-export type WorkspaceTypeTopBarView = {
-  component: string
-  name: string
-}
-
-export type WorkspaceTypeSupervisorScope = 'global' | 'all-windows'
-
-export type WorkspaceTypeSupervisorComponent = ComponentType | LazyExoticComponent<ComponentType>
-
-export type WorkspaceTypeSupervisor = {
-  Component: WorkspaceTypeSupervisorComponent
-  scope: WorkspaceTypeSupervisorScope
-}
-
-/** Confirm copy for a type-contributed sidebar row action. */
-export type WorkspaceTypeRowActionConfirm = {
-  title: string
-  body: string
-  confirmLabel: string
-  cancelLabel?: string
-}
-
-/**
- * The workspace fields a type's sidebar status hooks may read. The shell
- * passes a richer row (agents, clocks) — this is the published identity plus
- * the module bag.
- */
-export type WorkspaceTypeSidebarWorkspace = {
-  id: string
-  name: string
-  mode: WorkspaceRunGlyphProviderInput['mode']
-  moduleState?: WorkspaceModuleStateBag
-}
-
-/**
- * Extra context-menu item on a sidebar row of this type. Gone with the
- * module; never a disabled core row. `confirm` opens the shell's confirm
- * modal before `run`.
- */
-export type WorkspaceTypeRowAction = {
-  id: string
-  label: string
-  variant?: 'danger'
-  isVisible?: (workspace: WorkspaceTypeSidebarWorkspace) => boolean
-  confirm?: (workspace: { name: string }) => WorkspaceTypeRowActionConfirm
-  run: (workspaceId: string) => void | Promise<void>
-}
-
-export type WorkspaceTypeDefinition = {
-  id: string
-  label: string
-  description: string
-  icon: WorkspaceTypeIconComponent
-  accentToken?: string
-  searchTerms?: string[]
-  createTemplate(): LayoutTemplate
-  topBarViews?: {
-    label: string
-    views: WorkspaceTypeTopBarView[]
-  }
-  deriveRunGlyph?(workspace: WorkspaceRunGlyphProviderInput): WorkspaceRunGlyph | null
-  /** Glyph beside the sidebar row title for workspaces of this type. */
-  RowMark?: WorkspaceTypeIconComponent
-  /** Extra context-menu items on this type's sidebar rows. */
-  rowActions?: WorkspaceTypeRowAction[]
-  supervisors?: WorkspaceTypeSupervisor[]
-  pickerOrder?: number
-  /**
-   * Keep the type registered (so its runtime workspaces still resolve, render,
-   * and get created programmatically) but withhold it from the new-workspace
-   * creation picker. For a runtime-only container the user never creates by
-   * hand — one a module's own door creates instead. The picker analog of
-   * `isHiddenFromRail`.
-   */
-  hiddenFromPicker?: boolean
-  /**
-   * Keep the type registered (so its runtime workspaces still resolve, render,
-   * and get created programmatically) but withhold those workspaces from the
-   * normal workspace rail — Projects list, keyboard switch targets, and
-   * command-palette results. For a type whose own door surface took over
-   * finding and steering the workspaces, so listing them again under one
-   * project would claim they belong there. Hidden means hidden from
-   * DISCOVERY: the workspace stays in the store, in window assignments, and
-   * explicitly activatable. The rail analog of `hiddenFromPicker`.
-   */
-  hiddenFromRail?: boolean
-}
-
-export type RegisteredWorkspaceTypeDefinition = WorkspaceTypeDefinition & {
-  moduleId: string
-}
 
 // Files-tree context-menu actions. The explorer
 // renders enabled-module contributions under a heading named for the module,
@@ -209,8 +114,8 @@ export type ModuleCommandDefinition = {
   /** Grouping label in the palette and Shortcuts settings, e.g. the module's display name. */
   category: string
   /**
-   * `panel:<moduleId>` gates on "a workspace whose mode belongs to my module
-   * is active" — the shell derives it from the workspace-type registry.
+   * `panel:<moduleId>` is accepted and never active: no workspace belongs to
+   * a module any more.
    */
   scopes: readonly CommandScope[]
   defaultKeybindings?: readonly string[]
@@ -591,7 +496,6 @@ export type RendererHost = {
    */
   readonly moduleId: string
   registerPanel(componentId: string, component: WorkspacePanelComponent): void
-  registerWorkspaceType(definition: WorkspaceTypeDefinition): void
   /**
    * Contribute a Files-tree context-menu action. The explorer renders
    * enabled-module contributions under a heading named for this module.
@@ -715,9 +619,6 @@ export type RendererKernel = {
   getPanel(componentId: string): WorkspacePanelComponent | undefined
   /** The capability module that registered the panel, for enablement gating. */
   getPanelModule(componentId: string): string | undefined
-  getWorkspaceType(id: string): RegisteredWorkspaceTypeDefinition | undefined
-  getWorkspaceTypes(moduleEnabled?: ModuleEnabled): RegisteredWorkspaceTypeDefinition[]
-  getWorkspaceTypeModule(id: string): string | undefined
   getFileActions(): RegisteredFileAction[]
   getNotificationActionProviders(moduleEnabled?: ModuleEnabled): RegisteredNotificationActionProvider[]
   getModuleCommand(commandId: string): RegisteredModuleCommand | undefined
@@ -924,7 +825,6 @@ function enabledOf<T extends { moduleId: string }>(
 export function createRendererHost(): RendererKernel {
   const panels = new Map<string, WorkspacePanelComponent>()
   const panelModules = new Map<string, string>()
-  const workspaceTypes = new Map<string, RegisteredWorkspaceTypeDefinition>()
   const fileActions = new Map<string, RegisteredFileAction>()
   const notificationActionProviders = new Map<string, RegisteredNotificationActionProvider>()
   const moduleCommands = new Map<string, RegisteredModuleCommand>()
@@ -953,18 +853,6 @@ export function createRendererHost(): RendererKernel {
           }
           panels.set(componentId, component)
           panelModules.set(componentId, moduleId)
-        },
-        registerWorkspaceType(definition) {
-          if (definition.id.trim().length === 0) {
-            throw new Error(appCopy.modules.rendererHost.workspaceTypeIdMustBe)
-          }
-          if (definition.id === 'standard') {
-            throw new Error(appCopy.modules.rendererHost.workspaceTypeStandardIsShell)
-          }
-          if (workspaceTypes.has(definition.id)) {
-            throw new Error(appCopy.modules.rendererHost.workspaceTypeIsAlreadyRegistered(definition.id))
-          }
-          workspaceTypes.set(definition.id, { ...definition, moduleId })
         },
         registerFileAction(action) {
           if (action.id.trim().length === 0) {
@@ -1297,20 +1185,6 @@ export function createRendererHost(): RendererKernel {
     getPanelModule(componentId) {
       return panelModules.get(componentId)
     },
-    getWorkspaceType(id) {
-      return workspaceTypes.get(id)
-    },
-    getWorkspaceTypes(moduleEnabled) {
-      // The definitions are stored by reference, so lookups are stable.
-      // Components that derive arrays from this registry should still memoize
-      // those arrays before returning them from Zustand selectors.
-      return enabledOf(workspaceTypes, moduleEnabled).sort(
-        (a, b) => (a.pickerOrder ?? 100) - (b.pickerOrder ?? 100) || a.id.localeCompare(b.id),
-      )
-    },
-    getWorkspaceTypeModule(id) {
-      return workspaceTypes.get(id)?.moduleId
-    },
     getFileActions() {
       return [...fileActions.values()].sort(
         (a, b) => (a.order ?? 100) - (b.order ?? 100) || a.label.localeCompare(b.label),
@@ -1363,7 +1237,6 @@ export function createRendererHost(): RendererKernel {
       const owned = <T extends { moduleId: string }>(map: Map<string, T>) => {
         for (const [id, entry] of [...map]) if (entry.moduleId === moduleId) map.delete(id)
       }
-      owned(workspaceTypes)
       owned(fileActions)
       owned(notificationActionProviders)
       owned(moduleCommands)

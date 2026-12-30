@@ -5,13 +5,11 @@ import { revealLabel } from '../../../utils/revealLabel'
 import { isSubagentRecord } from '../../../../../shared/agent-state'
 import { useState, type ReactNode } from 'react'
 import { type Workspace, type HighlightColor } from '../../../../../shared/workspace'
-import { CheckIcon, FolderTypeIcon, resolveEnabledWorkspaceType } from '../../AppIcons'
-import type { WorkspaceTypeRowAction, WorkspaceTypeSidebarWorkspace } from '../../../modules/renderer-host'
+import { CheckIcon, FolderTypeIcon } from '../../AppIcons'
 import { type SnoozeAction, isSnoozedWorkspace, canSnoozeWorkspace } from '../../../utils/workspaceSnooze'
 import { newChatProjectTarget, type FolderGroup } from './folderGroups'
 import { isSettledWorkspace, normalizeAutoSettleAfterDays } from '../../../utils/workspaceSettle'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
-import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import {
   ContextMenu,
   MenuItem,
@@ -40,26 +38,6 @@ import type { ChatTransferMachine } from '../otherMachines/chatTransfers'
 import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
 import { MachineGlyph } from '../../ui/MachineMark'
 import { copy as appCopy } from '../../../../../shared/copy'
-
-// The module bag is the chat's view's (`windowChatViews.ts`), read when the
-// menu is built.
-function sidebarWorkspaceOf(workspace: Workspace): WorkspaceTypeSidebarWorkspace {
-  return {
-    id: workspace.id,
-    name: workspace.name,
-    mode: workspace.mode,
-    moduleState: chatViewOfWorkspace(useWorkspaceStore.getState(), workspace.id)?.moduleState,
-  }
-}
-
-export function workspaceTypeRowActions(
-  workspace: Workspace,
-  moduleOverrides: Parameters<typeof resolveEnabledWorkspaceType>[1],
-): WorkspaceTypeRowAction[] {
-  const type = resolveEnabledWorkspaceType(workspace.mode, moduleOverrides)
-  const row = sidebarWorkspaceOf(workspace)
-  return (type?.rowActions ?? []).filter((action) => action.isVisible?.(row) !== false)
-}
 
 /**
  * A chat's Auto compact switch as its menu draws it: on or off, whether the
@@ -394,18 +372,15 @@ export type EnvironmentChatMenuAction =
   | 'reveal'
   | 'toggle-schedule-pause'
   | 'delete-settled'
-  | `type-action:${string}`
 
 /**
  * What a chat of this computer's menu adds, from the window's record of it:
  * its folder on this disk (Reveal, New chat in its project), the schedule
- * that started it, its workspace type's own actions, and Delete once it is
- * settled.
+ * that started it, and Delete once it is settled.
  */
 type LocalChatMenuExtras = {
   /** The window's record of the chat, as its row draws it (`localChatRows`). */
   workspace: Workspace
-  moduleOverrides: Parameters<typeof resolveEnabledWorkspaceType>[1]
   /** The schedule here that started the chat, and whether it is paused; null for every other chat. */
   schedule: { paused: boolean } | null
   /** The window can delete settled chats (a confirm dialog and the delete are there). */
@@ -428,7 +403,7 @@ type LocalChatMenuExtras = {
 // (`chat-lifecycle`), and New chat in folder where this pairing may start a
 // chat there, opening New chat on that machine and project. Left out because
 // they are about a workspace here, which this row does not have until it is
-// opened: the workspace type's own actions, and Close workspace.
+// opened: Close workspace.
 export function EnvironmentChatContextMenu({
   x,
   y,
@@ -524,7 +499,6 @@ export function EnvironmentChatContextMenu({
   const newChatTarget = workspace ? newChatProjectTarget(workspace) : null
   const folderPathExists = Boolean(workspace?.folderPath) && !workspace?.folderMissing
   const revealUnavailable = Boolean(workspace?.folderPath) && workspace?.folderMissing === true
-  const typeActions = local ? workspaceTypeRowActions(local.workspace, local.moduleOverrides) : []
   const snooze = snoozed
     ? ('wake' as const)
     : settled
@@ -748,21 +722,6 @@ export function EnvironmentChatContextMenu({
                     {appCopy.workspace.sidebar.contextMenus.settle}
                   </ChatMenuItem>
                 )}
-              </>
-            ) : null}
-            {typeActions.length > 0 ? (
-              <>
-                <MenuDivider />
-                {typeActions.map((action) => (
-                  <ChatMenuItem
-                    key={action.id}
-                    variant={action.variant}
-                    tooltip={tips.typeAction(action.label)}
-                    onClick={() => onSelect(`type-action:${action.id}`)}
-                  >
-                    {action.label}
-                  </ChatMenuItem>
-                ))}
               </>
             ) : null}
             {local?.canDelete && settled ? (

@@ -33,7 +33,6 @@ const TOP_BAR_GROUP_CAP = 5
 // panel-design-system.md TopBar table. Adding to this set requires a brand
 // review.
 const CANONICAL_TOP_BAR_GROUPS = new Set([
-  'views',
   'module-items',
   // `agent-spawn` retired: its split-button is deleted; spawning is
   // New chat's and the tab strip's job.

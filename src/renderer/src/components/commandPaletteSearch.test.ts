@@ -14,12 +14,10 @@ import {
   paletteScopeForCommand,
   scoreCommandMatch,
   stepPaletteSelection,
-  workspaceKeywordsFromDefinition,
   type CommandSearchFields,
   type PaletteCommandGroup,
   type PaletteRankable,
 } from './commandPaletteSearch'
-import { createRendererHost } from '../modules/renderer-host'
 import { test } from 'vitest'
 
 test('commandPaletteSearch', async () => {
@@ -33,32 +31,13 @@ test('commandPaletteSearch', async () => {
     }
   }
 
-  run('workspaceKeywordsFromDefinition joins label + curated search terms', () => {
-    assert.equal(
-      workspaceKeywordsFromDefinition({ label: 'Notebook', searchTerms: ['pages', 'kanban'] }, 'notebook'),
-      'Notebook pages kanban',
-    )
-  })
-
-  run('workspaceKeywordsFromDefinition tolerates a definition with no search terms', () => {
-    assert.equal(workspaceKeywordsFromDefinition({ label: 'Standard' }, 'standard'), 'Standard')
-  })
-
-  run('workspaceKeywordsFromDefinition falls back to the raw mode id when unregistered', () => {
-    assert.equal(workspaceKeywordsFromDefinition(null, 'future-plugin-mode'), 'future-plugin-mode')
-    assert.equal(workspaceKeywordsFromDefinition(undefined, 'shell-mode'), 'shell-mode')
-  })
-
   // The switch row's keyword field is where a workspace's mode terms live, so
   // these assert the C2/C3 regression fix: typing a mode term surfaces the row
   // even though neither the name (label) nor folder path (description) contains it.
   const kanbanRow = {
     label: 'Switch to: API cleanup',
     description: '/Users/dev/work/acme-platform',
-    keywords: workspaceKeywordsFromDefinition(
-      { label: 'Notebook', searchTerms: ['pages', 'kanban', 'inbox'] },
-      'notebook',
-    ),
+    keywords: 'Notebook pages kanban inbox',
   }
 
   run('commandMatchesQuery matches a mode search term carried in keywords', () => {
@@ -88,31 +67,6 @@ test('commandPaletteSearch', async () => {
   run('commandMatchesQuery tolerates a command with no description or keywords', () => {
     assert.equal(commandMatchesQuery({ label: 'New Chat' }, 'chat'), true)
     assert.equal(commandMatchesQuery({ label: 'New Chat' }, 'kanban'), false)
-  })
-
-  // Search modes are registry-derived — a module's REAL registered
-  // workspace type carries the terms the old hardcoded palette entries provided,
-  // so behavior for the existing modes is identical with the arrays gone.
-  run('workspace mode search terms derive from the live registry registration', () => {
-    const kernel = createRendererHost()
-    kernel.hostFor('tide-tables').registerWorkspaceType({
-      id: 'tide-tables',
-      label: 'Tide tables',
-      description: 'A workspace type registered for this check alone.',
-      icon: () => null,
-      searchTerms: ['tides', 'harbour', 'almanac'],
-      createTemplate: () => ({
-        id: 'tide-tables',
-        name: 'Tide tables',
-        description: 'A workspace type registered for this check alone.',
-        layout: { global: {}, borders: [], layout: { type: 'row', children: [] } },
-      }),
-    } as never)
-    const keywords = workspaceKeywordsFromDefinition(kernel.getWorkspaceType('tide-tables'), 'tide-tables')
-    const row = { label: 'Switch to: Spring tides', keywords }
-    assert.equal(commandMatchesQuery(row, 'harbour'), true)
-    assert.equal(commandMatchesQuery(row, 'almanac'), true)
-    assert.equal(commandMatchesQuery(row, 'kanban'), false)
   })
 
   // The ⌘⇧F scope. `all` and `files` are one list filtered two ways, so the

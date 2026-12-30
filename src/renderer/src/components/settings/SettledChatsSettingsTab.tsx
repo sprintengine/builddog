@@ -73,7 +73,6 @@ export function SettledChatsSection({
   /** Leave Settings for another environment's chat, opened where it is. */
   onOpenEnvironmentChat: (spec: RemoteSessionOpenSpec) => void
 }): React.JSX.Element {
-  const moduleOverrides = useWorkspaceStore((s) => s.appSettings.modules)
   const setWorkspaceSettled = useWorkspaceStore((s) => s.setWorkspaceSettled)
   const settleOnMerge = useWorkspaceStore((s) => s.appSettings.settleOnPullRequestMerge)
   const setSettleOnMerge = useWorkspaceStore((s) => s.setSettleOnPullRequestMerge)
@@ -84,7 +83,7 @@ export function SettledChatsSection({
   // page is open, and a timer here would re-render the list for nothing.
   const [now] = useState(() => Date.now())
   // Every environment's settled chats, this computer's included, as each lists them.
-  const settledRows = useEnvironmentChatRows(moduleOverrides, true)
+  const settledRows = useEnvironmentChatRows(true)
   const { refresh } = useRemoteSessions()
   const chats = useMemo(() => settledChats(settledRows), [settledRows])
   // Hundreds of chats settle on a long-lived profile; the page draws the most

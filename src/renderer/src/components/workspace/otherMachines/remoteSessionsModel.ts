@@ -805,8 +805,6 @@ export function environmentChatRows(input: {
   environments: readonly EnvironmentEntry[]
   /** The layers this desktop's windows show other environments' chats in, by chat key (`chatLayersByAddress`). */
   layers: ReadonlyMap<string, string>
-  /** A workspace kind whose workspaces are kept off the sidebar (`isHiddenFromRail`). */
-  hiddenMode?: (mode: string | null) => boolean
   onTailnet?: boolean
   reachedOverTailnet?: (route: string) => boolean
   /**
@@ -818,11 +816,11 @@ export function environmentChatRows(input: {
   /**
    * The chats each environment has settled instead, each with its `settledAt`,
    * for Settings ▸ Settled chats: the rows the sidebar leaves out, by the
-   * same environments and the same hidden kinds.
+   * same environments.
    */
   settled?: boolean
 }): RemoteConversation[] {
-  const { environments, layers, hiddenMode, onTailnet = true, reachedOverTailnet, settled = false } = input
+  const { environments, layers, onTailnet = true, reachedOverTailnet, settled = false } = input
   const reachable = input.sources.filter((followed) => onTailnet || !reachedOverTailnet?.(followed.route))
   const resolved = resolveSources(reachable, environments)
   // A project's threads go where the project can be opened. One whose machine is away, or is not drawn now, takes
@@ -887,7 +885,6 @@ export function environmentChatRows(input: {
           !projectOf.has(workspace.id) &&
           !isThreadElsewhere(threads, source.environmentId, workspace.id, workspace.agentIds ?? []) &&
           !workspace.projectId &&
-          !hiddenMode?.(workspace.mode) &&
           !elsewhere?.has(workspace.id)
         )
           chats.push({ ...chatOf(source, workspace, [], rest), settledAt: workspace.settledAt })
@@ -896,13 +893,7 @@ export function environmentChatRows(input: {
     }
     const drawn = new Set<string>()
     for (const workspace of browse?.workspaces ?? []) {
-      if (
-        resting.has(workspace.id) ||
-        unlisted.has(workspace.id) ||
-        hiddenMode?.(workspace.mode) ||
-        elsewhere?.has(workspace.id)
-      )
-        continue
+      if (resting.has(workspace.id) || unlisted.has(workspace.id) || elsewhere?.has(workspace.id)) continue
       const agents = agentsByChat.get(workspace.id) ?? []
       if (!workspace.row && agents.length === 0) continue
       drawn.add(workspace.id)

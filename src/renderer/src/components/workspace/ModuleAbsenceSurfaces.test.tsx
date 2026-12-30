@@ -5,8 +5,7 @@ import {
   DoorModuleNotInstalledSurface,
   ModuleNotInstalledSurface,
   moduleLabelForMode,
-  moduleLabelForModuleId,
-  workspaceModuleAbsence,
+  absentWorkspaceModule,
 } from './ModuleAbsenceSurfaces'
 import { test } from 'vitest'
 
@@ -44,68 +43,14 @@ test('ModuleAbsenceSurfaces', async () => {
     assert.doesNotMatch(disabled, /isn’t installed\./, 'a disabled module is never called uninstalled')
   }
 
-  // A persisted workspace whose type IS registered but whose module is
-  // switched off: the module is on the machine, so the copy must say turned off
-  // rather than not installed, and the action must lead to the toggle rather than
-  // a storefront.
-  function testTurnedOffWorkspaceSurfaceSaysSoAndLeadsToTheToggle(): void {
-    const html = renderToStaticMarkup(
-      <ModuleNotInstalledSurface
-        label="Automations"
-        installed
-        actionLabel="Open extension settings"
-        onOpenMarketplace={() => {}}
-      />,
-    )
-    assert.match(html, /Automations is turned off/)
-    assert.match(
-      html,
-      /extension\. Your work is still saved\. Turn the extension back on to/,
-      'the body names the remedy',
-    )
-    assert.match(html, /Open extension settings/, 'the enable affordance replaces the storefront signpost')
-    assert.doesNotMatch(html, /Find it in Plugins/)
+  // The rule behind the surface above: a saved chat of a type that nothing
+  // registers any more is named by its mode, and the shell's own is never absent.
+  function testOnlyAnUnknownModeIsAbsent(): void {
+    assert.equal(absentWorkspaceModule('standard'), null)
+    assert.equal(absentWorkspaceModule('tide-tables'), 'Tide-tables')
   }
 
-  // A workspace type id and its owning module id need not match — a module may
-  // register a type under a name of its own — so the turned-off surface reads the
-  // label off the MODULE id, not the mode.
-  function testModuleIdLabelNamesTheBundledModule(): void {
-    assert.equal(moduleLabelForModuleId('scheduled-agents'), 'Scheduled agents')
-    assert.equal(moduleLabelForModuleId('tide-tables'), 'tide-tables', 'an id no manifest knows is returned as-is')
-  }
-
-  // The rule behind the surface above. A registered workspace type owned
-  // by a module that is switched off must produce the turned-off answer rather
-  // than letting the layout mount — and turning it back on must produce no answer
-  // at all.
-  function testWorkspaceAbsenceAnswersInstalledAbsentAndDisabled(): void {
-    const deps = (enabled: boolean, registered = true) => ({
-      workspaceTypeModuleId: (mode: string) => (registered && mode === 'tide-tables' ? 'tide-tables' : undefined),
-      isModuleEnabled: () => enabled,
-    })
-
-    assert.equal(workspaceModuleAbsence('standard', deps(true)), null, 'the shell mode is never absent')
-    assert.equal(
-      workspaceModuleAbsence('tide-tables', deps(true)),
-      null,
-      'with the module on, the workspace renders its own layout',
-    )
-    assert.deepEqual(
-      workspaceModuleAbsence('tide-tables', deps(false)),
-      { kind: 'disabled', label: 'tide-tables', moduleId: 'tide-tables' },
-      'a persisted workspace whose module is switched off opens on the turned-off surface',
-    )
-    assert.deepEqual(
-      workspaceModuleAbsence('tide-tables', deps(true, false)),
-      { kind: 'not-installed', label: 'Tide-tables' },
-      'with nothing registering the type, the same workspace offers an install',
-    )
-  }
-
-  testWorkspaceAbsenceAnswersInstalledAbsentAndDisabled()
-  testTurnedOffWorkspaceSurfaceSaysSoAndLeadsToTheToggle()
-  testModuleIdLabelNamesTheBundledModule()
+  testOnlyAnUnknownModeIsAbsent()
   testNotInstalledSurfaceNamesTheModuleAndOffersInstall()
   testModeLabelFallsBackToCapitalizedId()
   testDoorNotInstalledSurfaceNamesTheDoorAndOffersExtensions()

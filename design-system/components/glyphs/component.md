@@ -45,8 +45,7 @@ Two drawing grids, each with its own stroke discipline:
 | 16 × 16 | `1.2 – 1.5`                       | the `ui/` primitives — `LifecycleGlyph` (1.4–1.5), `PullRequestGlyph` (1.4), `CapabilityGlyphs` (1.3), `RefreshIcon` (1.35), `StarGlyph` (1.4), `FileTypeGlyph` (1.2 frame, 1.3–1.4 line work, 1.45 letterform) — and the assets in `glyphs/` |
 
 The 24-grid stroke flexes deliberately and narrowly: secondary strokes step
-_down_ by 0.1–0.3 (`iconStroke - 0.2` on the `AutomationsWorkspaceTypeIcon`
-bolt), and a
+_down_ by 0.1–0.3, and a
 check or emphasis stroke steps _up_ to 1.8–1.9 (the shield tick, the tile
 letterforms). Anything outside that band is drift, not a variant.
 
@@ -106,19 +105,12 @@ There is no 24-grid `CloseIcon`. The dismiss mark is `CloseGlyph`
 unpadded one is below the hit-target floor. `glyphs/close.svg` is the
 framework-neutral sample of the same mark.
 
-### Workspace-type identity (24-grid, registry-resolved)
+### Workspace identity (24-grid)
 
-`WorkspaceTypeIcon` is the dispatcher: it resolves a workspace mode through
-the renderer host registry, gated on module enablement when
-`moduleOverrides` is passed, and degrades to the standard glyph for anything
-disabled or unknown. Consumers go through it; the concrete marks exist for
-the registry to point at:
-
-| Mark                           | Drawing                                                                 |
-| ------------------------------ | ----------------------------------------------------------------------- |
-| the standard fallback          | Terminal-in-frame — module-private, reached only through the dispatcher |
-| `AutomationsWorkspaceTypeIcon` | Schedule dial around a lightning bolt — "on a schedule, do work"        |
-| `FolderTypeIcon`               | The project folder, optionally wearing a workspace's own logo           |
+| Mark                | Drawing                                                                  |
+| ------------------- | ------------------------------------------------------------------------ |
+| `WorkspaceTypeIcon` | Terminal-in-frame, for a chat that no agent has run in yet               |
+| `FolderTypeIcon`    | The project folder, optionally wearing a workspace's own logo            |
 
 ### Product mark (`brand/BuildDogMark.tsx`)
 
@@ -130,9 +122,7 @@ it wears two colours that no theme changes. The stable mark is orange in both
 modes. A nightly build's (`channel="nightly"`) is cream on a dark theme, and
 ink on a light theme, where cream would not show. The long-lived agents' button
 on the rail is the same drawing in the rail's own ink (`dog/DogGlyph.tsx`), so
-that it is not taken for the mark. It is not a
-workspace type, so the dispatcher never
-resolves to it. The brand accent tokens `--tool-builddog` and
+that it is not taken for the mark. The brand accent tokens `--tool-builddog` and
 `--tool-builddog-ink` stay defined for brand ink on themed chrome; the mark
 does not read them.
 

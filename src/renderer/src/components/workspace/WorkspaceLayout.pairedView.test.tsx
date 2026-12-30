@@ -278,12 +278,6 @@ test('the layer in front offers the tools and panels of its chat\'s machine on a
   assert.ok(!named('Tasks'), "another machine's panel is not offered here")
 
   assert.ok(!(await strip(true, {})).plus, 'a layer behind offers nothing')
-  // A type that a module owns, with its module there, so that its layout is drawn.
-  const host = (await import('../../modules')).getRendererHost()
-  const type = vi.spyOn(host, 'getWorkspaceType').mockReturnValue({ moduleId: 'git' } as never)
-  cleanups.push(() => type.mockRestore())
-  const owned = { offersTools: true, onNewAgentTab: () => undefined }
-  assert.ok(!(await strip(false, owned, 'automation')).plus, 'nor does a type that a module owns')
 })
 
 test('New agent beside another machine\'s chat opens in the strip whose "+" was pressed and becomes that agent\'s tab', async () => {

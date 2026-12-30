@@ -48,9 +48,8 @@ export default function ScheduledAgentsPage(): JSX.Element {
   const pausedAll = useScheduledAgentsPause()
   const machines = useRemoteScheduledMachines()
   // The other machines' chats, settled ones too: where a run there left its chat.
-  const moduleOverrides = useWorkspaceStore((state) => state.appSettings.modules)
-  const listed = useEnvironmentChatRows(moduleOverrides)
-  const settled = useEnvironmentChatRows(moduleOverrides, true)
+  const listed = useEnvironmentChatRows()
+  const settled = useEnvironmentChatRows(true)
   const chats = useMemo(() => [...listed, ...settled], [listed, settled])
   const rows: { on: ScheduledOn; agent: ScheduledAgentView; pausedAll: boolean }[] = [
     ...agents.map((agent) => ({ on: null, agent, pausedAll: pausedAll !== null })),

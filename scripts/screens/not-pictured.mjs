@@ -26,7 +26,6 @@ export const NOT_PICTURED = {
   'menu:ResidentView': NO_COMPUTER,
   'menu:EditorViewPicker': NO_EDITOR,
   'menu:ExtensionDoorPage': NO_EDITOR,
-  'menu:BandActions': 'It is drawn for a kind of workspace with views of its own, and the app has none now.',
   'menu:TabPromptPeek': 'It shows the last prompt of an agent in a terminal, which the stand-in does not report.',
   'menu:TourMenu': 'It lists the tours of a diff, which an agent writes.',
   'menu:SubagentChatHost':

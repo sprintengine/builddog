@@ -154,7 +154,6 @@ function inactiveHighlightClass(workspace: { highlight?: Workspace['highlight'] 
 
 // Chat/session workspaces use the terminal activity idiom: active work earns a
 // pulsing green dot, while idle rows fall back to minute-based recency.
-// A workspace type that ships a run-glyph provider bypasses this.
 export function activityTone(activity: Activity): { tone: Tone; pulse: boolean } | null {
   if (activity === 'needs-input') return { tone: 'warn', pulse: true }
   if (activity === 'working') return { tone: 'good', pulse: true }

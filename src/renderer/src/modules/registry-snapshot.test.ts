@@ -49,7 +49,6 @@ test('registry-snapshot', async () => {
     const of = (kind: SurfaceKind): Array<{ id: string; moduleId: string }> =>
       entries.filter((entry) => entry.kind === kind).map(({ id, moduleId }) => ({ id, moduleId }))
     return {
-      getWorkspaceTypes: () => of('workspaceTypes'),
       getGlobalSurfaces: () => of('globalSurfaces'),
       getModalSurfaces: () => of('modalSurfaces'),
       getSettingsSections: () => of('settingsSections'),

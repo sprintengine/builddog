@@ -306,14 +306,6 @@ test('off the tailnet a paired desktop’s rows go, and an SSH machine’s stay'
   )
 })
 
-test('a kind of workspace kept off the sidebar is not a row', () => {
-  const listed = rows(
-    [source('ssh:build-box', 'build-box', { browse: browse([held('b1', 'Board', { mode: 'board', row: {} })]) })],
-    { hiddenMode: (mode) => mode === 'board' },
-  )
-  assert.deepEqual(listed, [])
-})
-
 test('a dog bot’s own chat is never a row, at work or settled, and the chats beside it stay', () => {
   // The window's own Studio lists it as a paired machine does, so one rule covers both.
   for (const route of ['local', 'tailnet:c1']) {

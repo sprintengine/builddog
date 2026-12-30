@@ -12,10 +12,6 @@ vi.mock('../modules', () => ({
     return () => loadedListeners.delete(listener)
   },
 }))
-vi.mock('./workspaceRunGlyph', () => ({
-  deriveWorkspaceRunGlyph: (workspace: { id: string }) =>
-    workspace.id === 'running' ? { state: 'in_progress', live: true, label: 'Running' } : null,
-}))
 let workspaces: Array<{ id: string; mode: string }> = []
 const storeListeners = new Set<(state: unknown, previous: unknown) => void>()
 vi.mock('../store/workspaceStore', () => ({
@@ -48,7 +44,7 @@ test('nothing is pushed before the modules load; then module chats only, a burst
   const stop = initModuleRunStateSync()
   assert.deepEqual(pushes, [], 'a provider not loaded yet would read every run as none')
   for (const listener of loadedListeners) listener()
-  assert.deepEqual(pushes, [{ running: 'in_progress', quiet: null }], 'standard chats are not module chats')
+  assert.deepEqual(pushes, [{ running: null, quiet: null }], 'standard chats are not module chats')
 
   const before = { workspaces }
   workspaces = [...workspaces, { id: 'later', mode: 'probe-type' }]
@@ -56,7 +52,7 @@ test('nothing is pushed before the modules load; then module chats only, a burst
   assert.equal(pushes.length, 1, 'gathered, not pushed per change')
   vi.advanceTimersByTime(600)
   assert.equal(pushes.length, 2)
-  assert.deepEqual(pushes[1], { running: 'in_progress', quiet: null, later: null })
+  assert.deepEqual(pushes[1], { running: null, quiet: null, later: null })
   vi.advanceTimersByTime(30_000)
   assert.equal(pushes.length, 2, 'an unchanged reading is not sent again')
   stop()

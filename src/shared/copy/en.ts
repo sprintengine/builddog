@@ -6780,9 +6780,6 @@ export const en = {
         `${surface} is not available — the shell has not wired the agent-runtime backend.`,
       rendererPanelIsAlreadyRegistered: (componentId: unknown) =>
         `Renderer panel "${componentId}" is already registered.`,
-      workspaceTypeIdMustBe: 'Workspace type id must be a non-empty string.',
-      workspaceTypeStandardIsShell: 'Workspace type "standard" is shell-owned and cannot be registered.',
-      workspaceTypeIsAlreadyRegistered: (id: unknown) => `Workspace type "${id}" is already registered.`,
       fileActionIdMustBe: 'File action id must be a non-empty string.',
       fileActionIsAlreadyRegistered: (id: unknown) => `File action "${id}" is already registered.`,
       extensionMayOnlyRegisterA: (moduleId: unknown, source: unknown) =>
@@ -20089,11 +20086,6 @@ export const en = {
       extensions: 'Extensions',
     },
     // src/renderer/src/components/workspace/BandActions.tsx
-    bandActions: {
-      view: 'View',
-      panels: (label: string) => `${label} panels`,
-      toggleWorkspacePanels: 'Toggle workspace panels',
-    },
     // src/renderer/src/components/workspace/ChatAppToolsMenuItems.tsx
     chatAppToolsMenuItems: {
       toolsFrom: 'Tools from ',
@@ -20759,10 +20751,7 @@ export const en = {
     // src/renderer/src/components/workspace/ModuleAbsenceSurfaces.tsx
     moduleAbsenceSurfaces: {
       moduleNotInstalled: 'Extension not installed',
-      isTurnedOff: (label: unknown) => `${label} is turned off`,
       isnTInstalled: (label: unknown) => `${label} isn’t installed`,
-      thisWorkspaceNeedsTheModule: (label: unknown) =>
-        `This workspace needs the ${label} extension. Your work is still saved. Turn the extension back on to continue.`,
       thisWorkspaceNeedsTheModule2: (label: unknown) =>
         `This workspace needs the ${label} extension. Your work is still saved. Install the extension to continue.`,
       doorModuleNotInstalled: 'Extension not installed',
@@ -21733,7 +21722,6 @@ export const en = {
       cliRuntime: (cli: string) => `${cli} runtime`,
       chatAgent: 'Chat agent',
       newAgent: 'New agent',
-      openModuleSettings: 'Open extension settings',
       tabActions: (getName: unknown) => `Tab actions: ${getName}`,
       rename: 'Rename',
       hideTab: 'Hide tab',
@@ -21956,7 +21944,6 @@ export const en = {
       pullRequestIsStillWatched: (title: unknown) => `${title}'s pull request is still watched`,
       autoSettleWasNotChangedFor: (title: unknown) => `Auto-settle was not changed for ${title}`,
       autoCompactWasNotChangedFor: (title: unknown) => `Auto compact was not changed for ${title}`,
-      lastTyped: (label: string, ago: string | null) => `${label}${ago ? ` · last typed ${ago}` : ''}`,
     },
     // src/renderer/src/components/workspace/BandPanelToggle.tsx
     bandPanelToggle: {
