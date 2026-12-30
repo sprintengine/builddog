@@ -199,6 +199,7 @@ import {
   layerOfAddress,
   windowChatsRead,
 } from './otherMachines/environmentChatsNow'
+import { agentsAboveOnRoute } from './otherMachines/pairedSubagents'
 import { setWindowRouteChatOpener } from '../../modules/window-tab-focus'
 import {
   machineNameOfRoute,
@@ -4868,17 +4869,22 @@ export default function WorkspaceManager() {
     })
   }, [openSettingsOverlay])
   // A chat that a door on another machine names (SurfaceDoorPane): opened from
-  // that machine's row, as a click on it in the sidebar opens it.
+  // that machine's row, as a click on it in the sidebar opens it. A sub-agent
+  // has no row, and opens in the chat of the agent at its top.
   useEffect(() => {
-    setWindowRouteChatOpener(({ route, workspaceId, agentId }) => {
+    setWindowRouteChatOpener(async ({ route, workspaceId, agentId }) => {
+      const under = await agentsAboveOnRoute(route, workspaceId, agentId)
+      const top = under?.[0]
       const state = useWorkspaceStore.getState()
       const environmentId = environmentIdOfRoute(currentEnvironments(), environmentChatSourceViews())(route)
       const row = chatOnRoute(environmentChatsNow(state), route, environmentId, workspaceId)
-      if (!row) return Promise.resolve(null)
-      const { layerId, landed } = openEnvironmentChatAt(openSpecOfConversation(row, agentId), undefined, {
+      if (!row) return null
+      const { layerId, landed } = openEnvironmentChatAt(openSpecOfConversation(row, top ?? agentId), undefined, {
         revealAgent: true,
       })
-      return landed.then((shown) => (shown ? layerId : null))
+      if (!(await landed)) return null
+      if (under && top) openLinkedSubagent(layerId, under, agentId)
+      return layerId
     })
     return () => setWindowRouteChatOpener(null)
   }, [openEnvironmentChatAt])

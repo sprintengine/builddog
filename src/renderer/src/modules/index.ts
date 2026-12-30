@@ -97,6 +97,8 @@ if (typeof window !== 'undefined') {
     import('../components/workspace/otherMachines/listedChatAgents'),
     import('../utils/agentEditorReveal'),
     import('../utils/openFileSurface'),
+    import('../components/panels/agentChat/subagentViewStack'),
+    import('../components/workspace/otherMachines/pairedSubagents'),
   ])
     .then(
       ([
@@ -108,6 +110,8 @@ if (typeof window !== 'undefined') {
         { listedAgentsOfChat },
         { queueEditorLanding, SURFACE_LANDING_LIFETIME_MS },
         { openFileSurface },
+        { openLinkedSubagent },
+        { agentsAboveOnRoute },
       ]) => {
         rendererHost.setModuleEnablementResolver((moduleId) =>
           selectModuleEnabled(useWorkspaceStore.getState().appSettings.modules, moduleId),
@@ -198,6 +202,7 @@ if (typeof window !== 'undefined') {
           bringForward: (layerId) => useWorkspaceStore.getState().setActiveWorkspaceForWindow(currentWindowId, layerId),
           revealAgentTab: (layerId, agentId, name, viewKey) =>
             modelRegistry.revealAgentTabOnMount(layerId, agentId, name, viewKey),
+          openSubagent: openLinkedSubagent,
           selectFileTab: (layerId, absolutePath) => modelRegistry.focusFileTab(layerId, absolutePath),
           // A surface's open of a file at a line lands as the person's own
           // open of a search hit does: the caret goes there, and the
@@ -218,6 +223,14 @@ if (typeof window !== 'undefined') {
           windowTabFocuser,
           (workspaceId) =>
             heldChatOfWindow(useWorkspaceStore.getState(), currentWindowId, workspaceId, chatSources)?.layerId ?? null,
+          async ({ workspaceId, agentId }) => {
+            const held = heldChatOfWindow(useWorkspaceStore.getState(), currentWindowId, workspaceId, chatSources)
+            if (!held?.paired) return null
+            const under = await agentsAboveOnRoute(held.paired.route, held.paired.chatId, agentId)
+            if (!under?.[0] || !windowTabFocuser({ workspaceId, kind: 'chat', id: under[0] })) return null
+            openLinkedSubagent(held.layerId, under, agentId)
+            return held.layerId
+          },
         )
         // A door, which is in no workspace, names the chat or the file's workspace: the chat comes into this
         // window first, in front of the door, as a chat opened from the sidebar does, and then its agent or file.

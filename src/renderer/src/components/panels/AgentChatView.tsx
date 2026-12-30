@@ -4133,8 +4133,9 @@ function ConversationChatBodyAt({
   }
   // An extension's text (chatDelivery.ts): the same chip, or a blockquote for a
   // machine that does not read a quote's token.
-  const insertExtensionQuoteRef = useRef<(text: string) => boolean>(() => false)
+  const insertExtensionQuoteRef = useRef<(text: string) => boolean | 'no-box'>(() => false)
   insertExtensionQuoteRef.current = (text) => {
+    if (binding.subagent?.blocked) return 'no-box'
     if (transport.capabilities.quotes) {
       if (!chatQuotes.insertFromExtension(text)) return false
     } else {

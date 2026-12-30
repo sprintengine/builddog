@@ -6,6 +6,7 @@ import type { SharedPlaces, StudioArtifact, StudioArtifactFormat } from "../../.
 import type { ArtifactLink } from "../../../../packages/studio-protocol/src/chat-link";
 import { visualCitation, type VisualPick } from "../../../../src/shared/visual-pick";
 import type { QuoteSpot } from "../../../../src/shared/chat-quotes";
+import { findAgentsAbove } from "../../../../src/shared/conversation/subagentPath";
 import { copy } from "../../../../src/shared/copy";
 import { chatMachinesOf } from "../doors/machineDoors";
 import { environmentOfRow } from "./containerChats";
@@ -271,6 +272,23 @@ export async function findArtifactOwner(
     };
   }
   return owner;
+}
+
+/**
+ * The chat that a press names by its own ids. A sub-agent is in no list of
+ * chats, so its desktop is asked for the agents above it. Null when the chat
+ * is no longer there.
+ */
+export async function findPressedChat(
+  api: Parameters<typeof findArtifactOwner>[0],
+  { workspaceId, agentId }: { workspaceId: string; agentId: string },
+): Promise<ArtifactOwner | null> {
+  const chats = (await api.list()).filter((thread) => thread.workspaceId === workspaceId);
+  const listed = chats.find((thread) => thread.agentId === agentId);
+  if (listed) return { thread: listed };
+  const own = chats.map((thread) => thread.agentId);
+  const under = await findAgentsAbove(own, (above) => api.artifacts.subagents({ workspaceId, agentId: above }), agentId);
+  return under?.length ? findArtifactOwner(api, { workspaceId, agentId, under }) : null;
 }
 
 /** What a link to an artifact opens, or null when its machine is not one that this phone reaches. */

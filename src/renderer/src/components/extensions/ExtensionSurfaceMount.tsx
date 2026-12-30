@@ -347,7 +347,7 @@ function FrameSurfaceMount({
           : null
     // Brings a chat that the frame names to the front, and answers the layer it is shown as. Another machine's
     // frame knows its chat by that machine's id; the tab is this window's.
-    const reachChat = (chat: { workspaceId: string; id: string }): string | null => {
+    const reachChat = (chat: { workspaceId: string; id: string }): string | null | Promise<string | null> => {
       if (!host) return workspaceId ? focusWindowChat({ workspaceId, agentId: chat.id }) : null
       return host.focusTab({ ...chat, kind: 'chat' }) ? windowLayerOfChat(chat.workspaceId) : null
     }
@@ -413,8 +413,13 @@ function FrameSurfaceMount({
               }
             : {}),
         // Another machine's frame knows its chat by that machine's id; the tab is this window's.
-        focusTab: (input) =>
-          host ? host.focusTab(input) : workspaceId ? focusWindowTab({ ...input, workspaceId }) : false,
+        focusTab: async (input) => {
+          if (host) return host.focusTab(input)
+          if (!workspaceId) return false
+          return input.kind === 'chat'
+            ? (await focusWindowChat({ workspaceId, agentId: input.id })) !== null
+            : focusWindowTab({ ...input, workspaceId })
+        },
         showChatItem: ({ item, ...chat }) => showInChat(() => reachChat(chat), chat.id, item),
         quoteInChat: ({ text, ...chat }) => quoteInChat(() => reachChat(chat), chat.id, text),
         openLink,

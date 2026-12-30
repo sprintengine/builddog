@@ -7,6 +7,7 @@ const {
   artifactLinkTarget,
   createChatArtifacts,
   findArtifactOwner,
+  findPressedChat,
   knownArtifacts,
   onKnownArtifacts,
   ownerInTime,
@@ -235,4 +236,20 @@ test("the chat that owns an artifact is found, a sub-agent's from the chat at th
   assert.deepEqual(owner.parent, { agentId: "builder", name: "Build the page", main: false });
   assert.equal(await findArtifactOwner(api, { workspaceId: "ws", agentId: "nobody", under: ["main"] }), null);
   assert.equal(await findArtifactOwner(api, { workspaceId: "ws", agentId: "elsewhere" }), null);
+});
+
+test("a press that names a sub-agent by its own id finds it through its chat, with the way up to its parent", async () => {
+  const chat = (agentId, workspaceId = "ws") => ({ workspaceId, agentId, title: agentId, providerId: "claude-agent" });
+  const main = chat("main");
+  const subagent = (agentId, title) => ({ workspaceId: "ws", agentId, title, task: "", status: "completed", startedAt: 1, providerId: "claude-agent" });
+  const children = { main: [subagent("builder", "Build the page")], builder: [subagent("artist", "Draw the basket")] };
+  const asked = [];
+  const api = { list: async () => [main, chat("other", "ws-2")], artifacts: { subagents: async ({ agentId }) => (asked.push(agentId), children[agentId] ?? []) } };
+  assert.deepEqual(await findPressedChat(api, { workspaceId: "ws", agentId: "main" }), { thread: main });
+  assert.deepEqual(asked, [], "a listed chat needs no asking");
+  const found = await findPressedChat(api, { workspaceId: "ws", agentId: "artist" });
+  assert.equal(found.thread.agentId, "artist");
+  assert.deepEqual(found.parent, { agentId: "builder", name: "Build the page", main: false });
+  assert.equal(await findPressedChat(api, { workspaceId: "ws", agentId: "nobody" }), null);
+  assert.ok(!asked.includes("other"), "another chat's agents are not asked");
 });

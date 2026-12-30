@@ -9,11 +9,21 @@ import type { ModuleFocusTabInput, ModuleTabFocuser, WindowOpener } from './work
 
 let focuser: ModuleTabFocuser | null = null
 let layerOf: (workspaceId: string) => string | null = () => null
+type PairedSubagentOpener = (target: { workspaceId: string; agentId: string }) => Promise<string | null>
+let openPairedSubagent: PairedSubagentOpener = () => Promise.resolve(null)
 
-/** `layerOfChat` answers the layer that the window shows a chat as, by whatever names the chat. */
-export function setWindowTabFocuser(next: ModuleTabFocuser, layerOfChat: (workspaceId: string) => string | null): void {
+/**
+ * `layerOfChat` answers the layer that the window shows a chat as, by whatever names the chat. `pairedSubagent`
+ * opens a sub-agent of a paired machine's chat that the window holds, which that machine has to be asked about.
+ */
+export function setWindowTabFocuser(
+  next: ModuleTabFocuser,
+  layerOfChat: (workspaceId: string) => string | null,
+  pairedSubagent: PairedSubagentOpener,
+): void {
   focuser = next
   layerOf = layerOfChat
+  openPairedSubagent = pairedSubagent
 }
 
 /** Brings a chat or a file that this window holds to the front. False when it holds none, or before the window is ready. */
@@ -22,8 +32,9 @@ export function focusWindowTab(input: ModuleFocusTabInput): boolean {
 }
 
 /** Brings a chat that this window holds to the front, and answers the layer it is shown as; null when it holds none. */
-export function focusWindowChat(target: { workspaceId: string; agentId: string }): string | null {
-  if (!focusWindowTab({ workspaceId: target.workspaceId, kind: 'chat', id: target.agentId })) return null
+export async function focusWindowChat(target: { workspaceId: string; agentId: string }): Promise<string | null> {
+  if (!focusWindowTab({ workspaceId: target.workspaceId, kind: 'chat', id: target.agentId }))
+    return openPairedSubagent(target)
   return layerOf(target.workspaceId)
 }
 

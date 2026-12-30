@@ -124,16 +124,16 @@ function backToChat(
 
 /**
  * Up from a sub-agent's chat. A project's thread on another machine can be
- * opened with no project beneath it, from a link or a notice, and its project
- * then takes its place.
+ * opened with no project beneath it, from a link or a notice, as a sub-agent
+ * can from a press in a panel, and its parent then takes its place.
  */
 function backToParent(
   navigation: NativeStackNavigationProp<HomeStackParamList>,
   parent: ChatParams,
-  /** The parent is on another machine than the chat on screen. */
-  elsewhere: boolean,
+  /** The parent may not be beneath the chat on screen. */
+  maybeAbsent: boolean,
 ) {
-  if (elsewhere && !stepsBackToChat(navigation, parent)) navigation.replace("ConversationLink", parent);
+  if (maybeAbsent && !stepsBackToChat(navigation, parent)) navigation.replace("ConversationLink", parent);
   else backToChat(navigation, parent);
 }
 
@@ -580,6 +580,8 @@ export function AppNavigator() {
           <ConversationLinkScreen
             key={JSON.stringify([route.params.deviceId, route.params.workspaceId, route.params.agentId])}
             target={route.params}
+            // It may be open with no parent beneath it, whose chat then takes its place.
+            onOpenParent={(parent) => backToParent(navigation, { ...route.params, agentId: parent.agentId }, true)}
             {...chatScreenPushes(navigation, route.params)}
           />
         )}
