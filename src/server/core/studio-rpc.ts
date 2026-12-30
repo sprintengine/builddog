@@ -52,6 +52,7 @@ import {
   readTailnetWebTargets,
   type TailnetShareService,
 } from '../../main/automation/tailnet/tailnet-share-service'
+import { tailnetShareRecord } from '../../main/automation/tailnet/tailnet-share-record'
 import { createTailnetFileUploads, TAILNET_UPLOADS_DIRNAME } from '../../main/automation/tailnet/tailnet-file-uploads'
 import { tailnetDeviceGrant } from '../../main/automation/tailnet/tailnet-studio-endpoint'
 import { editorSaveDecision } from '../extensions/hooks/extension-hooks'
@@ -137,7 +138,7 @@ export function createStudioRpc(
   const ownedByDesktop = options.hostKind === 'wsl' || options.hostKind === 'ssh'
   // The dev servers this machine publishes on the tailnet: Settings and the
   // browser pane share them (`tailnet.share*`), the phone opens them.
-  const shares = createTailnetShareService()
+  const shares = createTailnetShareService({}, tailnetShareRecord(core.platform.paths.dataDir()))
   // Which setup the agents here read: BuildDog's own, which can sync, or the
   // person's global one, which does not. A server that a desktop owns (a WSL
   // distribution's, an SSH machine's or a chat container's) keeps one too,

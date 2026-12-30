@@ -3368,6 +3368,7 @@ export const en = {
           `A scheduled message can have at most ${maxLength} characters.`,
         aScheduledMessageNeedsA: 'Choose when to send this message.',
         thisChatAlreadyHasAs: 'This chat can’t have any more scheduled messages.',
+        itsTimePassedWhileOff: 'its time passed while nothing could run at a set time on this machine',
         theChatRefusedIt: 'the chat didn’t accept it',
       },
     },
@@ -5198,6 +5199,18 @@ export const en = {
         `${organization} manages BuildDog on this computer and doesn’t allow agents that people add themselves.`,
       customCannotBeHeldToTheCap: (organization: string) =>
         `${organization} manages BuildDog on this computer and wants agents to ask before they act. BuildDog can’t make an agent that you added do that, so it doesn’t run here.`,
+      unaskedToolsNotAllowed: (organization: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. An agent can’t be given tools here that need no approval.`,
+      startedWithoutUnaskedTools: (organization: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. This chat was to use some tools without approval. They follow its permission level instead.`,
+      onlyAPersonAllows: (organization: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. Only a person can allow this request, in the chat that it belongs to.`,
+      onlyAPersonTypes: (organization: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. Only a person can type into a terminal that an agent runs in, because what is typed there can allow a request.`,
+      nobodyCanAllow: (organization: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. This agent asked to use a tool, and its chat is not shown anywhere, so nobody can allow it. The agent was stopped.`,
+      savedRulesNotAllowed: (organization: string) =>
+        `${organization} manages BuildDog on this computer and wants you to be asked before every change. You can allow this once.`,
       terminalCannotBeHeldToTheCap: (organization: string, cli: string) =>
         `${organization} manages BuildDog on this computer and limits what agents may do without asking. BuildDog can’t hold ${cli} to that limit in a terminal at this permission level, so it didn’t start. Choose another permission level or another agent.`,
     },
@@ -6786,9 +6799,6 @@ export const en = {
         `${surface} is not available — the shell has not wired the agent-runtime backend.`,
       rendererPanelIsAlreadyRegistered: (componentId: unknown) =>
         `Renderer panel "${componentId}" is already registered.`,
-      workspaceTypeIdMustBe: 'Workspace type id must be a non-empty string.',
-      workspaceTypeStandardIsShell: 'Workspace type "standard" is shell-owned and cannot be registered.',
-      workspaceTypeIsAlreadyRegistered: (id: unknown) => `Workspace type "${id}" is already registered.`,
       fileActionIdMustBe: 'File action id must be a non-empty string.',
       fileActionIsAlreadyRegistered: (id: unknown) => `File action "${id}" is already registered.`,
       extensionMayOnlyRegisterA: (moduleId: unknown, source: unknown) =>
@@ -6807,9 +6817,6 @@ export const en = {
       settingsSectionIdMustBe: 'Settings section id must be a non-empty string.',
       settingsSectionIsAlreadyRegistered: (id: unknown, moduleId: unknown) =>
         `Settings section "${id}" is already registered by module "${moduleId}".`,
-      doorBadgeRowIdMust: 'Door badge row id must be a non-empty string.',
-      doorBadgeForRowIs: (rowId: unknown, moduleId: unknown) =>
-        `Door badge for row "${rowId}" is already registered by module "${moduleId}".`,
       topBarItemIdMust: 'Top bar item id must be a non-empty string.',
       topBarItemIsAlready: (id: unknown, moduleId: unknown) =>
         `Top bar item "${id}" is already registered by module "${moduleId}".`,
@@ -6821,16 +6828,6 @@ export const en = {
         `Global surface "${id}" declares an unknown railPlacement "${railPlacement}"; use "sidebar" or "inline".`,
       globalSurfaceIsAlreadyRegistered: (id: unknown, moduleId: unknown) =>
         `Global surface "${id}" is already registered by module "${moduleId}".`,
-      modalSurfaceIdMustBe: 'Modal surface id must be a non-empty string.',
-      modalSurfaceIdSettingsIs: 'Modal surface id "settings" is reserved for the app\'s own Settings.',
-      modalSurfaceIdUsageIs: 'Modal surface id "usage" is reserved for the app\'s own usage dashboard.',
-      modalSurfaceMustHaveA: (id: unknown) => `Modal surface "${id}" must have a non-empty label.`,
-      modalSurfaceIsAlreadyRegistered: (id: unknown, moduleId: unknown) =>
-        `Modal surface "${id}" is already registered by module "${moduleId}".`,
-      modalSurfaceHasALauncher: (id: unknown) => `Modal surface "${id}" has a launcher with an empty label.`,
-      modalSurfaceHasALauncher2: (id: unknown, letter: unknown) =>
-        `Modal surface "${id}" has a launcher letter "${letter}"; it must be exactly one character.`,
-      modalSurfaceHasALauncher3: (id: unknown) => `Modal surface "${id}" has a launcher without a Glyph component.`,
       toastRequiresAPayloadObject: 'toast(...) requires a payload object.',
       toastToneMustBeNeutral: 'toast(...) tone must be "neutral", "accent", "good", "warn" or "error".',
       toastRequiresANonEmpty: 'toast(...) requires a non-empty message.',
@@ -8121,11 +8118,46 @@ export const en = {
         cancel: 'Cancel',
         tryAgain: 'Try again',
         keepItHere: 'Keep it here',
+        keptHere: (title: string) => `“${title}” stays here`,
+        mayBeInBoth: (machine: string) =>
+          `BuildDog couldn’t reach ${machine}, so the chat may be going on there too. Once ${machine} is connected, look for it there and delete the copy you don’t need.`,
         moved: (title: string, machine: string) => `“${title}” continues on ${machine}`,
-        missingFiles: (names: readonly string[]) => {
-          const shown = names.slice(0, 3).join(', ')
-          const more = names.length - 3
-          return `${names.length === 1 ? 'This attached file' : 'These attached files'} did not come along: ${shown}${more > 0 ? ` and ${more} more` : ''}. A chat takes files of up to 25 MB each and 100 MB in all. Folders, and files that were moved or deleted, stay behind.`
+        /** What did not come along with the chat; empty when all of it did. */
+        leftBehind: ({
+          missingFiles: files = [],
+          missingArtifacts: artifacts = [],
+          missingSurfaces: surfaces = [],
+          missingPullRequests: pullRequests = [],
+        }: {
+          missingFiles?: readonly string[]
+          missingArtifacts?: readonly string[]
+          missingSurfaces?: readonly string[]
+          missingPullRequests?: readonly string[]
+        }) => {
+          const listed = (names: readonly string[]) =>
+            `${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`
+          return [
+            ...(files.length
+              ? [
+                  `${files.length === 1 ? 'This attached file' : 'These attached files'} did not come along: ${listed(files)}. A chat takes files of up to 25 MB each and 100 MB in all. Folders, and files that were moved or deleted, stay behind.`,
+                ]
+              : []),
+            ...(artifacts.length
+              ? [
+                  `${artifacts.length === 1 ? 'This artifact' : 'These artifacts'} did not come along: ${listed(artifacts)}. The chat’s artifacts are too large to move all of them. You can still open ${artifacts.length === 1 ? 'it' : 'them'} in the chat on the machine that it left.`,
+                ]
+              : []),
+            ...(surfaces.length
+              ? [
+                  `${surfaces.length === 1 ? 'One card' : `${surfaces.length} cards`} that the agent showed in the chat did not come along, because the cards are too large to move all of them. You can still see ${surfaces.length === 1 ? 'it' : 'them'} in the chat on the machine that it left.`,
+                ]
+              : []),
+            ...(pullRequests.length
+              ? [
+                  `${pullRequests.length === 1 ? 'This pull request isn’t' : 'These pull requests aren’t'} linked to the chat there: ${listed(pullRequests)}. Another chat on that machine may already have ${pullRequests.length === 1 ? 'it' : 'them'}.`,
+                ]
+              : []),
+          ].join(' ')
         },
         askTitle: (title: string, machine: string) => `Continue “${title}” on ${machine}?`,
         whatMoves: (machine: string) =>
@@ -12151,6 +12183,7 @@ export const en = {
       retry: 'Try again',
       noAgentPluginsAreInstalled: 'No agent plugins are installed.',
       refresh: 'Refresh',
+      notAllowed: (organization: string) => `${organization} doesn’t allow this agent on this computer.`,
       agentCLIs: 'Agent CLIs',
       agentCLIsOn: (label: unknown) => `Agent CLIs on ${label}`,
       updateAvailable: (displayName: unknown, latestVersion: unknown) =>
@@ -12674,6 +12707,7 @@ export const en = {
       loadingChatPermissions: 'Loading chat permissions…',
       revoke: (label: unknown) => `Revoke ${label}`,
       noRememberedPermissions: 'No remembered permissions.',
+      onHold: (organization: string) => `On hold, because ${organization} wants you to be asked every time.`,
       on: 'On ',
       revokeOn: (label: unknown, machineName: unknown) => `Revoke ${label} on ${machineName}`,
       removing: 'Removing…',
@@ -14527,6 +14561,10 @@ export const en = {
           'Whether dog bots may be used. They also need limits.containers.enabled, because they run in a container.',
         longLivedAgentsWorkWithChats:
           'Whether dog bots may read, start and write to the person’s other chats, on every machine that this one reaches. When it is allowed, it is still off until the person turns it on.',
+        schedules:
+          'Work that agents do at a set time: scheduled agents, the routines of projects and dog bots, and messages that people schedule for later.',
+        schedulesEnabled:
+          'Whether agents may start work at a set time. When it is false, what is saved already is kept and does not run, and nothing new can be scheduled.',
         browser: 'The browser pane and the browser tools that agents use.',
         browserEnabled: 'Whether the browser pane and the agents’ browser tools may be used.',
         catalogueImages:
@@ -15860,6 +15898,9 @@ export const en = {
         `${organization} has turned off remote control on this machine, so you can’t reach, share or pair it over Tailscale.`,
       pairedMachinesOff: (organization: string) =>
         `${organization} has turned off remote control on this machine, so it can’t connect to your other machines over Tailscale.`,
+      // Drawn after other words too, where the first letter is made small, so the name does not come first.
+      schedulesOff: (organization: string) =>
+        `On this machine, ${organization} doesn’t let agents start work at a set time.`,
       homeMachineOff: (organization: string) =>
         `${organization} has turned off sharing settings with your other computers on this machine.`,
       homeMachineOffThere: (organization: string, machine: string) =>
@@ -15888,8 +15929,12 @@ export const en = {
       noSuchVersion: (id: string, version?: number) =>
         version === undefined ? `This chat has no artifact "${id}".` : `"${id}" has no version ${version} any more.`,
       pictureHasNoEdits: 'A picture cannot be changed with edits. Save the new one by its path.',
-      editNotFound: (index: number) =>
-        `Nothing was saved: the text that edit ${index} looks for is not in the newest version. Read it with artifact.read.`,
+      editNotFound: (index: number, holdsRedacted: boolean) =>
+        `Nothing was saved: the text that edit ${index} looks for is not in the newest version. Read it with artifact.read.${
+          holdsRedacted
+            ? ' A secret that the person saved is kept there as [redacted], so write [redacted] in its place in find.'
+            : ''
+        }`,
       editNotUnique: (index: number) =>
         `Nothing was saved: the text that edit ${index} looks for is there more than once. Give more of the text around it.`,
       tooLong: (characters: number) =>
@@ -16531,6 +16576,7 @@ export const en = {
       historyIsInvalid: 'history is invalid.',
       approvedIsRequired: 'approved is required.',
       permissionDecisionIsInvalid: 'Permission decision is invalid.',
+      requestKindIsInvalid: 'The kind of request is not valid.',
       answersMustMapQuestionText: 'answers must map question text to answer strings.',
       permissionPresetMustBe: (presets: readonly string[]) => `permissionPreset must be ${presets.join(' or ')}.`,
     },
@@ -17638,6 +17684,7 @@ export const en = {
       studioScheduledAgents: {
         theChatIsNoLonger: 'The chat is no longer there.',
         theChatDidNotTake: 'The chat didn’t accept it.',
+        itsTimePassedWhileOff: 'Its time passed while nothing could run at a set time on this machine.',
       },
       // src/server/core/studio-scheduled-messages.ts
       studioScheduledMessages: {
@@ -19139,7 +19186,6 @@ export const en = {
       chatsWantYou: (count: unknown) => `${count} chats want you`,
       n1NewInExtensions: '1 new in Extensions',
       newInExtensions: (count: unknown) => `${count} new in Extensions`,
-      waitingOnYou: (count: number) => `${count} waiting on you`,
       newCount: (count: number) => `${count} new`,
     },
     // src/renderer/src/utils/scheduledAgentsPause.ts
@@ -20100,11 +20146,6 @@ export const en = {
       extensions: 'Extensions',
     },
     // src/renderer/src/components/workspace/BandActions.tsx
-    bandActions: {
-      view: 'View',
-      panels: (label: string) => `${label} panels`,
-      toggleWorkspacePanels: 'Toggle workspace panels',
-    },
     // src/renderer/src/components/workspace/ChatAppToolsMenuItems.tsx
     chatAppToolsMenuItems: {
       toolsFrom: 'Tools from ',
@@ -20602,7 +20643,6 @@ export const en = {
       },
       // src/renderer/src/components/workspace/globalSurface/GlobalSurfaceShell.tsx
       globalSurfaceShell: {
-        close: 'Close',
         list: (ariaLabel: unknown) => `${ariaLabel} list`,
         back: 'Back',
       },
@@ -20670,6 +20710,8 @@ export const en = {
       endedByASignal: 'Ended by a signal',
       theAgentDidntSayHow: "The agent didn't say how to start it, so BuildDog can't run it again.",
       itListensOnOnlySo: (machineName: unknown) => `It only opens on ${machineName}, not here.`,
+      remoteControlIsOffThere: (organization: string, machineName: string) =>
+        `${organization} has turned off remote control on ${machineName}, so you can’t open it here.`,
       linkCopied: 'Link copied',
       tailnetLinkCopied: 'Tailnet link copied',
       didNotStart: (title: unknown) => `${title} did not start`,
@@ -20768,10 +20810,7 @@ export const en = {
     // src/renderer/src/components/workspace/ModuleAbsenceSurfaces.tsx
     moduleAbsenceSurfaces: {
       moduleNotInstalled: 'Extension not installed',
-      isTurnedOff: (label: unknown) => `${label} is turned off`,
       isnTInstalled: (label: unknown) => `${label} isn’t installed`,
-      thisWorkspaceNeedsTheModule: (label: unknown) =>
-        `This workspace needs the ${label} extension. Your work is still saved. Turn the extension back on to continue.`,
       thisWorkspaceNeedsTheModule2: (label: unknown) =>
         `This workspace needs the ${label} extension. Your work is still saved. Install the extension to continue.`,
       doorModuleNotInstalled: 'Extension not installed',
@@ -21742,7 +21781,6 @@ export const en = {
       cliRuntime: (cli: string) => `${cli} runtime`,
       chatAgent: 'Chat agent',
       newAgent: 'New agent',
-      openModuleSettings: 'Open extension settings',
       tabActions: (getName: unknown) => `Tab actions: ${getName}`,
       rename: 'Rename',
       hideTab: 'Hide tab',
@@ -21933,6 +21971,8 @@ export const en = {
         count === 0
           ? 'The files on your disk are kept.'
           : `Removes ${count === 1 ? 'its chat' : `its ${count} chats`} from BuildDog and stops any agent working in ${count === 1 ? 'it' : 'them'}. You can’t undo this. The files on your disk are kept.`,
+      projectsNotKnownYet:
+        'BuildDog is still finding out which of these chats belong to a project of yours, so it can’t remove the folder yet. Try again in a moment.',
       chatsStillWorking: (names: string, more: number) =>
         `Working now: ${names}${more > 0 ? ` and ${more} more` : ''}.`,
       cancel: 'Cancel',
@@ -21965,7 +22005,6 @@ export const en = {
       pullRequestIsStillWatched: (title: unknown) => `${title}'s pull request is still watched`,
       autoSettleWasNotChangedFor: (title: unknown) => `Auto-settle was not changed for ${title}`,
       autoCompactWasNotChangedFor: (title: unknown) => `Auto compact was not changed for ${title}`,
-      lastTyped: (label: string, ago: string | null) => `${label}${ago ? ` · last typed ${ago}` : ''}`,
     },
     // src/renderer/src/components/workspace/BandPanelToggle.tsx
     bandPanelToggle: {

@@ -11,6 +11,7 @@ import {
   workspaceIdsOfWindow,
 } from '../windowChatViews'
 import { ownChatKey, ownChatView } from '../../../../shared/chat-views.test-helper'
+import { workspacesFiledUnder } from '../../utils/workspaceWorktree'
 import { isSnoozedWorkspace } from '../../utils/workspaceSnooze'
 import { applySoloChatSeed, workspaceFolderKey } from './workspacesSlice'
 import { test } from 'vitest'
@@ -193,34 +194,6 @@ test('workspacesSlice', async () => {
     useWorkspaceStore.getState().activeGlobalSurface,
     null,
     'setActiveWorkspaceForWindow clears the active surface as well',
-  )
-
-  // An open modal surface (doors→modals, 2026-09-01) closes on activation the
-  // same way, on both paths: a reveal must land on a visible workspace, not one
-  // behind the modal's scrim. A module-registered id and `settings` because those
-  // are what a modal IS now — Automations, Design and Plugins went back to being
-  // doors (Extensions drawer ruling, 2026-09-05) and are covered by the door path
-  // above.
-  useWorkspaceStore.getState().openModalSurface('notebooks', { workspaceId: secondId })
-  useWorkspaceStore.getState().setActiveWorkspace(firstId)
-  assert.equal(
-    useWorkspaceStore.getState().activeModalSurface,
-    null,
-    'activating a workspace closes an open modal surface',
-  )
-  assert.equal(
-    useWorkspaceStore.getState().activeModalSurfaceWorkspaceId,
-    null,
-    'and the workspace it was opened from goes with it — a stale opener would outlive its modal',
-  )
-  useWorkspaceStore.getState().openModalSurface('settings')
-  useWorkspaceStore
-    .getState()
-    .setActiveWorkspaceForWindow(useWorkspaceStore.getState().primaryWorkspaceWindowId, secondId)
-  assert.equal(
-    useWorkspaceStore.getState().activeModalSurface,
-    null,
-    'setActiveWorkspaceForWindow closes an open modal surface as well',
   )
 
   useWorkspaceStore
@@ -410,7 +383,7 @@ test('workspacesSlice', async () => {
   const forgettableId = useWorkspaceStore.getState().addWorkspace(standardTemplate, {
     folderPath: '/Users/example/forgettable',
   })
-  useWorkspaceStore.getState().forgetFolder('/Users/example/forgettable')
+  useWorkspaceStore.getState().forgetFolder('/Users/example/forgettable', [forgettableId])
   state = useWorkspaceStore.getState()
   assert.equal(
     state.workspaces.find((workspace) => workspace.id === forgettableId),
@@ -873,7 +846,11 @@ test('workspacesSlice', async () => {
       .appSettings.recentWorkspaceFolders.includes('/Users/example/.builddog-worktrees/worktree-parent/chat-legacy'),
     'the stale worktree recent is actually in place before forgetting',
   )
-  useWorkspaceStore.getState().forgetFolder(worktreeParent)
+  const filed = workspacesFiledUnder(useWorkspaceStore.getState().workspaces, worktreeParent)
+  useWorkspaceStore.getState().forgetFolder(
+    worktreeParent,
+    filed.map((workspace) => workspace.id),
+  )
   state = useWorkspaceStore.getState()
   assert.deepEqual(
     state.workspaces.filter((workspace) => worktreeBlockIds.includes(workspace.id)).map((workspace) => workspace.id),

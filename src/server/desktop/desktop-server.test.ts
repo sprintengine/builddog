@@ -171,11 +171,6 @@ test('the desktop server composes, serves a window over its listener and the she
   // Once: a second copy of every record would cross on every change, read by nobody.
   assert.equal('state' in mirror, false)
 
-  // A GitHub token is sealed by the shell's keychain, byte for byte.
-  await shellRpc.call(SERVER_METHODS.githubToken, { op: 'write', token: 'ghp_example' })
-  assert.deepEqual(readFileSync(join(dataDir, 'github-token.bin')), keychainSeal('ghp_example'))
-  assert.equal(await shellRpc.call(SERVER_METHODS.githubToken, { op: 'resolve' }), 'ghp_example')
-
   const info = await shellRpc.call<{ cipher: string; pid: number }>(SERVER_METHODS.info)
   assert.equal(info.pid, process.pid)
   assert.match(info.cipher, /desktop keychain/)

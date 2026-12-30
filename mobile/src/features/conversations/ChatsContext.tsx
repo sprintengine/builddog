@@ -69,6 +69,7 @@ import { orderedProjects, projectKey, withProjectThreads, type PhoneProject } fr
 import {
   keepChatHere,
   moveChatToMachine,
+  transferNotice,
   transferProject,
   type TransferChat,
   type TransferMachine,
@@ -236,6 +237,8 @@ export interface ChatsValue {
   keepTransferredChat: (chat: TransferChat, transfer: ConversationTransfer) => Promise<void>;
   /** What this phone calls the machine of an environment; null for one whose chats it does not list. */
   transferPlaceName: (to: { environmentId: string }) => string | null;
+  /** Why nothing runs at a set time on a chat's server (its policy), in words, or null when it may. */
+  schedulesOff: (deviceId: string) => string | null;
   /**
    * Stars the chat, picks its highlight colour, switches its Auto-settle or
    * Auto compact, or renames it on its desktop, as the desktop's row menu
@@ -579,6 +582,49 @@ export function ChatsProvider({
     // as long as its read may take. Later reads land whole, as the list has
     // chats to show meanwhile.
     const first = listedAt.current.size === 0;
+    // The chats wait for no server's projects. One listed for the first time
+    // while another server is still being asked for its projects may turn out
+    // to be a thread of one of them, which the list leaves out
+    // (`withProjectThreads`). It waits for them, so that it is not drawn only
+    // to be taken away.
+    const askingProjects = new Set<string>();
+    const projectReads: Promise<void>[] = [];
+    const drawableNow = () => {
+      const asking = [...askingProjects];
+      return (previous: readonly ChatListRow[], rows: readonly ChatListRow[]) => {
+        if (asking.length === 0) return rows;
+        const drawn = new Set(previous.map(chatKey));
+        return rows.filter((row) => drawn.has(chatKey(row)) || asking.every((id) => id === row.deviceId));
+      };
+    };
+    const answered: { session: MobileSession; rows: ChatListRow[]; projects: PhoneProject[] | null; failed: boolean }[] = [];
+    const drawAnswered = () => {
+      if (!first || request !== generation.current) return;
+      const drawable = drawableNow();
+      const listed = answered.filter((answer) => !answer.failed);
+      const chatsOf = new Set(listed.map(({ session }) => session.deviceId));
+      const projectsOf = new Set(listed.filter(({ projects }) => projects).map(({ session }) => session.deviceId));
+      setProjects((previous) =>
+        keepUnchanged(
+          previous,
+          orderedProjects([
+            ...previous.filter(({ deviceId }) => !projectsOf.has(deviceId)),
+            ...listed.flatMap(({ projects }) => projects ?? []),
+          ]),
+          projectKey,
+        ),
+      );
+      setChats((previous) =>
+        keepUnchanged(
+          previous,
+          [
+            ...previous.filter((row) => !chatsOf.has(chatListIdOf(row.deviceId))),
+            ...listed.flatMap(({ rows }) => drawable(previous, rows)),
+          ],
+          chatKey,
+        ),
+      );
+    };
     const answers = await Promise.all(
       asked.map(async ({ session, api, machine, projects }) => {
         // The project pill comes from the desktop's workspace list. A pairing
@@ -618,12 +664,7 @@ export function ChatsProvider({
         // Asked once the welcome has said that it keeps projects. A read that
         // fails keeps those last listed, while its chats are.
         const place = projectPlaceOf(session, machine);
-        const kept: PhoneProject[] | null =
-          threads && offers.projects
-            ? await chatListWithin(projects.list(), CHAT_LIST_READ_TIMEOUT_MS)
-                .then((listed) => listed.map((project) => ({ ...project, ...place })))
-                .catch(() => null)
-            : [];
+        const keepsProjects = threads !== null && offers.projects;
         const answer = {
           session,
           rows: [
@@ -647,20 +688,29 @@ export function ChatsProvider({
               : []),
           ],
           machine,
-          projects: kept,
+          // Null until they are read, and where their read fails.
+          projects: keepsProjects ? null : ([] as PhoneProject[] | null),
           containersFailed: offers.follow && containers === null,
           markUnread: offers.manage,
           failed: threads === null,
           failure: threads === null ? chatListFailureKind(listError) : null,
         };
-        if (first && !answer.failed && request === generation.current)
-          setChats((previous) =>
-            keepUnchanged(
-              previous,
-              [...previous.filter((row) => chatListIdOf(row.deviceId) !== session.deviceId), ...answer.rows],
-              chatKey,
-            ),
+        if (keepsProjects) {
+          askingProjects.add(session.deviceId);
+          projectReads.push(
+            chatListWithin(projects.list(), CHAT_LIST_READ_TIMEOUT_MS)
+              .then((listed) => {
+                answer.projects = listed.map((project) => ({ ...project, ...place }));
+              })
+              .catch(() => undefined)
+              .then(() => {
+                askingProjects.delete(session.deviceId);
+                drawAnswered();
+              }),
           );
+        }
+        answered.push(answer);
+        drawAnswered();
         return answer;
       }),
     );
@@ -748,61 +798,67 @@ export function ChatsProvider({
         (row) => chatListIdOf(row.deviceId) !== session.deviceId && desktopIdOf(row.deviceId) === session.deviceId,
       );
     };
-    setChats((previous) =>
-      keepUnchanged(
-        previous,
-        [
-          ...chatClients.flatMap(({ session }) => {
-            if (!askedIds.has(session.deviceId) || quietly.has(session.deviceId))
-              return previous.filter((row) => chatListIdOf(row.deviceId) === session.deviceId);
-            const answer = answers.find((candidate) => candidate.session.deviceId === session.deviceId)!;
-            // A machine that did not answer lists nothing, whatever it said:
-            // the desktop's own answer says whether this phone is still paired.
-            if (answer.failed)
-              return answer.failure === "signed-out" && !answer.machine ? keptRows(previous, session.deviceId) : [];
-            // The container chats last listed, where only their read failed.
-            return answer.containersFailed
-              ? [
-                  ...answer.rows,
-                  ...previous.filter(
-                    (row) => row.deviceId !== session.deviceId && chatListIdOf(row.deviceId) === session.deviceId,
-                  ),
-                ]
-              : answer.rows;
-          }),
-          ...chatClients.flatMap((client) => machinesUnknown(previous, client)),
-          ...revoked.flatMap((session) => keptRows(previous, session.deviceId, desktopIdOf)),
-        ],
-        chatKey,
-      ),
-    );
-    // A server's projects stand and fall with its chats, by the same rules.
-    setProjects((previous) => {
-      const ofServer = (id: string) => previous.filter((project) => project.deviceId === id);
-      const old = (listed: PhoneProject[]) => listed.map((project) => ({ ...project, lastKnown: true as const }));
-      return keepUnchanged(
-        previous,
-        orderedProjects([
-          ...chatClients.flatMap(({ session, machine }) => {
-            if (!askedIds.has(session.deviceId) || quietly.has(session.deviceId)) return ofServer(session.deviceId);
-            const answer = answers.find((candidate) => candidate.session.deviceId === session.deviceId)!;
-            if (answer.failed) return answer.failure === "signed-out" && !machine ? old(ofServer(session.deviceId)) : [];
-            return answer.projects ?? ofServer(session.deviceId);
-          }),
-          ...(placesKnown.current
-            ? []
-            : previous.filter(
-                ({ deviceId }) =>
-                  !chatClients.some(({ session }) => session.deviceId === deviceId) &&
-                  chatClients.some(({ session }) => session.deviceId === desktopIdOf(deviceId)),
-              )),
-          ...revoked.flatMap((session) =>
-            old(previous.filter((project) => desktopIdOf(project.deviceId) === session.deviceId)),
-          ),
-        ]),
-        projectKey,
+    const landChats = () => {
+      const drawable = drawableNow();
+      setChats((previous) =>
+        keepUnchanged(
+          previous,
+          [
+            ...chatClients.flatMap(({ session }) => {
+              if (!askedIds.has(session.deviceId) || quietly.has(session.deviceId))
+                return previous.filter((row) => chatListIdOf(row.deviceId) === session.deviceId);
+              const answer = answers.find((candidate) => candidate.session.deviceId === session.deviceId)!;
+              // A machine that did not answer lists nothing, whatever it said:
+              // the desktop's own answer says whether this phone is still paired.
+              if (answer.failed)
+                return answer.failure === "signed-out" && !answer.machine ? keptRows(previous, session.deviceId) : [];
+              // The container chats last listed, where only their read failed.
+              return answer.containersFailed
+                ? [
+                    ...drawable(previous, answer.rows),
+                    ...previous.filter(
+                      (row) => row.deviceId !== session.deviceId && chatListIdOf(row.deviceId) === session.deviceId,
+                    ),
+                  ]
+                : drawable(previous, answer.rows);
+            }),
+            ...chatClients.flatMap((client) => machinesUnknown(previous, client)),
+            ...revoked.flatMap((session) => keptRows(previous, session.deviceId, desktopIdOf)),
+          ],
+          chatKey,
+        ),
       );
-    });
+    };
+    // A server's projects stand and fall with its chats, by the same rules.
+    const landProjects = () =>
+      setProjects((previous) => {
+        const ofServer = (id: string) => previous.filter((project) => project.deviceId === id);
+        const old = (listed: PhoneProject[]) => listed.map((project) => ({ ...project, lastKnown: true as const }));
+        return keepUnchanged(
+          previous,
+          orderedProjects([
+            ...chatClients.flatMap(({ session, machine }) => {
+              if (!askedIds.has(session.deviceId) || quietly.has(session.deviceId)) return ofServer(session.deviceId);
+              const answer = answers.find((candidate) => candidate.session.deviceId === session.deviceId)!;
+              if (answer.failed) return answer.failure === "signed-out" && !machine ? old(ofServer(session.deviceId)) : [];
+              return answer.projects ?? ofServer(session.deviceId);
+            }),
+            ...(placesKnown.current
+              ? []
+              : previous.filter(
+                  ({ deviceId }) =>
+                    !chatClients.some(({ session }) => session.deviceId === deviceId) &&
+                    chatClients.some(({ session }) => session.deviceId === desktopIdOf(deviceId)),
+                )),
+            ...revoked.flatMap((session) =>
+              old(previous.filter((project) => desktopIdOf(project.deviceId) === session.deviceId)),
+            ),
+          ]),
+          projectKey,
+        );
+      });
+    landChats();
+    landProjects();
     setSettles((current) => settlesAfterRead(current, startedAt, unread));
     setSnoozes((current) => snoozesAfterRead(current, startedAt, unread));
     // How old a kept list is; null when nothing was kept, so the line says only why.
@@ -836,7 +892,15 @@ export function ChatsProvider({
     // An answer for no desktops is not an answer for the ones paired next:
     // the provider reads once before the stored pairings arrive, and that
     // empty answer drew "No chats yet" over a cold start's first real read.
-    setLoaded(chatClients.length > 0);
+    // Nor is a list that still holds chats back for the projects.
+    if (askingProjects.size === 0) setLoaded(chatClients.length > 0);
+    else {
+      await Promise.all(projectReads);
+      if (request !== generation.current) return;
+      landChats();
+      landProjects();
+      setLoaded(chatClients.length > 0);
+    }
     // Only a list that some desktop answered for is worth keeping: a phone
     // with no connection would otherwise save an empty one over the chats that
     // the next launch could show.
@@ -893,11 +957,18 @@ export function ChatsProvider({
       live = false;
     };
   }, [paired, savedProjects, sessions]);
-  // The last desktop was unpaired: its chats do not stay on the phone.
+  // A desktop was unpaired: its chats and projects leave the saved lists now,
+  // not with the next answer of a desktop that is left, which may not come.
+  const savedFor = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => {
-    if (!paired && savedLists.current) savedChats?.save(() => []);
-    if (!paired && projectsDrawn.current) savedProjects?.save(() => []);
-  }, [paired, savedChats, savedProjects]);
+    const before = savedFor.current;
+    const now = new Set(sessions.map((session) => session.deviceId));
+    savedFor.current = now;
+    if ([...before].every((deviceId) => now.has(deviceId))) return;
+    const stays = ({ deviceId }: { deviceId: string }) => now.has(desktopIdOf(deviceId));
+    if (savedLists.current) savedChats?.save(() => chatsRef.current.filter(stays));
+    if (projectsDrawn.current) savedProjects?.save(() => projectsRef.current.filter(stays));
+  }, [sessions, savedChats, savedProjects]);
 
   // The read under way, and the pairings it is for. A refresh asked for while
   // one for the same pairings is in flight joins it: a cold start asked twice
@@ -1290,6 +1361,13 @@ export function ChatsProvider({
       }),
     [chatClients, placeOffersOf],
   );
+  const schedulesOff = useCallback(
+    (deviceId: string) => {
+      const client = chatClients.find(({ session }) => session.deviceId === deviceId);
+      return client ? placeOffersOf(client.session).schedulesOff : null;
+    },
+    [chatClients, placeOffersOf],
+  );
   const transferPlaceName = useCallback(
     (to: { environmentId: string }) =>
       transferPlaces.find((place) => place.environmentId === to.environmentId)?.name ?? null,
@@ -1314,23 +1392,13 @@ export function ChatsProvider({
   );
   const sayTransferred = useCallback(
     (chat: TransferChat, to: { environmentId: string; name: string }, result: ChatTransferResult | null) => {
-      const words = copy.panels.agentChat.chatTransfer;
       void refresh();
-      if (!result || (!result.ok && result.cancelled)) return;
-      if (!result.ok) {
-        toastRef.current.show({
-          title: words.couldNotMove(chat.title, to.name),
-          message: result.stayed ? result.message : words.mayHaveArrived(result.message),
-          tone: "error",
-        });
-        return;
-      }
-      const link = chatLinkFor({ environmentId: to.environmentId, chatId: result.arrival.workspaceId });
-      const missing = result.arrival.missingFiles;
+      const notice = result && transferNotice(chat.title, to.name, result);
+      if (!notice) return;
+      const link = result.ok ? chatLinkFor({ environmentId: to.environmentId, chatId: result.arrival.workspaceId }) : null;
+      const words = copy.panels.agentChat.chatTransfer;
       toastRef.current.show({
-        title: words.moved(chat.title, to.name),
-        ...(missing?.length ? { message: words.missingFiles(missing) } : {}),
-        tone: missing?.length ? "warn" : "success",
+        ...notice,
         ...(link ? { action: { label: words.open, onPress: () => void Linking.openURL(link).catch(() => undefined) } } : {}),
       });
     },
@@ -1528,6 +1596,7 @@ export function ChatsProvider({
       resumeTransfer,
       keepTransferredChat,
       transferPlaceName,
+      schedulesOff,
       changeChat,
       saidPlaces,
       visitChat,
@@ -1574,6 +1643,7 @@ export function ChatsProvider({
       resumeTransfer,
       keepTransferredChat,
       transferPlaceName,
+      schedulesOff,
       moveChat,
       changeChat,
       saidPlaces,

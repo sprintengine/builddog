@@ -14,6 +14,7 @@ import {
 } from '../../shared/policy/policy-validate'
 import { MANAGED_POLICY_SCHEMA, type ManagedPolicy, type PolicyField } from '../../shared/policy/policy-schema'
 import { errorMessage } from '../../shared/errors'
+import { isSelfContainedBuild } from '../installed-build'
 
 // Where this machine's managed policy comes from, and reading it.
 //
@@ -91,7 +92,9 @@ const RUN_TIMEOUT_MS = 60_000
 
 export function nodePolicySourceDeps(options: { packaged: boolean; env?: NodeJS.ProcessEnv }): PolicySourceDeps {
   const env = options.env ?? process.env
-  const developmentFile = options.packaged ? null : env['BUILDDOG_POLICY_FILE']?.trim() || null
+  // The self-contained server is only ever an installed one, whatever its caller says.
+  const installed = options.packaged || isSelfContainedBuild()
+  const developmentFile = installed ? null : env['BUILDDOG_POLICY_FILE']?.trim() || null
   return {
     platform: process.platform,
     inspect: async (path) => {
@@ -383,6 +386,8 @@ async function readRegistryWithPowerShell(
 export type RegistryKey = {
   values: Map<string, { type: string; data: string }>
   keys: Map<string, RegistryKey>
+  /** A line under the key could not be read as a value, so the key holds something that nobody knows. */
+  unreadable?: true
 }
 
 function emptyKey(): RegistryKey {
@@ -421,10 +426,22 @@ export function parseRegQuery(output: string, rootPath: string): RegistryKey {
       continue
     }
     const match = /^ {4}(.+?) {4}(REG_[A-Z_]+)(?: {4}(.*))?$/u.exec(line)
-    if (!match || !current) continue
+    if (!current) continue
+    if (!match) {
+      current.unreadable = true
+      continue
+    }
     current.values.set(match[1]!, { type: match[2]!, data: match[3] ?? '' })
   }
   return root
+}
+
+/**
+ * Whether a key holds no value anywhere. Group Policy leaves such a key behind
+ * when one entry of a policy is withdrawn, and it says nothing.
+ */
+function isEmptyKey(key: RegistryKey): boolean {
+  return key.values.size === 0 && !key.unreadable && [...key.keys.values()].every(isEmptyKey)
 }
 
 /**
@@ -433,7 +450,8 @@ export function parseRegQuery(output: string, rootPath: string): RegistryKey {
  * true or false as 1 or 0. A list is a REG_MULTI_SZ, or a subkey with one
  * value for each entry (how an ADMX list writes one). A value of a type
  * that the schema does not expect is passed on as text, so that the check
- * that follows names it.
+ * that follows names it. A key that holds no value anywhere is left out, or an
+ * allow list that was withdrawn would allow nothing.
  */
 export function registryToPolicy(key: RegistryKey, field: PolicyField): unknown {
   if (field.kind !== 'object' && field.kind !== 'record' && field.kind !== 'map') return undefined
@@ -443,6 +461,7 @@ export function registryToPolicy(key: RegistryKey, field: PolicyField): unknown 
     document[name] = child ? registryValue(value, child) : value.data
   }
   for (const [name, sub] of key.keys) {
+    if (isEmptyKey(sub)) continue
     const child = childField(field, name)
     if (child?.kind === 'list') document[name] = listFromKey(sub)
     else document[name] = registryToPolicy(sub, child ?? { kind: 'object', doc: '', fields: {} })
@@ -474,12 +493,14 @@ function registryValue(value: { type: string; data: string }, field: PolicyField
  * order, and then any others. The first ADMX template left Windows to name
  * each value after its own entry, and policies made with it are still
  * deployed. The key's own default value, which reg.exe prints in parentheses,
- * is not an entry.
+ * is not an entry. A line that could not be read becomes a blank entry, which
+ * the check refuses.
  */
 function listFromKey(key: RegistryKey): string[] {
   const place = (name: string): number => (/^\d+$/u.test(name) ? Number(name) : Infinity)
-  return [...key.values.entries()]
+  const entries = [...key.values.entries()]
     .filter(([name]) => !/^\(.*\)$/u.test(name))
     .sort(([a], [b]) => (place(a) === place(b) ? 0 : place(a) - place(b)))
     .map(([, value]) => value.data)
+  return key.unreadable ? [...entries, ''] : entries
 }

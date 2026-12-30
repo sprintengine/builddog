@@ -27,6 +27,7 @@ import {
   TAILNET_UPLOADS_DIRNAME,
 } from '../../main/automation/tailnet/tailnet-file-uploads'
 import { copy } from '../../shared/copy'
+import { schedulesRefusal } from '../policy/schedules-policy'
 
 // The Studio core's scheduled messages (main/scheduled-messages), wired to
 // what the core holds: its chats and their events, the registry's records, and
@@ -121,6 +122,7 @@ export function createStudioScheduledMessages(deps: StudioScheduledMessagesDeps)
         { carried: held, ...options?.held, ...(options?.steer ? { heldAlready: true as const } : {}) },
       )
     },
+    refusal: () => schedulesRefusal(),
     release: (carried, sent) => releaseCarried(deps.dataDir, carried, sent, deps.log),
     ...(deps.now ? { now: deps.now } : {}),
     ...(deps.log ? { log: deps.log } : {}),

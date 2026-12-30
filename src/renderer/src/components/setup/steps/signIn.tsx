@@ -9,9 +9,11 @@ import { plainReason } from '../../../utils/reportFailure'
 import type { AgentCliAvailabilityMap, PluginCatalogEntry } from '../../../../../shared/workspace'
 import { readWindowAgentSetup, readWindowAgentSignIns } from '../../../studio/agentSetupImport'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { useManagedPolicy, windowManagedPolicy } from '../../../studio/managedPolicy'
+import type { ManagedPolicy } from '../../../../../shared/policy/policy-schema'
 import CliIcon from '../../CliIcon'
 import { resolveCliProviderState } from '../../ui/cliProviderState'
-import { orderInstalledPlugins } from '../../workspace/newWorkspace/cliRuntimeOptions'
+import { orderInstalledPlugins, withoutRefusedClis } from '../../workspace/newWorkspace/cliRuntimeOptions'
 import { LinkButton } from '../../ui/LinkButton'
 import { CliInstallButton, cliInstallLine, CliInstallStatus, shownInstall } from '../../settings/CliInstall'
 import {
@@ -70,8 +72,11 @@ export function agentsToSignIn(
   availability: Readonly<Partial<AgentCliAvailabilityMap>>,
   presence: (id: string) => Presence,
   known: SignInsKnown,
+  policy: ManagedPolicy | null = null,
 ): PluginCatalogEntry[] {
-  const { first, rest } = splitAgentRows(orderInstalledPlugins([...entries]), availability)
+  // An agent that the policy refuses never runs, so there is nothing to sign in for.
+  const allowed = withoutRefusedClis(orderInstalledPlugins([...entries]), policy, () => false)
+  const { first, rest } = splitAgentRows(allowed, availability)
   return [...first, ...rest].filter((entry) => needsSignIn(entry.id, presence(entry.id), known))
 }
 
@@ -88,7 +93,8 @@ async function shows(): Promise<boolean> {
   const known = await readSignIns()
   const state = useWorkspaceStore.getState()
   const presence = (id: string) => presenceOf(id, state, setupAgentInstall)
-  return agentsToSignIn(state.pluginCatalogEntries, state.cliAvailability, presence, known).length > 0
+  const policy = windowManagedPolicy()?.policy ?? null
+  return agentsToSignIn(state.pluginCatalogEntries, state.cliAvailability, presence, known, policy).length > 0
 }
 
 /**
@@ -110,6 +116,7 @@ function SignInBody() {
   const cliAvailability = useWorkspaceStore((s) => s.cliAvailability)
   const cliAvailabilityStatus = useWorkspaceStore((s) => s.cliAvailabilityStatus)
   const installOf = useSetupAgentInstalls()
+  const policy = useManagedPolicy()?.policy ?? null
   const [known, setKnown] = useState<SignInsKnown | null>(null)
   const [readFailed, setReadFailed] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -147,7 +154,7 @@ function SignInBody() {
   const presence = (id: string) =>
     presenceOf(id, { cliAvailability, cliAvailabilityStatus }, installOf) ??
     (watched.has(id) && installOf(id)?.status === 'failed' ? 'setup' : null)
-  const rows = agentsToSignIn(entries, cliAvailability, presence, known)
+  const rows = agentsToSignIn(entries, cliAvailability, presence, known, policy)
 
   return (
     <SetupCard>

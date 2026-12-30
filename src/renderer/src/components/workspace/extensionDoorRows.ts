@@ -21,8 +21,8 @@ export type ExtensionDoorRow = {
   /** Stable and unique in the list; a React key. */
   key: string
   /**
-   * The door's surface id, which is the one name that its module's door badge,
-   * its `notify` targets and the page's count share. A door with several views
+   * The door's surface id, which is the one name that its module's `notify`
+   * targets and the page's count share. A door with several views
    * is still one row: the page lists extensions, and Open lands on the door's
    * own first view.
    */

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { ChatGlyph, resolveEnabledWorkspaceType } from '../../AppIcons'
+import { ChatGlyph } from '../../AppIcons'
 import CliIcon from '../../CliIcon'
 import { PromptCacheMark } from '../PromptCacheMark'
 import { chatCompactsByItself } from '../chatAutoCompact'
@@ -29,7 +29,7 @@ import { revealAgentTerminalTab } from '../../../utils/agentTabReveal'
 import { openUrlInPane } from '../pane/browser/openInPane'
 import { cancelOpenIntent, intendToOpenWorkspace, openingWorkspace } from '../sidebarChatPrefetch'
 import { changelistOwnerId } from '../../../../../shared/git/changelists'
-import { LifecycleGlyph, StatusDot, Tooltip, TooltipsSuppressed, TruncatedText, WorkingMark } from '../../ui'
+import { StatusDot, Tooltip, TooltipsSuppressed, TruncatedText, WorkingMark } from '../../ui'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { selectChatViewOfWorkspace } from '../../../store/windowChatViews'
 import type { Workspace } from '../../../../../shared/workspace'
@@ -39,7 +39,6 @@ import { dataTransferHasTabDrag } from '../../../utils/tabDragPayload'
 import { useRelativeNowFor } from '../../../hooks/useRelativeNow'
 import { chatMachineName, useChatMachineRef } from '../../../hooks/useMachineIdentity'
 import { formatRelativeMs, formatRelativeMsAgo, relativeFromNow } from '../../../utils/relativeTime'
-import { deriveWorkspaceRunGlyph } from '../../../utils/workspaceRunGlyph'
 import { isSettledWorkspace } from '../../../utils/workspaceSettle'
 import { openDiffTab } from '../pane/popout/panePopOutHost'
 import { snoozeWakeLabel } from '../../../utils/workspaceSnooze'
@@ -119,7 +118,6 @@ type WorkspaceRowProps = {
   /** Agent → the pull requests its conversation opened: what each chat line wears. */
   chatLinePullRequestsByAgent: ConversationPullRequests | undefined
   rowLocalServers: WorkspaceLocalServers[string] | undefined
-  moduleOverrides: ReturnType<typeof useWorkspaceStore.getState>['appSettings']['modules']
   /** In a selection of several chats; undefined while there is none, so no row claims a selected state. */
   bulkSelected?: boolean
   /** What has been typed for the chat's new name; null while it is not being renamed. */
@@ -156,7 +154,6 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
   rowConversationPullRequests,
   chatLinePullRequestsByAgent,
   rowLocalServers,
-  moduleOverrides,
   bulkSelected,
   renameValue,
   renameInputRef,
@@ -233,17 +230,6 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
   )
   const seatActivity: Activity = activity === 'idle' && rowWatchedPullRequest ? 'working' : activity
   const tone = activityTone(seatActivity)
-  // A row whose module ships a run-glyph provider carries that lifecycle
-  // glyph in the status slot instead of the dot + recency idiom: the run
-  // state (spinner / needs input / paused / failed / done) is the signal such
-  // a workspace wants. Recency still drives ordering and survives in the
-  // glyph's tooltip.
-  const runGlyph = deriveWorkspaceRunGlyph(workspace)
-  const runGlyphRecencyAgo =
-    runGlyph && typeof recency?.lastInputAt === 'number' ? formatRelativeMsAgo(recency.lastInputAt, now) : null
-  const runGlyphLabel = runGlyph
-    ? appCopy.workspace.workspaceSidebar.lastTyped(runGlyph.label, runGlyphRecencyAgo)
-    : null
   // The chat's agents that have a tab, by the chat's view (`windowChatViews.ts`).
   const rowLayout = useWorkspaceStore((s) => selectChatViewOfWorkspace(s, workspace.id)?.layoutModel)
   const tabbedConversations = useMemo(
@@ -283,7 +269,6 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
     return () => window.clearTimeout(timer)
   }, [settleFlourish])
   const showRecencyText =
-    !runGlyph &&
     seatActivity === 'idle' &&
     !recency?.hasRunning &&
     idleSince !== null &&
@@ -459,18 +444,13 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
   // The status, and whether the row's actions take its place on hover.
   const statusContent = (overlaid: boolean) => (
     <span className={`inline-flex items-center gap-1 ${overlaid ? SEAT_STEPS_ASIDE_CLASS : ''}`}>
-      {runGlyph && runGlyphLabel ? (
-        <Tooltip content={runGlyphLabel}>
-          <LifecycleGlyph state={runGlyph.state} live={runGlyph.live} label={runGlyphLabel} />
-        </Tooltip>
-      ) : null}
       {/* Active work earns the working mark; the other
             attention states keep the tone dot. */}
       {/* An attention row renders NO dot: the row's own gold surface is the
             mark, and status-dot's spec calls a dot beside something already
             saying the same thing a reject-on-sight. Working and failed keep
             their marks — neither tints the row. */}
-      {!runGlyph && tone && !needsAttention ? (
+      {tone && !needsAttention ? (
         seatActivity === 'working' ? (
           // How long the turn has been running is in the mark's tooltip.
           // The workspace-level activity decides WHETHER work is in flight
@@ -601,10 +581,6 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
           list: the project line says where a chat is, not how it began. */}
       {isScheduledRunChat(workspace) ? <ScheduledRunGlyph scheduledAgentId={workspace.scheduledAgentId} /> : null}
       {starred ? <RowStar /> : null}
-      {(() => {
-        const RowMark = resolveEnabledWorkspaceType(workspace.mode, moduleOverrides)?.RowMark
-        return RowMark ? <RowMark /> : null
-      })()}
       {hasPeek ? (
         <span data-marquee-text="" dir="auto" className={`${titleClass} truncate`}>
           {workspace.name}
@@ -690,23 +666,6 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
           </svg>
         ) : null}
 
-        {/* A provider-derived run lifecycle is the ROW's state, not a terminal's, so
-          when the LINES carry the seats it keeps line 1's trailing edge —
-          a terminal's seat has no room for it. The parked worktree line
-          below carries the row's own `statusSeat`, which already draws this
-          glyph, so the condition is the lines and not `metaHasSubstance`:
-          the two diverged the moment a lineless row could have a line 2,
-          and asking the wrong one drew the glyph twice on any row whose
-          module hands it one. */}
-        {placed.agentsDrawn &&
-        rowLines.lines.length > 0 &&
-        (seatOnAgentLines || placed.statusLine !== placed.titleLine) &&
-        runGlyph &&
-        runGlyphLabel ? (
-          <Tooltip content={runGlyphLabel}>
-            <LifecycleGlyph state={runGlyph.state} live={runGlyph.live} label={runGlyphLabel} />
-          </Tooltip>
-        ) : null}
         {/* The seat, when this is the line that ends with it: a lineless
           row keeps it here, the one-liner it always was. */}
         {trailingOf(placed.titleLine)}

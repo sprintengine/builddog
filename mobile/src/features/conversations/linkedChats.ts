@@ -25,7 +25,12 @@ function useAskOfMachine() {
   return (deviceId: string) => {
     const session = chatSessionOf(sessions ?? [], deviceId);
     if (!session?.baseUrl || !session.deviceToken) return null;
-    const studio = studioTargetOf({ baseUrl: session.baseUrl, deviceToken: session.deviceToken, machine: session.machine });
+    const studio = studioTargetOf({
+      baseUrl: session.baseUrl,
+      deviceToken: session.deviceToken,
+      container: session.container,
+      machine: session.machine,
+    });
     return {
       /** A chat in a container of its own, which a link that is only looked at must not start. */
       container: Boolean(session.container),

@@ -1,6 +1,6 @@
-import type { ConversationEvent, ConversationSessionSummary } from '../../shared/conversation-runtime'
+import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { cliForConversationProvider } from '../../shared/conversation-harness'
-import { OWN_SETTLE_GRACE_MS } from './conversation-lifecycle'
+import { createHeldForTurnEnd } from './held-for-turn-end'
 import { copy } from '../../shared/copy'
 import { errorMessage } from '../../shared/errors'
 
@@ -17,12 +17,10 @@ import { errorMessage } from '../../shared/errors'
 // expires (`studio-auto-compact.ts`): the CLI's own `/compact`, as Studio's
 // message (`origin.reason` 'agent-compact'), which the chat draws as its
 // compaction divider, "at the agent's request", and nothing more. It is let go, as a settle the agent asked for is
-// (conversation-lifecycle.ts), when the chat moves on first: the turn fails or
+// (held-for-turn-end.ts), when the chat moves on first: the turn fails or
 // is stopped, a message reaches the chat, a new turn starts, or the session
 // closes. Background work the turn left running (a monitor, a shell waiting
 // on CI) does not hold it back: waiting on that work is the reason to compact.
-//
-// In memory only: a restart ends the turn it waits on, and the request with it.
 
 /** The CLIs whose chats run a compaction of their own, as `/compact`. */
 export const SELF_COMPACT_CLIS: ReadonlySet<string> = new Set(['claude-code', 'codex'])
@@ -50,12 +48,7 @@ export type SelfCompactResult =
   | { ok: true; workspaceId: string; agentId: string; cli: string; compacting: true }
   | SelfCompactFailure
 
-type Pending = {
-  workspaceId: string
-  agentId: string
-  /** The cancel of the grace's timer, once the turn has ended. */
-  cancel: (() => void) | null
-}
+type Pending = { workspaceId: string; agentId: string }
 
 /**
  * Whether a turn of the session is under way: starting, running, or stopped on
@@ -74,21 +67,12 @@ function turnRunning(session: ConversationSessionSummary): boolean {
 export type ConversationSelfCompact = ReturnType<typeof createConversationSelfCompact>
 
 export function createConversationSelfCompact(deps: SelfCompactDeps) {
-  const schedule =
-    deps.schedule ??
-    ((job: () => void, ms: number) => {
-      const timer = setTimeout(job, ms)
-      timer.unref?.()
-      return () => clearTimeout(timer)
-    })
-  // By session id.
-  const pending = new Map<string, Pending>()
+  const pending = createHeldForTurnEnd<Pending>({
+    keyOf: (event) => event.sessionId,
+    carryOut: compactAfterTurn,
+    schedule: deps.schedule,
+  })
   let sent = 0
-
-  const drop = (sessionId: string): void => {
-    pending.get(sessionId)?.cancel?.()
-    pending.delete(sessionId)
-  }
 
   const sendNow = (session: ConversationSessionSummary): Promise<{ ok: boolean; message?: string }> =>
     deps.send(session, `self-compact:${session.sessionId}:${Date.now()}:${(sent += 1)}`).catch((error: unknown) => ({
@@ -124,9 +108,9 @@ export function createConversationSelfCompact(deps: SelfCompactDeps) {
     const answer = { workspaceId: caller.workspaceId, agentId: caller.agentId, cli }
     // Mid-turn, as an agent asking always is: held for the turn's end. The
     // same agent asking again is told the same.
-    if (pending.has(session.sessionId) || turnRunning(session)) {
-      if (!pending.has(session.sessionId))
-        pending.set(session.sessionId, { workspaceId: caller.workspaceId, agentId: caller.agentId, cancel: null })
+    const held = pending.get(session.sessionId) !== undefined
+    if (held || turnRunning(session)) {
+      if (!held) pending.hold(session.sessionId, { workspaceId: caller.workspaceId, agentId: caller.agentId })
       return { ok: true, ...answer, compactsWhenTurnEnds: true }
     }
     // Between turns (a call no turn of the chat made): sent now.
@@ -140,52 +124,25 @@ export function createConversationSelfCompact(deps: SelfCompactDeps) {
     return { ok: true, ...answer, compacting: true }
   }
 
-  /** Carry out a held compaction once its agent's turn completes, or let it go when the chat moves on first. */
-  function onConversationEvent(event: ConversationEvent): void {
-    const waiting = pending.get(event.sessionId)
-    if (!waiting) return
-    switch (event.type) {
-      case 'user_message':
-        // The person's message, one steered into the turn, or one a paired
-        // machine queued: the chat has more to do than wait.
-        drop(event.sessionId)
-        return
-      case 'turn_started':
-        // The asking turn had started before it asked; one starting after it ended is new work.
-        if (waiting.cancel) drop(event.sessionId)
-        return
-      case 'turn_failed':
-      case 'session_closed':
-        drop(event.sessionId)
-        return
-      case 'turn_completed':
-        // A turn a steered message ended goes straight on, and that message has let it go already.
-        if (event.payload?.steered === true || waiting.cancel) return
-        waiting.cancel = schedule(() => {
-          if (pending.get(event.sessionId) !== waiting) return
-          pending.delete(event.sessionId)
-          if (deps.messageWaiting?.(waiting.workspaceId)) {
-            deps.log?.('A chat its agent asked to compact was left as it is: a message waits to go in.')
-            return
-          }
-          const session = deps.sessionOf(waiting.workspaceId, waiting.agentId)
-          if (!session || session.sessionId !== event.sessionId || turnRunning(session)) {
-            deps.log?.('A chat its agent asked to compact was left as it is: it had moved on.')
-            return
-          }
-          void sendNow(session).then((answer) => {
-            if (!answer.ok)
-              deps.log?.(`A chat its agent asked to compact was not compacted: ${answer.message ?? 'refused'}`)
-          })
-        }, OWN_SETTLE_GRACE_MS)
-        return
+  function compactAfterTurn(sessionId: string, { workspaceId, agentId }: Pending): void {
+    if (deps.messageWaiting?.(workspaceId)) {
+      deps.log?.('A chat its agent asked to compact was left as it is: a message waits to go in.')
+      return
     }
+    const session = deps.sessionOf(workspaceId, agentId)
+    if (!session || session.sessionId !== sessionId || turnRunning(session)) {
+      deps.log?.('A chat its agent asked to compact was left as it is: it had moved on.')
+      return
+    }
+    void sendNow(session).then((answer) => {
+      if (!answer.ok) deps.log?.(`A chat its agent asked to compact was not compacted: ${answer.message ?? 'refused'}`)
+    })
   }
 
   return {
     request,
-    onConversationEvent,
+    onConversationEvent: pending.onConversationEvent,
     /** Whether a compaction waits on the session's turn. Exposed for tests. */
-    compactsWhenTurnEnds: (sessionId: string) => pending.has(sessionId),
+    compactsWhenTurnEnds: (sessionId: string) => pending.get(sessionId) !== undefined,
   }
 }

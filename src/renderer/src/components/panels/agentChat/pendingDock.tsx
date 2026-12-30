@@ -562,20 +562,22 @@ export function ConversationPermissionCard({
   // The folder a remembered rule is scoped to, for its words: the chat's
   // workspace, else the folder the request runs in, which is the one its
   // server scopes the rule to when it saves it (a paired machine's chat has
-  // no workspace folder here).
+  // no workspace folder here). That server also says when it keeps no rule for
+  // the request, as under an organization's policy, and then none is offered.
   const ruleRoot = workspaceRoot ?? entry.cwd
-  const rememberable = ruleRoot
-    ? approvalRuleCandidate(
-        {
-          action: entry.action ?? '',
-          input: entry.input,
-          requestKind: entry.requestKind,
-          defaultToNo: entry.defaultToNo,
-          suppressAlwaysAllowRule: entry.suppressAlwaysAllowRule,
-        },
-        ruleRoot,
-      )
-    : null
+  const rememberable =
+    ruleRoot && entry.rememberable !== false
+      ? approvalRuleCandidate(
+          {
+            action: entry.action ?? '',
+            input: entry.input,
+            requestKind: entry.requestKind,
+            defaultToNo: entry.defaultToNo,
+            suppressAlwaysAllowRule: entry.suppressAlwaysAllowRule,
+          },
+          ruleRoot,
+        )
+      : null
   // The menu names exactly what a remembered rule grants ("git status …"),
   // not a generic "allow", since the rule outlives this one request.
   const rememberLabels = rememberable ? approvalRememberLabels(rememberable) : null

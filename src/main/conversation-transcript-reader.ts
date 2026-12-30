@@ -312,6 +312,8 @@ export class ConversationTranscriptReader {
   /**
    * Run `work` over the log's records, newest first (older than `beforeSeq`
    * when given), with its generation. A log nothing was written to has none.
+   * Each loop over the records reads from the newest again, so work that gives
+   * up part-way (a catch-up too far behind) can read the end afresh.
    */
   private async read<T>(
     root: string,
@@ -321,11 +323,12 @@ export class ConversationTranscriptReader {
   ): Promise<T> {
     const info = await this.history.info(path, root)
     if (!info) return work(emptyRecords(), EMPTY_CHAT_GENERATION)
-    return work(this.records(root, path, beforeSeq ?? null), info.generation)
+    const records: Records = { [Symbol.asyncIterator]: () => this.records(root, path, beforeSeq ?? null) }
+    return work(records, info.generation)
   }
 
   /** The log's records newest first, a page of rows at a time, as far back as the reader goes. */
-  private async *records(root: string, path: string, beforeSeq: number | null): Records {
+  private async *records(root: string, path: string, beforeSeq: number | null): AsyncGenerator<TranscriptRecord> {
     let before = beforeSeq
     for (;;) {
       const rows = await this.history.newest(path, root, before, PAGE_ROWS)

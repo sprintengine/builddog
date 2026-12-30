@@ -5,6 +5,8 @@ export type ChatCheckoutActivityDeps = {
   onEvent(listener: (event: ConversationEvent) => void): unknown
   /** The folder the event's chat works in on this machine, or null where it has none. */
   folderOf(event: ConversationEvent): string | null
+  /** Drop the change counts held for this one folder (workspace-change-summary.ts). */
+  dropCounts(folder: string): void
   resolveCheckout(folder: string): Promise<ResolvedCheckoutFacts | null>
   /** The checkout's working tree moved (git-repo-watch.ts `noteActivity`). */
   noteActivity(gitRoot: string): void
@@ -29,6 +31,11 @@ export function followChatCheckoutActivity(deps: ChatCheckoutActivityDeps): void
     if (!worked) return
     const folder = deps.folderOf(event)
     if (!folder) return
+    // Now, and not when the watch says so, which is a moment later, or never
+    // while no window is in front. This event makes a phone and other machines
+    // ask for their list of chats again, and that list would be answered with
+    // counts from before the work. Only this folder's are read again for it.
+    deps.dropCounts(folder)
     void deps
       .resolveCheckout(folder)
       .then((facts) => {

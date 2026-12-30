@@ -14,6 +14,11 @@ vi.mock('../../../studio/schedules', async () => ({
   schedulesApi: (await import('../../../studio/schedules.double')).schedulesDouble,
 }))
 
+const window_ = vi.hoisted(() => ({ managed: null as unknown }))
+vi.mock('../../../studio/managedPolicy', async (original) => ({
+  ...(await original<object>()),
+  useManagedPolicy: () => window_.managed,
+}))
 // The other machines: their schedules as the Scheduled section holds them, and the chats that each lists.
 const others = vi.hoisted(() => ({
   machines: [] as unknown[],
@@ -28,7 +33,7 @@ vi.mock('../sidebar/useRemoteScheduledAgents', async (original) => ({
   refreshRemoteScheduledAgents: (route: string) => void others.readAgain.push(route),
 }))
 vi.mock('../otherMachines/useEnvironmentChatRows', () => ({
-  useEnvironmentChatRows: (_modules: unknown, settled = false) => (settled ? others.settled : others.listed),
+  useEnvironmentChatRows: (settled = false) => (settled ? others.settled : others.listed),
 }))
 vi.mock('../../../studio/pairedSchedules', async (original) => ({
   ...(await original<object>()),
@@ -108,6 +113,7 @@ beforeEach(() => {
   host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
   opened.length = 0
+  window_.managed = null
   Object.assign(others, { machines: [], listed: [], settled: [], asked: [], readAgain: [] })
 })
 afterEach(async () => {
@@ -169,6 +175,7 @@ const onBuildBox = (agents: ScheduledAgentView[]) => ({
   agents,
   pausedAll: null,
   operable: true,
+  turnedOff: false,
 })
 const chatThere = (chatId: string) => ({
   route: ROUTE,
@@ -208,4 +215,38 @@ test('what is done to a schedule on another machine reads that machine again', a
   await press('Run now: Do nightly')
   assert.deepEqual(others.asked, [[{ route: ROUTE, name: 'build-box' }, 'nightly', 'run']])
   assert.deepEqual(others.readAgain, [ROUTE])
+})
+
+test('where a policy lets nothing run at a set time, its schedules say so and can be deleted, and no other machine’s changes', async () => {
+  const waiting = 'On this machine, Acme doesn’t let agents start work at a set time'
+  window_.managed = {
+    policy: { version: 1, organization: 'Acme', limits: { schedules: { enabled: false } } },
+    organization: 'Acme',
+    supportUrl: null,
+  }
+  others.machines = [onBuildBox([agentOf('nightly')])]
+  await show([agentOf('triage', { waiting, nextRunAt: null }), agentOf('notes', { waiting, pausedAt: Date.now() })])
+  const [triage, , nightly] = [...host.querySelectorAll('li')]
+  assert.match(triage!.textContent!, new RegExp(waiting))
+  const named = (within: Element) => [...within.querySelectorAll('button')].map((each) => each.textContent)
+  assert.ok(!named(triage!).includes('Run now'))
+  assert.ok(named(nightly!).includes('Run now'))
+  assert.ok(!named(host).includes('New scheduled agent'))
+  const menu = async (name: string) => {
+    await press(name)
+    const items = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)
+    await press(name)
+    return items
+  }
+  assert.deepEqual(await menu('More for Do triage'), ['Edit', 'Pause', 'Delete schedule…'])
+  assert.deepEqual(await menu('More for Do notes'), ['Edit', 'Delete schedule…'])
+
+  // The other way around: that machine's policy, and none here.
+  window_.managed = null
+  others.machines = [{ ...onBuildBox([agentOf('nightly', { waiting })]), turnedOff: true }]
+  await show([agentOf('triage')])
+  const rows = [...host.querySelectorAll('li')]
+  const [here, there] = [rows[0], rows.at(-1)]
+  assert.ok(named(here!).includes('Run now'))
+  assert.ok(!named(there!).includes('Run now'))
 })

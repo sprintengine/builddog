@@ -144,3 +144,9 @@ test('a locked setting wins over the person, and an unlocked one is only the def
   assert.equal(settingUnderPolicy(unlocked, 'checkCliVersions', undefined, true), false)
   assert.equal(settingUnderPolicy(null, 'checkCliVersions', undefined, true), true)
 })
+
+test('work at a set time is allowed unless the policy says otherwise', () => {
+  assert.equal(policyAllows(base, 'schedules'), true)
+  assert.equal(policyAllows({ ...base, limits: { schedules: { enabled: true } } }, 'schedules'), true)
+  assert.equal(policyAllows({ ...base, limits: { schedules: { enabled: false } } }, 'schedules'), false)
+})

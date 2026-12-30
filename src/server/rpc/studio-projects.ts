@@ -52,8 +52,16 @@ export function createStudioProjectsHandlers(
 }
 
 const routineAnswered = (done: ResidentAnswer<unknown>) =>
-  // The one thing that is refused here is a routine, or a project, that is gone.
-  done.ok ? ok({}) : { ok: false as const, error: { code: 'not_found' as const, message: done.error.message } }
+  // What is refused here is a routine, or a project, that is gone, and a resume that the machine's policy does not allow.
+  done.ok
+    ? ok({})
+    : {
+        ok: false as const,
+        error: {
+          code: done.error.code === 'unavailable' ? ('unavailable' as const) : ('not_found' as const),
+          message: done.error.message,
+        },
+      }
 
 function answered<R, C extends 'not_found' | 'conflict' | 'invalid_params'>(
   done: { ok: true; result: R } | { ok: false; code: C; message: string },

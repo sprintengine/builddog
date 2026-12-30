@@ -184,7 +184,7 @@ function PaletteMark({
           ) : agentChat ? (
             <ChatGlyph className="icon-xs text-[color:var(--text-muted)]" />
           ) : (
-            <WorkspaceTypeIcon mode={mark.mode} className="icon-xs text-[color:var(--text-muted)]" />
+            <WorkspaceTypeIcon className="icon-xs text-[color:var(--text-muted)]" />
           )}
         </span>
       )

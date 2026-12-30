@@ -51,3 +51,20 @@ test('a folder that git cannot place is left out, not an error', async () => {
   const failing = deps({ resolveCheckout: async () => Promise.reject(new Error('no git')) })
   assert.deepEqual(await chatsWorkingIn('/Users/dev/app', failing), [])
 })
+
+test('a chat is named for each checkout it works in, whichever of its agents was read last', async () => {
+  const working = [
+    { sessionId: 'parent', workspaceId: 'here', agentId: 'a', status: 'active' },
+    { sessionId: 'sub-agent', workspaceId: 'here', agentId: 'b', status: 'active' },
+  ]
+  const folders: Record<string, string> = { parent: '/Users/dev/app', 'sub-agent': '/Users/dev/app-worktree' }
+  for (const sessions of [working, [...working].reverse()]) {
+    const both = deps({
+      sessions: () => sessions as never,
+      sessionFolder: (sessionId) => folders[sessionId] ?? null,
+      terminals: () => [],
+    })
+    for (const checkout of ['/Users/dev/app', '/Users/dev/app-worktree'])
+      assert.deepEqual(await chatsWorkingIn(checkout, both), [{ workspaceId: 'here', name: 'Fix the build' }])
+  }
+})

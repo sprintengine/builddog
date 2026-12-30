@@ -14,11 +14,25 @@ import {
   revokeEnvironmentApprovalRule,
 } from '../../studio/environmentChatRecords'
 import { environmentStudioAvailable, pairedTarget, type EnvironmentTarget } from '../../studio/environmentStudio'
+import { useMachineManagedPolicy } from '../../studio/machineManagedPolicy'
+import { useManagedPolicy, type WindowManagedPolicy } from '../../studio/managedPolicy'
+import { policyPermissionCap } from '../../../../shared/policy/policy-limits'
 import { useEnvironments } from '../../hooks/useEnvironments'
 import { tailnetApi } from '../../studio/tailnet'
 import { copy } from '../../../../shared/copy'
 
 const words = copy.settings.conversationApprovalSettings
+
+/** Said over a machine's rules while its managed policy asks every time: they are kept, and answer nothing. */
+function RulesOnHold({ managed }: { managed: WindowManagedPolicy | null }) {
+  if (policyPermissionCap(managed?.policy ?? null) !== 'manual') return null
+  return <p className="text-meta text-[color:var(--text-muted)]">{words.onHold(managed!.organization)}</p>
+}
+
+/** The same for another machine's rules, by that machine's own policy. */
+function MachineRulesOnHold({ target }: { target: EnvironmentTarget }) {
+  return <RulesOnHold managed={useMachineManagedPolicy(target.route, target.name)} />
+}
 
 const readRules = async (): Promise<ConversationApprovalRule[]> => {
   const answer = await windowChatServices().approvalRules.list()
@@ -28,6 +42,7 @@ const readRules = async (): Promise<ConversationApprovalRule[]> => {
 
 export function ConversationApprovalSettings() {
   const { value: rules, error, reading, retry, set: setRules } = useRead(readRules)
+  const managed = useManagedPolicy()
   const action = useAction()
   // The rule leaves the list only once it is revoked, and a failure leaves the list as it was.
   const revoke = (rule: ConversationApprovalRule) =>
@@ -45,6 +60,7 @@ export function ConversationApprovalSettings() {
       <SettingsSectionTitle id="conversation-permissions-title" count={rules?.length}>
         {words.rememberedChatPermissions}
       </SettingsSectionTitle>
+      {rules?.length ? <RulesOnHold managed={managed} /> : null}
       {error && !rules ? (
         <SettingCard>
           <UnreadableRow label={words.rememberedChatPermissions} error={error} reading={reading} onRetry={retry} />
@@ -156,6 +172,7 @@ function MachineApprovalRules() {
               {words.on}
               {name}
             </SettingsSectionTitle>
+            {rules?.length ? <MachineRulesOnHold target={machine.target} /> : null}
             {!answer.ok ? (
               <SettingCard>
                 <UnreadableRow

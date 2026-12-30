@@ -1,11 +1,13 @@
 import { useEffect, useMemo } from 'react'
 
 import { copy } from '../../../../../shared/copy'
+import { policyAllowsAgent } from '../../../../../shared/policy/policy-limits'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { useManagedPolicy } from '../../../studio/managedPolicy'
 import CliIcon from '../../CliIcon'
 import { LinkButton } from '../../ui/LinkButton'
 import { resolveCliProviderState } from '../../ui/cliProviderState'
-import { orderInstalledPlugins } from '../../workspace/newWorkspace/cliRuntimeOptions'
+import { orderInstalledPlugins, withoutRefusedClis } from '../../workspace/newWorkspace/cliRuntimeOptions'
 import { agentSignInName } from '../../../../../../packages/client-runtime/src/public'
 import { SetupCard, SetupGlyphTile, SetupNote, SetupOk, SetupProblem, SetupRow } from '../parts'
 import {
@@ -60,19 +62,22 @@ function AgentsBody() {
     setReady(entries.map((entry) => entry.id).filter((id) => availability[id]?.installed && !installOf(id)))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the first answer is in
   }, [answered])
-  const { first, rest } = useMemo(
-    () => splitAgentRows(orderInstalledPlugins(entries), availability, ready ?? []),
-    [entries, availability, ready],
-  )
+  const managed = useManagedPolicy()
+  const { first, rest } = useMemo(() => {
+    const installed = (id: string) => availability[id]?.installed === true
+    const listed = withoutRefusedClis(orderInstalledPlugins(entries), managed?.policy ?? null, installed)
+    return splitAgentRows(listed, availability, ready ?? [])
+  }, [entries, availability, ready, managed])
   const rows = [...first, ...rest].map((entry) => {
     const state = resolveCliProviderState(availability[entry.id], availabilityStatus)
     const install = shownInstall(installOf(entry.id), state.installed)
     const installed = install?.status === 'installed' || (state.installed && !install)
     const version = state.version ?? (install?.status === 'installed' ? install.version : null)
-    return { entry, state, install, installed, version }
+    const refusedBy = managed && !policyAllowsAgent(managed.policy, entry.id) ? managed.organization : null
+    return { entry, state, install, installed, version, refusedBy }
   })
   // The default is chosen among every installed agent, shown or not.
-  const installedIds = rows.filter((row) => row.installed).map((row) => row.entry.id)
+  const installedIds = rows.filter((row) => row.installed && !row.refusedBy).map((row) => row.entry.id)
   const defaultAgent = shownDefaultAgent(pickedDefault, storedDefault, installedIds)
 
   useSetupContinue(() => {
@@ -95,7 +100,7 @@ function AgentsBody() {
   return (
     <>
       <SetupCard>
-        {shown.map(({ entry, state, install, installed, version }) => {
+        {shown.map(({ entry, state, install, installed, version, refusedBy }) => {
           const missing = !installed && !install && state.health === 'missing'
           const optionsOpen = missing && optionsOf === entry.id
           const defaultControl =
@@ -115,6 +120,7 @@ function AgentsBody() {
           // An agent that was installed just now is signed in to on the next step.
           const next = install?.status === 'installed' && agentSignInName(entry.id) !== null
           const description =
+            (refusedBy && copy.settings.agentClisSection.notAllowed(refusedBy)) ??
             cliInstallLine(install) ??
             (installed
               ? next
@@ -127,7 +133,7 @@ function AgentsBody() {
                 : state.health === 'checking'
                   ? words.checking
                   : words.couldNotCheck)
-          const trailing = installed ? (
+          const trailing = refusedBy ? null : installed ? (
             <>
               {defaultControl}
               <SetupOk />

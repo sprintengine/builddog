@@ -24,7 +24,7 @@ const REACT = ['react', 'react-dom', '@types/react', '@types/react-dom'].map((na
 
 async function check({ fixture, load, typecheck }) {
   for (const loaded of await load('studio-protocol')) {
-    assert.equal(loaded.STUDIO_PROTOCOL_VERSION, 2)
+    assert.equal(loaded.STUDIO_PROTOCOL_VERSION, 3)
     // The conversation contract arrives through the dependency, not a copy.
     assert.equal(loaded.CONVERSATION_CAPABILITY, 'conversations')
     assert.equal(
@@ -59,7 +59,7 @@ async function check({ fixture, load, typecheck }) {
     assert.equal(typeof loaded.connect, 'function')
     assert.equal(typeof loaded.fromModuleConversationService, 'function')
     // The protocol arrives through the dependency, and the client's error is the class.
-    assert.equal(loaded.STUDIO_PROTOCOL_VERSION, 2)
+    assert.equal(loaded.STUDIO_PROTOCOL_VERSION, 3)
     assert.equal(new loaded.StudioError('busy', 'Busy.').code, 'busy')
     assert.equal(
       loaded.approvalRequestOf({ type: 'approval_requested', payload: { requestId: 'r', kind: 'plan', plan: 'p' } })

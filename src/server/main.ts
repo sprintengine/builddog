@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -31,6 +31,7 @@ import {
   type StudioServerOptions,
 } from './studio-server'
 import { copy } from '../shared/copy'
+import { defaultAppRoot, runsAsInstalledBuild } from './installed-build'
 import { loadMachinePolicy } from './policy/machine-policy'
 import {
   defaultPolicyShowDataDirs,
@@ -103,11 +104,6 @@ function bundledBuild(): { version: string; commit: string | null; builtAt: stri
 }
 
 /** The checkout this bundle was built in: `out/server/` sits two levels below it. */
-function defaultAppRoot(): string | null {
-  const candidate = resolve(__dirname, '..', '..')
-  return existsSync(join(candidate, 'resources', 'automation')) ? candidate : null
-}
-
 function versionFrom(appRoot: string | null): string {
   const baked = bundledBuild()?.version
   if (baked) return baked
@@ -522,9 +518,8 @@ async function main(argv: string[]): Promise<number> {
   if (command.kind === 'bootstrap') return serveOverStdio()
   // Read as an installed build reads it, unless plain Node runs this from a
   // checkout, where a development policy file is honoured as the app built
-  // from that checkout honours it. The installed app's binary, run as Node,
-  // always reads as an installed build.
-  const packaged = defaultAppRoot() === null || process.versions.electron !== undefined
+  // from that checkout honours it.
+  const packaged = runsAsInstalledBuild()
   if (command.kind === 'triage') {
     // It starts an agent, so this machine's managed policy comes first. One
     // that cannot be applied stops it, as it stops the server.

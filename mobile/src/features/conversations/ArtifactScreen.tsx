@@ -18,6 +18,7 @@ import { useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, raisedControl, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { useCommenting } from "../../components/document/Commenting";
 import { visualKey } from "../../../../src/shared/chat-quotes";
+import { ChatAroundProvider } from "./chatAround";
 import { ArtifactFailed, ArtifactStage, ArtifactWait } from "./ArtifactBody";
 import {
   artifactCitation,
@@ -200,7 +201,9 @@ export function ArtifactScreen({
         {!studio && !conversationsApiOverride ? (
           <ArtifactFailed message={words.machineAway} />
         ) : artifact && artifacts && shown !== null ? (
-          <Version artifact={artifact} artifacts={artifacts} commenting={commenting} key={shown} version={shown} />
+          <ChatAroundProvider chat={target}>
+            <Version artifact={artifact} artifacts={artifacts} commenting={commenting} key={shown} version={shown} />
+          </ChatAroundProvider>
         ) : list ? (
           <ArtifactFailed message={words.gone} />
         ) : quiet ? (

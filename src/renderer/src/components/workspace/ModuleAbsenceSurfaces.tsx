@@ -1,4 +1,4 @@
-import { ACTIVE_RENDERER_MODULE_MANIFESTS, COMING_SOON_MODULE_MANIFESTS } from '../../modules'
+import { COMING_SOON_MODULE_MANIFESTS } from '../../modules'
 import { EmptyState, PrimaryButton } from '../ui'
 import { copy as appCopy } from '../../../../shared/copy'
 
@@ -18,76 +18,22 @@ export function moduleLabelForMode(mode: string): string {
 }
 
 /**
- * The display name of a module that IS on the machine, by id.
+ * What to call the module that a workspace's mode needs, or null for a
+ * workspace that renders its own layout.
  *
- * Used by the turned-off surface, which reaches it through the registered
- * workspace type (`RegisteredWorkspaceTypeDefinition.moduleId`) rather than the
- * mode string: a module's id and the workspace-type id it registers need not
- * match, so capitalizing the mode would name the wrong thing. Falls back to the id when no manifest knows it, which is the
- * third-party case before its manifest is read.
+ * `standard` is the shell's own mode. Any other mode is a saved chat of a
+ * workspace type that nothing here registers any more, and the mode string is
+ * all there is to name it by. Absence is a surface, never a blank (epic rule).
  */
-export function moduleLabelForModuleId(moduleId: string): string {
-  const active = ACTIVE_RENDERER_MODULE_MANIFESTS.find((manifest) => manifest.id === moduleId)
-  if (active) return active.displayName
-  const comingSoon = COMING_SOON_MODULE_MANIFESTS.find((manifest) => manifest.id === moduleId)
-  if (comingSoon) return comingSoon.displayName
-  return moduleId
-}
-
-/**
- * Whether a workspace's mode can be rendered at all, and if not, why.
- *
- * Absence is a surface, never a blank (epic rule). Two ways a module-owned
- * workspace stops being renderable, and the copy differs because the remedy
- * does:
- *
- *  - `not-installed` — nothing registered this mode. A fresh machine, an
- *    uninstalled module, or a marketplace module whose install has not landed.
- *    The mode string is all there is to name it by.
- *  - `disabled` — the type IS registered and its owning module is switched off
- *    in Settings → Extensions. This is where a persisted workspace of a
- *    module-registered type lands: without this answer the layout mounts and every module-owned tab paints
- *    its own dead placeholder, which is the grid of blanks the rule exists to
- *    prevent. The module is on the machine, so the remedy is a toggle.
- *
- * `standard` is the shell's own mode, so it can never be absent.
- *
- * Pure and dependency-injected so the rule is asserted without a renderer host.
- */
-export type WorkspaceModuleAbsence =
-  { kind: 'not-installed'; label: string } | { kind: 'disabled'; label: string; moduleId: string } | null
-
-export function workspaceModuleAbsence(
-  mode: string,
-  deps: {
-    /** The module that registered this workspace type, or undefined when none did. */
-    workspaceTypeModuleId: (mode: string) => string | undefined
-    isModuleEnabled: (moduleId: string) => boolean
-  },
-): WorkspaceModuleAbsence {
-  if (mode === 'standard') return null
-  const moduleId = deps.workspaceTypeModuleId(mode)
-  if (!moduleId) return { kind: 'not-installed', label: moduleLabelForMode(mode) }
-  if (deps.isModuleEnabled(moduleId)) return null
-  return { kind: 'disabled', label: moduleLabelForModuleId(moduleId), moduleId }
+export function absentWorkspaceModule(mode: string): string | null {
+  return mode === 'standard' ? null : moduleLabelForMode(mode)
 }
 
 export function ModuleNotInstalledSurface({
   label,
-  installed = false,
-  actionLabel = appCopy.workspace.moduleAbsenceSurfaces.findItInPlugins,
   onOpenMarketplace,
 }: {
   label: string
-  /** True when the module is on the machine but disabled — the copy stays honest. */
-  installed?: boolean
-  /**
-   * What the one action says. Defaults to the marketplace signpost; a caller
-   * that routes somewhere else (a turned-off module goes to its settings, not
-   * to a storefront that would offer to reinstall what is already there) names
-   * that destination instead.
-   */
-  actionLabel?: string
   onOpenMarketplace: () => void
 }) {
   // The kit's empty state: this and the door surface below
@@ -101,19 +47,11 @@ export function ModuleNotInstalledSurface({
       className="h-full bg-[color:var(--bg-app)]"
     >
       <EmptyState
-        title={
-          installed
-            ? appCopy.workspace.moduleAbsenceSurfaces.isTurnedOff(label)
-            : appCopy.workspace.moduleAbsenceSurfaces.isnTInstalled(label)
-        }
-        body={
-          installed
-            ? appCopy.workspace.moduleAbsenceSurfaces.thisWorkspaceNeedsTheModule(label)
-            : appCopy.workspace.moduleAbsenceSurfaces.thisWorkspaceNeedsTheModule2(label)
-        }
+        title={appCopy.workspace.moduleAbsenceSurfaces.isnTInstalled(label)}
+        body={appCopy.workspace.moduleAbsenceSurfaces.thisWorkspaceNeedsTheModule2(label)}
         action={
           <PrimaryButton size="sm" onClick={onOpenMarketplace}>
-            {actionLabel}
+            {appCopy.workspace.moduleAbsenceSurfaces.findItInPlugins}
           </PrimaryButton>
         }
       />

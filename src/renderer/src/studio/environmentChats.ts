@@ -154,6 +154,11 @@ export type EnvironmentRows = {
   containerChats?: readonly StudioContainerChat[]
   /** The projects it keeps, as its newest push said them. Absent from a server that keeps none. */
   projects?: readonly StudioProject[]
+  /**
+   * Its Studio itself has said its projects since this window opened. The ones
+   * kept from last time are not that, and can lack a project made since.
+   */
+  projectsHeard?: true
 }
 
 export type EnvironmentChatSource = {
@@ -785,7 +790,7 @@ export function createEnvironmentChatSource(
         params: {},
         capability: STUDIO_PROJECTS_CAPABILITY,
         onPayload: ({ projects }) => {
-          publishRows((rows) => ({ ...rows, projects }))
+          publishRows((rows) => ({ ...rows, projects, projectsHeard: true }))
           keep()
         },
       }) ?? (() => undefined)

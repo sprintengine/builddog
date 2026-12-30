@@ -21,7 +21,7 @@ import {
   type ProjectArtifact,
   type ProjectThreadsNow,
 } from '../../../panels/agentChat/projectThreads'
-import type { SubagentFamily } from '../../../panels/agentChat/subagentFamily'
+import type { SubagentFamily } from '../../../panels/agentChat/subagentFamilyMember'
 import { SubagentIcon } from '../../../panels/agentChat/subagentIcon'
 import { openSubagentView } from '../../../panels/agentChat/subagentViewStack'
 import { useChatProject } from '../../../projects/projectsModel'

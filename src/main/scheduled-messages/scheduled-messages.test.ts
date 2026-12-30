@@ -46,6 +46,7 @@ function harness(
     now?: number
     idPrefix?: string
     resumesFirst?: () => boolean
+    refusal?: () => string | null
   } = {},
 ) {
   let now = options.now ?? T0
@@ -75,6 +76,7 @@ function harness(
       return () => eventListeners.delete(listener)
     },
     ...(options.resumesFirst ? { resumesFirst: options.resumesFirst } : {}),
+    ...(options.refusal ? { refusal: options.refusal } : {}),
     chatExists: (chat) => chats.has(`${chat.workspaceId}/${chat.agentId}`),
     rateLimit: (provider) => {
       limitAsks.push(provider)
@@ -917,4 +919,60 @@ test('one scheduled while a read that then fails is running is never written ove
   await starting
   await h.scheduled.flush()
   assert.deepEqual(writes, [])
+})
+
+test('where nothing may go at a set time, a scheduled message stays with the reason, and none goes late after', async () => {
+  const storage = memoryStorage()
+  const before = harness({ storage })
+  await started(before)
+  before.scheduled.scheduleFrom(CHAT, 'Early.', T0 + HOUR, 'one')
+  before.scheduled.scheduleFrom(OTHER, 'Early too.', T0 + HOUR, 'two')
+  before.scheduled.scheduleFrom(CHAT, 'Mine to send.', T0 + HOUR, 'three')
+  before.scheduled.scheduleFrom(CHAT, 'Late.', T0 + 10 * HOUR, 'four')
+  await before.scheduled.dispose()
+
+  const off = 'On this machine, Acme doesn’t let agents start work at a set time.'
+  const held = harness({ storage, now: T0 + 2 * MINUTE, idPrefix: 'held', refusal: () => off })
+  await started(held)
+  await held.advance(3 * HOUR)
+  assert.equal(held.sent.length, 0)
+  assert.deepEqual(
+    held.scheduled.state().messages.map((entry) => entry.failure),
+    [1, 2, 3, 4].map(() => off.slice(0, -1)),
+  )
+  assert.deepEqual(held.scheduled.scheduleFrom(CHAT, 'New.', T0 + 9 * HOUR, 'five'), { ok: false, reason: off })
+  // What waits for the end of a turn has no set time, and what the person sends themselves has none either.
+  held.scheduled.hold(OTHER, 'After the turn.', 'six')
+  await held.advance(MINUTE)
+  held.working()
+  held.scheduled.update({ kind: 'send-now', id: held.scheduled.state().messages[2]!.id })
+  await held.advance(MINUTE)
+  assert.deepEqual(
+    held.sent.map((entry) => entry.text),
+    ['After the turn.'],
+  )
+  held.idle()
+  await held.advance(MINUTE)
+  assert.equal(held.sent.at(-1)!.text, 'Mine to send.')
+  await held.scheduled.dispose()
+
+  const after = harness({ storage, now: T0 + 5 * HOUR, idPrefix: 'after' })
+  await started(after)
+  assert.equal(after.sent.length, 0, 'the two whose time passed do not go together, late')
+  assert.deepEqual(
+    after.scheduled
+      .state()
+      .messages.map((entry) => [entry.text, entry.failure?.startsWith('its time passed') ?? false]),
+    [
+      ['Early.', true],
+      ['Early too.', true],
+      ['Late.', false],
+    ],
+  )
+  after.scheduled.update({ kind: 'send-now', id: after.scheduled.state().messages[0]!.id })
+  await after.advance(6 * HOUR)
+  assert.deepEqual(
+    after.sent.map((entry) => entry.text),
+    ['Early.', 'Late.'],
+  )
 })

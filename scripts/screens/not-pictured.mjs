@@ -13,8 +13,6 @@ export const NOT_PICTURED = {
   'component:SettingsPage': 'The page around the sections: every Settings screen shows it.',
   'component:BrowseStorefront':
     'Its dialog opens for a skills plugin in the signed index, and the index that we publish lists agent CLIs only.',
-  'component:WorkspaceManager':
-    'It draws only a dialog given to registerModalSurface, and nothing in the app calls that.',
   'component:MachineDiagnosticsDialog': NO_MACHINE,
   'menu:MachineRow': NO_MACHINE,
   'menu:MachineMarkPicker': NO_MACHINE,
@@ -26,7 +24,6 @@ export const NOT_PICTURED = {
   'menu:ResidentView': NO_COMPUTER,
   'menu:EditorViewPicker': NO_EDITOR,
   'menu:ExtensionDoorPage': NO_EDITOR,
-  'menu:BandActions': 'It is drawn for a kind of workspace with views of its own, and the app has none now.',
   'menu:TabPromptPeek': 'It shows the last prompt of an agent in a terminal, which the stand-in does not report.',
   'menu:TourMenu': 'It lists the tours of a diff, which an agent writes.',
   'menu:SubagentChatHost':

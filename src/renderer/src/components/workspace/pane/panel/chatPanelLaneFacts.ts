@@ -1,5 +1,5 @@
 import type { ChatPanelFacts } from '../../../panels/agentChat/chatPanelStore'
-import type { SubagentFamilyLane } from '../../../panels/agentChat/subagentFamily'
+import type { SubagentFamilyLane } from '../../../panels/agentChat/subagentFamilyMember'
 import { copy } from '../../../../../../shared/copy'
 
 /**

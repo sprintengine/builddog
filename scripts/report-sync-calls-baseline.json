@@ -167,6 +167,9 @@
   "src/main/integrations/worktree-exclude.ts": {
     "fs": 1
   },
+  "src/main/json-file-setting.ts": {
+    "fs": 1
+  },
   "src/main/launch-settings-store.ts": {
     "fs": 1
   },
@@ -250,9 +253,6 @@
   "src/main/server-supervisor/supervisor.ts": {
     "setInterval": 1
   },
-  "src/main/settled-chats-settings-store.ts": {
-    "fs": 4
-  },
   "src/main/skills/index.ts": {
     "fs": 10
   },
@@ -278,9 +278,6 @@
     "setInterval": 1
   },
   "src/main/terminal-snapshot-sidecar.ts": {
-    "fs": 4
-  },
-  "src/main/text-generation/text-generation-settings-store.ts": {
     "fs": 4
   },
   "src/main/update-channel-store.ts": {
@@ -403,8 +400,11 @@
   "src/server/home-machine/home-machine-service.ts": {
     "setInterval": 1
   },
+  "src/server/installed-build.ts": {
+    "fs": 1
+  },
   "src/server/main.ts": {
-    "fs": 2
+    "fs": 1
   },
   "src/server/platform/agent-config-dirs.ts": {
     "fs": 1

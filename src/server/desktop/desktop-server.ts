@@ -853,7 +853,6 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       meshReachability: meshReachabilityView(),
     }),
     core,
-    githubTokenStore,
     modules,
     studioRpc,
     gateway,
@@ -872,7 +871,6 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     if (hint === 'battery' || hint === 'ac') powerActivity.noteBattery(hint === 'battery')
     if (hint === 'resume' || hint === 'unlock') gateway?.mesh().onWake()
   })
-  rpc.on(SERVER_EVENTS.conversationIdleThreshold, (payload) => core.conversationOwner.setIdleThresholdMs(payload))
 
   // The launch tokens the shell issued (its WSL terminal agents'), before the
   // socket their bridges reconnect to is back: a bridge that connects first
@@ -1146,7 +1144,6 @@ function serveShellRequests(deps: {
   rpc: Parameters<ServerStart>[0]['rpc']
   mirror: () => ServerMirrorState
   core: ReturnType<typeof createStudioCore>
-  githubTokenStore: GitHubTokenStore
   modules: ReturnType<typeof createServerModules>
   studioRpc: ReturnType<typeof createStudioRpc>
   gateway: StudioGateway
@@ -1159,16 +1156,6 @@ function serveShellRequests(deps: {
   const pendingConnections = new Map<string, MessagePortLike>()
   const startedAt = Date.now()
   rpc.handle(SERVER_METHODS.mirrorSnapshot, () => deps.mirror())
-  rpc.handle(SERVER_METHODS.updateWorkspaceAgent, (params) => {
-    const input = params as { workspaceId: string; agentId: string; patch: unknown; actor?: string; stamp?: number }
-    return core.workspaceSyncService.updateWorkspaceAgent(
-      input.workspaceId,
-      input.agentId,
-      input.patch as never,
-      (input.actor ?? 'system') as never,
-      ...(typeof input.stamp === 'number' ? [input.stamp] : []),
-    )
-  })
   rpc.handle(SERVER_METHODS.forgetMachineChats, (params) => {
     const input = params as { route?: unknown; environmentIds?: unknown; removalId?: unknown } | null
     const environmentIds = Array.isArray(input?.environmentIds) ? input.environmentIds : []
@@ -1178,24 +1165,6 @@ function serveShellRequests(deps: {
       'system',
       typeof input?.removalId === 'string' ? input.removalId : undefined,
     )
-  })
-  rpc.handle(SERVER_METHODS.githubToken, (params) => {
-    const input = params as { op?: string; token?: unknown; explicit?: unknown } | null
-    switch (input?.op) {
-      case 'status':
-        return deps.githubTokenStore.getStatus()
-      case 'resolve':
-        return deps.githubTokenStore.resolveToken(typeof input.explicit === 'string' ? input.explicit : null)
-      case 'read':
-        return deps.githubTokenStore.readToken()
-      case 'write':
-        return deps.githubTokenStore.writeToken(typeof input.token === 'string' ? input.token : '')
-      case 'clear':
-        return deps.githubTokenStore.clearToken()
-      default:
-        // not-copy: Only a shell that breaks the control channel's protocol sends this, so no person reads it.
-        throw new Error('Unknown GitHub token operation.')
-    }
   })
   rpc.handle(SERVER_METHODS.liveRoots, () => [
     ...listTerminalRoots(),

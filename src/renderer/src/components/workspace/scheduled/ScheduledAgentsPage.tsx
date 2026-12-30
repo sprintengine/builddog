@@ -8,6 +8,8 @@ import {
 } from '../../../../../shared/scheduled-agents'
 import { currentEnvironments } from '../../../hooks/useEnvironments'
 import { useRelativeNow } from '../../../hooks/useRelativeNow'
+import { useManagedPolicy } from '../../../studio/managedPolicy'
+import { schedulesRefusalOf } from '../../../studio/schedulesPolicy'
 import { useScheduledAgents, useScheduledAgentsPause } from '../../../store/scheduledAgentsStore'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { formatDateTime } from '../../../utils/clockFormat'
@@ -45,22 +47,32 @@ export default function ScheduledAgentsPage(): JSX.Element {
   const now = useRelativeNow()
   const openers = useContext(ScheduledAgentsOpenersContext)
   const agents = useScheduledAgents()
-  const pausedAll = useScheduledAgentsPause()
+  // Where this machine's policy lets nothing run at a set time, the saved ones stay, each with the reason.
+  const turnedOff = schedulesRefusalOf(useManagedPolicy())
+  const paused = useScheduledAgentsPause()
+  const pausedAll = turnedOff ? null : paused
   const machines = useRemoteScheduledMachines()
   // The other machines' chats, settled ones too: where a run there left its chat.
-  const moduleOverrides = useWorkspaceStore((state) => state.appSettings.modules)
-  const listed = useEnvironmentChatRows(moduleOverrides)
-  const settled = useEnvironmentChatRows(moduleOverrides, true)
+  const listed = useEnvironmentChatRows()
+  const settled = useEnvironmentChatRows(true)
   const chats = useMemo(() => [...listed, ...settled], [listed, settled])
-  const rows: { on: ScheduledOn; agent: ScheduledAgentView; pausedAll: boolean }[] = [
-    ...agents.map((agent) => ({ on: null, agent, pausedAll: pausedAll !== null })),
-    ...machines.flatMap((on) => on.agents.map((agent) => ({ on, agent, pausedAll: on.pausedAll !== null }))),
+  const rows: { on: ScheduledOn; agent: ScheduledAgentView; pausedAll: boolean; turnedOff: boolean }[] = [
+    ...agents.map((agent) => ({ on: null, agent, pausedAll: pausedAll !== null, turnedOff: turnedOff !== null })),
+    ...machines.flatMap((on) =>
+      on.agents.map((agent) => ({
+        on,
+        agent,
+        pausedAll: on.pausedAll !== null && !on.turnedOff,
+        turnedOff: on.turnedOff,
+      })),
+    ),
   ]
-  const make = openers ? (
-    <PrimaryButton size="sm" onClick={openers.newAgent}>
-      {words.newScheduledAgent}
-    </PrimaryButton>
-  ) : null
+  const make =
+    openers && !turnedOff ? (
+      <PrimaryButton size="sm" onClick={openers.newAgent}>
+        {words.newScheduledAgent}
+      </PrimaryButton>
+    ) : null
 
   return (
     <GlobalSurfaceShell
@@ -71,12 +83,12 @@ export default function ScheduledAgentsPage(): JSX.Element {
     >
       <div className="flex h-full min-h-0 flex-col overflow-y-auto">
         {rows.length === 0 ? (
-          <EmptyState title={words.noneYet} body={words.whatTheyDo} action={make} />
+          <EmptyState title={words.noneYet} body={turnedOff ?? words.whatTheyDo} action={make} />
         ) : (
           <div className="mx-auto w-full max-w-4xl space-y-3 px-6 pb-8 pt-5">
             <div className="flex items-center gap-2">
               <p className="m-0 min-w-0 flex-1 text-body text-[color:var(--text-muted)]">{words.whatTheyDo}</p>
-              <PauseAllScheduledAgentsControl pause={pausedAll} />
+              {turnedOff ? null : <PauseAllScheduledAgentsControl pause={pausedAll} />}
               {make}
             </div>
             {pausedAll ? <ScheduledAgentsPausedNotice pause={pausedAll} now={now} /> : null}
@@ -101,12 +113,15 @@ function ScheduledAgentItem({
   on,
   agent,
   pausedAll,
+  turnedOff,
   chats,
   now,
 }: {
   on: RemoteScheduledMachine | null
   agent: ScheduledAgentView
   pausedAll: boolean
+  /** Its machine's policy lets nothing run at a set time, so nothing here starts it. */
+  turnedOff: boolean
   chats: readonly RemoteConversation[]
   now: number
 }): JSX.Element {
@@ -143,24 +158,30 @@ function ScheduledAgentItem({
       </div>
       {operable ? (
         <div className="flex shrink-0 items-center gap-1">
-          <OutlineButton
-            size="sm"
-            busy={action.busy('run')}
-            // The act says why it failed, with Try again.
-            onClick={() => void action.run({ key: 'run', failed: title, act: () => runScheduledAgentNow(on, agent) })}
-            aria-label={words.runNowNamed(title)}
-          >
-            {words.runNow}
-          </OutlineButton>
+          {turnedOff ? null : (
+            <OutlineButton
+              size="sm"
+              busy={action.busy('run')}
+              // The act says why it failed, with Try again.
+              onClick={() => void action.run({ key: 'run', failed: title, act: () => runScheduledAgentNow(on, agent) })}
+              aria-label={words.runNowNamed(title)}
+            >
+              {words.runNow}
+            </OutlineButton>
+          )}
           <OverflowMenu
             ariaLabel={words.moreFor(title)}
             items={[
               ...(open ? [{ id: 'edit', label: words.edit, onSelect: open }] : []),
-              {
-                id: 'pause',
-                label: ownPause ? words.resume : words.pause,
-                onSelect: () => void toggleScheduledAgentPause(on, agent),
-              },
+              ...(turnedOff && ownPause
+                ? []
+                : [
+                    {
+                      id: 'pause',
+                      label: ownPause ? words.resume : words.pause,
+                      onSelect: () => void toggleScheduledAgentPause(on, agent),
+                    },
+                  ]),
               { kind: 'separator' as const, id: 'before-delete' },
               {
                 id: 'delete',

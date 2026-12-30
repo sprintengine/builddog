@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { TerminalSessionSnapshot } from '../../../packages/studio-protocol/src/terminals'
+import { setMachinePolicyForTests } from '../../server/policy/machine-policy'
 import type { CliPermissionPreset } from '../../shared/cli-permission-preset'
 import { EXTENSION_TERMINAL_OPENED_LIMIT } from '../../../packages/extension-sdk/src/terminals'
 import { createExtensionTerminals, workspacesShownIn, type ExtensionTerminalHost } from './extension-terminals'
@@ -412,4 +413,47 @@ test('a closed window shows nothing: with every window closed, send reaches only
   assert.deepEqual(await m.terminals.send('local.a', { terminalId: own, text: 'ls' }), { accepted: true })
   known = true
   assert.deepEqual(await m.terminals.send('local.a', { terminalId: 't-person', text: 'ls' }), { accepted: true })
+})
+
+const capAgentsAt = (maxPermissionMode: 'manual' | 'auto' | 'bypass') =>
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { agents: { maxPermissionMode } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+
+test('under a managed cap an extension types into no terminal that an agent runs in, and still reads it', async () => {
+  const m = machine()
+  m.add('t-agent', { kind: 'agent', cli: 'claude-code' }, 'Allow this command? 1. Yes')
+  m.add('t-shell')
+  const answer = { terminalId: 't-agent', text: '1', enter: true }
+  const onlyAPerson = (error: Error & { code?: string }) =>
+    error.code === 'not_permitted' &&
+    /Acme manages BuildDog.*Only a person can type into a terminal/u.test(error.message)
+  try {
+    for (const cap of ['manual', 'auto'] as const) {
+      capAgentsAt(cap)
+      await assert.rejects(m.terminals.send('local.a', answer), onlyAPerson)
+      assert.deepEqual((await m.terminals.read('local.a', { terminalId: 't-agent' })).lines, [
+        'Allow this command? 1. Yes',
+      ])
+      assert.deepEqual(await m.terminals.send('local.a', { terminalId: 't-shell', text: 'ls' }), { accepted: true })
+    }
+    assert.deepEqual(m.sessions.get('t-agent')!.typed, [])
+
+    capAgentsAt('bypass')
+    assert.deepEqual(await m.terminals.send('local.a', answer), { accepted: true })
+
+    // The policy arrives while the write waits its turn: it does not go out.
+    const queue = hold()
+    m.holdWrites(queue.released)
+    const sending = m.terminals.send('local.a', answer)
+    capAgentsAt('manual')
+    queue.release()
+    await assert.rejects(sending, onlyAPerson)
+    assert.deepEqual(m.sessions.get('t-agent')!.typed, ['1\r'])
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
 })

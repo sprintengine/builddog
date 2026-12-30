@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterEach, test, vi } from 'vitest'
@@ -199,6 +200,37 @@ test('crashes that come within the window of one another are counted, and the fo
   assert.equal(harness.workers.status('local.looping')?.state, 'errored')
   assert.match(harness.workers.status('local.looping')?.message ?? '', /crashed 4 times/)
   assert.equal(harness.bell.length, 1)
+})
+
+test('an open panel hears that its worker stopped for good when no restart after a crash can start it', async () => {
+  const told: Array<string | null> = []
+  const folder = mkdtempSync(join(tmpdir(), 'worker-starts-once-'))
+  const started = JSON.stringify(join(folder, 'started'))
+  const main = `const fs = require('node:fs')
+exports.activate = (studio) => {
+  if (fs.existsSync(${started})) throw new Error('it cannot start again')
+  fs.writeFileSync(${started}, '')
+  studio.registerMethods({ ping: { access: 'read', params: (v) => ({ ok: true, params: v }), handler: () => ({ ok: true, result: process.pid }) } })
+}\n`
+  try {
+    harness = startWorkerHarness([worker('once', { main })], {
+      backoffMs: [10, 10, 10],
+      surfaces: {
+        viewing: () => true,
+        running: () => undefined,
+        stopped: (_id, message) => void told.push(message),
+        closed: () => undefined,
+        down: () => undefined,
+      },
+    })
+    process.kill(await pid('once'), 'SIGKILL')
+    await until(() => harness!.workers.status('local.once')?.state === 'errored', 10_000, 'it to be given up on')
+    assert.match(told[0] ?? '', /Restarting after a crash \(1 of 3\)/)
+    assert.match(told.at(-1) ?? '', /stopped after it crashed 4 times/)
+    assert.equal(told.at(-1), harness.workers.status('local.once')?.message)
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
 })
 
 test('a worker that never says it is ready is stopped at the ready timeout, and counts as a crash', async () => {

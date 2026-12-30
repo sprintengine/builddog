@@ -36,8 +36,8 @@ import { getRendererHost, selectModuleEnabled } from '../../modules'
 import { guardsExtensionEditorClose } from '../../modules/extension-editors'
 import { basename, samePath } from '../../utils/paths'
 import { isServerDocument } from '../../utils/serverDocuments'
-import { EXTENSIONS_BROWSE_DEEPLINK, MODULES_SETTINGS_TAB } from '../settings/extensionsRoute'
-import { ModuleNotInstalledSurface, workspaceModuleAbsence } from './ModuleAbsenceSurfaces'
+import { EXTENSIONS_BROWSE_DEEPLINK } from '../settings/extensionsRoute'
+import { ModuleNotInstalledSurface, absentWorkspaceModule } from './ModuleAbsenceSurfaces'
 import {
   isSessionFailed,
   isSessionWorking,
@@ -2383,31 +2383,15 @@ function WorkspaceLayoutBody({
     openNewAgentTabRef.current?.()
   }, [isEmpty, canOpenNewAgentTab])
 
-  // A workspace whose mode is owned by a module that is absent or switched off
-  // renders the module-absence surface instead of its layout. The
-  // rule itself — which modes can be absent, and which of the two states this
-  // is — lives in `workspaceModuleAbsence`; this only paints the answer.
-  const moduleAbsence = workspaceModuleAbsence(workspaceMode, {
-    workspaceTypeModuleId: (mode) => getRendererHost().getWorkspaceType(mode)?.moduleId,
-    isModuleEnabled: (moduleId) => selectModuleEnabled(moduleOverrides, moduleId),
-  })
-  if (moduleAbsence) {
-    // A module that is on the machine and switched off is a toggle, not an
-    // install: sending that person to the storefront offers to reinstall what
-    // they already have.
-    const openSettings = () =>
-      openSettingsOverlay({
-        initialTab: moduleAbsence.kind === 'disabled' ? MODULES_SETTINGS_TAB : EXTENSIONS_BROWSE_DEEPLINK,
-      })
+  // A saved chat of a workspace type that nothing registers any more renders
+  // the module-absence surface instead of its layout.
+  const absentModule = absentWorkspaceModule(workspaceMode)
+  if (absentModule) {
     return (
       <div className="h-full pt-[36px]">
         <ModuleNotInstalledSurface
-          label={moduleAbsence.label}
-          installed={moduleAbsence.kind === 'disabled'}
-          {...(moduleAbsence.kind === 'disabled'
-            ? { actionLabel: copy.workspace.workspaceLayout.openModuleSettings }
-            : {})}
-          onOpenMarketplace={openSettings}
+          label={absentModule}
+          onOpenMarketplace={() => openSettingsOverlay({ initialTab: EXTENSIONS_BROWSE_DEEPLINK })}
         />
       </div>
     )

@@ -19,7 +19,14 @@ import {
   type McpToolRegistration,
   type McpToolResult,
 } from '../../shared/modules/mcp-tools'
-import { MAX_PICTURE_BYTES, type ArtifactChat, type ArtifactEdit, type Artifacts } from './artifacts'
+import {
+  MAX_ARTIFACT_NOTE,
+  MAX_ARTIFACT_TITLE,
+  MAX_PICTURE_BYTES,
+  type ArtifactChat,
+  type ArtifactEdit,
+  type Artifacts,
+} from './artifacts'
 
 // `artifact.save`, `artifact.list` and `artifact.read`: what a chat's agent
 // makes for the person to look at and come back to, under a name
@@ -31,8 +38,6 @@ import { MAX_PICTURE_BYTES, type ArtifactChat, type ArtifactEdit, type Artifacts
 
 export const ARTIFACT_SAVE_TOOL = 'artifact.save'
 
-const MAX_TITLE = 120
-const MAX_NOTE = 200
 const MAX_EDITS = 50
 
 export type ArtifactToolsDeps = {
@@ -73,13 +78,6 @@ function editsOf(value: unknown): ArtifactEdit[] | null {
     edits.push({ find: each.find, replace: each.replace })
   }
   return edits
-}
-
-/** One line of text, cut to a length; undefined for none. */
-function line(value: unknown, max: number): string | undefined {
-  if (typeof value !== 'string') return undefined
-  const text = value.replace(/\s+/gu, ' ').trim()
-  return text ? text.slice(0, max) : undefined
 }
 
 export function createArtifactTools(deps: ArtifactToolsDeps): McpToolRegistration[] {
@@ -140,7 +138,7 @@ export function createArtifactTools(deps: ArtifactToolsDeps): McpToolRegistratio
           artifactId: ID_SCHEMA,
           title: {
             type: 'string',
-            maxLength: MAX_TITLE,
+            maxLength: MAX_ARTIFACT_TITLE,
             description: 'A short name that the person reads. Needed the first time.',
           },
           format: { type: 'string', enum: [...STUDIO_ARTIFACT_FORMATS], description: 'Needed the first time.' },
@@ -161,7 +159,11 @@ export function createArtifactTools(deps: ArtifactToolsDeps): McpToolRegistratio
             type: 'string',
             description: 'A picture’s file: absolute, `~/`-relative, or relative to your working folder.',
           },
-          note: { type: 'string', maxLength: MAX_NOTE, description: 'What changed in this version, in a few words.' },
+          note: {
+            type: 'string',
+            maxLength: MAX_ARTIFACT_NOTE,
+            description: 'What changed in this version, in a few words.',
+          },
         },
         required: ['artifactId'],
         additionalProperties: false,
@@ -175,14 +177,12 @@ export function createArtifactTools(deps: ArtifactToolsDeps): McpToolRegistratio
           return toolError('invalid_arguments', said.badFormat(STUDIO_ARTIFACT_FORMATS.join(', ')))
         const given = await givenOf(chat, args)
         if (typeof given === 'string') return toolError('invalid_arguments', given)
-        const title = line(args.title, MAX_TITLE)
-        const note = line(args.note, MAX_NOTE)
         const format = args.path === undefined ? args.format : 'picture'
         const saved = await artifacts.save(chat, {
           id: args.artifactId,
-          ...(title ? { title } : {}),
+          ...(typeof args.title === 'string' ? { title: args.title } : {}),
           ...(isStudioArtifactFormat(format) ? { format } : {}),
-          ...(note ? { note } : {}),
+          ...(typeof args.note === 'string' ? { note: args.note } : {}),
           ...given,
         })
         if (!saved.ok) return toolError(saved.code, saved.message)

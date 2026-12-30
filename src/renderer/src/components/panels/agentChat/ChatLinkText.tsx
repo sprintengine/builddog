@@ -20,7 +20,7 @@ const words = copy.panels.agentChat.conversationLinks
  */
 export function openChatLinkFrom(link: ChatLink, from: ArtifactOwner | null): void {
   if (link.agentId && link.under && from && from.rootAgentId === link.under[0]) {
-    const chat = link.environmentId !== null ? chatOfLink({ ...link, environmentId: link.environmentId }) : null
+    const chat = link.environmentId !== null ? chatOfLink({ ...link, environmentId: link.environmentId }, from) : null
     if (chat && sameChat(from.chat, chat)) return openLinkedSubagent(from.workspaceId, link.under, link.agentId)
   }
   requestChatLinkOpen(link)

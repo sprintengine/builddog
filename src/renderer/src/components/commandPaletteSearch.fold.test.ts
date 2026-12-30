@@ -11,7 +11,7 @@ function switchRow(workspaceId: string, label: string, keywords = 'switch to Cha
     label,
     keywords,
     group: 'agents',
-    mark: { kind: 'chat', workspaceId, mode: 'standard' as never },
+    mark: { kind: 'chat', workspaceId },
     run: vi.fn(),
   }
 }

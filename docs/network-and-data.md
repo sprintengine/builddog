@@ -92,7 +92,8 @@ for them. Each goes only where the person pointed it.
 - **Agent work that nobody is watching.** BuildDog also gives agents work with
   nobody at the window, because someone set it up earlier. It runs the
   scheduled agents, the routines of projects and of dog bots, and the messages
-  that a person scheduled for later, each at its time. It wakes a chat when
+  that a person scheduled for later, each at its time. A policy can stop all of
+  those with `limits.schedules`. It wakes a chat when
   there is news about a pull request that its agent asked it to watch. It
   carries on a chat that a usage limit stopped once the limit resets, which
   Settings can turn off, and work that a restart cut short. Each of these is an
@@ -107,8 +108,8 @@ for them. Each goes only where the person pointed it.
 - **Installing and updating agent CLIs.** On the person's request, BuildDog
   runs the CLI's own installer or `npm install -g`, or `brew`. Several vendors
   publish an installer script, which is downloaded and run, as the vendor
-  documents. The policy's allow list keeps a CLI from being installed in a
-  container or started.
+  documents. BuildDog installs, updates and starts only the CLIs that
+  the policy's `limits.agents.allow` lists.
 - **Container chats.** The container image comes from
   `ghcr.io/sprintengine/builddog-container`, or is built on this machine from a
   Node image pinned by digest. On a Mac that has Homebrew and no Docker,

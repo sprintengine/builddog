@@ -7,6 +7,7 @@ import { afterEach, test } from 'vitest'
 import { followEnvironmentChats, followedEnvironmentChats } from '../../../studio/environmentChats'
 import { fakePairedStudios, PAIRED_STUDIO_CAPABILITIES } from '../../../studio/environmentStudio.double'
 import { StudioError } from '../../../../../../packages/client-runtime/src/public'
+import { copy } from '../../../../../shared/copy'
 import { useToastStore } from '../../../store/toastStore'
 import { subscribeChatLinkOpenRequest } from './environmentChatOpenRequest'
 import { ConfirmActionHost } from '../../actions/confirmAction'
@@ -140,6 +141,33 @@ test('files that did not come along are named, also when the chat opens at once'
   assert.match(toast?.description ?? '', /did not come along: a\.pdf, b\.mov, c\.zip and 1 more\. .*25 MB each/u)
 })
 
+test('artifacts that did not come along are named, beside the files', async () => {
+  const studio = await setup()
+  const [machine] = chatTransferMachines(chat)!
+  studio.answers['chatTransfer.arrive'] = () => ({
+    workspaceId: 'new',
+    agentId: 'agent-new',
+    branch: null,
+    missingArtifacts: ['Checkout'],
+  })
+  const gone = noteChatInFront(chatTransferKey(chat), () => true)
+  await moveChatToMachine(chat, 'Fix it', machine!)
+  gone()
+  const [toast] = useToastStore.getState().toasts
+  assert.equal(toast?.tone, 'warn')
+  assert.match(toast?.description ?? '', /^This artifact did not come along: Checkout\. /u)
+  const words = copy.panels.agentChat.chatTransfer
+  assert.match(
+    words.leftBehind({ missingFiles: ['a.pdf'], missingArtifacts: ['A', 'B', 'C', 'D'] }),
+    /^This attached file did not come along: a\.pdf\. .* These artifacts did not come along: A, B, C and 1 more\. /u,
+  )
+  assert.match(words.leftBehind({ missingSurfaces: ['a', 'b'] }), /^2 cards that the agent showed in the chat did not/u)
+  assert.match(
+    words.leftBehind({ missingPullRequests: ['acme/app#1'] }),
+    /^This pull request isn’t linked to the chat there: acme\/app#1\. /u,
+  )
+})
+
 test('a refusal says why and gives the chat back, and a move that was cut short can go on or be ended', async () => {
   const studio = await setup()
   const [machine] = chatTransferMachines(chat)!
@@ -167,6 +195,14 @@ test('a refusal says why and gives the chat back, and a move that was cut short 
   studio.calls.length = 0
   await keepTransferredChat(chat, 'Fix it', transfer)
   assert.deepEqual(asked(studio), ['c2 check', 'c1 cancel'])
+  assert.ok(!useToastStore.getState().toasts.some((toast) => /stays here/u.test(toast.title)))
+
+  // The other machine cannot be asked: the chat stays here, and the person is told that it may be there too.
+  const nowhere = { ...transfer, to: { environmentId: 'env-gone', name: 'build-box' } }
+  await keepTransferredChat(chat, 'Fix it', nowhere)
+  const warned = useToastStore.getState().toasts.find((toast) => /stays here/u.test(toast.title))
+  assert.equal(warned?.tone, 'warn')
+  assert.match(warned?.description ?? '', /couldn’t reach build-box, so the chat may be going on there too/u)
 
   studio.calls.length = 0
   studio.answers['chatTransfer.arrive'] = () => ({ workspaceId: 'new', agentId: 'agent-new', branch: null })

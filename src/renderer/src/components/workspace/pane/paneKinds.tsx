@@ -1,4 +1,4 @@
-import type { RegisteredModalSurfaceLauncher, SurfaceIconComponent } from '../../../modules/renderer-host'
+import type { SurfaceIconComponent } from '../../../modules/renderer-host'
 import { windowPolicyAllows } from '../../../studio/policyFeatures'
 import type { WorkspacePaneTabKind } from '../../../../../shared/workspace'
 import { copy } from '../../../../../shared/copy'
@@ -7,22 +7,10 @@ import { ExtensionsGlyph } from '../../AppIcons'
 // The kinds the workspace pane can open, in the order the "+" menu and the
 // empty-state launcher list them. A kind whose module is disabled is absent
 // from both, not present-but-empty.
-//
-// Most kinds become a TAB of the pane. A kind with `modalSurfaceId` does not:
-// picking it floats that registered modal surface over the page at workbench
-// width instead (Reviews, 2026-09-05). The pane is still where the person
-// reaches for it — it sits in the same list as Browser and Diff, because it is
-// the same kind of thing, a view of this workspace's work — but the pane
-// column is too narrow to read a walkthrough in, so the pane hands it off.
-//
-// Those modal rows are CONTRIBUTED, not listed here (D7, 2026-09-10): a module
-// declares one on its modal surface (`registerModalSurface({ launcher })`) and
-// `composePaneKinds` appends it to the static list below. Reviews was the one
-// hard-coded row, and it left with the review module.
 
 // What the launcher and the "+" menu can pick: every tab kind, plus the ids of
-// contributed modal rows — open strings, because the shell cannot know them.
-// The `(string & {})` arm keeps editor completion on the tab kinds.
+// the rows that extensions add, which are open strings because the shell cannot
+// know them. The `(string & {})` arm keeps editor completion on the tab kinds.
 export type PaneLaunchKind = WorkspacePaneTabKind | (string & {})
 
 export type PaneKindDefinition = {
@@ -36,8 +24,6 @@ export type PaneKindDefinition = {
   // The same component type a module hands the host, so a contributed row's
   // glyph and a built-in one are the same kind of thing here.
   Glyph: SurfaceIconComponent
-  // Set when picking the kind opens a modal surface rather than a pane tab.
-  modalSurfaceId?: string
   // Set when the kind is an installed extension's panel: the tab it opens.
   extensionPanel?: { key: string; panel: string }
   // Set when the kind cannot open beside this chat: its row is off and says why.
@@ -203,17 +189,9 @@ const TAB_ONLY_PANE_KINDS: readonly PaneKindDefinition[] = [
   WORK_PANE_KIND,
 ]
 
-// The list one pane offers: the shell's own kinds, then the rows modules
-// contributed, each dropped when its module is off (absent, never greyed).
-//
-// Static rows win a letter collision. The shell's keys are muscle memory and
-// the person did not install anything to lose them, so a contributed row that
-// wants a taken letter — or one an earlier contributed row already took —
-// keeps its label and glyph and simply has no shortcut; the launchers print
-// nothing in the hint column and no keypress opens it. Two modules cannot be
-// made to agree on letters, so the arbitration has to live here.
+// The list one pane offers: the shell's own kinds, then the panels of installed
+// extensions, each dropped when its module is off (absent, never greyed).
 export function composePaneKinds(
-  launchers: readonly RegisteredModalSurfaceLauncher[],
   moduleEnabled: (moduleId: string) => boolean,
   extensionPanels: readonly ExtensionPanelRow[] = [],
   /** The chat is a project's. */
@@ -225,22 +203,8 @@ export function composePaneKinds(
       (!definition.moduleId || moduleEnabled(definition.moduleId)) &&
       (definition.kind !== 'browser' || windowPolicyAllows('browser')),
   )
-  const taken = new Set(kinds.map((definition) => definition.letter))
-  for (const launcher of launchers) {
-    if (!moduleEnabled(launcher.moduleId)) continue
-    const free = launcher.letter.length > 0 && !taken.has(launcher.letter)
-    if (free) taken.add(launcher.letter)
-    kinds.push({
-      kind: launcher.surfaceId,
-      label: launcher.label,
-      letter: free ? launcher.letter : '',
-      moduleId: launcher.moduleId,
-      Glyph: launcher.Glyph,
-      modalSurfaceId: launcher.surfaceId,
-    })
-  }
-  // An extension's panels come last, with no letter: the shell's keys and the
-  // app's own modules' keep theirs.
+  // An extension's panels come last, with no letter: the shell's keys keep
+  // theirs.
   for (const row of extensionPanels) {
     if (!row.elsewhere && !moduleEnabled(row.key)) continue
     kinds.push({
@@ -263,8 +227,8 @@ export function withoutTerminal(kinds: PaneKindDefinition[], reason: string | un
   )
 }
 
-// A tab's own row. Only ever asked about TAB kinds (a contributed row opens a
-// modal and never becomes a tab), so the static lists are the whole answer.
+// A tab's own row. Only ever asked about TAB kinds, so the static lists are the
+// whole answer.
 export function paneKindDefinition(kind: PaneLaunchKind): PaneKindDefinition {
   return (
     STATIC_PANE_KINDS.find((definition) => definition.kind === kind) ??

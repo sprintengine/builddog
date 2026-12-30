@@ -1532,3 +1532,71 @@ test('a thread there whose session closed is still heard when its machine sends 
   await settle()
   assert.equal(h.notices.linkCount(), 1)
 })
+
+test('what a person writes to a sub-agent whose task is done is no new report, also after a restart', async () => {
+  for (const wrote of ['after the report went', 'while the report was read']) {
+    const storage = memoryStorage()
+    const parts = {
+      storage,
+      terminals: [],
+      chats: [leadChat()],
+      readChild: () => ({ waiting: false, end: { at: 7, status: 'completed' as const } }),
+      readSubagentResult: async () => ({ text: 'Refunds work.', truncated: false }),
+    }
+    const h = harness(parts)
+    h.notices.link({ parent: PROJECT_LEAD, child: FAR })
+    h.notices.onConversationEvent({ ...farEvent('turn_completed'), createdAt: 7 })
+    if (wrote === 'after the report went') await settle()
+    for (const at of [9, 12]) {
+      h.notices.onConversationEvent({ ...farEvent('turn_started'), createdAt: at })
+      h.notices.onConversationEvent({ ...farEvent('turn_completed'), createdAt: at + 1 })
+    }
+    await settle()
+    assert.equal(h.turns.length, 1, wrote)
+    assert.match(h.turns[0]!.message, /Refunds work\./u)
+    // The app is closed while the person writes once more.
+    await h.notices.freeze()
+    const after = harness(parts)
+    await after.notices.restore()
+    await settle()
+    assert.equal(after.turns.length, 0, wrote)
+    // Its own work wakes it later, and that is its report.
+    after.notices.onConversationEvent({ ...farEvent('turn_completed'), createdAt: 20, payload: { ownReport: true } })
+    await settle()
+    assert.equal(after.turns.length, 1, wrote)
+  }
+})
+
+test('a sub-agent here that answered a person after its task is not told as stopped by a restart', async () => {
+  const storage = memoryStorage()
+  const parts = {
+    storage,
+    chats: [chat({ status: 'ready', phase: 'idle' })],
+    readChild: () => ({ waiting: false, end: { at: 7, status: 'completed' as const } }),
+  }
+  const h = harness(parts)
+  h.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+  h.notices.onConversationEvent(chatEvent('turn_completed', { ...STOPPED_REVIEWER, createdAt: 7 }))
+  await settle()
+  h.notices.onConversationEvent(chatEvent('user_message', { ...STOPPED_REVIEWER, createdAt: 8 }))
+  h.notices.onConversationEvent(chatEvent('turn_completed', { ...STOPPED_REVIEWER, createdAt: 9 }))
+  await settle()
+  assert.equal(h.turns.length, 1)
+  await h.notices.freeze()
+  const after = harness(parts)
+  await after.notices.restore()
+  assert.equal(after.notices.pendingCount(CHAT_PARENT), 0)
+})
+
+test('a next task that was refused for want of a sign-in is told as that, once', async () => {
+  const signIn = { name: 'Grok', offered: true }
+  const h = harness({
+    chats: [chat({ status: 'ready', phase: 'idle' })],
+    readChild: () => ({ waiting: false, end: { at: 1, status: 'failed', signIn } }),
+  })
+  h.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+  h.notices.subagentFailed({ workspaceId: 'ws-1', agentId: REVIEWER.agentId }, 'Not signed in.')
+  await settle()
+  assert.equal(h.turns.length, 1)
+  assert.match(h.turns[0]!.message, /Grok is not signed in, and the person has been shown a sign-in/u)
+})

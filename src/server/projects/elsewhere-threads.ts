@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto'
 
-import type { StudioContainerPlace, StudioCreatedConversation } from '../../../packages/studio-protocol/src/public'
+import type {
+  StudioContainerPlace,
+  StudioCreatedConversation,
+  StudioListChange,
+} from '../../../packages/studio-protocol/src/public'
 import type { ConversationSubagentPlace } from '../../../packages/conversation-protocol/src/public'
 import { presentStudioFailure } from '../../../packages/client-runtime/src/public'
 import type { ConversationSubagentAnsweredPayload } from '../../../packages/conversation-protocol/src/events'
@@ -139,8 +143,20 @@ type Follow = {
   look: ReturnType<typeof setTimeout> | null
   /** Since when its chat has no session that runs, while its task has not ended. */
   lostSince: number | null
+  /** Its row in its machine's list, as it was last read. */
+  row?: string
   /** Frames are taken one after another: an earlier page may have to be read in between. */
   taking: Promise<void>
+}
+
+/** One of a machine's own lists, by the name that its changes are told under. */
+type FarList = StudioListChange['what']
+type ListsRead = {
+  timer: ReturnType<typeof setTimeout> | null
+  at: number
+  /** The lists that are to be read next. */
+  due: Set<FarList>
+  stop(): void
 }
 
 export type ElsewhereThreads = ReturnType<typeof createElsewhereThreads>
@@ -157,7 +173,7 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
   const launching = new Map<string, Promise<ElsewhereLaunch>>()
   const delivering = new Map<string, Promise<{ ok: true } | { ok: false; message: string }>>()
   const follows = new Map<string, Follow>()
-  const listsRead = new Map<string, { timer: ReturnType<typeof setTimeout> | null; at: number; stop(): void }>()
+  const listsRead = new Map<string, ListsRead>()
   const cloning = new Map<string, Promise<RepositoryThere>>()
   /** The chats that a machine's list left out, and when that was first seen. */
   const missing = new Map<string, number>()
@@ -343,12 +359,8 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     return () => void eventListeners.delete(listener)
   }
   listenersOf((event) => lifecycle.onConversationEvent(event))
-  const answersHear = new Set<(event: ConversationEvent) => void>()
-  createSubagentAnswers({
-    onEvent: (listener) => {
-      answersHear.add(listener)
-      return listenersOf(listener)
-    },
+  const answers = createSubagentAnswers({
+    onEvent: listenersOf,
     agentOf: (chat) => {
       const thread = find(chat)
       return thread && agentOf(chat, thread)
@@ -478,21 +490,15 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
       }),
     }))
     for (const listener of [...eventListeners]) listener(heard)
-    if (turnEnded) readListsSoon(thread.place.environmentId)
+    if (turnEnded) readListsSoon(thread.place.environmentId, 'conversations')
   }
 
   /** What it asked before this server last started, and nobody has answered: an answer is kept with its question. */
   function askedBefore(chat: ChatRef, follow: Follow, events: readonly ConversationEvent[]): void {
-    const open = new Map<unknown, ConversationEvent>()
     for (const event of events) {
       if (event.seq !== undefined && event.seq > follow.seq) break
-      if (event.type === 'approval_requested') open.set(event.payload?.requestId, event)
-      if (event.type === 'approval_resolved') open.delete(event.payload?.requestId)
-      if (event.type === 'turn_completed' || event.type === 'turn_failed')
-        for (const [id, asked] of open) if (asked.payload?.blocking !== false) open.delete(id)
+      answers.heardBefore(heardAs(chat, event, follow.machine))
     }
-    for (const event of open.values())
-      for (const listener of answersHear) listener(heardAs(chat, event, follow.machine))
   }
 
   async function takeSnapshot(
@@ -641,14 +647,20 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
 
   // ── A machine's own lists ──────────────────────────────────────────────────
 
-  function readListsSoon(environmentId: string): void {
+  /** Read one of a machine's lists again, or both when it is not known which of them changed. */
+  function readListsSoon(environmentId: string, what?: FarList): void {
     const read = listsRead.get(environmentId)
-    if (!read || read.timer) return
+    if (!read) return
+    if (what !== 'workspaces') read.due.add('conversations')
+    if (what !== 'conversations') read.due.add('workspaces')
+    if (read.timer) return
     read.timer = setTimeout(
       () => {
         read.timer = null
         read.at = Date.now()
-        void readLists(environmentId).catch(() => undefined)
+        const due = new Set(read.due)
+        read.due.clear()
+        void readLists(environmentId, due, read).catch(() => undefined)
       },
       Math.max(waits.lookMs ?? LOOK_AFTER_MS, read.at + (waits.lookMs ? 0 : LISTS_EVERY_MS) - Date.now()),
     )
@@ -656,26 +668,38 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
   }
 
   /** What only the lists of a machine say of its chats: a new name, a branch, pull requests, and a chat that is gone. */
-  async function readLists(environmentId: string): Promise<void> {
+  async function readLists(environmentId: string, due: ReadonlySet<FarList>, read: ListsRead): Promise<void> {
     const machine = machines?.up(environmentId)
     if (!machine) return
+    // One that could not be read says nothing of its chats, and is read with the next change.
+    const unread = (what: FarList) => () => {
+      read.due.add(what)
+      return null
+    }
     const [rows, workspaces] = await Promise.all([
-      machine.client.request('conversation.list', {}).then(
-        (answer) => answer.conversations,
-        () => [],
-      ),
-      machine.client.request('workspaces.list', {}).then(
-        (answer) => answer.workspaces,
-        () => null,
-      ),
+      due.has('conversations')
+        ? machine.client
+            .request('conversation.list', {})
+            .then((answer) => answer.conversations, unread('conversations'))
+        : null,
+      due.has('workspaces')
+        ? machine.client.request('workspaces.list', {}).then((answer) => answer.workspaces, unread('workspaces'))
+        : null,
     ])
     if (machines?.up(environmentId)?.client !== machine.client) return
     for (const { chat, thread } of everyThread()) {
       if (thread.place.environmentId !== environmentId || !thread.place.chatId || thread.gone) continue
-      const row = rows.find((each) => each.workspaceId === thread.place.chatId && each.agentId === thread.agentId)
+      const row = rows?.find((each) => each.workspaceId === thread.place.chatId && each.agentId === thread.agentId)
       const workspace = workspaces?.find((each) => each.id === thread.place.chatId)
       const following = follows.get(keyOf(chat))
-      if (following) lookSoon(chat, following)
+      if (following) {
+        // One that is over stands still, and is only looked at when its own row
+        // moved. One at work is looked at each time: its session may be over
+        // without a word (`seeWhetherLost`).
+        const said = rows ? JSON.stringify(row) : following.row
+        if (onItsTask(thread) || said !== following.row) lookSoon(chat, following)
+        following.row = said
+      }
       if (!workspace && workspaces) {
         // Seen twice: a server that has only just started may not hold its chats yet.
         const since = missing.get(keyOf(chat))
@@ -685,10 +709,10 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
           chatIsGone(chat, thread)
           continue
         }
-        readListsSoon(environmentId)
+        readListsSoon(environmentId, 'workspaces')
         continue
       }
-      missing.delete(keyOf(chat))
+      if (workspaces) missing.delete(keyOf(chat))
       const name = workspace?.name.replace(/\s+/gu, ' ').trim().slice(0, NAME_MAX_CHARS)
       change(chat, (current) => ({
         ...current,
@@ -729,8 +753,11 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     for (const { chat, thread } of everyThread()) {
       const { environmentId, chatId } = thread.place
       if (!environmentId || thread.gone) continue
+      // One that ended has nothing for this server to wake a machine for. A
+      // container with a resume set is never put to rest, and one that a reboot
+      // stopped is started by connecting to it, as this does while it follows.
       const needed =
-        mayGoOn(thread, at) || thread.sending !== undefined || thread.asked === true || launching.has(keyOf(chat))
+        onItsTask(thread) || thread.sending !== undefined || thread.asked === true || launching.has(keyOf(chat))
       const waitsForIt = thread.agent.subagentQueued !== undefined && machines.failed(environmentId)
       if (!needed && !waitsForIt && !isFollowed(thread, at)) continue
       wanted.set(environmentId, { wake: needed || wanted.get(environmentId)?.wake === true })
@@ -758,7 +785,12 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
       listsRead.set(environmentId, {
         timer: null,
         at: 0,
-        stop: client.subscribe('conversations.changed', {}, { onPayload: () => readListsSoon(environmentId) }),
+        due: new Set(),
+        stop: client.subscribe(
+          'conversations.changed',
+          {},
+          { onPayload: ({ what }) => readListsSoon(environmentId, what) },
+        ),
       })
       readListsSoon(environmentId)
     }

@@ -4,7 +4,9 @@ import type { StudioProjectRoutine } from '../../../../../../../packages/studio-
 import { copy } from '../../../../../../shared/copy'
 import { errorMessage } from '../../../../../../shared/errors'
 import { showToast } from '../../../../store/toastStore'
+import { useMachineManagedPolicy } from '../../../../studio/machineManagedPolicy'
 import { projectsApi } from '../../../../studio/projects'
+import { schedulesRefusalOf } from '../../../../studio/schedulesPolicy'
 import { ScheduleGlyph } from '../../../AppIcons'
 import { targetOfProject, type WindowProject } from '../../../projects/projectsModel'
 import { RoutineNote, scheduleWords } from '../../../residents/RoutineWhen'
@@ -20,8 +22,9 @@ const shared = copy.residents
 export function ProjectRoutines({ project }: { project: WindowProject }): JSX.Element | null {
   const dialog = useConfirmDialog()
   const routines = project.routines ?? []
-  if (routines.length === 0) return null
   const target = targetOfProject(project)
+  const off = schedulesRefusalOf(useMachineManagedPolicy(target.route, target.name))
+  if (routines.length === 0) return null
 
   const attempt = (title: string, work: Promise<unknown>): void => {
     work.catch((error: unknown) => showToast({ tone: 'error', title, description: errorMessage(error) }))
@@ -38,6 +41,7 @@ export function ProjectRoutines({ project }: { project: WindowProject }): JSX.El
   return (
     <section aria-label={words.title} data-project-routines="">
       <h3 className="mb-0.5 text-meta text-[color:var(--text-muted)]">{words.title}</h3>
+      {off ? <p className="pl-2 text-meta text-[color:var(--text-muted)]">{off}</p> : null}
       <ul className="flex flex-col">
         {routines.map((routine) => (
           <li key={routine.id} className="flex min-w-0 items-start gap-2.5 py-1 pl-2" data-project-routine={routine.id}>
@@ -52,15 +56,19 @@ export function ProjectRoutines({ project }: { project: WindowProject }): JSX.El
               <OverflowMenu
                 ariaLabel={shared.actionsFor(routine.title)}
                 items={[
-                  {
-                    id: 'pause',
-                    label: routine.pausedAt === null ? shared.pause : shared.resume,
-                    onSelect: () =>
-                      attempt(
-                        shared.routineNotChanged,
-                        projectsApi.pauseRoutine(target, project.id, routine.id, routine.pausedAt === null),
-                      ),
-                  },
+                  ...(off && routine.pausedAt !== null
+                    ? []
+                    : [
+                        {
+                          id: 'pause',
+                          label: routine.pausedAt === null ? shared.pause : shared.resume,
+                          onSelect: () =>
+                            attempt(
+                              shared.routineNotChanged,
+                              projectsApi.pauseRoutine(target, project.id, routine.id, routine.pausedAt === null),
+                            ),
+                        },
+                      ]),
                   { id: 'delete', label: shared.delete, destructive: true, onSelect: () => void remove(routine) },
                 ]}
               />

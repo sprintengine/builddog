@@ -33,12 +33,14 @@ export function ProjectRoutineRows({
 }) {
   const styles = useThemedStyles(createStyles);
   const now = useNow(false);
+  const off = useChats().schedulesOff(project.deviceId);
   if (!project.routines?.length) return null;
   return (
     <View style={styles.group}>
       <Text accessibilityRole="header" style={styles.heading}>
         {words.title}
       </Text>
+      {off ? <Text style={styles.line}>{off}</Text> : null}
       {project.routines.map((routine) => (
         <Pressable
           accessibilityRole="button"
@@ -76,7 +78,9 @@ export function ProjectRoutineSheets({
   const styles = useThemedStyles(createStyles);
   const toast = useToast();
   const handoff = useSheetHandoff();
-  const { pauseProjectRoutine, deleteProjectRoutine } = useChats();
+  const { pauseProjectRoutine, deleteProjectRoutine, schedulesOff } = useChats();
+  // One that is paused stays paused where that machine's policy lets nothing run at a set time.
+  const mayResume = schedulesOff(project.deviceId) === null;
   // Kept while its question slides away, so the question does not lose its name.
   const [deleting, setDeleting] = useState<StudioProjectRoutine | null>(null);
   const [asking, setAsking] = useState(false);
@@ -106,11 +110,13 @@ export function ProjectRoutineSheets({
         {picked ? (
           <>
             <Text style={styles.about}>{picked.about}</Text>
-            <SheetOption
-              icon={<ScheduleIcon size={iconSize.sm} />}
-              label={picked.pausedAt === null ? shared.pause : shared.resume}
-              onPress={() => void pause(picked)}
-            />
+            {picked.pausedAt === null || mayResume ? (
+              <SheetOption
+                icon={<ScheduleIcon size={iconSize.sm} />}
+                label={picked.pausedAt === null ? shared.pause : shared.resume}
+                onPress={() => void pause(picked)}
+              />
+            ) : null}
             <SheetOption
               danger
               icon={<CloseIcon size={iconSize.sm} />}

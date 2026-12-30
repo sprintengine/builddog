@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { ScrollView } from "react-native";
+import { ScrollView, StyleSheet, Text } from "react-native";
 
+import { useChatOffers } from "../../api/chatOffers";
 import { createResidentsApi } from "../../api/residents";
 import type { ApiResult, MobileSession } from "../../api/types";
 import type { Resident, ResidentRoutine } from "../../../../packages/studio-protocol/src/public";
@@ -16,6 +17,8 @@ import { StateBlock } from "../../components/StateBlock";
 import { useToast } from "../../components/Toast";
 import { useNow } from "../../components/useNow";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
+import { useThemedStyles } from "../../theme/ThemeProvider";
+import { typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import { routineLine } from "./routineLines";
 
@@ -37,6 +40,10 @@ export function ResidentRoutinesScreen({
   onEdit: (routineId?: string) => void;
 }) {
   const content = useListContentStyle();
+  const styles = useThemedStyles(createStyles);
+  // Where that desktop's policy lets nothing run at a set time, the routines
+  // stay listed with the reason, and can be paused and deleted.
+  const off = useChatOffers(session).schedulesOff;
   const toast = useToast();
   const now = useNow(false);
   const handoff = useSheetHandoff();
@@ -71,7 +78,7 @@ export function ResidentRoutinesScreen({
       onBack={onBack}
       title={words.title}
       trailing={
-        resident ? (
+        resident && !off ? (
           <CircleButton
             icon={<PlusIcon size={iconSize.md} tone="textPrimary" />}
             label={words.add}
@@ -81,6 +88,7 @@ export function ResidentRoutinesScreen({
       }
     >
       <ScrollView contentContainerStyle={content}>
+        {off ? <Text style={styles.off}>{off}</Text> : null}
         {routines.length ? (
           <Card variant="list">
             {routines.map((routine, index) => (
@@ -93,7 +101,7 @@ export function ResidentRoutinesScreen({
               />
             ))}
           </Card>
-        ) : resident ? (
+        ) : resident && !off ? (
           <StateBlock
             action={{ label: words.add, onPress: () => onEdit() }}
             body={words.none(resident.name)}
@@ -110,25 +118,31 @@ export function ResidentRoutinesScreen({
       >
         {picked ? (
           <>
-            <SheetOption icon={<PlayIcon size={iconSize.sm} />} label={words.runNow} onPress={() => act(api?.runRoutine(picked.id), words.started)} />
-            <SheetOption
-              icon={<ScheduleIcon size={iconSize.sm} />}
-              label={picked.pausedAt === null ? words.pause : words.resume}
-              onPress={() =>
-                act(
-                  api?.pauseRoutine(picked.id, picked.pausedAt === null),
-                  picked.pausedAt === null ? words.pausedNow : words.resumedNow,
-                )
-              }
-            />
-            <SheetOption
-              icon={<PencilIcon size={iconSize.sm} />}
-              label={words.edit}
-              onPress={() => {
-                setPicked(null);
-                handoff.after(() => onEdit(picked.id));
-              }}
-            />
+            {off ? null : (
+              <SheetOption icon={<PlayIcon size={iconSize.sm} />} label={words.runNow} onPress={() => act(api?.runRoutine(picked.id), words.started)} />
+            )}
+            {off && picked.pausedAt !== null ? null : (
+              <SheetOption
+                icon={<ScheduleIcon size={iconSize.sm} />}
+                label={picked.pausedAt === null ? words.pause : words.resume}
+                onPress={() =>
+                  act(
+                    api?.pauseRoutine(picked.id, picked.pausedAt === null),
+                    picked.pausedAt === null ? words.pausedNow : words.resumedNow,
+                  )
+                }
+              />
+            )}
+            {off ? null : (
+              <SheetOption
+                icon={<PencilIcon size={iconSize.sm} />}
+                label={words.edit}
+                onPress={() => {
+                  setPicked(null);
+                  handoff.after(() => onEdit(picked.id));
+                }}
+              />
+            )}
             <SheetOption
               danger
               icon={<CloseIcon size={iconSize.sm} />}
@@ -157,3 +171,8 @@ export function ResidentRoutinesScreen({
     </ScreenFrame>
   );
 }
+
+const createStyles = ({ colors }: Theme) =>
+  StyleSheet.create({
+    off: { ...typography.body, color: colors.textMuted },
+  });

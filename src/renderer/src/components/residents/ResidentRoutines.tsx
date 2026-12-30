@@ -9,7 +9,9 @@ import { copy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
 import type { EnvironmentTarget } from '../../studio/environmentStudio'
 import { showToast } from '../../store/toastStore'
+import { useMachineManagedPolicy } from '../../studio/machineManagedPolicy'
 import { residentsApi } from '../../studio/residents'
+import { schedulesRefusalOf } from '../../studio/schedulesPolicy'
 import {
   InlineNotice,
   Input,
@@ -41,6 +43,8 @@ export function ResidentRoutines({
 }): JSX.Element {
   const [editing, setEditing] = useState<ResidentRoutine | 'new' | null>(null)
   const dialog = useConfirmDialog()
+  // That desktop's policy lets nothing run at a set time: the saved ones stay, and can be paused or deleted.
+  const off = schedulesRefusalOf(useMachineManagedPolicy(desktop.route, desktop.name))
 
   if (editing)
     return (
@@ -66,7 +70,8 @@ export function ResidentRoutines({
   }
   return (
     <div className="flex flex-col gap-1">
-      {routines.length === 0 ? (
+      {off ? <p className="px-2 py-1 text-body text-[color:var(--text-muted)]">{off}</p> : null}
+      {routines.length === 0 && !off ? (
         <p className="px-2 py-1 text-body text-[color:var(--text-muted)]">{words.noRoutines(resident.name)}</p>
       ) : null}
       {routines.map((routine) => (
@@ -85,35 +90,45 @@ export function ResidentRoutines({
           <OverflowMenu
             ariaLabel={words.actionsFor(routine.title)}
             items={[
-              {
-                id: 'run',
-                label: words.runNow,
-                // The answer says only that it is starting. How it went comes later, as its last run.
-                onSelect: () =>
-                  attempt(
-                    words.routineNotRun,
-                    residentsApi
-                      .runRoutine(desktop, routine.id)
-                      .then(() => showToast({ tone: 'neutral', title: words.routineStarted(routine.title) })),
-                  ),
-              },
-              {
-                id: 'pause',
-                label: routine.pausedAt === null ? words.pause : words.resume,
-                onSelect: () =>
-                  attempt(
-                    words.routineNotChanged,
-                    residentsApi.pauseRoutine(desktop, routine.id, routine.pausedAt === null),
-                  ),
-              },
+              ...(off
+                ? []
+                : [
+                    {
+                      id: 'run',
+                      label: words.runNow,
+                      // The answer says only that it is starting. How it went comes later, as its last run.
+                      onSelect: () =>
+                        attempt(
+                          words.routineNotRun,
+                          residentsApi
+                            .runRoutine(desktop, routine.id)
+                            .then(() => showToast({ tone: 'neutral', title: words.routineStarted(routine.title) })),
+                        ),
+                    },
+                  ]),
+              ...(off && routine.pausedAt !== null
+                ? []
+                : [
+                    {
+                      id: 'pause',
+                      label: routine.pausedAt === null ? words.pause : words.resume,
+                      onSelect: () =>
+                        attempt(
+                          words.routineNotChanged,
+                          residentsApi.pauseRoutine(desktop, routine.id, routine.pausedAt === null),
+                        ),
+                    },
+                  ]),
               { id: 'delete', label: words.delete, destructive: true, onSelect: () => void remove(routine) },
             ]}
           />
         </div>
       ))}
-      <div className="px-2 pt-1">
-        <OutlineButton onClick={() => setEditing('new')}>{words.addRoutine}</OutlineButton>
-      </div>
+      {off ? null : (
+        <div className="px-2 pt-1">
+          <OutlineButton onClick={() => setEditing('new')}>{words.addRoutine}</OutlineButton>
+        </div>
+      )}
     </div>
   )
 }

@@ -36,8 +36,23 @@ import { goToResidentOfLink, goToResidentsPlace } from './residentsPlace'
 // view itself has tests of its own, so here it only says which chat it was
 // given and draws what the page puts at its foot.
 
+const managed = vi.hoisted(() => ({ policy: null as unknown }))
+vi.mock('../../studio/managedPolicy', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../studio/managedPolicy')>()
+  return {
+    ...real,
+    useManagedPolicy: (api?: object) => {
+      const own = real.useManagedPolicy(api)
+      return managed.policy ? { policy: managed.policy, organization: 'Acme', supportUrl: null } : own
+    },
+  }
+})
+
 const lessMotion = vi.hoisted(() => ({ asked: false }))
 vi.mock('../panels/agentChat/reducedMotion', () => ({ prefersReducedMotion: () => lessMotion.asked }))
+// The policy of the desktop that keeps the dog bots, where a test gives it one.
+const desktopPolicy = vi.hoisted(() => ({ managed: null as unknown }))
+vi.mock('../../studio/machineManagedPolicy', () => ({ useMachineManagedPolicy: () => desktopPolicy.managed }))
 vi.mock('../panels/AgentChatView', () => ({
   default: function Chat({
     chat,
@@ -469,6 +484,20 @@ test('a look for a newer version that is refused says why', async () => {
   useAppUpdateStore.setState({ state: null })
 })
 
+test('a policy that turns updates off says who did, in place of a look for a newer version', async () => {
+  managed.policy = { limits: { updates: { enabled: false } } }
+  try {
+    studio.answers['residents.computer.check'] = () => ({ problem: { words: 'This version can’t.', canFix: false } })
+    studio.answers['residents.list'] = () => snapshotOf({ residents: [] })
+    await show()
+    expect(host.textContent).toContain('This version can’t.')
+    expect(host.textContent).toContain('Acme manages BuildDog on this computer and has turned updates off.')
+    expect(named('Check for updates')).toHaveLength(0)
+  } finally {
+    managed.policy = null
+  }
+})
+
 test('the window buttons get a ground only while a painting is on screen', async () => {
   const seen: boolean[] = []
   function Buttons() {
@@ -768,6 +797,39 @@ test('its row menu leads to its routines, and they open once', async () => {
   expect(open()).not.toBeNull()
   await press('Routines')
   expect(open()).toBeNull()
+})
+
+test('where the policy lets nothing run at a set time, a dog bot’s routines stay and none is added or run', async () => {
+  desktopPolicy.managed = {
+    policy: { version: 1, organization: 'Acme', limits: { schedules: { enabled: false } } },
+    organization: 'Acme',
+    supportUrl: null,
+  }
+  studio.answers['residents.list'] = () =>
+    snapshotOf({
+      routines: [
+        {
+          id: 'rt-1',
+          residentId: 'r-1',
+          title: 'Download new invoices',
+          prompt: 'Get them.',
+          schedule: { cron: '0 8 * * 1', timezone: 'UTC' },
+          pausedAt: null,
+          nextAt: null,
+          lastRun: null,
+        },
+      ],
+    })
+  await show()
+  await press('Routines')
+  expect(document.body.textContent).toContain('On this machine, Acme doesn’t let agents start work at a set time.')
+  expect([...document.querySelectorAll('button')].map((each) => each.textContent)).not.toContain('Add a routine')
+  await press('Actions for Download new invoices')
+  expect([...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual([
+    'Pause',
+    'Delete',
+  ])
+  desktopPolicy.managed = null
 })
 
 test('a routine is added on a schedule, paused and run', async () => {

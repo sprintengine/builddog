@@ -8,7 +8,8 @@ import {
 import { launchingAgentOf } from '../../main/agent-launch-notices'
 import { copy } from '../../shared/copy'
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
-import { createRoutineBook, type KeptRoutine } from '../residents/routine-book'
+import { schedulesRefusal } from '../policy/schedules-policy'
+import { createRoutineBook, settleRoutineTimes, type KeptRoutine } from '../residents/routine-book'
 import { REAL_CLOCK, type RoutineTimerClock } from '../residents/routine-schedule'
 import { ROUTINE_TOOLSET, routineTools, type RoutineToolsDeps } from '../residents/routine-tools'
 import type { KeptProject } from './projects-store'
@@ -127,7 +128,7 @@ export function createProjectRoutines(deps: ProjectRoutinesDeps) {
     })
   }
 
-  const refused = (code: 'not_found' | 'invalid_params', message: string) =>
+  const refused = (code: 'not_found' | 'invalid_params' | 'unavailable', message: string) =>
     ({ ok: false, error: { code, message } }) as const
   const done = { ok: true as const, result: {} as Record<string, never> }
 
@@ -136,6 +137,8 @@ export function createProjectRoutines(deps: ProjectRoutinesDeps) {
     if (!project) return refused('not_found', copy.server.projects.noSuchProject)
     const known = id === undefined ? null : project.routines.find((each) => each.id === id)
     if (known === undefined) return refused('not_found', words.noSuchRoutine)
+    const off = schedulesRefusal()
+    if (off) return refused('unavailable', off)
     if (!known && project.routines.length >= STUDIO_PROJECT_ROUTINES_MAX)
       return refused('invalid_params', words.tooMany(STUDIO_PROJECT_ROUTINES_MAX))
     const checked = book.choose(known, chosen)
@@ -150,6 +153,8 @@ export function createProjectRoutines(deps: ProjectRoutinesDeps) {
   const pauseRoutine: RoutineToolsDeps['pauseRoutine'] = async (projectId, id, paused) => {
     const routine = projectBy(projectId)?.routines.find((each) => each.id === id)
     if (!routine) return refused('not_found', words.noSuchRoutine)
+    const off = paused ? null : schedulesRefusal()
+    if (off) return refused('unavailable', off)
     book.pause(routine, paused)
     // What waited for the chat finds out that it is not wanted any more.
     waiting.get(projectId)?.look()
@@ -173,6 +178,8 @@ export function createProjectRoutines(deps: ProjectRoutinesDeps) {
     start(): void {
       if (started || closed) return
       started = true
+      for (const project of deps.projects())
+        if (settleRoutineTimes(project.routines, clock.now())) void deps.saved(project.id)
       book.runDue()
     },
     /** The computer woke: a timer stands still while it sleeps. */

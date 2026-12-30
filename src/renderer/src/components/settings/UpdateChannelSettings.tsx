@@ -1,6 +1,9 @@
 import React from 'react'
 import type { AppUpdateCheckResult, AppUpdateTrack } from '../../../../shared/electron-api'
+import { policyUpdates } from '../../../../shared/policy/policy-limits'
+import { useManagedPolicy } from '../../studio/managedPolicy'
 import { SegmentedControl } from '../ui'
+import { ManagedByLine } from './ManagedByLine'
 import { useMainOwnedSetting } from './MainOwnedSettingToggle'
 import { SettingsRow } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
@@ -30,24 +33,35 @@ export function UpdateChannelSettings({ onResult }: { onResult: (result: AppUpda
     unreadable,
   } = useMainOwnedSetting<AppUpdateTrack>(label, readChannel, async (next) => {
     onResult(await window.api.updateSetChannel(next))
-    return next
+    // Main refuses a channel while an update is being installed, and keeps the one that it follows.
+    return readChannel()
   })
+  // The organisation's managed policy may allow only the stable channel.
+  const managed = useManagedPolicy()
+  const stableOnly = managed && !policyUpdates(managed.policy).allowNightly ? managed : null
 
   if (!channel) return unreadable
+  const help = stableOnly ? (
+    <ManagedByLine managed={stableOnly}>
+      {copy.main.updateService.nightlyOffByPolicy(stableOnly.organization)}
+    </ManagedByLine>
+  ) : (
+    UPDATE_CHANNEL_HELP[channel]
+  )
   return (
-    <SettingsRow
-      label={label}
-      help={UPDATE_CHANNEL_HELP[channel]}
-      helpId={UPDATE_CHANNEL_HELP[channel] ? HELP_ID : undefined}
-    >
+    <SettingsRow label={label} help={help} helpId={help ? HELP_ID : undefined}>
       <SegmentedControl<AppUpdateTrack>
         ariaLabel={label}
-        ariaDescribedBy={UPDATE_CHANNEL_HELP[channel] ? HELP_ID : undefined}
+        ariaDescribedBy={help ? HELP_ID : undefined}
         items={[
           { value: 'stable', label: copy.settings.updateChannelSettings.stable, disabled: pending },
-          { value: 'nightly', label: copy.settings.updateChannelSettings.nightly, disabled: pending },
+          {
+            value: 'nightly',
+            label: copy.settings.updateChannelSettings.nightly,
+            disabled: pending || stableOnly !== null,
+          },
         ]}
-        value={channel}
+        value={stableOnly ? 'stable' : channel}
         onChange={(next) => {
           if (next !== channel) change(next)
         }}

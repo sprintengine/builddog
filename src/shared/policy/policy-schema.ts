@@ -131,6 +131,7 @@ export const MANAGED_POLICY_SCHEMA: Extract<PolicyField, { kind: 'object' }> = {
             workWithChats: { kind: 'boolean', doc: words.longLivedAgentsWorkWithChats },
           },
         },
+        schedules: switchOnly(words.schedules, words.schedulesEnabled),
         browser: switchOnly(words.browser, words.browserEnabled),
         catalogueImages: switchOnly(words.catalogueImages, words.catalogueImagesEnabled),
         spellcheck: {
@@ -190,6 +191,7 @@ export type ManagedPolicy = {
     sshMachines?: { enabled?: boolean }
     containers?: { enabled?: boolean }
     longLivedAgents?: { enabled?: boolean; workWithChats?: boolean }
+    schedules?: { enabled?: boolean }
     browser?: { enabled?: boolean }
     catalogueImages?: { enabled?: boolean }
     spellcheck?: { enabled?: boolean; dictionaryUrl?: string }

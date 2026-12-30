@@ -3,8 +3,10 @@ import { memo, useEffect, useRef, useState, type JSX, type ReactNode } from 'rea
 import { copy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
 import { projectDeleteWords, projectIsWorking } from '../../../../shared/project-state'
+import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import { projectsApi } from '../../studio/projects'
 import { showToast } from '../../store/toastStore'
+import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { isEditableTarget } from '../../utils/keyboard'
 import {
@@ -109,6 +111,13 @@ export function ProjectsSection({
     setDeleting((now) => new Set(now).add(project.key))
     try {
       await projectsApi.remove(targetOfProject(project), project.id)
+      // This computer's own chat goes with its record. Another machine's has none here, so its view is closed.
+      if (project.chatId && project.route !== WINDOW_STUDIO_ROUTE)
+        useWorkspaceStore.getState().closeChatAtAddress({
+          chatId: project.chatId,
+          route: project.route,
+          environmentId: project.environmentId,
+        })
     } catch (error) {
       showToast({ tone: 'error', title: words.couldNotDelete(project.name), description: errorMessage(error) })
     } finally {

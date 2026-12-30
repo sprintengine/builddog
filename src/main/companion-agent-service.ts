@@ -33,6 +33,7 @@
 
 import type { CliPermissionPreset } from '../shared/cli-permission-preset'
 import { CONVERSATION_DEFAULT_MODEL_ID, conversationProviderForCli } from '../shared/conversation-harness'
+import { hiddenRequestRefusal, unaskedToolsRefusal } from './agent-policy'
 import { ceilingAllowsUnaskedTools } from '../shared/permission-ceiling'
 import { invokerCeiling } from './module-host/extension-invocation'
 import type {
@@ -209,6 +210,8 @@ type CompanionEntry = {
   // Approval requests the session raised that nothing has answered yet: what
   // `respondToApproval` may answer.
   openApprovals: Set<string>
+  /** Why the last turn was ended at a request that nobody may allow here (`hiddenRequestRefusal`). */
+  refused: string | null
   // The last turn's sendTurn promise. A run resolves on the turn-end EVENT, but
   // the runtime clears the session's pending-request lock only when sendTurn's
   // promise settles — so a clean sequential turn (a retry, a chat after a run)
@@ -302,7 +305,15 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
     // or its turn ends, however that happens.
     const requestId = typeof event.payload?.requestId === 'string' ? event.payload.requestId : null
     if (event.type === 'approval_requested' && requestId && event.payload?.autoApproved !== true) {
-      entry.openApprovals.add(requestId)
+      // A companion's chat is shown nowhere, so under a managed cap there is
+      // no person to allow a tool: the turn ends and says why, rather than
+      // wait for an answer that cannot come. A run with no tools denies it.
+      const refused =
+        entry.activeCollector?.tools !== 'none' && (event.payload?.kind ?? 'tool') === 'tool'
+          ? hiddenRequestRefusal()
+          : null
+      if (refused) queueMicrotask(() => stopRefused(entry, refused))
+      else entry.openApprovals.add(requestId)
     } else if (event.type === 'approval_resolved' && requestId) {
       entry.openApprovals.delete(requestId)
     } else if (event.type === 'turn_completed' || event.type === 'turn_failed' || event.type === 'session_closed') {
@@ -350,6 +361,13 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
     notifyStatus(entry)
   }
 
+  /** End the turn that asked for what the managed policy lets nobody allow here, with the reason. */
+  function stopRefused(entry: CompanionEntry, reason: string): void {
+    entry.refused = reason
+    if (entry.activeCollector) settleCollector(entry.activeCollector, { ok: false, message: reason })
+    void interruptEntry(entry)
+  }
+
   // One answer to an open approval, through the runtime. A stateless provider
   // takes an answer as a separate continuation stream, and the next turn (a
   // validation retry) must wait for both streams to drain.
@@ -384,6 +402,8 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
     }
     const sessionId = entry.sessionId
     if (!sessionId || !requestId || !entry.openApprovals.has(requestId)) {
+      const refused = input.decision === 'once' ? entry.refused : null
+      if (refused) return { ok: false, message: refused }
       return { ok: false, message: copy.main.companionAgentService.noApprovalRequestIsWaiting(requestId) }
     }
     const answered = await answerApproval(entry, sessionId, requestId, input.decision === 'once')
@@ -510,6 +530,7 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
       settled: false,
     }
     entry.activeCollector = collector
+    entry.refused = null
     try {
       // Drive the turn but resolve on the turn-end EVENTS (via the collector),
       // not on sendTurn draining — so an interrupt that settles the collector
@@ -537,6 +558,8 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
     if (entry.disposed) throw new Error(copy.main.companionAgentService.companionAgentIsDisposed)
     const tools = opts.tools ?? 'none'
     if (!COMPANION_TOOL_POLICIES.has(tools)) throw new Error(copy.main.companionAgentService.toolsMustBeNoneAsk)
+    const refusedByPolicy = tools === 'auto' ? unaskedToolsRefusal() : null
+    if (refusedByPolicy) throw new Error(refusedByPolicy)
     await ensureSpawned(entry)
     // One writer: a second concurrent structured run interrupts the first, or,
     // between its turns, leaves it to find itself replaced.
@@ -581,6 +604,7 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
     if (entry.pendingInterrupt) await entry.pendingInterrupt
     const sessionId = entry.sessionId
     if (!sessionId) throw new Error(copy.main.companionAgentService.companionSessionIsNotSpawned)
+    entry.refused = null
     const sendPromise = runtime.sendTurn({
       sessionId,
       message: consumePreamble(entry, message),
@@ -588,6 +612,7 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
     })
     entry.pendingSend = sendPromise
     const sent = await sendPromise
+    if (entry.refused) throw new Error(entry.refused)
     if (!sent.ok) throw new Error(copy.main.companionAgentService.companionChatTurnFailed(sent.message))
   }
 
@@ -655,6 +680,7 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
         activeCollector: null,
         runGeneration: 0,
         openApprovals: new Set(),
+        refused: null,
         pendingSend: null,
         pendingInterrupt: null,
         handle: undefined as unknown as CompanionAgentHandle,

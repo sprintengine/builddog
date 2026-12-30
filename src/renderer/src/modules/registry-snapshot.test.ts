@@ -37,21 +37,13 @@ test('registry-snapshot', async () => {
   }
 
   type SurfaceKind =
-    | 'workspaceTypes'
-    | 'globalSurfaces'
-    | 'modalSurfaces'
-    | 'sidebarNavEntries'
-    | 'settingsSections'
-    | 'commands'
-    | 'topBarItems'
+    'workspaceTypes' | 'globalSurfaces' | 'sidebarNavEntries' | 'settingsSections' | 'commands' | 'topBarItems'
 
   function registryOf(entries: Array<{ kind: SurfaceKind; id: string; moduleId: string }>): ModuleSurfaceRegistry {
     const of = (kind: SurfaceKind): Array<{ id: string; moduleId: string }> =>
       entries.filter((entry) => entry.kind === kind).map(({ id, moduleId }) => ({ id, moduleId }))
     return {
-      getWorkspaceTypes: () => of('workspaceTypes'),
       getGlobalSurfaces: () => of('globalSurfaces'),
-      getModalSurfaces: () => of('modalSurfaces'),
       getSettingsSections: () => of('settingsSections'),
       getModuleCommands: () => of('commands'),
       getTopBarItems: () => of('topBarItems'),

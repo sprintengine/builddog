@@ -22,6 +22,8 @@ vi.mock('../../../projects/projectsModel', () => ({
   useProjectAround: () => project,
   targetOfProject: ({ route }: { route: string }) => ({ route, name: 'mac-mini' }),
 }))
+const machine = vi.hoisted(() => ({ managed: null as unknown }))
+vi.mock('../../../../studio/machineManagedPolicy', () => ({ useMachineManagedPolicy: () => machine.managed }))
 vi.mock('../../../../studio/projects', () => ({
   projectsApi: { pauseRoutine: vi.fn(async () => ({})), removeRoutine: vi.fn(async () => ({})) },
 }))
@@ -54,7 +56,7 @@ const { ProjectCounts, useProjectCounts } = await import('../../../panels/agentC
 const { useFollowProjectThreads } = await import('../../../panels/agentChat/projectThreads')
 const { projectsApi } = await import('../../../../studio/projects')
 const { ConfirmDialogProvider } = await import('../../../ui')
-const { NO_FAMILY } = await import('../../../panels/agentChat/subagentFamily')
+const { NO_FAMILY } = await import('../../../panels/agentChat/subagentFamilyMember')
 const { readSubagentViews, resetSubagentViews } = await import('../../../panels/agentChat/subagentViewStack')
 
 const thread = (agentId: string, title: string, over: Partial<ConversationSubagent>): ConversationSubagent => ({
@@ -210,6 +212,23 @@ test('a project’s routines say when they run, and are paused and deleted there
   expect(projectsApi.removeRoutine).not.toHaveBeenCalled()
   await choose('Delete')
   expect(projectsApi.removeRoutine).toHaveBeenCalledWith(there, 'p1', 'prs')
+})
+
+test('where that machine’s policy lets nothing run at a set time, the routines stay with one line that says why', async () => {
+  machine.managed = {
+    policy: { version: 1, organization: 'Acme', limits: { schedules: { enabled: false } } },
+    organization: 'Acme',
+    supportUrl: null,
+  }
+  project = { ...kept, routines: [routine, { ...routine, id: 'paused', pausedAt: 5 }] }
+  draw()
+  machine.managed = null
+  const section = place.querySelector('[data-project-routines]')!
+  expect(section.textContent!.split('Acme doesn’t let agents start work at a set time')).toHaveLength(2)
+  expect(section.querySelectorAll('[data-project-routine]')).toHaveLength(2)
+  const items = () => [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)
+  act(() => section.querySelectorAll('button')[1]!.click())
+  expect(items()).toEqual(['Delete'])
 })
 
 test('two repositories with one folder name are told apart', () => {

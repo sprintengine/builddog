@@ -127,20 +127,18 @@ async function openHere(chatId: string, agentId: string | null, deps: ChatLinkOp
  * This computer's chat of that id, as its own Studio lists it now, with the
  * agents a link can bring forward: the ones the list names, and the window's
  * own terminal agents in it, which the window keeps (they are not on the
- * protocol yet). Null when the list has no such chat, or it is of a kind the
- * rail does not draw.
+ * protocol yet). Null when the list has no such chat.
  */
 export function chatHereOfRows(
-  rows: readonly Pick<RemoteConversation, 'route' | 'workspaceId' | 'mode' | 'agents'>[],
+  rows: readonly Pick<RemoteConversation, 'route' | 'workspaceId' | 'agents'>[],
   chatId: string,
   options: {
-    hidden: (mode: string) => boolean
     /** The window's record of the chat's agents, for its terminal agents. */
     windowAgents?: Readonly<Record<string, Pick<AgentState, 'name' | 'runtimeKind'>>>
   },
 ): { agents: Record<string, { name: string }> } | null {
   const row = rows.find((candidate) => candidate.route === WINDOW_STUDIO_ROUTE && candidate.workspaceId === chatId)
-  if (!row || (row.mode && options.hidden(row.mode))) return null
+  if (!row) return null
   const agents: Record<string, { name: string }> = {}
   for (const [agentId, agent] of Object.entries(options.windowAgents ?? {}))
     if (agent.runtimeKind !== 'conversation') agents[agentId] = { name: agent.name }

@@ -287,7 +287,8 @@ interface WorkspacesSliceActions {
   recordWorkspaceUserMessage: (id: WorkspaceId, at: number) => void
   recordWorkspaceTurnEnd: (id: WorkspaceId, at: number) => void
   speaksForWorkspace: (id: WorkspaceId) => boolean
-  forgetFolder: (folderPath: string) => void
+  /** Take a folder off the lists, and remove these chats of it: the ones that the question counted (`RemoveFolderDialog`), and no other. */
+  forgetFolder: (folderPath: string, chatIds: readonly WorkspaceId[]) => void
   addWorkspace: (
     template: LayoutTemplate,
     options?: {
@@ -383,26 +384,20 @@ export type WorkspacesSlice = WorkspacesSliceState & WorkspacesSliceActions
 // activeGlobalSurface is owned by the settings slice but cleared here: activating
 // a workspace must return the card region from a door-routed full-page surface to
 // that workspace (the sidebar's one-selected-thing invariant, global-surfaces
-// epic 1704). activeModalSurface clears with it (doors→modals, 2026-09-01): a
-// reveal must land on a visible workspace, not one behind a scrim. The combined
-// store carries both fields; the carrier widens to reach them.
+// epic 1704). The combined store carries the field; the carrier widens to reach
+// it.
 type WorkspacesSliceCarrier = WorkspacesSliceState & {
   appSettings: AppSettings
   activeGlobalSurface: string | null
-  activeModalSurface: string | null
-  activeModalSurfaceWorkspaceId: string | null
 }
 type WorkspacesSliceSet = (mutator: (state: WorkspacesSliceCarrier) => void) => void
 
-// The one activation-side dismissal of routed/floating surfaces: activating a
-// workspace returns the card region from a door AND closes any modal, so the
-// workspace lands visible (doors→modals, 2026-09-01). Every activation path
-// calls this — a new path that forgets it re-opens the invisible-reveal bug.
+// The one activation-side dismissal of a routed surface: activating a workspace
+// returns the card region from a door, so the workspace lands visible. Every
+// activation path calls this. A new path that forgets it re-opens the bug where
+// a revealed workspace stays hidden.
 function clearRoutedSurfaces(state: WorkspacesSliceCarrier): void {
   state.activeGlobalSurface = null
-  state.activeModalSurface = null
-  // The opener workspace is part of the modal, and goes when it does.
-  state.activeModalSurfaceWorkspaceId = null
 }
 
 // What opening a chat means beyond pointing a window at it, said in one place
@@ -1456,18 +1451,10 @@ export function createWorkspacesSlice(
 
     speaksForWorkspace: (id) => thisWindowSpeaksFor(getState(), id),
 
-    forgetFolder: (folderPath) => {
+    forgetFolder: (folderPath, chatIds) => {
       if (!folderPath) return
       const key = projectFolderKey(folderPath)
-      // Matched on the project the workspace files under, not its own folder,
-      // so forgetting a project also takes its worktree chats with it. The
-      // forget dialog counts the group's rows and promises to close them; a
-      // surviving worktree row would re-found the header it just said goodbye to.
-      const forgotten = getState().workspaces.filter((ws) => {
-        const projectRoot = workspaceProjectRoot(ws)
-        return projectRoot !== null && projectFolderKey(projectRoot) === key
-      })
-      for (const ws of forgotten) getState().removeWorkspace(ws.id)
+      for (const id of chatIds) getState().removeWorkspace(id)
       set((state) => {
         // Recents are bare paths with no marker to read, so a worktree path that
         // predates the project rule is recognised by the container convention

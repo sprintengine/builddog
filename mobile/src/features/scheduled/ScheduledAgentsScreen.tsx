@@ -28,6 +28,7 @@ import {
   type ScheduledAgentAction,
   type ScheduledAgentsApi,
 } from "../../api/scheduledAgents";
+import { useChatOffersOf } from "../../api/chatOffers";
 import { canReadWorkspaces } from "../conversations/conversationListLogic";
 import { rowActing, rowDone, scheduledView, type ActingRows } from "./scheduledView";
 import { studioTargetOf } from "../../api/desktopStudio";
@@ -40,6 +41,8 @@ type DesktopSchedules = {
   api: ScheduledAgentsApi;
   read: PhoneScheduledAgents | null;
   error: string | null;
+  /** Why nothing runs at a set time there (its policy), or null: its rows say so, and nothing here starts one. */
+  off: string | null;
 };
 
 const ACTION_DONE: Record<ScheduledAgentAction, string> = {
@@ -78,6 +81,7 @@ export function ScheduledAgentsScreen({
       })),
     [readable],
   );
+  const offersOf = useChatOffersOf(readable);
   const [reads, setReads] = useState<Record<string, { read: PhoneScheduledAgents | null; error: string | null }>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -136,6 +140,7 @@ export function ScheduledAgentsScreen({
     api,
     read: reads[session.deviceId]?.read ?? null,
     error: reads[session.deviceId]?.error ?? null,
+    off: offersOf(session).schedulesOff,
   }));
   const withAgents = desktops.filter((desktop) => (desktop.read?.agents.length ?? 0) > 0);
   const count = withAgents.reduce((total, desktop) => total + (desktop.read?.agents.length ?? 0), 0);
@@ -148,7 +153,8 @@ export function ScheduledAgentsScreen({
       failed: desktop.error !== null,
     })),
   });
-  const canMake = readable.some(canOperateSchedules);
+  const canMake = desktops.some(({ session, off }) => canOperateSchedules(session) && !off);
+  const allOff = canMake ? null : (desktops.find(({ off }) => off)?.off ?? null);
 
   // Undefined where the schedule is busy already, which a second tap finds.
   const actOn = async (target: { desktop: DesktopSchedules; agent: PhoneScheduledAgent }, action: ScheduledAgentAction) => {
@@ -201,7 +207,7 @@ export function ScheduledAgentsScreen({
         ) : view.show === "none" ? (
           <StateBlock
             action={canMake ? { label: words.newScheduledAgent, onPress: onNew } : null}
-            body={canMake ? words.noneBody : words.noneBodyNoNew}
+            body={canMake ? words.noneBody : (allOff ?? words.noneBodyNoNew)}
             icon={<ScheduleIcon size={iconSize.md} tone="textMuted" />}
             title={words.noneTitle}
           />
@@ -218,7 +224,7 @@ export function ScheduledAgentsScreen({
               )}
               <Card variant="list">
                 {desktop.read!.agents.map((agent, index) => {
-                  const pausedAll = desktop.read!.pausedAll !== null;
+                  const pausedAll = desktop.read!.pausedAll !== null && !desktop.off;
                   const next = agent.paused || pausedAll ? copy.phone.scheduled.scheduledAgentsScreen.paused : nextRunWords(agent.nextRunAt, now);
                   const busy = acting[rowKey(desktop, agent)] ?? null;
                   const operable = canOperateSchedules(desktop.session);
@@ -246,11 +252,15 @@ export function ScheduledAgentsScreen({
       <BottomSheet onClose={() => setPicked(null)} onDismiss={handoff.onDismiss} title={picked?.agent.title ?? copy.phone.scheduled.scheduledAgentsScreen.scheduledAgent} visible={picked !== null}>
         {picked ? (
           <View style={styles.sheet}>
-            <SheetOption icon={<PlayIcon size={iconSize.sm} />} label={words.runNow} onPress={() => act("run")} sub={words.runNowSub} />
-            {picked.agent.paused ? (
-              <SheetOption icon={<ScheduleIcon size={iconSize.sm} />} label={copy.phone.scheduled.scheduledAgentsScreen.resumeSchedule} onPress={() => act("resume")} />
-            ) : (
-              <SheetOption icon={<ScheduleIcon size={iconSize.sm} />} label={copy.phone.scheduled.scheduledAgentsScreen.pauseSchedule} onPress={() => act("pause")} />
+            {picked.desktop.off ? null : (
+              <SheetOption icon={<PlayIcon size={iconSize.sm} />} label={words.runNow} onPress={() => act("run")} sub={words.runNowSub} />
+            )}
+            {picked.agent.paused && picked.desktop.off ? null : (
+              <SheetOption
+                icon={<ScheduleIcon size={iconSize.sm} />}
+                label={picked.agent.paused ? words.resumeSchedule : words.pauseSchedule}
+                onPress={() => act(picked.agent.paused ? "resume" : "pause")}
+              />
             )}
             <SheetOption
               danger

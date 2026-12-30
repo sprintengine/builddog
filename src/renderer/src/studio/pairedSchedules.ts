@@ -34,6 +34,8 @@ import {
 } from './environmentStudio'
 import { copy } from '../../../shared/copy'
 import { asRecord } from '../../../shared/records'
+import { welcomeManagedPolicy } from './managedPolicy'
+import { schedulesRefusalOf } from './schedulesPolicy'
 
 // A paired machine's scheduled agents, asked by this window of that machine's
 // Studio itself (`schedules.*`): listed on `workspaces:read`, made, changed,
@@ -92,14 +94,17 @@ const nameOf = (machine: PairedMachine | EnvironmentTarget) => ('route' in machi
  */
 export async function pairedScheduledAgents(
   machine: PairedMachine | EnvironmentTarget,
-): Promise<MeshScheduledAgentsResult & ({ ok: true; operate: boolean } | { ok: false })> {
+): Promise<MeshScheduledAgentsResult & ({ ok: true; operate: boolean; turnedOff: boolean } | { ok: false })> {
   const answer = await askSchedules(machine, async (client) => ({
     listed: await client.rpc['schedules.list']({}),
     // Whether this desktop may run, pause, resume or close them there, as its grant says now.
     operate: client.grant.scopes.includes('workspaces:operate'),
+    // Whether that machine's policy lets nothing run at a set time.
+    turnedOff: schedulesRefusalOf(welcomeManagedPolicy(client.welcome)) !== null,
   }))
   if (!answer.ok) return answer
-  return { ...scheduledAgentsOf(answer.value.listed), canCreate: true, canEdit: true, operate: answer.value.operate }
+  const { listed, operate, turnedOff } = answer.value
+  return { ...scheduledAgentsOf(listed), canCreate: true, canEdit: true, operate, turnedOff }
 }
 
 /** Run now, pause, resume or close one of them there. */

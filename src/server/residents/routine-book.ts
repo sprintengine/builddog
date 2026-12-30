@@ -1,6 +1,7 @@
 import type { ResidentRoutine, ResidentSchedule } from '../../../packages/studio-protocol/src/public'
 import { errorMessage } from '../../shared/errors'
 import { residentRoutineMessage } from '../../shared/residents'
+import { schedulesRefusal } from '../policy/schedules-policy'
 import { checkRoutineSchedule, createRoutineTimer, nextRoutineRun, type RoutineTimerClock } from './routine-schedule'
 
 // What every keeper of routines does the same way, a long-lived agent's
@@ -11,6 +12,27 @@ import { checkRoutineSchedule, createRoutineTimer, nextRoutineRun, type RoutineT
 
 /** A routine as its keeper has it. `nextAt` moves on only once a run has ended, so one that a quit cut short is still due. */
 export type KeptRoutine = Omit<ResidentRoutine, 'residentId'>
+
+/**
+ * Give the routines their times as their keeper starts. One that has none
+ * counts from now. While the machine's policy lets nothing run at a set time,
+ * none has one: as with a pause, the times that pass meanwhile are not made up.
+ * True when something changed, and is to be written.
+ */
+export function settleRoutineTimes(routines: readonly KeptRoutine[], now: number): boolean {
+  const off = schedulesRefusal() !== null
+  let moved = false
+  for (const routine of routines) {
+    const nextAt = off
+      ? null
+      : routine.pausedAt === null
+        ? (routine.nextAt ?? nextRoutineRun(routine.schedule, now))
+        : null
+    if (nextAt !== routine.nextAt) moved = true
+    routine.nextAt = nextAt
+  }
+  return moved
+}
 
 type RoutineBookDeps<R extends KeptRoutine> = {
   clock: RoutineTimerClock
@@ -44,7 +66,7 @@ export function createRoutineBook<R extends KeptRoutine>(deps: RoutineBookDeps<R
   }
 
   function runDue(): void {
-    if (!deps.isOn()) return
+    if (!deps.isOn() || schedulesRefusal()) return
     const now = clock.now()
     for (const routine of deps.routines())
       if (routine.nextAt !== null && routine.nextAt <= now && !running.has(routine.id))

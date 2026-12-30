@@ -127,6 +127,8 @@ export function readElsewhereThread(value: unknown): ElsewhereThread | null {
 
 /** How long a thread that was cut off is followed for its own server to send it on again. */
 const SENT_ON_WITHIN_MS = 60 * 60_000
+/** How long one that ran out of its plan's usage is followed for the same: longer than the longest limit, a week's. */
+const LIMIT_LIFTS_WITHIN_MS = 8 * 24 * 60 * 60_000
 /** How long one that ended is followed for what a person writes to it there. */
 const WRITTEN_TO_WITHIN_MS = 24 * 60 * 60_000
 
@@ -143,7 +145,8 @@ export const onItsTask = ({ agent, place, gone }: ElsewhereThread): boolean =>
 export function mayGoOn(thread: ElsewhereThread, now: number): boolean {
   const end = thread.agent.subagentEnd
   if (!thread.place.chatId || thread.gone) return false
-  if (!end || end.failure?.kind === 'usage_limit') return true
+  if (!end) return true
+  if (end.failure?.kind === 'usage_limit') return now - end.at < LIMIT_LIFTS_WITHIN_MS
   return thread.heard.cut === true && now - end.at < SENT_ON_WITHIN_MS
 }
 
@@ -152,3 +155,21 @@ export function isFollowed(thread: ElsewhereThread, now: number): boolean {
   const endedAt = thread.agent.subagentEnd?.at ?? now
   return mayGoOn(thread, now) || (thread.place.chatId !== '' && !thread.gone && now - endedAt < WRITTEN_TO_WITHIN_MS)
 }
+
+/**
+ * What is left of one without the parts of its summary that every step of a
+ * turn moves, and that its machine says again as soon as it is asked.
+ */
+function lasting({ summary, ...thread }: ElsewhereThread): string {
+  if (!summary) return JSON.stringify(thread)
+  const { updatedAt: _at, currentToolTitle: _step, lastAssistantTail: _tail, ...kept } = summary
+  return JSON.stringify([thread, kept])
+}
+
+/**
+ * Whether a change is only the next step of a turn that goes on, which can wait
+ * to be written until something else changes. One that ended is written as it
+ * is: the last words of its summary may be all that is known of its result.
+ */
+export const isPassing = (before: ElsewhereThread, next: ElsewhereThread): boolean =>
+  !next.agent.subagentEnd && lasting(before) === lasting(next)

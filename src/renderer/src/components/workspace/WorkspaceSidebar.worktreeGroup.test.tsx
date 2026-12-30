@@ -93,24 +93,6 @@ test('WorkspaceSidebar.worktreeGroup', async () => {
     const { useWorkspaceStore } = await import('../../store/workspaceStore')
     // This suite walks the per-project tree, which is not the rail's default shape.
     useWorkspaceStore.setState({ chatListView: 'projects' })
-    const { getRendererHost } = await import('../../modules')
-    const { deriveWorkspaceRunGlyph } = await import('../../utils/workspaceRunGlyph')
-    getRendererHost()
-      .hostFor('scheduled-agents')
-      .registerWorkspaceType({
-        id: 'worktree-glyph-probe',
-        label: 'Glyph probe',
-        description: 'Test-only workspace type that always reports a running glyph.',
-        icon: () => null,
-        hiddenFromPicker: true,
-        createTemplate: () => ({
-          id: 'worktree-glyph-probe',
-          name: 'Glyph probe',
-          model: { global: {}, layout: { type: 'row', children: [] } },
-        }),
-        deriveRunGlyph: () => ({ state: 'running', live: true, label: 'Run in progress' }),
-      } as never)
-
     type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
     const workspace = (id: string, name: string, folderPath: string | null, extra?: Record<string, unknown>) =>
       ({
@@ -121,12 +103,6 @@ test('WorkspaceSidebar.worktreeGroup', async () => {
         layoutModel: { layout: { type: 'row', children: [] } },
         ...extra,
       }) as unknown
-
-    assert.equal(
-      deriveWorkspaceRunGlyph({ mode: 'worktree-glyph-probe' } as never)?.label,
-      'Run in progress',
-      'the probe type really is registered and enabled — otherwise the case below proves nothing',
-    )
 
     const noop = () => {}
     const baseProps = {
@@ -338,29 +314,6 @@ test('WorkspaceSidebar.worktreeGroup', async () => {
         const text = worktreeRow.textContent ?? ''
         assert.ok(!text.includes('wt/perf-review-wholesale'), 'the branch the app minted for it is not drawn')
         assert.ok(!/[+−]\d/u.test(text), 'and no ± diff — that is live state a parked chat has no claim on')
-      })
-      view.unmount()
-    }
-
-    {
-      // The seat draws the run glyph itself, wherever the seat sits, so the
-      // title's line must not draw it again, or a row whose module reports a
-      // run wears the glyph twice.
-      const view = await mount([
-        workspace('w1', 'Perf review', WORKTREE, {
-          mode: 'worktree-glyph-probe',
-          worktree: { branch: 'wt/perf-review-wholesale', repoRoot: PARENT },
-        }),
-      ])
-      check('a parked worktree row with a run glyph draws it once', () => {
-        const row = [...view.container.querySelectorAll('[role="treeitem"]')].find((candidate) =>
-          (candidate.textContent ?? '').includes('Perf review'),
-        )!
-        assert.equal(
-          row.querySelectorAll('[role="img"][aria-label^="Run in progress"]').length,
-          1,
-          'one run glyph, on the seat',
-        )
       })
       view.unmount()
     }

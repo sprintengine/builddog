@@ -1,10 +1,13 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import type { IncomingMessage } from 'node:http'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 
+import { testDatabaseAt } from '../../../tests/studio-database'
+import { forgetUploadsSent, noteUploadsSent } from '../../main/upload-references'
+import { createWebSessionStore, SESSION_LIFETIME_MS } from './web-sessions'
 import { createWebUploads, MAX_UPLOAD_BYTES, safeUploadName, uploadOwnerDir } from './web-uploads'
 
 let dataDir: string
@@ -111,6 +114,40 @@ test('uploads are kept a week, and a removed browser takes its own with it', asy
   await uploads.save({ sessionId: 'sess-2', name: 'new.txt', request: body([Buffer.from('new')]) })
   expect(() => statSync(oldDir)).toThrow()
   now += 1
-  uploads.forgetSession('sess-2')
+  uploads.sessionEnded('sess-2', false)
   expect(() => statSync(join(dataDir, 'web-uploads', uploadOwnerDir('sess-2')))).toThrow()
+})
+
+test('a file that a chat was sent outlives the sign-in of its browser, and goes once the chat is deleted', async () => {
+  let now = Date.now()
+  const uploads = createWebUploads({ dataDir, now: () => now })
+  const sessions = createWebSessionStore({
+    database: testDatabaseAt(dataDir),
+    environmentId: '05763914-5fa0-449b-96d7-15af49e0ec86',
+    now: () => now,
+  })
+  sessions.onRevoked(uploads.sessionEnded)
+  const issued = sessions.issue({ route: 'loopback' })
+  if (!issued.ok) throw new Error('not paired')
+  const save = async (sessionId: string, name: string) => {
+    const saved = await uploads.save({ sessionId, name, request: body([Buffer.from(name)]) })
+    if (!saved.ok) throw new Error('not saved')
+    return saved.path
+  }
+  const sent = await save(issued.session.id, 'sent.pdf')
+  const unsent = await save(issued.session.id, 'unsent.pdf')
+  const roots = [join(dataDir, 'web-uploads')]
+  const chat = join(dataDir, 'store', 'chat', 'agent.jsonl')
+  await noteUploadsSent(roots, [sent], chat)
+
+  now += SESSION_LIFETIME_MS + 1
+  expect(sessions.list()).toEqual([])
+  expect(existsSync(sent)).toBe(true)
+
+  // The next upload, from whichever browser, prunes the folder of the session that is gone.
+  await save('sess-2', 'next.txt')
+  expect([existsSync(sent), existsSync(unsent)]).toEqual([true, false])
+  await forgetUploadsSent(roots, chat)
+  await save('sess-2', 'later.txt')
+  expect(existsSync(sent)).toBe(false)
 })

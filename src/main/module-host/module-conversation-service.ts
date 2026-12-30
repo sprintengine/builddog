@@ -98,6 +98,7 @@ import type { UsageLimitResumer } from '../usage-limits/resume'
 import { createChatFollows, type ChatFollowSource } from './chat-follows'
 import { usageLimitCliOf } from './module-usage-limits'
 import { copy } from '../../shared/copy'
+import { programAllowRefusal } from '../agent-policy'
 import { errorMessage } from '../../shared/errors'
 
 /** A workspace as the service reads it: its folder and its agent records. */
@@ -890,6 +891,11 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
       ) {
         return failure('invalid_input', copy.main.moduleHost.moduleConversationService.answersMapsEachQuestionTo)
       }
+      // Only a person allows a tool under a managed cap. Answers go to a
+      // question alone, which the runtime then checks that the request is.
+      const onlyAPerson = decision === 'deny' ? null : programAllowRefusal()
+      const answersQuestion = Object.keys(input.answers ?? {}).length > 0
+      if (onlyAPerson && !answersQuestion) return failure('not_permitted', onlyAPerson)
       const live = liveSession(ref)
       if (!live)
         return failure('runtime_refused', copy.main.moduleHost.moduleConversationService.theConversationHasNoLive)
@@ -905,6 +911,7 @@ export function createConversationModuleRegistry(deps: ModuleConversationDeps): 
           // an answer from the chat view is.
           ...(input.commandId === undefined ? {} : { commandId: runtimeCommandId(moduleId, input.commandId) }),
           ...(decision === 'conversation' ? { decision } : {}),
+          ...(onlyAPerson ? { requestKind: 'question' as const } : {}),
           ...(input.answers ? { answers: input.answers } : {}),
         })
         .then(actionResult, actionError)

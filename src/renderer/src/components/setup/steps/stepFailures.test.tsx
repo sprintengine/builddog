@@ -45,6 +45,12 @@ const forge = vi.hoisted(() => ({
 }))
 vi.mock('../../../studio/forgeSetup', () => forge)
 
+const managed = vi.hoisted(() => ({ policy: null as unknown }))
+vi.mock('../../../studio/managedPolicy', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../studio/managedPolicy')>()),
+  useManagedPolicy: () => (managed.policy ? { policy: managed.policy, organization: 'Acme', supportUrl: null } : null),
+}))
+
 let root: Root
 let host: HTMLDivElement
 let held: Map<string, unknown>
@@ -54,6 +60,7 @@ let draw: () => void
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   vi.resetAllMocks()
+  managed.policy = null
   // Each test is a setup of its own, so none reads the scan of another.
   useFirstRunSetup.setState((state) => ({ handBacks: state.handBacks + 1 }))
   held = new Map()
@@ -110,6 +117,23 @@ test('machines: a reason written for a programmer is put in plain words', async 
   await show((await import('./machines')).step)
   expect(host.textContent).toContain('BuildDog can’t find tailscale.')
   expect(host.textContent).not.toContain('ENOENT')
+})
+
+test.each([
+  ['machines', 'Acme has turned off remote control on this machine, so it can’t connect to your other machines'],
+  ['phone', 'Acme has turned off remote control on this machine, so you can’t reach, share or pair it'],
+] as const)('%s: a policy that forbids remote control says so, and offers nothing to turn on', async (name, words) => {
+  managed.policy = { limits: { remoteControl: { enabled: false } } }
+  tailnet.tailnetGetStatus.mockResolvedValue({ ...OFFLINE_STATUS, tailnetAddress: '100.64.0.1' })
+  tailnet.tailnetListPeers.mockResolvedValue({
+    tailscaleAvailable: true,
+    unavailableReason: null,
+    probedPort: 8471,
+    peers: [],
+  })
+  await show((name === 'machines' ? await import('./machines') : await import('./phone')).step)
+  expect(host.textContent).toContain(words)
+  expect(host.querySelector('button')).toBe(null)
 })
 
 const session = (updatedAt: number) => ({

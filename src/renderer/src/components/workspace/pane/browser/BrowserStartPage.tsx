@@ -5,6 +5,7 @@ import { showToast } from '../../../../store/toastStore'
 import { copyToClipboardWithToast } from '../../../../utils/copyToClipboardWithToast'
 import { useWindowActive } from '../../../../utils/windowActivity'
 import { EmptyState, IconButton, RowButton, Heading } from '../../../ui'
+import { ManagedByLine } from '../../../settings/ManagedByLine'
 import { useTailnetShares } from './useTailnetShares'
 import { BrowserGlyph } from '../paneKinds'
 import { StrokeGlyph } from './StrokeGlyph'
@@ -148,57 +149,66 @@ export function BrowserStartPage({ workspaceId, active, recentUrls, onOpen }: Br
                       <StrokeGlyph d={COPY} />
                     </IconButton>
                   ) : null}
-                  <IconButton
-                    size="3xs"
-                    disabled={busy}
-                    aria-label={
-                      sharedUrl
-                        ? appCopy.workspace.pane.browser.browserStartPage.stopSharingLocalhostOnThe(server.port)
-                        : appCopy.workspace.pane.browser.browserStartPage.shareLocalhostOnTheTailnet(server.port)
-                    }
-                    onClick={() => {
-                      void (async () => {
-                        if (sharedUrl) {
-                          const result = await shares.unshare(server.port)
+                  {sharedUrl || !shares.heldBy ? (
+                    <IconButton
+                      size="3xs"
+                      disabled={busy}
+                      aria-label={
+                        sharedUrl
+                          ? appCopy.workspace.pane.browser.browserStartPage.stopSharingLocalhostOnThe(server.port)
+                          : appCopy.workspace.pane.browser.browserStartPage.shareLocalhostOnTheTailnet(server.port)
+                      }
+                      onClick={() => {
+                        void (async () => {
+                          if (sharedUrl) {
+                            const result = await shares.unshare(server.port)
+                            showToast(
+                              result.ok
+                                ? {
+                                    tone: 'good',
+                                    title: appCopy.workspace.pane.browser.browserStartPage.localhostIsOffTheTailnet(
+                                      server.port,
+                                    ),
+                                  }
+                                : {
+                                    tone: 'error',
+                                    title: appCopy.workspace.pane.browser.browserStartPage.couldNotStopSharing,
+                                    description: result.message,
+                                  },
+                            )
+                            return
+                          }
+                          const result = await shares.share(server.port)
                           showToast(
-                            result.ok
+                            result.ok && result.url
                               ? {
                                   tone: 'good',
-                                  title: appCopy.workspace.pane.browser.browserStartPage.localhostIsOffTheTailnet(
-                                    server.port,
-                                  ),
+                                  title: appCopy.workspace.pane.browser.browserStartPage.sharedOnYourTailnet,
+                                  description: result.url,
                                 }
                               : {
                                   tone: 'error',
-                                  title: appCopy.workspace.pane.browser.browserStartPage.couldNotStopSharing,
+                                  title: appCopy.workspace.pane.browser.browserStartPage.couldNotShareThisServer,
                                   description: result.message,
                                 },
                           )
-                          return
-                        }
-                        const result = await shares.share(server.port)
-                        showToast(
-                          result.ok && result.url
-                            ? {
-                                tone: 'good',
-                                title: appCopy.workspace.pane.browser.browserStartPage.sharedOnYourTailnet,
-                                description: result.url,
-                              }
-                            : {
-                                tone: 'error',
-                                title: appCopy.workspace.pane.browser.browserStartPage.couldNotShareThisServer,
-                                description: result.message,
-                              },
-                        )
-                      })()
-                    }}
-                  >
-                    <StrokeGlyph d={sharedUrl ? UNSHARE : SHARE} />
-                  </IconButton>
+                        })()
+                      }}
+                    >
+                      <StrokeGlyph d={sharedUrl ? UNSHARE : SHARE} />
+                    </IconButton>
+                  ) : null}
                 </div>
               </div>
             )
           })}
+          {shares.heldBy ? (
+            <p className="px-3 pt-1 text-meta text-[color:var(--text-muted)]">
+              <ManagedByLine managed={shares.heldBy}>
+                {appCopy.server.policy.remoteControlOff(shares.heldBy.organization)}
+              </ManagedByLine>
+            </p>
+          ) : null}
         </section>
       ) : null}
       {hasRecent ? (

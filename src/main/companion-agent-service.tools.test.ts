@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 
+import { setMachinePolicyForTests } from '../server/policy/machine-policy'
 import { ConversationRuntime } from './conversation-runtime'
 import {
   companionProviderIdFor,
@@ -103,6 +104,23 @@ test('tools: auto allows every approval', async () => {
   assert.ok(events.some((event) => event.type === 'turn_completed'))
   const said = events.filter((event) => event.type === 'content_delta').map((event) => String(event.payload?.text))
   assert.equal(said.join('').includes('You have no tools'), false)
+})
+
+test('tools: auto is refused under a managed cap below Bypass, before the agent starts', async () => {
+  const { service, workspaceRoot, starts } = await setup()
+  const handle = service.attach({ ...SPEC, workspaceRoot })
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { agents: { maxPermissionMode: 'auto' } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  cleanups.push(async () => setMachinePolicyForTests({ state: 'unmanaged' }))
+  await assert.rejects(
+    handle.runStructured({ prompt: 'Go.', tools: 'auto', validate: notJson }),
+    /Acme manages BuildDog on this computer and limits what agents may do without asking/u,
+  )
+  assert.equal(starts.length, 0)
 })
 
 test('tools: ask leaves the approval open until it is answered', async () => {
@@ -293,4 +311,35 @@ test('the default engine runs a runtime id on its own provider and default model
     ],
   )
   service.dispose()
+})
+
+test('under a managed cap a companion that asks to use a tool is stopped with the reason, since nobody sees its chat', async () => {
+  const { service, workspaceRoot } = await setup()
+  const handle = service.attach({ ...SPEC, workspaceRoot })
+  const events: ConversationEvent[] = []
+  const answers: Array<Promise<{ ok: boolean; message?: string }>> = []
+  handle.onEvent((event) => {
+    events.push(event)
+    // An extension that allows it the moment that it hears of it.
+    if (event.type === 'approval_requested')
+      answers.push(handle.respondToApproval({ requestId: String(event.payload?.requestId), decision: 'once' }))
+  })
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { agents: { maxPermissionMode: 'auto' } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  cleanups.push(async () => setMachinePolicyForTests({ state: 'unmanaged' }))
+  const reason = /Acme manages BuildDog.*nobody can allow it/u
+  await assert.rejects(handle.runStructured({ prompt: 'Go.', tools: 'ask', validate: notJson }), reason)
+  await assert.rejects(handle.send('Go on.'), reason)
+  assert.equal(answers.length, 2)
+  for (const answer of await Promise.all(answers)) assert.equal(answer.ok, false)
+  assert.equal(
+    events.some((event) => event.type === 'approval_resolved' && event.payload?.approved === true),
+    false,
+  )
+  // A run with no tools goes on as it does anywhere: each request is denied.
+  await assert.rejects(handle.runStructured({ prompt: 'Read.', validate: notJson }), /approval_denied/u)
 })

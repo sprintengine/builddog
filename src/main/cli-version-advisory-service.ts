@@ -20,7 +20,7 @@
 // process that it starts is a fresh `--version` for a CLI on this machine that
 // looks behind, since a CLI that updates itself may already be current.
 import { machinePolicy } from '../server/policy/machine-policy'
-import { policySetting } from '../shared/policy/policy-limits'
+import { policyAllowsAgent, policySetting } from '../shared/policy/policy-limits'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
@@ -328,7 +328,14 @@ export async function readCliVersionAdvisories(
     const advisories: CliVersionHostAdvisories = {}
     await Promise.all(
       service.machines().map(async (machine) => {
-        const availability = service.known({ cliRuntimes: machine.cliRuntimes })
+        const known = (): AgentCliAvailabilityMap =>
+          // Nothing asks about, or offers to update, a CLI that the policy refuses.
+          Object.fromEntries(
+            Object.entries(service.known({ cliRuntimes: machine.cliRuntimes })).filter(([cli]) =>
+              policyAllowsAgent(machinePolicy(), cli),
+            ),
+          )
+        const availability = known()
         // Not detected yet (startup has not reached it, or its helper would
         // not start): nothing to compare, and nothing is probed to find out.
         if (Object.keys(availability).length === 0) return
@@ -357,7 +364,7 @@ export async function readCliVersionAdvisories(
               if (detected && detected.error === null) service.record(runtime, detected)
             }),
           )
-          resolved = await resolve(service.known({ cliRuntimes: machine.cliRuntimes }))
+          resolved = await resolve(known())
         }
         advisories[machine.hostId] = resolved
       }),

@@ -716,3 +716,141 @@ test('a container that a restart cut short is told of once', async () => {
   await world.restart()
   expect(world.failed).toHaveLength(1)
 })
+
+test('a thread that a usage limit ended starts no machine that rests, and is still sent on by its own', async () => {
+  const world = setUp()
+  let woken = 0
+  world.reach.wake = async () => ((woken += 1), { ok: true })
+  await world.begin()
+  const chat = await world.started()
+  world.far.down()
+  await vi.waitFor(() => expect(world.threads.away(world.ref('agent-a'))).toBe(true))
+  await quiet()
+  expect(woken).toBeGreaterThan(1)
+  world.far.back()
+  await vi.waitFor(() => expect(world.threads.away(world.ref('agent-a'))).toBe(false))
+  world.far.push(chat, 'turn_failed', { turnId: 't', message: 'Used up.', failure: { kind: 'usage_limit' } })
+  await vi.waitFor(() => expect(world.status('agent-a')).toBe('failed'))
+  await quiet()
+  woken = 0
+  world.far.down()
+  await quiet(60)
+  expect(woken).toBe(0)
+
+  world.far.push(chat, 'user_message', { text: 'Go on.', origin: { kind: 'studio', reason: 'usage-resume' } })
+  world.far.back()
+  await vi.waitFor(() => expect(world.sentOn).toEqual(['agent-a']))
+})
+
+test('after a reboot a thread that waits for its usage limit goes on, as connecting starts its container', async () => {
+  const world = setUp()
+  // As a chat's container is: connecting starts one that Docker stopped, and never one that was put to rest.
+  let atRest = false
+  let woken = 0
+  world.reach.wake = async () => ((woken += 1), { ok: true })
+  world.reach.clients = {
+    ...world.far.reach.clients,
+    async clientFor(route: string) {
+      if (!atRest) world.far.up = true
+      return world.far.reach.clients.clientFor(route)
+    },
+  } as typeof world.reach.clients
+  await world.begin()
+  const chat = await world.started()
+  world.far.push(chat, 'turn_failed', { turnId: 't', message: 'Used up.', failure: { kind: 'usage_limit' } })
+  await vi.waitFor(() => expect(world.status('agent-a')).toBe('failed'))
+  await quiet()
+  // The computer is off for two days of a week's limit, and its containers with it.
+  world.threads.close()
+  world.far.down()
+  world.kept()[0]!.agent.subagentEnd!.at -= 48 * HOUR
+  woken = 0
+  await world.restart()
+  await vi.waitFor(() => expect(world.far.up).toBe(true))
+  world.far.push(chat, 'user_message', { text: 'Go on.', origin: { kind: 'studio', reason: 'usage-resume' } })
+  await vi.waitFor(() => expect(world.sentOn).toEqual(['agent-a']))
+  expect(woken).toBe(0)
+
+  // One with no resume to wait for was put to rest, and a restart leaves it so.
+  world.far.push(chat, 'turn_failed', { turnId: 't2', message: 'Used up.', failure: { kind: 'usage_limit' } })
+  await vi.waitFor(() => expect(world.status('agent-a')).toBe('failed'))
+  await quiet()
+  world.threads.close()
+  atRest = true
+  world.far.down()
+  woken = 0
+  await world.restart()
+  await quiet(60)
+  expect([world.far.up, woken]).toEqual([false, 0])
+})
+
+test('a change on its machine reads the list that it names, and looks at no thread that is over and stood still', async () => {
+  const world = setUp()
+  await world.begin()
+  const over = await world.started('agent-a')
+  world.far.end(over, 'Done.')
+  await vi.waitFor(() => expect(world.status('agent-a')).toBe('completed'))
+  await world.started('agent-b')
+  await quiet()
+  const requests = async (work: () => void) => {
+    const before = world.far.asked.length
+    work()
+    await quiet()
+    return world.far.asked
+      .slice(before)
+      .map(({ method, params }) => (method === 'session.list' ? `look ${String(params.agentId)}` : method))
+      .sort()
+  }
+  // Another chat there began a turn. The thread at work is looked at, and the one that is over is not.
+  expect(await requests(() => world.far.changed('conversations'))).toEqual(['conversation.list', 'look agent-b'])
+  expect(await requests(() => world.far.changed('workspaces'))).toEqual(['look agent-b', 'workspaces.list'])
+  expect(await requests(() => world.far.changed())).toEqual(['conversation.list', 'look agent-b', 'workspaces.list'])
+  // Both named in one moment are one read of each.
+  expect(
+    await requests(() => {
+      world.far.changed('workspaces')
+      world.far.changed('conversations')
+    }),
+  ).toEqual(['conversation.list', 'look agent-b', 'workspaces.list'])
+  // Its own row moved: it is looked at once.
+  world.far.answers['conversation.list'] = () => ({
+    conversations: [{ workspaceId: over.id, agentId: 'agent-a', branch: 'agent/renamed' }],
+  })
+  const looks = ['conversation.list', 'look agent-a', 'look agent-b']
+  expect(await requests(() => world.far.changed('conversations'))).toEqual(looks)
+  expect(world.kept()[0]!.branch).toBe('agent/renamed')
+  expect(await requests(() => world.far.changed('conversations'))).toEqual(['conversation.list', 'look agent-b'])
+})
+
+test('a list that could not be read is read with the next change, and takes nothing off its threads', async () => {
+  const world = setUp()
+  await world.begin()
+  const chat = await world.started()
+  await vi.waitFor(() => expect(world.kept()[0]!.branch).toBe('agent/far-1'))
+  await quiet()
+  world.far.answers['workspaces.list'] = () => {
+    throw new Error('Busy.')
+  }
+  chat.name = 'New name'
+  world.far.changed('workspaces')
+  await quiet()
+  expect(world.kept()[0]).toMatchObject({ branch: 'agent/far-1', agent: { name: 'Thread agent-a' } })
+  delete world.far.answers['workspaces.list']
+  world.far.changed('conversations')
+  await vi.waitFor(() => expect(world.of('agent-a')?.name).toBe('New name'))
+  expect(world.of('agent-a')?.subagentEnd).toBeUndefined()
+})
+
+test('a chat that was deleted there is seen from the workspaces alone, which are read twice', async () => {
+  const world = setUp()
+  await world.begin()
+  const chat = await world.started()
+  await quiet()
+  const before = world.far.calls('conversation.list').length
+  const read = world.far.calls('workspaces.list').length
+  world.far.chats.delete(chat.id)
+  world.far.changed('workspaces')
+  await vi.waitFor(() => expect(world.status('agent-a')).toBe('failed'))
+  expect(world.far.calls('workspaces.list').length - read).toBe(2)
+  expect(world.far.calls('conversation.list').length - before).toBe(0)
+})

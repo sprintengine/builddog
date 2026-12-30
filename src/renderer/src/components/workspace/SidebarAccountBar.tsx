@@ -77,10 +77,6 @@ function GearIcon({ className }: { className?: string }) {
 // highlight a control carries belongs to the view's one primary action, and a
 // row of lifted glyphs would read as a row of tiles.
 
-// The modal-surface trigger glyphs that used to sit here beside the gear
-// (doors→modals, 2026-09-01) left for Extensions, which is one page now
-// (owner, 2026-12-04): one home for every surface a person can open.
-
 /** A row the account menu slides from: what it says before its ›, and the page it slides to. */
 export type AccountMenuRow = {
   meta: string | null

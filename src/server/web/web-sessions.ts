@@ -123,7 +123,8 @@ export type WebSessionStore = {
   list(): WebSession[]
   rename(id: string, name: string): boolean
   revoke(id: string): boolean
-  onRevoked(listener: (sessionId: string) => void): () => void
+  /** `expired` for one that ran out, which nobody chose, and not for one that was removed or signed out. */
+  onRevoked(listener: (sessionId: string, expired: boolean) => void): () => void
   /** Hear any change to the list: a browser paired, renamed or removed. */
   onChanged(listener: () => void): () => void
   /** The grant a session holds now, or null once it is revoked or has expired. */
@@ -206,7 +207,7 @@ export function createWebSessionStore(options: {
   const table = createRecordTable(options.database, 'web_sessions', options.log)
   const codes: PairingCode[] = []
   const tickets: Ticket[] = []
-  const revokedListeners = new Set<(sessionId: string) => void>()
+  const revokedListeners = new Set<(sessionId: string, expired: boolean) => void>()
   const changedListeners = new Set<() => void>()
   const changed = () => {
     for (const listener of [...changedListeners]) listener()
@@ -243,15 +244,15 @@ export function createWebSessionStore(options: {
     if (expired.length > 0) {
       sessions = sessions.filter(live)
       save()
-      for (const session of expired) announceRevoked(session.id)
+      for (const session of expired) announceRevoked(session.id, true)
     }
   }
 
-  function announceRevoked(sessionId: string): void {
+  function announceRevoked(sessionId: string, expired: boolean): void {
     changed()
     for (const listener of [...revokedListeners]) {
       try {
-        listener(sessionId)
+        listener(sessionId, expired)
       } catch (error) {
         options.log?.(`a revocation listener threw: ${errorMessage(error)}`)
       }
@@ -354,7 +355,7 @@ export function createWebSessionStore(options: {
         const subject = tickets[index].subject
         if (subject.kind === 'session' && subject.sessionId === id) tickets.splice(index, 1)
       }
-      announceRevoked(id)
+      announceRevoked(id, false)
       return true
     },
 

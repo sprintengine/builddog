@@ -7,8 +7,7 @@ import type { RailBadges } from './AppRail'
 import type { ChatsWanting } from './sidebar/railChats'
 import { openExtensionsRow } from './extensionsPage'
 import { useSurfaceView } from './surfaceView'
-import { doorBadgeSourceRows, useDoorBadgeContributions } from './useDoorBadges'
-import { useExtensionsBadges, useModuleNotificationRows } from './useExtensionsBadges'
+import { useExtensionsBadges, useInstalledDoorRows } from './useExtensionsBadges'
 import type { WorkspaceActivity } from './workspaceManagerHelpers'
 
 // The rail's three badges, and what clears them. One hook rather than three
@@ -27,8 +26,7 @@ import type { WorkspaceActivity } from './workspaceManagerHelpers'
 //   Extensions   — the sum of its parts (`useExtensionsBadges`). Opening the
 //                  Extensions page reads nothing (owner, 2026-09-08): a part
 //                  reads its own news when its page is on screen, which is what
-//                  this hook writes. A run waiting on an answer stays counted
-//                  until it is answered.
+//                  this hook writes.
 //
 // Nothing here hides a count while its place is on screen: the reading lands a
 // frame after the page does, and a count that was already showing going out one
@@ -74,24 +72,21 @@ export function useRailBadges(input: {
   const notifications = useNotificationStore((s) => s.notifications)
   const markReadWhere = useNotificationStore((s) => s.markReadWhere)
   const rowBadges = useExtensionsBadges()
-  const doorBadges = useDoorBadgeContributions()
-  const sourceRows = useMemo(() => doorBadgeSourceRows(doorBadges), [doorBadges])
-  const moduleRows = useModuleNotificationRows()
+  const doors = useInstalledDoorRows()
 
   // The part whose page is on screen. For the catalogue it is the view it
   // stands on, so opening Plugins reads Plugins and not the Skills news beside
   // it. An installed door is one part whichever of its views is up.
   const activeView = useSurfaceView(activeGlobalSurface ?? '')
-  const openRow = openExtensionsRow(activeGlobalSurface, activeView, moduleRows.doors)
+  const openRow = openExtensionsRow(activeGlobalSurface, activeView, doors)
 
   const openRowHasUnread = useMemo(
     () =>
       openRow !== null &&
       notifications.some(
-        (notification) =>
-          !notification.read && extensionsRowOfNotification(notification, sourceRows, moduleRows) === openRow,
+        (notification) => !notification.read && extensionsRowOfNotification(notification, doors) === openRow,
       ),
-    [notifications, openRow, sourceRows, moduleRows],
+    [notifications, openRow, doors],
   )
 
   // Reading. An open part reads its own, and keeps doing so while it is open,
@@ -99,8 +94,8 @@ export function useRailBadges(input: {
   // person.
   useEffect(() => {
     if (openRow === null || !openRowHasUnread) return
-    markReadWhere((notification) => extensionsRowOfNotification(notification, sourceRows, moduleRows) === openRow)
-  }, [openRow, openRowHasUnread, markReadWhere, sourceRows, moduleRows])
+    markReadWhere((notification) => extensionsRowOfNotification(notification, doors) === openRow)
+  }, [openRow, openRowHasUnread, markReadWhere, doors])
   return useMemo<RailBadges>(() => {
     let { needsInput, failed, finished } = environmentChatsWanting
     for (const workspace of workspaces) {

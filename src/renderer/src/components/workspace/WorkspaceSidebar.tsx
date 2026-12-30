@@ -35,14 +35,13 @@ import {
 import { folderIdentityKey, useFolderRepositoryIdentities } from './useFolderRepositoryIdentities'
 import { FolderIdentityIcon } from './FolderIdentityIcon'
 import { ProjectIconDialog } from './sidebar/ProjectIconDialog'
+import { RemoveFolderDialog } from './sidebar/RemoveFolderDialog'
 import { selectModuleEnabled } from '../../modules'
-import type { WorkspaceTypeRowAction } from '../../modules/renderer-host'
 import { FOCUS_RING_CLASS } from '../ui/tokens'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebarWidth'
-import { IconButton, InlineNotice, RowButton, StatusDot, Tooltip } from '../ui'
+import { IconButton, RowButton, StatusDot, Tooltip } from '../ui'
 import { SearchChatsButton } from './sidebar/SearchChatsButton'
 import { MotionList } from '../ui/MotionList'
-import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import { ChatListGroupingMenu } from './sidebar/ChatListGroupingMenu'
@@ -77,6 +76,8 @@ import { useEnvironmentChatRows } from './otherMachines/useEnvironmentChatRows'
 import { drawnEnvironmentRows, localChatRows, restsOffRail } from './sidebar/localChatRows'
 import { listedAgentsByChat } from './sidebar/restingChats'
 import { WINDOW_STUDIO_TARGET } from '../../studio/environmentChats'
+import { useManagedPolicy } from '../../studio/managedPolicy'
+import { schedulesRefusalOf } from '../../studio/schedulesPolicy'
 import {
   openSpecOfConversation,
   remoteRowActivity,
@@ -181,7 +182,6 @@ import {
   canRegenerateRemoteTitle,
   canRegenerateTitleOf,
   localChatMoveUnavailable,
-  workspaceTypeRowActions,
   type ChatMarkChange,
   type ChatMoveOffer,
   type ChatMoveProject,
@@ -274,7 +274,7 @@ type WorkspaceSidebarProps = {
   onOpenRemoteSession?: (spec: RemoteSessionOpenSpec, place?: RemoteWindowPlace) => void
   onMoveWorkspaceToNewWindow: (id: WorkspaceId, placement?: WorkspaceDetachPlacement) => void
   onMoveWorkspaceToMainWindow: (id: WorkspaceId) => void
-  onForgetFolder: (folderPath: string) => void
+  onForgetFolder: (folderPath: string, chats: readonly Workspace[]) => void
   // Open the pre-creation New Chat panel scoped to the active workspace's
   // folder — the create control. The one way in (owner, 2026-09-04): the split
   // "New…" half and its create menu are gone with the New workspace hub.
@@ -499,7 +499,10 @@ function WorkspaceSidebar({
   const scheduledAgents = scheduledAgentsEnabled ? allScheduledAgents : NO_SCHEDULED_AGENTS
   // Every scheduled agent paused at once, and until when (null: they are not).
   const scheduledAgentsPause = useScheduledAgentsPause()
-  const scheduledPausedAll = scheduledAgentsEnabled ? scheduledAgentsPause : null
+  // Where the machine's policy lets nothing run at a set time, the saved ones
+  // stay listed, each with the reason, and nothing here makes or starts one.
+  const schedulesTurnedOff = schedulesRefusalOf(useManagedPolicy()) !== null
+  const scheduledPausedAll = scheduledAgentsEnabled && !schedulesTurnedOff ? scheduledAgentsPause : null
   // The tree stays mounted while a door's rail owns the column: its folds and
   // scroll offset are the person's.
   const homeHidden = Boolean(contextRailActive)
@@ -522,7 +525,6 @@ function WorkspaceSidebar({
   const moveOpenFileToWorkspace = useWorkspaceStore((s) => s.moveOpenFileToWorkspace)
   // Which modules are off: a chat whose type belongs to one wears the generic
   // glyph instead of its tool's icon.
-  const moduleOverrides = useWorkspaceStore((s) => s.appSettings.modules)
   // The two-line row's second line:
   // live terminals grouped per workspace for the agent-head stack, and the slow
   // per-workspace git poll for branch + ±lines.
@@ -768,11 +770,6 @@ function WorkspaceSidebar({
   // The chat whose row menu is open, by the same key.
   const [chatMenu, setChatMenu] = useState<{ key: string; x: number; y: number } | null>(null)
   const [folderMenu, setFolderMenu] = useState<{ folderKey: string; x: number; y: number } | null>(null)
-  const [pendingTypeAction, setPendingTypeAction] = useState<{
-    workspaceId: WorkspaceId
-    action: WorkspaceTypeRowAction
-  } | null>(null)
-  const [typeActionBusy, setTypeActionBusy] = useState(false)
   const [confirmForget, setConfirmForget] = useState<string | null>(null)
   const [iconFolder, setIconFolder] = useState<{ path: string; hue: number | null } | null>(null)
 
@@ -1147,9 +1144,9 @@ function WorkspaceSidebar({
   // What each machine is called in this window: the name the person gave it, else its short host name.
   const nameMachine = useMachineNamer()
   const { sources: environmentSources, link: remoteLink, refresh: refreshRemote } = remoteSessions
-  const listedRows = useEnvironmentChatRows(moduleOverrides)
+  const listedRows = useEnvironmentChatRows()
   // The chats this computer has settled, for the one in front, which keeps its row until it is left (`isShelved`).
-  const settledRows = useEnvironmentChatRows(moduleOverrides, true)
+  const settledRows = useEnvironmentChatRows(true)
   // What this computer's list says of its own chats' agents, which a row draws where no session is left to say it.
   const listedAgentsRef = useRef<ReadonlyMap<string, readonly ConversationSessionSummary[]> | null>(null)
   const listedAgents = useMemo(() => {
@@ -1212,14 +1209,12 @@ function WorkspaceSidebar({
   const localRailWorkspaces = useMemo(
     () =>
       localChatRows(
-        workspaces.filter(
-          (workspace) => !isHiddenFromRail(workspace, moduleOverrides) && !projectChats.has(workspace.id),
-        ),
+        workspaces.filter((workspace) => !isHiddenFromRail(workspace) && !projectChats.has(workspace.id)),
         listedRows,
         settledRows,
         localBrowseAskedAt,
       ),
-    [workspaces, moduleOverrides, projectChats, listedRows, settledRows, localBrowseAskedAt],
+    [workspaces, projectChats, listedRows, settledRows, localBrowseAskedAt],
   )
 
   // Holding the number keys' modifier labels the rows they open. Off while the
@@ -2350,19 +2345,6 @@ function WorkspaceSidebar({
     return () => window.removeEventListener('keydown', renameFromKey)
   }, [renameFromKey])
 
-  const runWorkspaceTypeRowAction = useCallback(
-    async (workspaceId: WorkspaceId, action: WorkspaceTypeRowAction) => {
-      if (typeActionBusy) return
-      setTypeActionBusy(true)
-      try {
-        await action.run(workspaceId)
-      } finally {
-        setTypeActionBusy(false)
-      }
-    },
-    [typeActionBusy],
-  )
-
   const handleRowDragStart = (event: React.DragEvent, workspace: Workspace, fKey: string) => {
     dragRef.current = { type: 'workspace', id: workspace.id, folderKey: fKey }
     // A move within the list; a copy into a composer, which types the chat's
@@ -2757,7 +2739,6 @@ function WorkspaceSidebar({
         rowConversationPullRequests={conversationPullRequests[workspace.id]}
         chatLinePullRequestsByAgent={conversationLinePullRequests[workspace.id]}
         rowLocalServers={workspaceLocalServers[workspace.id]}
-        moduleOverrides={moduleOverrides}
         bulkSelected={bulk.selected ? bulk.selected.has(workspace.id) : undefined}
         renameValue={renaming?.key === workspace.id ? renaming.value : null}
         renameInputRef={renameInputRef}
@@ -2926,7 +2907,7 @@ function WorkspaceSidebar({
                   <ScheduleGlyph className="icon-xs" />
                 </IconButton>
               </Tooltip>
-              <PauseAllScheduledAgentsControl pause={scheduledPausedAll} />
+              {schedulesTurnedOff ? null : <PauseAllScheduledAgentsControl pause={scheduledPausedAll} />}
             </>
           }
           notice={scheduledPausedAll ? <ScheduledAgentsPausedNotice pause={scheduledPausedAll} now={now} /> : null}
@@ -2945,6 +2926,7 @@ function WorkspaceSidebar({
                   pausedAll={scheduledPausedAll !== null}
                   onOpen={() => onOpenScheduledAgent?.({ route: null, id: agent.id })}
                   onClose={() => void deleteScheduledAgent(null, agent)}
+                  turnedOff={schedulesTurnedOff}
                   onTogglePause={() => void toggleScheduledAgentPause(null, agent)}
                   onRunNow={() => void runScheduledAgentNow(null, agent)}
                 />
@@ -2969,6 +2951,7 @@ function WorkspaceSidebar({
                     runInProgress={null}
                     selected={openScheduledAgent?.route === machine.route && openScheduledAgent.id === agent.id}
                     pausedAll={machine.pausedAll !== null}
+                    turnedOff={machine.turnedOff}
                     {...(machine.operable
                       ? {
                           // Opens in New chat's editor, which saves it on the
@@ -3408,7 +3391,6 @@ function WorkspaceSidebar({
           canMarkUnread={canMarkWorkspaceUnread(workspace)}
           local={{
             workspace,
-            moduleOverrides,
             schedule: schedule ? { paused: schedule.pausedAt !== undefined } : null,
             canDelete: onDeleteSettledChat !== undefined,
           }}
@@ -3463,14 +3445,7 @@ function WorkspaceSidebar({
               return
             }
             close()
-            if (action.startsWith('type-action:')) {
-              const actionId = action.slice('type-action:'.length)
-              const typeAction = workspaceTypeRowActions(workspace, moduleOverrides).find(
-                (candidate) => candidate.id === actionId,
-              )
-              if (typeAction?.confirm) setPendingTypeAction({ workspaceId: workspace.id, action: typeAction })
-              else if (typeAction) void runWorkspaceTypeRowAction(workspace.id, typeAction)
-            } else if (action === 'delete-settled') onDeleteSettledChat?.(workspace.id)
+            if (action === 'delete-settled') onDeleteSettledChat?.(workspace.id)
             else if (action === 'open') onSelectWorkspace(workspace.id)
             else if (action === 'mark-unread') markUnread(workspace)
             else if (action === 'rename') startRename(workspace.id)
@@ -3792,7 +3767,7 @@ function WorkspaceSidebar({
                 New chat, which opens the same panel switched to Scheduled agent.
                 A scheduled agent is a New chat that starts itself, so it has no
                 door of its own. */}
-            {onNewScheduledAgent && scheduledAgentsEnabled ? (
+            {onNewScheduledAgent && scheduledAgentsEnabled && !schedulesTurnedOff ? (
               <Tooltip
                 content={
                   scheduledPausedAll
@@ -3932,50 +3907,6 @@ function WorkspaceSidebar({
         />
       ) : null}
 
-      {/* Type-contributed row-action confirm */}
-      <Modal
-        open={pendingTypeAction !== null}
-        onClose={() => setPendingTypeAction(null)}
-        labelledBy="ws-type-action-title"
-        size="confirm"
-      >
-        {pendingTypeAction
-          ? (() => {
-              const workspace = workspaceById.get(pendingTypeAction.workspaceId)
-              const copy = pendingTypeAction.action.confirm?.({ name: workspace?.name ?? 'workspace' })
-              if (!copy) return null
-              return (
-                <>
-                  <ModalHeader
-                    titleId="ws-type-action-title"
-                    title={copy.title}
-                    onClose={() => setPendingTypeAction(null)}
-                  />
-                  <ModalBody>
-                    <p className="text-body leading-5 text-[color:var(--text-default)]">{copy.body}</p>
-                  </ModalBody>
-                  <ModalFooter>
-                    <ModalButton onClick={() => setPendingTypeAction(null)} disabled={typeActionBusy}>
-                      {copy.cancelLabel ?? appCopy.workspace.workspaceSidebar.cancel}
-                    </ModalButton>
-                    <ModalButton
-                      variant="danger"
-                      disabled={typeActionBusy}
-                      onClick={() => {
-                        const pending = pendingTypeAction
-                        setPendingTypeAction(null)
-                        if (pending) void runWorkspaceTypeRowAction(pending.workspaceId, pending.action)
-                      }}
-                    >
-                      {copy.confirmLabel}
-                    </ModalButton>
-                  </ModalFooter>
-                </>
-              )
-            })()
-          : null}
-      </Modal>
-
       {/* Mounted only while open: the sidebar re-renders on every chat switch,
           and a closed dialog has no business rendering with it. */}
       {iconFolder ? (
@@ -3986,69 +3917,18 @@ function WorkspaceSidebar({
         />
       ) : null}
 
-      {/* Remove folder confirm */}
-      <Modal
-        open={confirmForget !== null}
-        onClose={() => setConfirmForget(null)}
-        labelledBy="ws-forget-title"
-        size="confirm"
-      >
-        {confirmForget
-          ? (() => {
-              const group = groups.find((g) => g.fullPath === confirmForget)
-              // Removing a project closes its rows here, so the ones at work are named first.
-              const count = group?.workspaces.length ?? 0
-              const atWork =
-                group?.workspaces.filter((workspace) => activityByWorkspaceId[workspace.id] === 'working') ?? []
-              return (
-                <>
-                  <ModalHeader
-                    titleId="ws-forget-title"
-                    title={appCopy.workspace.workspaceSidebar.removeProject(folderDisplayName(confirmForget))}
-                    onClose={() => setConfirmForget(null)}
-                  />
-                  <ModalBody>
-                    <p className="text-body leading-5 text-[color:var(--text-default)]">
-                      {appCopy.workspace.workspaceSidebar.closesWorkspaceAndRemovesIt(count)}
-                    </p>
-                    {atWork.length > 0 ? (
-                      <InlineNotice tone="warn" className="mt-3">
-                        {appCopy.workspace.workspaceSidebar.chatsStillWorking(
-                          atWork
-                            .slice(0, NAMED_WORKING_CHATS)
-                            .map((workspace) => workspace.name)
-                            .join(', '),
-                          Math.max(0, atWork.length - NAMED_WORKING_CHATS),
-                        )}
-                      </InlineNotice>
-                    ) : null}
-                  </ModalBody>
-                  <ModalFooter>
-                    <ModalButton onClick={() => setConfirmForget(null)}>
-                      {appCopy.workspace.workspaceSidebar.cancel}
-                    </ModalButton>
-                    <ModalButton
-                      variant="danger"
-                      onClick={() => {
-                        const path = confirmForget
-                        setConfirmForget(null)
-                        if (path) onForgetFolder(path)
-                      }}
-                    >
-                      {appCopy.workspace.workspaceSidebar.removeProject2}
-                    </ModalButton>
-                  </ModalFooter>
-                </>
-              )
-            })()
-          : null}
-      </Modal>
+      {confirmForget !== null ? (
+        <RemoveFolderDialog
+          folderPath={confirmForget}
+          projects={projects}
+          activityByWorkspaceId={activityByWorkspaceId}
+          onClose={() => setConfirmForget(null)}
+          onRemove={onForgetFolder}
+        />
+      ) : null}
     </aside>
   )
 }
-
-/** How many of a project's working chats the question before removing it names. */
-const NAMED_WORKING_CHATS = 3
 
 const NO_SESSIONS: TerminalSessionSnapshot[] = []
 const NO_GIT_SUMMARIES: RowGitSummaries = {}

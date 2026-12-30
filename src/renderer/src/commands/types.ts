@@ -6,11 +6,8 @@ type PublishedCommandScope = 'global' | 'workspace' | 'workspace-navigation' | '
 
 export type CommandScope =
   | PublishedCommandScope
-  // Open scope family: `panel:<moduleId>` scopes are derived from
-  // the workspace-type registry — the shell pushes one when the active
-  // workspace's mode belongs to that module — so a capability module's
-  // commands can gate on "my workspace is active" without growing this union
-  // per module.
+  // Open scope family: a module's command may name `panel:<moduleId>`. No
+  // workspace belongs to a module any more, so the shell never pushes one.
   // `(string & {})` keeps the named literals in completions while accepting
   // the derived family.
   | (string & {})

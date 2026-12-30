@@ -97,7 +97,6 @@ export const chatMenuTooltips = {
   autoCompact: (byDefault = false) => words.compactWhileIdle(byDefault),
   highlight: (color: HighlightColor | null, where: ChatMenuPlace = LOCAL) =>
     words.highlight(color === null ? null : getHighlightSwatch(color).label, markKept(where)),
-  typeAction: (label: string) => label,
   // Settings ▸ Settled chats deletes the same way (useDeleteSettledChats).
   deleteSettled: (where: ChatMenuPlace = LOCAL) =>
     where.kind === 'environment' ? words.deleteChatAndHistoryOn(where.machineName) : words.deleteChatAndHistory,

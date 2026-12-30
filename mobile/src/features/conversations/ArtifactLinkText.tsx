@@ -12,6 +12,7 @@ import { SessionDataContext } from "../../navigation/SessionDataProvider";
 import { useTheme } from "../../theme/ThemeProvider";
 import { ChatsContext } from "./ChatsContext";
 import { artifactLinkTarget, knownArtifacts, noteArtifacts, onKnownArtifacts, type ArtifactTarget } from "./chatArtifacts";
+import { ChatAroundContext } from "./chatAround";
 import { artifactGlanceLine } from "./chatGlance";
 import { chatSessionOf } from "./containerChats";
 import { chatRowTitle } from "./conversationListLogic";
@@ -43,11 +44,15 @@ export function ArtifactLinkText({
   const navigation = useContext(NavigationContext) as { push?: (name: string, params: object) => void } | undefined;
   const chats = useContext(ChatsContext);
   const session = useContext(SessionDataContext);
-  const target = artifactLinkTarget(link, {
-    rows: chats?.chats ?? [],
-    sessions: session?.sessions ?? [],
-    shared: session?.sharedPlaces ?? null,
-  });
+  const target = artifactLinkTarget(
+    link,
+    {
+      rows: chats?.chats ?? [],
+      sessions: session?.sessions ?? [],
+      shared: session?.sharedPlaces ?? null,
+    },
+    useContext(ChatAroundContext),
+  );
   const list = useNamedArtifacts(target);
   const artifact = list?.find((each) => each.id === link.artifactId);
   const open = () => {

@@ -1,7 +1,5 @@
 // The glyphs modules hand to the shell's chrome to name a surface: an app-rail
-// square, an Extensions drawer row (Design, Plugins). A module
-// that contributes a pane row now carries its own glyph with it
-// (ModalSurfaceDefinition.launcher), so those live in the module's own tree.
+// square, an Extensions drawer row (Design, Plugins).
 // "Modal" left the name with the Extensions drawer ruling
 // (2026-09-05) — most of these name doors now, and the glyph never cared which
 // mount kind was behind it.

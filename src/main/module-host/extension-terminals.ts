@@ -17,6 +17,9 @@
 //   watching. A window that was closed shows nothing, whatever its saved state
 //   says; where the windows cannot be known (a server on its own or apart from
 //   the desktop), `send` reaches the extension's own terminals alone.
+// - `send` never types into a terminal that BuildDog runs an agent in while a
+//   managed policy caps agents below `bypass`, whoever set the call off: the
+//   agent's CLI asks there, and what is typed can be the answer.
 // - What an extension types goes through the control plane's write, so the
 //   extensions' `terminal.write.before` hooks see it as an extension's write.
 // - `close` reaches only a terminal the extension opened. It keeps those until
@@ -52,6 +55,7 @@ import { isOwnChatView } from '../../shared/chat-views'
 import { isMostPermissiveCliPermissionPreset, type CliPermissionPreset } from '../../shared/cli-permission-preset'
 import { terminalPlainText } from '../automation/terminal-plain-text'
 import { gateExtensionHostCall } from './extension-host-gate'
+import { programTypingRefusal } from '../agent-policy'
 import { currentInvoker, invokerCeiling, type ExtensionInvoker } from './extension-invocation'
 import { copy } from '../../shared/copy'
 
@@ -289,6 +293,11 @@ export function createExtensionTerminals(deps: ExtensionTerminalDeps): Extension
     return copy.main.moduleHost.extensionTerminals.anExtensionTypesOnlyInto(session.sessionId)
   }
 
+  /** Why nobody but a person may type into `session` now, or null: an agent runs in it, and the policy has it ask. */
+  function answersAnAgent(session: TerminalSessionSnapshot): string | null {
+    return session.kind === 'agent' ? programTypingRefusal() : null
+  }
+
   function remember(moduleId: string, terminalId: string, title: string | null): void {
     const opened = openedBy.get(moduleId) ?? new Map<string, string | null>()
     opened.set(terminalId, title)
@@ -350,6 +359,8 @@ export function createExtensionTerminals(deps: ExtensionTerminalDeps): Extension
       const session = live(terminals, terminalId)
       const away = outOfReach(moduleId, session)
       if (away) refuse('not_yours', away)
+      const onlyAPerson = answersAnAgent(session)
+      if (onlyAPerson) refuse('not_permitted', onlyAPerson)
       if (!session.processAlive) return { accepted: false }
       const invoker = currentInvoker()
       const pending = begin(moduleId)
@@ -362,7 +373,7 @@ export function createExtensionTerminals(deps: ExtensionTerminalDeps): Extension
           const now = terminals.list().find((candidate) => candidate.sessionId === terminalId)
           const away = now ? outOfReach(moduleId, now) : null
           movedAway = away !== null
-          return away
+          return away ?? (now ? answersAnAgent(now) : null)
         }
         try {
           return { accepted: await write(terminals, terminalId, enter === true ? `${text}\r` : text, stillMay) }

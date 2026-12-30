@@ -26,61 +26,44 @@ import { copy } from '../../../shared/copy'
 // (a git failure, a terminal crash, an auth problem) is a workspace-level or
 // window-level fact and badges no section.
 //
-// Plugins and skills (marketplace). A module's own source→row mapping is a
-// door-badge contribution (`notificationSource`), not an import from here.
+// Plugins and skills (marketplace).
 //
 // A CLI update and hosted-model news badged an Agent CLIs row here until that
 // row left the Extensions drawer (owner ruling 2026-09-25). Both are about Settings ▸
 // Agents now: a CLI update wears the Settings badges while it is outstanding
 // (settingsUpdateBadges.ts), and model news is a toast and the picker's own mark.
-/** Core source → part, with no module knowledge of run doors. */
+/** Core source → part. */
 export const CORE_NOTIFICATION_SOURCE_ROWS: Readonly<Partial<Record<DiagnosticSource, ExtensionsRowId>>> = {
   marketplace: 'plugins',
-}
-
-/**
- * Where an installed module's own `notify` rows go: the installed door rows
- * with their owning module (`InstalledDoorRows`), and the row each module's
- * untargeted rows fall to — a door badge it registered with
- * `notificationSource` set to its own id. A module's news only ever lands on
- * one of ITS rows: a target naming another module's door badges nothing.
- */
-export type ModuleNotificationRows = {
-  doors: InstalledDoorRows
-  fallbackByModule: Readonly<Partial<Record<string, string>>>
 }
 
 /**
  * The part a piece of news belongs to — the row that wears its count and
  * the row whose opening reads it (owner, 2026-09-08: "put the notification on
  * whatever row it came from"). An emitter that knows says so on the
- * notification; otherwise the source decides via `CORE_NOTIFICATION_SOURCE_ROWS`
- * plus any door-badge `notificationSource` map the caller passes.
+ * notification; otherwise the source decides via `CORE_NOTIFICATION_SOURCE_ROWS`.
  *
  * A capability module's own row (source `module`) is filed by its stamped
- * module id instead, against `moduleRows`: its `notify` target's door when
- * that door is the module's own, else the door its badge claimed for its news,
- * else its one door when it has exactly one.
+ * module id instead, against the installed `doors`: its `notify` target's door
+ * when that door is the module's own, else its one door when it has exactly
+ * one. A module's news only ever lands on one of ITS rows.
  *
  * Null for everything else: a git failure or a terminal crash is a workspace
  * fact and badges no row.
  */
 export function extensionsRowOfNotification(
   notification: Pick<AppNotification, 'source' | 'extensionsRow' | 'sourceModule'>,
-  sourceRows: Readonly<Partial<Record<string, ExtensionsRowId>>> = CORE_NOTIFICATION_SOURCE_ROWS,
-  moduleRows?: ModuleNotificationRows,
+  doors?: InstalledDoorRows,
 ): string | null {
   if (notification.source === 'module') {
     const moduleId = notification.sourceModule?.id
-    if (!moduleId || !moduleRows) return null
+    if (!moduleId || !doors) return null
     const named = notification.extensionsRow
-    if (named && moduleRows.doors.get(named) === moduleId) return named
-    const fallback = moduleRows.fallbackByModule[moduleId]
-    if (fallback && moduleRows.doors.get(fallback) === moduleId) return fallback
+    if (named && doors.get(named) === moduleId) return named
     // A module with one door files its untargeted news there: that is the
-    // row it came from. One with several says which through its badge.
+    // row it came from.
     let only: string | null = null
-    for (const [row, owner] of moduleRows.doors) {
+    for (const [row, owner] of doors) {
       if (owner !== moduleId) continue
       if (only !== null) return null
       only = row
@@ -88,24 +71,23 @@ export function extensionsRowOfNotification(
     return only
   }
   if (isExtensionsRowId(notification.extensionsRow)) return notification.extensionsRow
-  return sourceRows[notification.source] ?? CORE_NOTIFICATION_SOURCE_ROWS[notification.source] ?? null
+  return CORE_NOTIFICATION_SOURCE_ROWS[notification.source] ?? null
 }
 
 /**
  * The unread news under each part. Every fixed row is present, empty or
- * not, and so is every installed door row `moduleRows` names.
+ * not, and so is every installed door row in `doors`.
  */
 export function unreadByExtensionsRow(
   notifications: readonly AppNotification[],
-  sourceRows: Readonly<Partial<Record<string, ExtensionsRowId>>> = CORE_NOTIFICATION_SOURCE_ROWS,
-  moduleRows?: ModuleNotificationRows,
+  doors?: InstalledDoorRows,
 ): Readonly<Record<string, AppNotification[]>> {
   const byRow: Record<string, AppNotification[]> = {}
   for (const row of EXTENSIONS_ROW_IDS) byRow[row] = []
-  for (const row of moduleRows?.doors.keys() ?? []) byRow[row] = []
+  for (const row of doors?.keys() ?? []) byRow[row] = []
   for (const notification of notifications) {
     if (notification.read) continue
-    const row = extensionsRowOfNotification(notification, sourceRows, moduleRows)
+    const row = extensionsRowOfNotification(notification, doors)
     if (row && byRow[row]) byRow[row].push(notification)
   }
   return byRow
@@ -146,37 +128,24 @@ export function homeRailBadge(input: { needsInput: number; failed: number; finis
 }
 
 /**
- * One part's count: its unread news, plus the runs waiting on an answer for a
- * run door. The news is read-once and clears when the part opens; the waiting
- * part stays until it is answered, exactly as a chat blocked on a prompt does
- * on Home. Nothing counts news that waits on nobody, such as design-system
- * entries that arrived since Design was last open (owner, 2026-12-03: a
- * number is for something the person should go and look at). Gold when something is waiting or a warning is unread,
- * red when a failure is, the accent for plain news.
+ * One part's count: its unread news, which clears when the part opens. Nothing
+ * counts news that waits on nobody, such as design-system entries that arrived
+ * since Design was last open (owner, 2026-12-03: a number is for something the
+ * person should go and look at). Gold when a warning is unread, red when a
+ * failure is, the accent for plain news.
  *
  * The label names the row because the badge is its own live region: a screen
- * reader hears "Design: 1 waiting on you, 2 new", not a bare "3".
+ * reader hears "Design: 2 new", not a bare "2".
  */
 export function extensionsRowBadge(input: {
   /** The row's name, as its module declares it. */
   label: string
   unread: readonly AppNotification[]
-  /** Runs blocked on the person, for a run door. */
-  waiting?: number
 }): RailBadge | null {
-  const waiting = input.waiting ?? 0
-  const news = input.unread.length
-  const count = waiting + news
+  const count = input.unread.length
   if (count <= 0) return null
-  const tone = loudestTone([
-    input.unread.length > 0 ? notificationsTone(input.unread) : 'accent',
-    waiting > 0 ? 'warn' : 'accent',
-  ])
-  const parts: string[] = []
-  if (waiting > 0) parts.push(copy.utils.railBadges.waitingOnYou(waiting))
-  if (news > 0) parts.push(copy.utils.railBadges.newCount(news))
-  const detail = parts.join(', ')
-  return { count, tone, label: `${input.label}: ${detail}`, detail }
+  const detail = copy.utils.railBadges.newCount(count)
+  return { count, tone: notificationsTone(input.unread), label: `${input.label}: ${detail}`, detail }
 }
 
 /**

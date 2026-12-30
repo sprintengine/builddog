@@ -1,103 +1,10 @@
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import type { ModuleEnablementOverrides } from '../../../shared/modules/manifest'
-import type { Workspace } from '../../../shared/workspace'
-import { FolderTypeIcon, WorkspaceTypeIcon, resolveEnabledWorkspaceType } from './AppIcons'
-import { getRendererHost } from '../modules'
+import { FolderTypeIcon } from './AppIcons'
 import { test } from 'vitest'
 
 test('AppIcons', async () => {
-  // No bundled module registers a workspace type today, so a module-registered
-  // type is exercised against one registered here, under a bundled module whose
-  // enablement the overrides below can switch.
-  const PROBE_MODE = 'tide-tables'
-  const PROBE_MODULE = 'scheduled-agents'
-  getRendererHost()
-    .hostFor(PROBE_MODULE)
-    .registerWorkspaceType({
-      id: PROBE_MODE,
-      label: 'Tide tables',
-      description: 'Test-only workspace type.',
-      icon: ({ className }: { className?: string }) => (
-        <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 17c3-3 6 3 9 0s6 3 9 0" />
-        </svg>
-      ),
-      accentToken: '--accent-primary',
-      hiddenFromPicker: true,
-      createTemplate: () => ({
-        id: PROBE_MODE,
-        name: 'Tide tables',
-        description: 'Test-only workspace type.',
-        layout: { global: {}, borders: [], layout: { type: 'row', children: [] } },
-      }),
-    } as never)
-
-  // Distinctive path fragment per mode's canonical glyph, so the test pins
-  // icon identity rather than just "an svg renders".
-  const EXPECTED_ICON_PATH: Record<string, string> = {
-    standard: 'M7.25 10L10 12.5L7.25 15',
-    [PROBE_MODE]: 'M3 17c3-3 6 3 9 0s6 3 9 0',
-  }
-
-  function iconHtml(mode: Workspace['mode']): string {
-    return renderToStaticMarkup(<WorkspaceTypeIcon mode={mode} className="icon-sm" />)
-  }
-
-  // AC2: without moduleOverrides (ungated) each bundled mode renders its canonical
-  // icon, and the generic/standard glyph backs standard + unknown ids.
-  for (const [mode, path] of Object.entries(EXPECTED_ICON_PATH)) {
-    assert.ok(iconHtml(mode as Workspace['mode']).includes(path), `${mode} renders its canonical icon`)
-  }
-  assert.ok(
-    iconHtml('future-plugin-mode' as Workspace['mode']).includes(EXPECTED_ICON_PATH.standard),
-    'unknown mode id renders the generic standard icon without throwing',
-  )
-
-  // AC4: with moduleOverrides disabling the module, WorkspaceTypeIcon degrades to
-  // the generic standard glyph instead of the type's icon.
-  const moduleOffIcon = renderToStaticMarkup(
-    <WorkspaceTypeIcon mode={PROBE_MODE} moduleOverrides={{ [PROBE_MODULE]: false }} className="icon-sm" />,
-  )
-  assert.ok(moduleOffIcon.includes(EXPECTED_ICON_PATH.standard), 'a disabled module renders the generic glyph')
-  assert.ok(!moduleOffIcon.includes(EXPECTED_ICON_PATH[PROBE_MODE]), 'a disabled module drops its own glyph')
-  const moduleOnIcon = renderToStaticMarkup(
-    <WorkspaceTypeIcon mode={PROBE_MODE} moduleOverrides={{}} className="icon-sm" />,
-  )
-  assert.ok(moduleOnIcon.includes(EXPECTED_ICON_PATH[PROBE_MODE]), 'an enabled module renders its glyph')
-
-  // AC4: enablement gating — a disabled module resolves to no definition, so the
-  // caller degrades to the generic icon/default accent. resolveEnabledWorkspaceType
-  // is the pure seam both WorkspaceTypeIcon and workspaceTabIconClass use.
-  const allEnabled: ModuleEnablementOverrides = {}
-  assert.equal(resolveEnabledWorkspaceType(PROBE_MODE, allEnabled)?.id, PROBE_MODE)
-  assert.equal(resolveEnabledWorkspaceType(PROBE_MODE, allEnabled)?.accentToken, '--accent-primary')
-  assert.equal(
-    resolveEnabledWorkspaceType('standard', allEnabled),
-    undefined,
-    'standard is shell-owned, not registered',
-  )
-  assert.equal(
-    resolveEnabledWorkspaceType('future-x' as Workspace['mode'], allEnabled),
-    undefined,
-    'unknown id resolves to undefined',
-  )
-
-  assert.equal(
-    resolveEnabledWorkspaceType(PROBE_MODE, { [PROBE_MODULE]: false }),
-    undefined,
-    'a disabled module resolves to no definition (generic degradation)',
-  )
-
-  // AC1: top-bar view sets live on the registry; no bundled type contributes one
-  // today, and a disabled module exposes none.
-  assert.equal(
-    resolveEnabledWorkspaceType(PROBE_MODE, allEnabled)?.topBarViews,
-    undefined,
-    'a type that declares no top-bar views has none',
-  )
-
   // Re-sited by the owner on 2026-09-02: the FOLDER header's icon slot
   // carries the project's own logo when its repo has one, and every way out of
   // that lands back on the plain folder glyph. Workspace rows carry no logo — and

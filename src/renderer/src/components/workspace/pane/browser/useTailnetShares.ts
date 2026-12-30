@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { isWindowVisible } from '../../../../utils/windowActivity'
 import { EMPTY_TAILNET_SHARE_STATUS, type TailnetShareStatus } from '../../../../../../shared/tailnet-share'
+import { policyAllows } from '../../../../../../shared/policy/policy-limits'
+import { useManagedPolicy, type WindowManagedPolicy } from '../../../../studio/managedPolicy'
 import { tailnetApi } from '../../../../studio/tailnet'
 import { clientSupports } from '../../../../clientCapabilities'
 import { copy } from '../../../../../../shared/copy'
@@ -23,6 +25,8 @@ export type TailnetShares = {
   urlFor: (localPort: number) => string | null
   /** In flight, so a row can disable its action without a spinner per row. */
   busyPort: number | null
+  /** The managed policy that forbids remote control: nothing new is shared, and a share that is there can be stopped. */
+  heldBy: WindowManagedPolicy | null
   share: (localPort: number) => Promise<{ ok: boolean; message: string; url: string | null }>
   unshare: (localPort: number) => Promise<{ ok: boolean; message: string }>
 }
@@ -30,6 +34,8 @@ export type TailnetShares = {
 export function useTailnetShares(active: boolean, pollMs: number): TailnetShares {
   const [status, setStatus] = useState<TailnetShareStatus>(EMPTY_TAILNET_SHARE_STATUS)
   const [busyPort, setBusyPort] = useState<number | null>(null)
+  const managed = useManagedPolicy()
+  const heldBy = managed && !policyAllows(managed.policy, 'remoteControl') ? managed : null
   // A mutation's fresh status must not be overwritten by a poll that was
   // already in flight when it landed.
   const generation = useRef(0)
@@ -101,5 +107,5 @@ export function useTailnetShares(active: boolean, pollMs: number): TailnetShares
     [status],
   )
 
-  return { urlFor, busyPort, share, unshare }
+  return { urlFor, busyPort, heldBy, share, unshare }
 }
