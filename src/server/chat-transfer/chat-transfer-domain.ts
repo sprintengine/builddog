@@ -558,5 +558,5 @@ function carryOnMessage(
       : 'The work is on a detached HEAD, because its branch is checked out elsewhere here'
   }, in the folder you are in now. Paths from before the move are the other machine's, files that git ignores did not come along, and nothing that ran there runs here. The files that the person attached are the exception: the conversation names each one by its path on this machine.${
     left.length ? ` ${left.join(' ')}` : ''
-  } Continue where it left off. If nothing was left to do, say so in one line and wait.`
+  } A password or key that the person saved for you there did not come along: ask for it again if you need it. Continue where it left off. If nothing was left to do, say so in one line and wait.`
 }

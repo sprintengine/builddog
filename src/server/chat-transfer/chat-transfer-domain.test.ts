@@ -95,7 +95,14 @@ async function machine(dir: string, name: string, origin: string) {
   const sent: Sent[] = []
   const hold: { until?: Promise<void> } = {}
   const told: string[] = []
-  const flags = { installed: true, failCreate: false, scheduled: false, project: false, artifactBytes: 1024 * 1024 }
+  const flags = {
+    installed: true,
+    failCreate: false,
+    scheduled: false,
+    project: false,
+    secretAsked: false,
+    artifactBytes: 1024 * 1024,
+  }
   const dataDir = join(dir, `${name}-data`)
   await mkdir(dataDir)
   const database = openTestDatabase(await mkdtemp(join(dir, `${name}-db-`)))
@@ -106,6 +113,7 @@ async function machine(dir: string, name: string, origin: string) {
     attachmentStore: new ConversationAttachmentStore(dataDir),
     uploadRoots: [join(dataDir, TAILNET_UPLOADS_DIRNAME)],
     chatAway: (chat) => transfers.away(chat),
+    personAwaitedSince: () => (flags.secretAsked ? 1 : undefined),
     secretStore: { getStatus: async () => ({ ok: false, message: 'unused' }) },
   })
   runtimes.push(runtime)
@@ -536,6 +544,23 @@ const attachedIn = (events: readonly ConversationEvent[]) =>
       ? ((event.payload?.files ?? []) as Array<{ path: string }>).map(({ path }) => path)
       : [],
   )
+
+test('a chat whose agent waits for a password moves once it is answered, and the agent is told to ask again there', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  await laptop.say(chat, 'Look at this')
+  laptop.flags.secretAsked = true
+  const refused = await laptop.transfers.begin(chat, desk.place)
+  // The client waits on `busy`, as it does for an open question.
+  assert.ok(!refused.ok && refused.code === 'busy', JSON.stringify(refused))
+  assert.match(refused.message, /Answer the agent/u)
+  assert.equal(await laptop.transfers.away(chat), null)
+
+  laptop.flags.secretAsked = false
+  await move(laptop, desk, chat)
+  await settledTurns(desk, 1)
+  assert.match(desk.told[0]!, /password or key .* did not come along.*ask for it again/u)
+})
 
 test('attached files go with the chat, on to the next machine and back, and the agent is told where they are', async () => {
   const { laptop, desk } = await setup()

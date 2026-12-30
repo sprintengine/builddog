@@ -6463,7 +6463,10 @@ export class ConversationRuntime {
       const live = this.liveSessionFor(path)
       const waits =
         (live ? handoffRefusal(live) : null) ??
-        (live?.openQuestions.size || (!live && this.asksOpenQuestion(read))
+        // A password or key that the agent asked for waits too: the ask is kept here, and would stay behind.
+        (live?.openQuestions.size ||
+        (!live && this.asksOpenQuestion(read)) ||
+        this.options.personAwaitedSince?.(key) !== undefined
           ? copy.main.conversationRuntime.answerWhatTheAgentIs
           : null) ??
         (this.options.hasOpenSubagents?.(key) ? copy.main.conversationRuntime.anAgentOfThisChatStillWorks : null)
