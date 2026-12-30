@@ -14,7 +14,11 @@ import { cliForConversationProvider, conversationProviderForCli } from '../../sh
 import { agentSignInName } from '../../../packages/client-runtime/src/public'
 import { createSubagentSignIns } from '../../main/subagent-sign-in'
 import { isMintedAgentId } from '../../shared/agent-ids'
-import { getWorkspaceChangeSummary, lastKnownCheckoutSummary } from '../../main/workspace-change-summary'
+import {
+  getWorkspaceChangeSummary,
+  invalidateCheckoutSummary,
+  lastKnownCheckoutSummary,
+} from '../../main/workspace-change-summary'
 import { isMachinePath } from '../../shared/machine-paths'
 import { isWorkspaceTombstoned } from '../../shared/workspace-registry'
 import { canonicalRoute, shownChatIdsByRoute } from '../../shared/workspace-sync'
@@ -1393,6 +1397,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         conversationWorkingRoot(record?.agents[agentId], record?.folderPath)
       )
     },
+    dropCounts: invalidateCheckoutSummary,
     resolveCheckout: resolveCheckoutForCwd,
     noteActivity: (gitRoot) => getGitRepoWatch().noteActivity(gitRoot),
   })
