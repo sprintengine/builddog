@@ -263,6 +263,12 @@ such a CLI does not start at that level, and BuildDog says why, because the CLI
 would otherwise run by its own rules. Cursor's Ask and Plan modes and
 Antigravity's Plan mode only read, so they still start under `manual`.
 
+An extension or another program can ask for a chat with tools that it uses
+without approval. While `limits.agents.maxPermissionMode` is `manual` or `auto`,
+the chat starts without them and says so. An extension's own helper agent
+cannot allow every tool by itself either: BuildDog refuses that run and says
+why.
+
 When `limits.agentTelemetry.enabled` is false, every agent CLI is started with
 these environment variables: `DISABLE_TELEMETRY=1`,
 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `DISABLE_ERROR_REPORTING=1`,

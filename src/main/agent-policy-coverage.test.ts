@@ -21,17 +21,55 @@ const ELSEWHERE: Record<string, string> = {
 
 const SRC = join(import.meta.dirname, '..')
 
-test('every file that starts an agent CLI asks the managed policy first and pins its variables', () => {
-  const missing = ['main', 'server']
+/** The files of the shell and the server whose source passes `wanted`. */
+function filesWhere(wanted: (source: string) => boolean): string[] {
+  return ['main', 'server']
     .flatMap((part) =>
       readdirSync(join(SRC, part), { recursive: true, encoding: 'utf8' }).map((name) =>
         join(part, name).split('\\').join('/'),
       ),
     )
     .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
-    .filter((name) => {
-      const source = readFileSync(join(SRC, name), 'utf8')
-      return STARTS_AN_AGENT.test(source) && !(ASKS_THE_POLICY.test(source) && PINS_THE_VARIABLES.test(source))
-    })
-  assert.deepEqual(missing.sort(), Object.keys(ELSEWHERE).sort())
+    .filter((name) => wanted(readFileSync(join(SRC, name), 'utf8')))
+    .sort()
+}
+
+test('every file that starts an agent CLI asks the managed policy first and pins its variables', () => {
+  const missing = filesWhere(
+    (source) => STARTS_AN_AGENT.test(source) && !(ASKS_THE_POLICY.test(source) && PINS_THE_VARIABLES.test(source)),
+  )
+  assert.deepEqual(missing, Object.keys(ELSEWHERE).sort())
+})
+
+// The other half: a tool that runs without anyone being asked. A tool that is
+// named to run unasked, an approval that code answers with yes, and a request
+// that a mode answers are each held to the policy's cap. A file that does one
+// of them asks the cap itself, or is listed here with the reason why not.
+const SKIPS_ASKING =
+  /\ballowedTools\b|\btools === 'auto'|\bpermissionModeAllows\(|\bapproved: true\b(?! as const)|\bbehavior: 'allow'/
+const ASKS_THE_CAP = /\b(?:withPolicyPermissionCap|unaskedToolsRefusal)\(/
+
+const HANDS_ON = 'hands the tools on to conversation-runtime.ts, which drops them under the cap'
+const SKILL = "reads what a skill's own file declares, to show it, and allows nothing"
+const CAPPED_ELSEWHERE: Record<string, string> = {
+  'main/conversation-ipc-inputs.ts': HANDS_ON,
+  'main/conversation-launch-service.ts': HANDS_ON,
+  'main/module-host/module-conversation-service.ts': HANDS_ON,
+  'main/studio-rpc/studio-conversation-backend.ts': HANDS_ON,
+  'server/core/environment-chat-calls.ts': HANDS_ON,
+  'server/rpc/studio-rpc-router.ts': HANDS_ON,
+  'main/providers/conversation-provider-adapter.ts': 'declares the field that conversation-runtime.ts fills',
+  'main/providers/claude-agent-provider.ts':
+    'takes the tools from conversation-runtime.ts, and answers yes for a person or for the Bypass that it was given',
+  'main/providers/acp-conversation-provider.ts': "reports a person's answer to a question",
+  'main/providers/mock-conversation-provider.ts': 'reports the answer that the runtime gave it',
+  'server/core/conversation-host.ts': "passes a person's answer to a question on",
+  'main/skills/index.ts': SKILL,
+  'main/skills/local-source.ts': SKILL,
+  'main/skills/scan.ts': SKILL,
+}
+
+test('every file that can let a tool run without asking is held to the cap of the managed policy', () => {
+  const missing = filesWhere((source) => SKIPS_ASKING.test(source) && !ASKS_THE_CAP.test(source))
+  assert.deepEqual(missing, Object.keys(CAPPED_ELSEWHERE).sort())
 })

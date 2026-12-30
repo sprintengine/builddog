@@ -238,7 +238,7 @@ import type { ConversationPromptHookAs } from '../shared/conversation-runtime'
 import { activeInvoker, nobodyInvoker, type ExtensionInvoker } from './module-host/extension-invocation'
 import { fitEffort, modelEfforts, type ChatModelTraits } from '../shared/chat-model-traits'
 import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../shared/conversation-harness'
-import { agentPolicyRefusal, withPolicyPermissionCap } from './agent-policy'
+import { agentPolicyRefusal, startedWithoutUnaskedTools, withPolicyPermissionCap } from './agent-policy'
 import { machinePolicy } from '../server/policy/machine-policy'
 import { policyPermissionCap } from '../shared/policy/policy-limits'
 import { isBeyondLimit, type CallerLimit } from '../shared/permission-ceiling'
@@ -847,8 +847,8 @@ export class ConversationRuntime {
   private readonly resolveSkills: ConversationSkillsResolver
   private readonly prepareChatFolder: NonNullable<ConversationRuntimeOptions['prepareChatFolder']>
   private readonly agentContextFor: (workspaceRoot: string) => Promise<readonly string[]>
-  // The knowledge-base notices each chat has been told, by its transcript.
-  private readonly knowledgeNoticesSaid = new Set<string>()
+  // The notices that a chat is told once, not at each start, by its transcript.
+  private readonly noticesSaid = new Set<string>()
   private readonly worktreeLeases: WorktreeLeases
   // Starts waiting for their folder's hold, by session id, or by chat for a
   // session start or a revert (`chatWaitKey`): see `holdChatFolder`.
@@ -1140,6 +1140,8 @@ export class ConversationRuntime {
     // no chat here, from any client, and a chat starts no looser than its cap.
     const refusedByPolicy = agentPolicyRefusal(cliForConversationProvider(input.providerId))
     if (refusedByPolicy) return { ok: false, message: refusedByPolicy }
+    // It starts without the tools that the cap does not let it use unasked, and says so.
+    const withoutTools = input.allowedTools?.length ? startedWithoutUnaskedTools() : undefined
     input = withPolicyPermissionCap(input)
     const path = transcriptPath(input)
     // A rewind writes the marker the next start forks from; a start that read
@@ -1186,7 +1188,10 @@ export class ConversationRuntime {
           const refused = await this.launchRefusal(input)
           if (refused) return { ok: false, message: refused }
         }
-        return await this.startSessionNow(input)
+        const started = await this.startSessionNow(input)
+        const session = started.ok ? this.sessions.get(started.session.sessionId) : undefined
+        if (session && withoutTools) await this.sayNoticeOnce(session, withoutTools)
+        return started
       } finally {
         folderHold.release()
       }
@@ -1343,7 +1348,7 @@ export class ConversationRuntime {
     if (knowledge.standing && knowledge.standing !== session.standing)
       session.memoryOwed = { standing: knowledge.standing }
     session.standing = knowledge.standing
-    await this.sayKnowledgeNotice(session, knowledge.notice)
+    await this.sayNoticeOnce(session, knowledge.notice)
   }
 
   /**
@@ -1373,11 +1378,11 @@ export class ConversationRuntime {
    * Said once a run of the app per chat: a chat that wakes from idle again
    * and again, on a laptop that is offline, is not told it each time.
    */
-  private async sayKnowledgeNotice(session: RuntimeSession, notice: string | undefined): Promise<void> {
+  private async sayNoticeOnce(session: RuntimeSession, notice: string | undefined): Promise<void> {
     if (!notice) return
     const key = `${transcriptPath(session)}\0${notice}`
-    if (this.knowledgeNoticesSaid.has(key)) return
-    this.knowledgeNoticesSaid.add(key)
+    if (this.noticesSaid.has(key)) return
+    this.noticesSaid.add(key)
     await this.emit(session, this.eventForSession(session, 'session_updated', { notice }), {})
   }
 
@@ -1611,7 +1616,7 @@ export class ConversationRuntime {
           this.eventForSession(session, 'session_updated', { permissionPreset: 'none', notice: fellBack }),
           {},
         )
-      await this.sayKnowledgeNotice(session, knowledge.notice)
+      await this.sayNoticeOnce(session, knowledge.notice)
       // Shells and monitors the transcript left running belonged to a process
       // that is gone, and so did its agents.
       for (const task of session.backgroundTasks ?? [])

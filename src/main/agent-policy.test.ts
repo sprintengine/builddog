@@ -7,6 +7,7 @@ import type { PluginManifest } from '../shared/plugin-manifest'
 import {
   agentPolicyRefusal,
   capTerminalPermissionSetting,
+  unaskedToolsRefusal,
   withPolicyAgentEnv,
   withPolicyPermissionCap,
 } from './agent-policy'
@@ -99,4 +100,17 @@ test('a CLI that the policy refuses is neither installed nor updated, whoever as
   assert.equal(updated.ok, false)
   assert.equal(updated.outcome, 'failed')
   assert.match(updated.error ?? '', words)
+})
+
+test('no tool runs unasked under a cap below Bypass, whatever level the launch asked for', () => {
+  const asked = { permissionPreset: 'manual' as const, allowedTools: ['Bash'] }
+  assert.equal(unaskedToolsRefusal(), null)
+  assert.deepEqual(withPolicyPermissionCap(asked), asked)
+  for (const maxPermissionMode of ['manual', 'auto'] as const) {
+    manage({ agents: { maxPermissionMode } })
+    assert.deepEqual(withPolicyPermissionCap(asked), { permissionPreset: 'manual' })
+    assert.match(unaskedToolsRefusal() ?? '', /Acme manages BuildDog/u)
+  }
+  manage({ agents: { maxPermissionMode: 'bypass' } })
+  assert.deepEqual(withPolicyPermissionCap(asked), asked)
 })

@@ -39,18 +39,43 @@ export function agentPolicyRefusal(cli: string | null | undefined): string | nul
 /**
  * A launch's permission level, held to the policy's cap. A level that the cap
  * takes down loses the CLI's own mode too, because that mode belonged to the
- * looser level.
+ * looser level. The tools that the launch asked to use without asking go as
+ * well when the cap does not allow that (`unaskedToolsRefusal`), so no caller
+ * has to remember them.
  */
-export function withPolicyPermissionCap<T extends { permissionPreset?: CliPermissionPreset; permissionMode?: string }>(
-  input: T,
-): T {
+export function withPolicyPermissionCap<
+  T extends { permissionPreset?: CliPermissionPreset; permissionMode?: string; allowedTools?: string[] },
+>(input: T): T {
   const policy = machinePolicy()
   if (!policy) return input
+  if (input.allowedTools && unaskedToolsRefusal()) {
+    const { allowedTools: _tools, ...rest } = input
+    input = rest as T
+  }
   const asked = input.permissionPreset ?? DEFAULT_CLI_PERMISSION_PRESET
   const capped = capPermissionPreset(policy, asked)
   if (capped === asked) return input
   const { permissionMode: _mode, ...rest } = input
   return { ...rest, permissionPreset: capped } as T
+}
+
+/**
+ * Why nobody may name tools here that an agent uses without asking, in words,
+ * or null when they may. Such a tool runs as it would under Bypass, so any cap
+ * below Bypass refuses it.
+ */
+export function unaskedToolsRefusal(): string | null {
+  const policy = machinePolicy()
+  const cap = policyPermissionCap(policy)
+  if (!policy || !cap || cap === 'bypass') return null
+  return copy.main.agentPolicy.unaskedToolsNotAllowed(policy.organization)
+}
+
+/** What a chat says when it was asked to start with such tools and starts without them; undefined when it keeps them. */
+export function startedWithoutUnaskedTools(): string | undefined {
+  return unaskedToolsRefusal()
+    ? copy.main.agentPolicy.startedWithoutUnaskedTools(machinePolicy()!.organization)
+    : undefined
 }
 
 /**

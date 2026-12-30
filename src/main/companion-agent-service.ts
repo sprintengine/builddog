@@ -33,6 +33,7 @@
 
 import type { CliPermissionPreset } from '../shared/cli-permission-preset'
 import { CONVERSATION_DEFAULT_MODEL_ID, conversationProviderForCli } from '../shared/conversation-harness'
+import { unaskedToolsRefusal } from './agent-policy'
 import { ceilingAllowsUnaskedTools } from '../shared/permission-ceiling'
 import { invokerCeiling } from './module-host/extension-invocation'
 import type {
@@ -537,6 +538,8 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
     if (entry.disposed) throw new Error(copy.main.companionAgentService.companionAgentIsDisposed)
     const tools = opts.tools ?? 'none'
     if (!COMPANION_TOOL_POLICIES.has(tools)) throw new Error(copy.main.companionAgentService.toolsMustBeNoneAsk)
+    const refusedByPolicy = tools === 'auto' ? unaskedToolsRefusal() : null
+    if (refusedByPolicy) throw new Error(refusedByPolicy)
     await ensureSpawned(entry)
     // One writer: a second concurrent structured run interrupts the first, or,
     // between its turns, leaves it to find itself replaced.
