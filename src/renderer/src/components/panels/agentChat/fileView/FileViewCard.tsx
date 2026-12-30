@@ -19,7 +19,7 @@ import {
   fileViewDirty,
   fileViewFiles,
   fileViewHeightLines,
-  fileViewTabLabels,
+  fileViewLabels,
   type FileViewEntry,
   type FileViewFile,
   type FileViewSaveState,
@@ -103,7 +103,7 @@ function FileViewFrame({
   const entriesRef = useRef(entries)
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const idPrefix = useId()
-  const labels = useMemo(() => fileViewTabLabels(files), [files])
+  const labels = useMemo(() => fileViewLabels(files), [files])
   const { workspaceId, agentId, workspaceRoot } = chatKey
   const keyRef = useRef(chatKey)
   keyRef.current = chatKey

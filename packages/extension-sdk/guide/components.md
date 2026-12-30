@@ -242,6 +242,11 @@ StackedProgress({ label: 'Sprint', done: bind('/done'), inProgress: bind('/doing
 
 ## Charts and figures
 
+The phone does not draw `Chart`, `Stat`, `Sparkline` or `Steps` yet. In the
+place of each it shows a sentence that says so and names the component. Where a
+panel or a door has to make sense on the phone, say the same figures in a
+`Text`, a `KeyValue` or a `Table` as well.
+
 A `Chart` draws the records of `data` along its axis, by the field that `x`
 names, and one series for each entry of `series`, whose `key` names the field
 that holds its values. Bind `data` to a list that the worker keeps, and the

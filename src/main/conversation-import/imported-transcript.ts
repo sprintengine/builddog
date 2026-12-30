@@ -58,10 +58,6 @@ export class ImportedTranscriptBuilder {
 
   constructor(private readonly fallbackAt: number) {}
 
-  get hasTurns(): boolean {
-    return this.turns > 0
-  }
-
   userMessage(text: string, at: number | null): void {
     const message = text.trim()
     if (!message) return

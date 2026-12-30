@@ -14,7 +14,7 @@ import {
 } from '../conversationTransport'
 import type { TranscriptToolEntry } from '../conversationProjection'
 import { FileViewCard } from './FileViewCard'
-import { FILE_VIEW_SAVE_PAUSE_MS, fileViewFiles, fileViewHeightLines, fileViewTabLabels } from './fileViewModel'
+import { FILE_VIEW_SAVE_PAUSE_MS, fileViewFiles, fileViewHeightLines, fileViewLabels } from './fileViewModel'
 
 vi.mock('../../../editor/MonacoEditor', () => import('../../../../../../../tests/fake-monaco-editor'))
 // Whether this window serves the app's own Monaco, as main.tsx marks it at boot.
@@ -290,7 +290,7 @@ test('the model: files from the answer, tab labels that tell twins apart, a boun
   ).toEqual([{ path: APP, name: 'app.ts', highlights: [{ from: 5, to: 5 }] }])
   expect(fileViewFiles({ outputStatus: 'error' as TranscriptToolEntry['outputStatus'], output: '{}' })).toEqual([])
   expect(
-    fileViewTabLabels([
+    fileViewLabels([
       { path: '/Users/dev/a/CLAUDE.md', name: 'CLAUDE.md', highlights: [] },
       { path: '/Users/dev/b/CLAUDE.md', name: 'CLAUDE.md', highlights: [] },
       { path: APP, name: 'app.ts', highlights: [] },

@@ -1,7 +1,8 @@
 # Model discovery from the installed CLIs
 
-Implementation plan, 2026-09-22. Status: in progress on branch
-`model-discovery`.
+Implementation plan, 2026-09-22. Status: done. The work packages below are
+history; the rules are how it works now. "Model lists" in
+`docs/feature-map.md` says where the code is.
 
 ## Decision
 

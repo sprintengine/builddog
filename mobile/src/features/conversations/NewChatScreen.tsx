@@ -65,7 +65,6 @@ import { useChats } from "./ChatsContext";
 import {
   CHAT_IMAGE_MAX_BYTES,
   composerOptions,
-  PHONE_START_AS,
   type AttachSource,
   type PickedImage,
 } from "./composerOptions";
@@ -569,7 +568,6 @@ export function NewChatScreen({
   // project's next chats there are told (owner ruling 2026-12-03).
   const knowledge = usePhoneKnowledgeBase(api ?? null, target.deviceId, place.folderPath);
   const optionRows = composerOptions({
-    startAs: { offered: PHONE_START_AS, selected: "conversation" },
     attach: {
       held: images.length,
       max: CONVERSATION_MAX_IMAGES,

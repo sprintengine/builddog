@@ -88,7 +88,6 @@ import {
   CHAT_IMAGE_MAX_BYTES,
   chatAttach,
   composerOptions,
-  PHONE_START_AS,
   type AttachSource,
   type PickedImage,
 } from "./composerOptions";
@@ -1464,10 +1463,8 @@ export function ConversationScreen({
     : null;
   // What the "+" holds: pictures, where the chat's agent reads them, and
   // files, where the desktop takes them (any agent reads a file by its
-  // path). The phone starts conversations only, so "Start as" has no second
-  // choice and is not drawn.
+  // path).
   const optionRows = composerOptions({
-    startAs: { offered: PHONE_START_AS, selected: "conversation" },
     schedule: chat.holdsScheduled ? { on: sendAt !== null, busy: uploading } : null,
     attach: chatAttach(activeThread, filesOffered, { held: uploads.length + adding.length, max: CONVERSATION_MAX_IMAGES, busy: picking }),
   });

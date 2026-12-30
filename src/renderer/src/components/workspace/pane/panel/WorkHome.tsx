@@ -12,12 +12,23 @@ import { ProjectDetails } from './ProjectDetails'
  * what they made, and the tokens that its own agent has used where that is all
  * that is known. It says nothing of changes or a branch, since the work is done
  * in the threads, and nothing of permissions, which the message box's model
- * menu holds.
+ * menu holds. Out of view it keeps what it last drew and does not ask for the
+ * family, which costs a read of the chat on every streamed token
+ * (subagentFamilyStore.ts).
  */
-export function WorkHome({ workspaceId, rootAgentId }: { workspaceId: string; rootAgentId: string }) {
+export function WorkHome({
+  workspaceId,
+  rootAgentId,
+  shows,
+}: {
+  workspaceId: string
+  rootAgentId: string
+  /** Whether a person can see the page. */
+  shows: boolean
+}) {
   const listRef = React.useRef<HTMLDivElement>(null)
   useScrollEdges(listRef)
-  useShowSubagentFamily(workspaceId, rootAgentId)
+  useShowSubagentFamily(workspaceId, shows ? rootAgentId : null)
   const family = useSubagentFamily(workspaceId, rootAgentId)
   const facts = useChatPanelFacts(workspaceId, rootAgentId)
   return (

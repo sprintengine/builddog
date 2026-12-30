@@ -1,7 +1,7 @@
 // A single moment to run at, as the one-time picker writes it: the Once tab of
-// a scheduled agent. Ported from the desktop's `schedule/sendTime.ts`, so
-// Once offers the same quick times and opens on the same default; read and
-// written in this phone's own zone, which is the zone the schedule is sent in.
+// a scheduled agent. The moments come from the rules that the desktop reads
+// too (`src/shared/later-times.ts`). They are read and written in this phone's
+// own zone, which is the zone the schedule is sent in.
 //
 // Two things differ, both because a phone has no date field: the day is
 // stepped (`withDayOffset`) rather than typed, and the words are built from
@@ -9,7 +9,17 @@
 // them, so every engine draws them alike.
 
 import { formatScheduleTime } from "./scheduleEditor";
+import {
+  laterSendTimes as laterTimes,
+  minutesOfDay,
+  toMinute,
+  upToFiveMinutes,
+  type LaterTime,
+  type SendTimeChoice,
+} from "../../../../src/shared/later-times";
 import { copy } from "../../../../src/shared/copy";
+
+export { defaultSendAt, minutesOfDay, withMinutesOfDay, type LaterTimeId } from "../../../../src/shared/later-times";
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -39,36 +49,6 @@ const MONTH_SHORT = [
   copy.phone.scheduled.sendTime.dec,
 ];
 
-/** A minute-precise instant: a run time carries no seconds. */
-function toMinute(at: number): number {
-  const date = new Date(at);
-  date.setSeconds(0, 0);
-  return date.getTime();
-}
-
-/** Up to the next five minutes past the hour: "In 1 hour" at 14:22 reads 15:25, not 15:22. */
-function upToFiveMinutes(at: number): number {
-  const date = new Date(toMinute(at));
-  const minutes = date.getMinutes();
-  const nextFive = Math.ceil(minutes / 5) * 5;
-  if (nextFive !== minutes) date.setMinutes(nextFive);
-  return date.getTime();
-}
-
-/** The time the picker opens on: the next whole hour at least half an hour away. */
-export function defaultSendAt(now: number): number {
-  const date = new Date(now);
-  date.setMinutes(0, 0, 0);
-  date.setHours(date.getHours() + 1);
-  if (date.getTime() - now < 30 * MINUTE_MS) date.setHours(date.getHours() + 1);
-  return date.getTime();
-}
-
-export interface SendTimeChoice {
-  label: string;
-  at: number;
-}
-
 /** The times most runs want, one press each, as the desktop's Once offers them. */
 export function quickSendTimes(now: number): SendTimeChoice[] {
   const tomorrowMorning = new Date(now + DAY_MS);
@@ -81,40 +61,16 @@ export function quickSendTimes(now: number): SendTimeChoice[] {
   ];
 }
 
-/** Which of the "+"'s later times a row is. */
-export type LaterTimeId = "half-hour" | "hour" | "evening" | "tomorrow" | "monday";
-
-export interface LaterTime extends SendTimeChoice {
-  id: LaterTimeId;
-}
-
-/** `now`'s day moved by `days` (calendar days, so a clock change is not an hour off), at `hour`:00. */
-function dayAt(now: number, days: number, hour: number): number {
-  const date = new Date(now);
-  date.setDate(date.getDate() + days);
-  date.setHours(hour, 0, 0, 0);
-  return date.getTime();
-}
-
-/**
- * The times the "+"'s Schedule page offers, one press each, as the
- * desktop's "+" menu offers them (`schedule/sendTime.ts`): in 30 minutes, in an
- * hour, this evening (6 PM, while more than an hour away), tomorrow morning,
- * and Monday morning (left out on a Sunday, when it is tomorrow morning).
- */
+/** The times the "+"'s Schedule page offers, one press each, as the desktop's "+" menu offers them. */
 export function laterSendTimes(now: number): LaterTime[] {
   const words = copy.phone.scheduled.sendTime;
-  const times: LaterTime[] = [
-    { id: "half-hour", label: words.in30Minutes, at: upToFiveMinutes(now + 30 * MINUTE_MS) },
-    { id: "hour", label: words.in1Hour, at: upToFiveMinutes(now + HOUR_MS) },
-  ];
-  const evening = dayAt(now, 0, 18);
-  if (evening - now > HOUR_MS) times.push({ id: "evening", label: words.thisEvening, at: evening });
-  times.push({ id: "tomorrow", label: words.tomorrowMorning, at: dayAt(now, 1, 9) });
-  // Days to the next Monday: 1 on a Sunday, 7 on a Monday.
-  const toMonday = (8 - new Date(now).getDay()) % 7 || 7;
-  if (toMonday > 1) times.push({ id: "monday", label: words.mondayMorning, at: dayAt(now, toMonday, 9) });
-  return times;
+  return laterTimes(now, {
+    "half-hour": words.in30Minutes,
+    hour: words.in1Hour,
+    evening: words.thisEvening,
+    tomorrow: words.tomorrowMorning,
+    monday: words.mondayMorning,
+  });
 }
 
 /** When a later time lands, beside its row: "6:00 PM" today, "Thu 9:00 AM" after. */
@@ -138,19 +94,6 @@ export function onOrBeforeToday(at: number, now: number): boolean {
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
   return day.getTime() <= today.getTime();
-}
-
-/** Minutes past midnight, as the time field holds them. */
-export function minutesOfDay(at: number): number {
-  const date = new Date(at);
-  return date.getHours() * 60 + date.getMinutes();
-}
-
-/** `at` moved to another time of day, on the same day. */
-export function withMinutesOfDay(at: number, minutes: number): number {
-  const date = new Date(at);
-  date.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
-  return date.getTime();
 }
 
 /** "Today", "Tomorrow", "Wed 14 Oct": the day alone, for the day stepper. */

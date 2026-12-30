@@ -1,6 +1,8 @@
 # Release channels: gated nightlies, promoted stables
 
-Design, 2026-09-22. Status: implemented, not yet exercised by a real workflow run.
+Design, 2026-09-22. Status: in use. The release workflow cuts the nightlies on
+its schedule, and stables are published from it. How to run a release is in
+`docs/release-checklist.md`.
 
 ## Decision
 

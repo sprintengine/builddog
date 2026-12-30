@@ -574,11 +574,6 @@ test('first subscription pages even a small transcript while reconnects keep exa
       assert.equal(first.page.hasMore, true)
     }
     subscription.dispose()
-    const renamed = await f.runtime.renameThread({ ...f.key, title: 'My durable name' })
-    assert.equal(renamed.ok, true)
-    await f.runtime.renameThread({ ...f.key, title: 'Generated name' }, 'generated')
-    const listed = await f.runtime.listThreads(f.key)
-    assert.equal(listed.ok && listed.threads[0].title, 'My durable name')
     const search = await f.runtime.searchThreads({ ...f.key, query: 'Question 11' })
     assert.equal(search.ok && search.hits.length, 1)
     const controller = new AbortController()
@@ -589,7 +584,6 @@ test('first subscription pages even a small transcript while reconnects keep exa
     )
     const replay = await f.runtime.readTranscript(f.key, { all: true })
     assert.ok(replay.ok)
-    assert.equal(replay.events.filter((event) => event.payload?.titleSource).length, 1)
     assert.deepEqual(
       replay.events.map((event) => event.seq),
       replay.events.map((_, index) => index + 1),

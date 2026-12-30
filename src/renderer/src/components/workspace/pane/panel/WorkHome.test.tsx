@@ -20,7 +20,7 @@ test("a project's home says what its agent used, and leaves permissions to the m
   publishChatPanelFacts('w', 'main', facts)
   const host = document.body.appendChild(document.createElement('div'))
   const root = createRoot(host)
-  act(() => root.render(<WorkHome workspaceId="w" rootAgentId="main" />))
+  act(() => root.render(<WorkHome workspaceId="w" rootAgentId="main" shows />))
   expect(host.textContent).toMatch(/12/u)
   expect(host.textContent).not.toContain(copy.workspace.pane.panel.chatPanelFactRows.permissions)
   expect(host.textContent).not.toContain('Bypass')

@@ -95,12 +95,28 @@ export function buildModelFamilies(
 
 // The family a selected model id belongs to, or undefined when the id is not in
 // this catalog at all (a persisted model the CLI has since dropped).
-export function familyForModel(
-  families: ReadonlyArray<CliModelFamily>,
-  modelId: string | undefined,
-): CliModelFamily | undefined {
+export function familyForModel<Family extends { variants: readonly { id: string }[] }>(
+  families: readonly Family[],
+  modelId: string | null | undefined,
+): Family | undefined {
   if (!modelId) return undefined
   return families.find((family) => family.variants.some((variant) => variant.id === modelId))
+}
+
+// A model's raw id, shown beside its friendly label only when it adds
+// information the label does not already carry — `opus[1m]` beside "Opus"
+// stays, `gpt-5.5` beside "GPT-5.5" goes. The test is one-directional: the id
+// is dropped when the LABEL already spells out everything the id says, ignoring
+// case and separators. It is kept whenever the id carries something the name
+// does not, because that something (a context-window variant, a vendor
+// namespace) is exactly what a person needs to tell two rows apart.
+export function meaningfulModelId(id: string, label: string | undefined): string | undefined {
+  if (!label) return undefined // the row already renders the bare id in the mono face
+  const normalize = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const normalizedId = normalize(id)
+  const normalizedLabel = normalize(label)
+  if (!normalizedId || !normalizedLabel) return undefined
+  return normalizedLabel.includes(normalizedId) ? undefined : id
 }
 
 /**

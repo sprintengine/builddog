@@ -81,7 +81,3 @@ export function findKeybindingConflicts(
 
   return conflicts
 }
-
-export function hasBlockingKeybindingConflict(conflicts: readonly KeybindingConflict[]): boolean {
-  return conflicts.some((conflict) => conflict.severity === 'blocking')
-}

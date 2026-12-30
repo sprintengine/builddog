@@ -2,34 +2,14 @@
 // the caps, and the words that stand for it on the chip.
 
 import { QUOTE_ELEMENT_ATTRIBUTES_CHARS, QUOTE_ELEMENT_HTML_CHARS } from './chat-quotes'
-
-// The attributes in the order an agent searches by: the ones a person names
-// an element with first, then where it points.
-const ATTRIBUTE_ORDER = [
-  'id',
-  'data-testid',
-  'data-test-id',
-  'data-test',
-  'data-cy',
-  'data-qa',
-  'class',
-  'name',
-  'type',
-  'role',
-  'aria-label',
-  'title',
-  'alt',
-  'placeholder',
-  'for',
-  'href',
-  'src',
-]
+import { ELEMENT_ATTRIBUTES } from './element-describe'
 
 /** An element's attributes as HTML writes them, the telling ones first, held to the cap a quote carries. */
 export function elementAttributesText(attributes: Record<string, string>): string {
+  const order: readonly string[] = ELEMENT_ATTRIBUTES
   const keys = [
-    ...ATTRIBUTE_ORDER.filter((key) => key in attributes),
-    ...Object.keys(attributes).filter((key) => !ATTRIBUTE_ORDER.includes(key)),
+    ...order.filter((key) => key in attributes),
+    ...Object.keys(attributes).filter((key) => !order.includes(key)),
   ]
   let text = ''
   for (const key of keys) {

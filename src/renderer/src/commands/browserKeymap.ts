@@ -46,14 +46,10 @@ function canonical(chord: string): string {
   return normalizeKeybinding(chord) ?? chord
 }
 
-const SWAPS: ReadonlyMap<string, string | null> = new Map(
+/** What a browser tab uses in place of each chord that it keeps for itself, in canonical form. */
+export const SWAPS: ReadonlyMap<string, string | null> = new Map(
   Object.entries(SWAPS_AS_WRITTEN).map(([from, to]) => [canonical(from), to === null ? null : canonical(to)]),
 )
-
-/** The chords that the swap table takes away from a browser tab, in canonical form. */
-export function browserSwappedChords(): readonly string[] {
-  return [...SWAPS.keys()]
-}
 
 function swap(chord: string): string | null {
   const key = canonical(chord)
