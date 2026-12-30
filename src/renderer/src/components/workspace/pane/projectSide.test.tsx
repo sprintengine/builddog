@@ -2,7 +2,7 @@
 import { act, useLayoutEffect, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { Actions, DockLocation, Model, TabNode, TabSetNode, type IJsonModel } from 'flexlayout-react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import type { WorkspacePaneState } from '../../../../../shared/workspace'
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
@@ -18,7 +18,7 @@ import { windowViewsOf, type SeedRecord } from '../../../utils/windowViews.test-
 import { usePublishWindowProjects, type WindowProject } from '../../projects/projectsModel'
 import { BandPanelToggle } from '../BandPanelToggle'
 import { openSubagentList } from '../../panels/agentChat/subagentViewStack'
-import { paneTabIdOfNode, paneTabNodes, tabsets } from './paneDock'
+import { dockOfTabset, paneTabIdOfNode, paneTabNodes, tabsets } from './paneDock'
 import { partializeWorkspacePaneState } from '../../../store/slices/workspacePaneSlice'
 import { isSideStrip, readProjectSide, resetProjectSides } from './projectSide'
 import { usePaneTabDocking } from './usePaneTabDocking'
@@ -209,6 +209,51 @@ test.each([1400, 700])('a file opened in front in a hidden side of a %i pixel wi
   act(() => void focusOrAddFileTab(WS, '/repo/a.ts', 'a.ts'))
   expect(state).toBe(at === 1400 ? null : 'over')
   expect(fronts()).toContain('a.ts')
+})
+
+describe.each([1400, 700])('at the left or the bottom of a %i pixel window with a hidden side', (at) => {
+  const before = useWorkspaceStore.getState().appSettings
+  afterEach(() => useWorkspaceStore.setState({ appSettings: before }))
+  const drawHidden = (paneDocks: typeof before.paneDocks) => {
+    useWorkspaceStore.setState({ appSettings: { ...before, paneDocks } })
+    width = at
+    draw()
+    if (at === 1400) press()
+    expect(state).toBe('hidden')
+  }
+  /** The strip that holds the tab of this name, and whether it would be hidden with the side. */
+  const stripOf = (name: string) => {
+    const strip = tabsets(model).find((each) => each.getChildren().some((tab) => (tab as TabNode).getName() === name))!
+    return { dock: dockOfTabset(model, strip), hidden: isSideStrip(model, strip) }
+  }
+
+  test.each(['left', 'bottom'] as const)('the first file at the %s is seen, and the side stays hidden', (editor) => {
+    drawHidden({ editor })
+    act(() => void focusOrAddFileTab(WS, '/repo/a.ts', 'a.ts'))
+    expect(state).toBe('hidden')
+    expect(stripOf('a.ts')).toEqual({ dock: editor, hidden: false })
+  })
+
+  test.each(['left', 'bottom'] as const)('so is one opened in the background at the %s', (editor) => {
+    drawHidden({ editor })
+    act(() => void focusOrAddFileTab(WS, '/repo/a.ts', 'a.ts', { select: false }))
+    expect(state).toBe('hidden')
+    expect(stripOf('a.ts')).toEqual({ dock: editor, hidden: false })
+  })
+
+  test.each(['left', 'bottom'] as const)('so is a tool at the %s', (files) => {
+    drawHidden({ files })
+    act(() => void store().openPaneTab(WS, { kind: 'files' }))
+    expect(state).toBe('hidden')
+    expect(stripOf('Files')).toEqual({ dock: files, hidden: false })
+  })
+
+  test('a file at the right brings the side back', () => {
+    drawHidden({ editor: 'right' })
+    act(() => void focusOrAddFileTab(WS, '/repo/a.ts', 'a.ts'))
+    expect(state).toBe(at === 1400 ? null : 'over')
+    expect(stripOf('a.ts')).toEqual({ dock: 'right', hidden: true })
+  })
 })
 
 test('the first file, a git conflict and any other tab added in front show a hidden side', () => {
