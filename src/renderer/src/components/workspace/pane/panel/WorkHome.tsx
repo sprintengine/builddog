@@ -3,14 +3,16 @@ import React from 'react'
 import { useChatPanelFacts } from '../../../panels/agentChat/chatPanelStore'
 import { useShowSubagentFamily, useSubagentFamily } from '../../../panels/agentChat/subagentFamilyStore'
 import { useScrollEdges } from '../../../ui/useScrollEdges'
-import { PermissionsRow, TokensRow } from './ChatPanelFactRows'
+import { TokensRow } from './ChatPanelFactRows'
 import { PanelGroup } from './PanelRow'
 import { ProjectDetails } from './ProjectDetails'
 
 /**
  * The home page of a project's Work tab: what the project is, its threads and
- * what they made, and how its own agent runs. It says nothing of changes or a
- * branch, since the work is done in the threads.
+ * what they made, and the tokens that its own agent has used where that is all
+ * that is known. It says nothing of changes or a branch, since the work is done
+ * in the threads, and nothing of permissions, which the message box's model
+ * menu holds.
  */
 export function WorkHome({ workspaceId, rootAgentId }: { workspaceId: string; rootAgentId: string }) {
   const listRef = React.useRef<HTMLDivElement>(null)
@@ -34,9 +36,8 @@ export function WorkHome({ workspaceId, rootAgentId }: { workspaceId: string; ro
           machine={facts?.machine ?? null}
           family={family}
         />
-        {facts && (facts.permissions || facts.permissionLabel || facts.tokens) ? (
+        {facts?.tokens ? (
           <PanelGroup>
-            <PermissionsRow facts={facts} />
             <TokensRow facts={facts} />
           </PanelGroup>
         ) : null}

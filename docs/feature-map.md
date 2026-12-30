@@ -131,6 +131,7 @@ gives a project its Work tab once (`seedWorkTab` in `src/renderer/src/store/slic
 (`src/renderer/src/components/panels/agentChat/workTabViews.ts`, which also moves the keyboard). The button that hides
 the side is `src/renderer/src/components/workspace/BandPanelToggle.tsx`. Doc: `docs/design/project-agents.md`, sections 7
 and 8. Tests: `src/renderer/src/components/workspace/pane/projectSide.test.tsx`,
+`src/renderer/src/components/workspace/pane/panel/WorkHome.test.tsx`,
 `src/renderer/src/components/panels/agentChat/subagentBeside.test.tsx`,
 `src/renderer/src/components/panels/agentChat/threadElsewhere.test.tsx`.
 
