@@ -573,6 +573,7 @@ export function AssistantTurnBlock({
           latestThought={entry.reasoning}
           latestThoughtMs={entry.reasoningDurationMs}
           thinking={entry.reasoningLive}
+          startedAt={entry.startedAt}
           turnId={entry.turnId}
         />
       ) : null}
@@ -723,6 +724,7 @@ export const WorkTimeline = memo(function WorkTimeline({
   latestThought = '',
   latestThoughtMs,
   thinking,
+  startedAt,
   turnId = '',
 }: {
   tools: TranscriptToolEntry[]
@@ -735,6 +737,8 @@ export const WorkTimeline = memo(function WorkTimeline({
   latestThoughtMs?: number
   // The agent is thinking now.
   thinking?: boolean
+  // When the turn began; absent where its beginning is not loaded.
+  startedAt?: number
   // Scopes each run's open state to its turn, whose prose this is when a
   // passage of it is quoted.
   turnId?: string
@@ -744,6 +748,7 @@ export const WorkTimeline = memo(function WorkTimeline({
       turnBlocks(
         {
           turnId,
+          startedAt,
           intermediateText,
           reasoningSegments: reasoning,
           reasoning: latestThought,
@@ -753,7 +758,7 @@ export const WorkTimeline = memo(function WorkTimeline({
         tools,
         live,
       ),
-    [tools, live, intermediateText, reasoning, latestThought, latestThoughtMs, thinking, turnId],
+    [tools, live, intermediateText, reasoning, latestThought, latestThoughtMs, thinking, startedAt, turnId],
   )
   const working = live ? workingRunId(blocks, tools) : null
   return (

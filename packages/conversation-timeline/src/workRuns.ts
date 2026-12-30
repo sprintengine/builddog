@@ -15,7 +15,11 @@ import { isSubagentStart, stepShownToUser } from './turnFolds.js'
 
 type AssistantEntry = Extract<TranscriptEntry, { kind: 'assistant' }>
 
-/** One stretch of thinking. Its id stays the same when the step that it led to begins, so an opened one stays open. */
+/**
+ * One stretch of thinking. Its id stays the same when the step that it led to
+ * begins and when an earlier part of the turn is loaded, so an opened one stays
+ * open and no other opens in its place.
+ */
 export type WorkThought = {
   id: string
   text: string
@@ -58,7 +62,13 @@ export function atWork(entry: Pick<AssistantEntry, 'status' | 'text'>): boolean 
 export function turnWork(
   entry: Pick<
     AssistantEntry,
-    'turnId' | 'reasoning' | 'intermediateText' | 'reasoningSegments' | 'reasoningDurationMs' | 'reasoningLive'
+    | 'turnId'
+    | 'startedAt'
+    | 'reasoning'
+    | 'intermediateText'
+    | 'reasoningSegments'
+    | 'reasoningDurationMs'
+    | 'reasoningLive'
   >,
   tools: readonly TranscriptToolEntry[],
   working: boolean,
@@ -70,7 +80,7 @@ export function turnWork(
     if (led) led.push(part)
     else ledTo.set(stepId, [part])
   }
-  const thought = (place: number, text: string, durationMs: number | undefined, live: boolean) => {
+  const thought = (place: string, text: string, durationMs: number | undefined, live: boolean) => {
     const id = `thought:${entry.turnId}:${place}`
     return {
       kind: 'thought' as const,
@@ -83,10 +93,21 @@ export function turnWork(
       },
     }
   }
-  const segments = entry.reasoningSegments ?? []
-  segments.forEach(({ beforeToolUseId, text, durationMs }, place) => {
-    if (text.trim()) leadsTo(beforeToolUseId, thought(place, text, durationMs, false))
-  })
+  // A thought is named by the step that it came after: there is one thought at
+  // most between two steps, and the step is there before the thought is. The
+  // first of a turn has none, and is named by the turn's start. Where the start
+  // is not loaded, there may be a step before it that is not loaded either, so
+  // it is named by the step that it led to, as is one whose step is not here. A
+  // name like that ends when the earlier part comes, and no other thought takes it.
+  const after = (step: TranscriptToolEntry | undefined, ledToId = '') =>
+    step ? `after:${step.id}` : entry.startedAt !== undefined ? 'start' : `before:${ledToId}`
+  const places = new Map(tools.map((tool, index) => [tool.id, index]))
+  for (const { beforeToolUseId, text, durationMs } of entry.reasoningSegments ?? []) {
+    if (!text.trim()) continue
+    const index = places.get(beforeToolUseId)
+    const place = index === undefined ? `before:${beforeToolUseId}` : after(tools[index - 1], beforeToolUseId)
+    leadsTo(beforeToolUseId, thought(place, text, durationMs, false))
+  }
   entry.intermediateText?.forEach(({ beforeToolUseId, text }, order) => {
     if (text.trim())
       leadsTo(beforeToolUseId, { kind: 'words', id: `${entry.turnId}:${beforeToolUseId}:${order}`, text })
@@ -101,7 +122,7 @@ export function turnWork(
   // The thinking since the last step, ahead of the reply that it led to.
   if (entry.reasoning.trim())
     parts.push(
-      thought(segments.length, entry.reasoning, entry.reasoningDurationMs, working && entry.reasoningLive === true),
+      thought(after(tools.at(-1)), entry.reasoning, entry.reasoningDurationMs, working && entry.reasoningLive === true),
     )
   return parts
 }

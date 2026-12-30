@@ -39,7 +39,15 @@ async function mount(view: string) {
       root!.render(
         <ConversationLinkProvider viewKey={view} workspaceId="w" agentId="a" cwd="" workspaceRoot="">
           <AssistantTurnBlock
-            entry={{ kind: 'assistant', turnId: 'turn', text: '', reasoning: '', status: 'streaming', ...over }}
+            entry={{
+              kind: 'assistant',
+              turnId: 'turn',
+              text: '',
+              reasoning: '',
+              status: 'streaming',
+              startedAt: 1,
+              ...over,
+            }}
             tools={tools}
             decisions={[]}
             chrome={chrome}
@@ -77,6 +85,28 @@ test('the line is a real button that opens the thoughts and steps in order, and 
   expect(text.lastIndexOf('one.ts')).toBeLessThan(text.lastIndexOf('two.ts'))
   await act(async () => line().click())
   expect(host.textContent).not.toContain('Look at the parser.')
+})
+
+test('loading an earlier part of the turn keeps an opened run open, and opens no other', async () => {
+  const { host, draw } = await mount('earlier')
+  // A picture stands in view, so each thought is a run of its own.
+  const picture = (id: string): TranscriptToolEntry => ({ ...read(id), name: 'GenerateImage', toolKind: undefined })
+  const page = (startedAt: number | undefined, ...ids: string[]) =>
+    draw(
+      { startedAt, reasoningSegments: ids.map((id) => ({ text: `Before ${id}.`, beforeToolUseId: id })) },
+      ids.map(picture),
+    )
+  const runs = () => [...host.querySelectorAll<HTMLElement>('[data-work-run]')]
+  const open = () => runs().filter((run) => run.querySelector('button')!.getAttribute('aria-expanded') === 'true')
+  await page(undefined, 'three', 'four', 'five')
+  expect(runs()).toHaveLength(3)
+  await act(async () => runs()[1]!.querySelector('button')!.click())
+  expect(open().map((run) => run.textContent)).toEqual([expect.stringContaining('Before four.')])
+  await page(undefined, 'two', 'three', 'four', 'five')
+  expect(open().map((run) => run.textContent)).toEqual([expect.stringContaining('Before four.')])
+  await page(1, 'one', 'two', 'three', 'four', 'five')
+  expect(runs()).toHaveLength(5)
+  expect(open().map((run) => run.textContent)).toEqual([expect.stringContaining('Before four.')])
 })
 
 test('a step inside an opened run opens on its own', async () => {

@@ -77,8 +77,8 @@ test('what is for the person stays outside the runs, and a call that failed is a
 })
 
 test('a thought keeps its id when the step that it led to begins, so an opened run and thought stay open', () => {
-  const thinking = blocksOf(turn({ reasoning: 'Read it.', reasoningLive: true }), [])
-  const stepped = blocksOf(turn({ reasoningSegments: [{ text: 'Read it.', beforeToolUseId: 'a' }] }), [
+  const thinking = blocksOf(turn({ startedAt: 1, reasoning: 'Read it.', reasoningLive: true }), [])
+  const stepped = blocksOf(turn({ startedAt: 1, reasoningSegments: [{ text: 'Read it.', beforeToolUseId: 'a' }] }), [
     tool('a', { status: 'running' }),
   ])
   expect(stepped[0]!.id).toBe(thinking[0]!.id)

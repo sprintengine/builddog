@@ -219,7 +219,7 @@ test('a working turn is one run that grows under the same id until the agent spe
     deriveConversationRows(projectConversation(events)).rows.flatMap((row) =>
       row.kind === 'tools' ? [{ id: row.id, work: workOf(row), live: row.live === true }] : [],
     )
-  const id = 'tools:thought:t:0'
+  const id = 'tools:thought:t:start'
   assert.deepEqual(runs(), [{ id, work: '(Read the test first.)', live: true }])
   events.push(event('tool_started', 4, { turnId: 't', toolUseId: 'read', name: 'Read', kind: 'file_read' }))
   assert.deepEqual(runs(), [{ id, work: '(Read the test first.)+read', live: true }])
@@ -229,6 +229,43 @@ test('a working turn is one run that grows under the same id until the agent spe
   events.push(event('content_delta', 7, { turnId: 't', text: 'Fixed.' }))
   events.push(event('turn_completed', 8, { turnId: 't', status: 'complete' }))
   assert.deepEqual(runs(), [{ id, work: '(Read the test first.)+read+(The fixture is stale.)', live: false }])
+})
+
+test('loading an earlier part of a turn renames no thought but the first of the page, and gives no old name away', () => {
+  // A picture stands in view, so each thought opens a run of its own.
+  const step = (id: string, seq: number) => [
+    event('reasoning_delta', seq, { turnId: 't', text: `Before ${id}.` }),
+    event('tool_started', seq + 1, { turnId: 't', toolUseId: id, name: 'GenerateImage' }),
+    event('tool_output', seq + 2, { turnId: 't', toolUseId: id, status: 'ok' }),
+  ]
+  const events = [
+    event('user_message', 1, { turnId: 't', text: 'fix it' }),
+    event('turn_started', 2, { turnId: 't' }),
+    ...['a', 'b', 'c', 'd'].flatMap((id, index) => step(id, 3 + index * 3)),
+    event('reasoning_delta', 15, { turnId: 't', text: 'Last.' }),
+  ]
+  /** Each run's row id by the thought that it opens with, from the page that begins at `seq`. */
+  const page = (seq: number) => {
+    const { rows } = deriveConversationRows(projectConversation(events.filter((each) => each.seq! >= seq)))
+    assert.equal(new Set(rows.map((row) => row.id)).size, rows.length, 'every row has a name of its own')
+    return new Map(
+      rows.flatMap((row) => {
+        const first = row.kind === 'tools' ? row.items?.[0] : undefined
+        return first?.kind === 'thought' ? [[first.thought.text, row.id] as const] : []
+      }),
+    )
+  }
+  const pages = [page(9), page(6), page(1)]
+  assert.deepEqual(
+    pages.map((names) => names.size),
+    [3, 4, 5],
+  )
+  for (const [index, names] of pages.entries())
+    for (const later of pages.slice(index + 1)) {
+      const [cut, ...kept] = [...names]
+      for (const [text, id] of kept) assert.equal(later.get(text), id, `${text} keeps its name`)
+      assert.ok(![...later.values()].includes(cut![1]), 'nobody takes the name of the one that the page cut off')
+    }
 })
 
 test('a turn that only waits for an agent is at work in no run, on the phone as on the desktop', () => {
