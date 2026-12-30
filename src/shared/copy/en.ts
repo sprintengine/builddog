@@ -12026,7 +12026,7 @@ export const en = {
       deleteComputerHelp: 'Frees its disk space. Your dog bots stay, and start again on a new one.',
       deleteComputerTitle: "Delete the dog bots' computer?",
       deleteComputerBody:
-        "This deletes every dog bot's chat, notes and files, and signs them out of every website and of your AI provider. You can't undo it. The dog bots themselves and their routines stay, and they get a new computer the next time you open one.",
+        "This deletes every dog bot's chat, notes and files, and signs them out of every website and of your AI provider. You can't undo it. The dog bots themselves and their routines stay, and they get a new computer the next time you open one or a routine runs.",
       deleteIt: 'Delete computer',
       computerDeleted: "The dog bots' computer is deleted",
       couldNotDeleteComputer: "Couldn't delete the dog bots' computer",
