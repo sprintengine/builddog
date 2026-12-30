@@ -17,7 +17,7 @@ import {
   unshareServePort,
   type TailscaleServeDeps,
 } from './tailscale-serve'
-import { integrationLedger, recordIntegrationWrite, type IntegrationWrite } from '../../integrations/ledger'
+import type { IntegrationLedger, IntegrationWrite } from '../../integrations/ledger'
 import { copy } from '../../../shared/copy'
 
 // The service the IPC layer calls: one place that turns the serve wrapper's
@@ -49,7 +49,11 @@ function isUsablePort(port: unknown): port is number {
   return typeof port === 'number' && Number.isInteger(port) && port > 0 && port <= 65535
 }
 
-export function createTailnetShareService(deps: TailscaleServeDeps = {}): TailnetShareService {
+export function createTailnetShareService(
+  deps: TailscaleServeDeps = {},
+  /** Where the shares made here are listed (`tailnetShareRecord`). */
+  record?: IntegrationLedger,
+): TailnetShareService {
   async function readStatus(): Promise<TailnetShareStatus> {
     const dnsName = await readSelfDnsName(deps)
     if (!dnsName) return EMPTY_TAILNET_SHARE_STATUS
@@ -91,9 +95,10 @@ export function createTailnetShareService(deps: TailscaleServeDeps = {}): Tailne
       }
       const result = await shareLocalPort({ localPort, servePort }, deps)
       if (!result.ok) return refuse(result.message)
-      // `--bg` outlives the app, so the mapping is listed for the removal of the
-      // app's integrations — which takes down only ports recorded here.
-      recordIntegrationWrite(tailnetShareLedgerWrite(servePort, localPort))
+      // `--bg` outlives the app, so the mapping is listed: a start that finds
+      // remote control switched off by the managed policy withdraws only the
+      // ports recorded here.
+      await record?.record([tailnetShareLedgerWrite(servePort, localPort)]).catch(() => undefined)
       return { ok: true, share: result.share, status: await readStatus() }
     },
 
@@ -107,7 +112,7 @@ export function createTailnetShareService(deps: TailscaleServeDeps = {}): Tailne
       }
       const result = await unshareServePort({ servePort }, deps)
       if (!result.ok) return refuse(result.message)
-      void integrationLedger()
+      await record
         ?.forgetWhere((entry) => entry.kind === 'tailnet-share' && entry.detail?.servePort === servePort)
         .catch(() => undefined)
       return { ok: true, share: null, status: await readStatus() }

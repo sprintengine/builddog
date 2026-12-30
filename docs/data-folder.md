@@ -195,9 +195,9 @@ What moves:
   `DESKTOP_STUDIO_ENTRIES` (`data-format.ts`). Chromium's profile stays, and
   so do `run/`, the caches BuildDog rebuilds, the installed app's update
   state, and what it installed into this computer's agent CLIs
-  (`integration-ledger.json`, `tool-bin/`, `shell-integration/`,
-  `agent-integration/`, `terminal-startup/`), which the fresh app could not
-  take out again if they were set aside (`DESKTOP_LEFT_IN_PLACE`). A test
+  (`integration-ledger.json`, `tailnet-shares.json`, `tool-bin/`,
+  `shell-integration/`, `agent-integration/`, `terminal-startup/`), which the
+  fresh app could not take out again if they were set aside (`DESKTOP_LEFT_IN_PLACE`). A test
   holds every entry the code writes under `userData` to one of the two
   lists. The desktop's
   shell does this first thing, before any of its services reads `userData`;

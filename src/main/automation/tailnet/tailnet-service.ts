@@ -42,6 +42,7 @@ import {
   type GatewayHttps,
   type GatewayHttpsResult,
 } from './tailnet-gateway-https'
+import { withdrawRecordedShares } from './tailnet-share-record'
 import { readSelfDnsName } from './tailscale-serve'
 import { TAILNET_MCP_PATH } from './tailnet-routes'
 import { readStudioEnvironmentId } from '../../../server/environment/environment-id'
@@ -231,6 +232,8 @@ export type TailnetRemoteServiceOptions = {
   publishHttps?: (localPort: number) => Promise<GatewayHttpsResult>
   /** Remove a mapping an earlier run left behind. Injected in tests. */
   withdrawStaleHttps?: () => Promise<void>
+  /** Take the dev servers that were shared from here off the tailnet. Injected in tests. */
+  withdrawShares?: () => Promise<void>
   log?: (message: string) => void
 }
 
@@ -832,6 +835,15 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
         let revoked = false
         for (const device of devices.listDevices()) revoked = devices.revokeDevice(device.id) || revoked
         if (revoked) emit({ kind: 'devices-changed' })
+        // The dev servers shared before are still on the tailnet, because
+        // Tailscale keeps a share while the app is closed. The start does not
+        // wait for Tailscale.
+        void (
+          options.withdrawShares ??
+          (() => withdrawRecordedShares({ dataDir: options.resolveUserDataDir(), log: options.log }))
+        )().catch((error: unknown) =>
+          options.log?.(`the shared dev servers could not be withdrawn: ${errorMessage(error)}`),
+        )
       }
       // Whatever an earlier run left of its HTTPS mapping is ended first,
       // whether or not this run will publish its own.

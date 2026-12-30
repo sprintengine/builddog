@@ -205,6 +205,14 @@ BuildDog server cannot check where they came from.
 | `limits.spellcheck.enabled`            | true or false | true                         | Whether the windows, and the pages in the browser pane, check spelling as people type.                                                                                                                                                                                                                                                                                                                                                    |
 | `limits.spellcheck.dictionaryUrl`      | https link    | Electron's dictionary server | An internal copy of the spelling dictionaries to download them from.                                                                                                                                                                                                                                                                                                                                                                      |
 
+When the key is false, a start of BuildDog also withdraws the dev servers that
+were shared from this machine before. It withdraws only the ones on its own
+list, and only while the port still points where the list says. When Tailscale
+does not answer, the next start tries again. Some earlier versions of the
+desktop app did not keep that list. A dev server that was shared from one of
+them stays shared until someone turns it off with
+`tailscale serve --https=<port> off`.
+
 A BuildDog server that you start with `studio-server serve --web` follows
 `limits.remoteControl.enabled` too. When the key is false, the server does not
 start with `--public-origin` or `--tailscale-serve`, and it does not pair a
