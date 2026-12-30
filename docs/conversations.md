@@ -430,7 +430,8 @@ each artifact stays. A fork gets what its chat had saved by the point that it
 was forked at, and a chat that moves to another machine takes its artifacts
 along, up to 32 MB. The newest version of each one goes before any older version,
 and the person and the agent are told which artifacts stayed behind. In both, links to the
-chat's own artifacts are rewritten to name the new chat
+chat's own artifacts are rewritten to name the new chat, except a link to one
+that stayed behind, which still opens it in the old chat
 (`artifact-links.ts`). Every client reads them over that chat's
 own connection (`artifacts.list`, `artifacts.read`), so a chat on a paired
 machine, in a browser tab or on the phone shows the same.

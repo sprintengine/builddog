@@ -302,7 +302,8 @@ test('artifacts that are too large to go with a chat are named to the person and
   await laptop.artifacts.save(chat, { id: 'big', title: 'Big "plan"', format: 'document', content: 'x'.repeat(50) })
   await laptop.artifacts.save(chat, { id: 'small', title: 'Small', format: 'document', content: 'small' })
   laptop.flags.artifactBytes = 20
-  assert.ok((await laptop.say(chat, 'Look at these'))?.ok)
+  const linkTo = (id: string) => `builddog://artifact/env-laptop/chat/agent/${id}`
+  assert.ok((await laptop.say(chat, `Look at [one](${linkTo('big')}) and [two](${linkTo('small')})`))?.ok)
 
   const out = await move(laptop, desk, chat)
   await settledTurns(desk, 1)
@@ -313,6 +314,12 @@ test('artifacts that are too large to go with a chat are named to the person and
     ['small'],
   )
   assert.match(desk.told[0]!, /artifacts were too large to come along.*: "Big \\"plan\\""\. /u)
+
+  // The one that stayed behind still opens where it is.
+  const said = JSON.stringify(await desk.read(out.chat))
+  assert.ok(said.includes(linkTo('big')))
+  assert.ok(!said.includes(linkTo('small')))
+  assert.ok(said.includes(`builddog://artifact/env-desk/${out.chat.workspaceId}/${out.chat.agentId}/small`))
 
   // On its way back all of them fit, so nothing is said.
   const back = await move(desk, laptop, out.chat)

@@ -447,6 +447,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       const here = { workspaceId, agentId }
       await deps.keepArtifacts(here, manifest.artifacts ?? [])
       const [first] = placed.events
+      const cameAlong = new Set(manifest.artifacts?.map(({ id }) => id))
       const written = await runtime.receiveTranscript({
         key: { workspaceRoot: folderPath, workspaceId, agentId },
         providerId: chat.providerId,
@@ -456,6 +457,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
               placed.events,
               { environmentId: from.environmentId, workspaceId: first.workspaceId, agentId: first.agentId },
               { environmentId: deps.environmentId(), ...here },
+              (artifactId) => cameAlong.has(artifactId),
             )
           : [],
         attachments: manifest.attachments,
