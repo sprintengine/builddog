@@ -30,8 +30,12 @@ export type WebUploadAnswer =
 export type WebUploads = {
   /** Save one request's body under a session's uploads. */
   save(input: { sessionId: string; name: string | null; request: IncomingMessage }): Promise<WebUploadAnswer>
-  /** Remove a session's uploads, as its browser is removed. */
-  forgetSession(sessionId: string): void
+  /**
+   * A removed browser's uploads go with it. Those of a session that ran out
+   * stay, because a chat may still read them, and go as any upload does: after
+   * a week, or with the last chat that one was sent in.
+   */
+  sessionEnded(sessionId: string, expired: boolean): void
 }
 
 /** The longest a saved upload's name is, in UTF-8 bytes; file systems allow 255. */
@@ -183,7 +187,8 @@ export function createWebUploads(options: { dataDir: string; now?: () => number 
         request.pipe(out)
       })
     },
-    forgetSession(sessionId) {
+    sessionEnded(sessionId, expired) {
+      if (expired) return
       rmSync(join(root, uploadOwnerDir(sessionId)), { recursive: true, force: true })
     },
   }
