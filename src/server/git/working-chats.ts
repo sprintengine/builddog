@@ -38,23 +38,26 @@ export async function chatsWorkingIn(repoRoot: string, deps: WorkingChatsDeps): 
     const record = deps.record(workspaceId)
     return conversationWorkingRoot(agentId ? record?.agents[agentId] : null, record?.folderPath)
   }
-  const working = new Map<string, string>()
+  // Every folder that a chat works in: its sub-agents may each have a worktree of their own.
+  const working = new Map<string, Set<string>>()
+  const worksIn = (workspaceId: string, folder: string): void =>
+    void working.set(workspaceId, (working.get(workspaceId) ?? new Set<string>()).add(folder))
   for (const session of deps.sessions()) {
     if (!midTurn(session)) continue
     const folder = deps.sessionFolder(session.sessionId) ?? folderOf(session.workspaceId, session.agentId)
-    if (folder) working.set(session.workspaceId, folder)
+    if (folder) worksIn(session.workspaceId, folder)
   }
   for (const terminal of deps.terminals()) {
     if (!terminal.workspaceId || countWorkingTerminalAgents([terminal]) === 0) continue
     // Where the agent is now, which it says itself: it may have gone into a worktree.
     const folder = terminal.observedCheckout?.cwd ?? terminal.cwd ?? folderOf(terminal.workspaceId, terminal.agentId)
-    if (folder) working.set(terminal.workspaceId, folder)
+    if (folder) worksIn(terminal.workspaceId, folder)
   }
   const wanted = comparablePath(repoRoot)
   const here = await Promise.all(
-    [...working].map(async ([workspaceId, folder]) => {
-      const facts = await deps.resolveCheckout(folder).catch(() => null)
-      if (!facts?.gitRoot || comparablePath(facts.gitRoot) !== wanted) return null
+    [...working].map(async ([workspaceId, folders]) => {
+      const checkouts = await Promise.all([...folders].map((folder) => deps.resolveCheckout(folder).catch(() => null)))
+      if (!checkouts.some((facts) => facts?.gitRoot && comparablePath(facts.gitRoot) === wanted)) return null
       return { workspaceId, name: agentDisplayTitle(null, deps.record(workspaceId)?.name) }
     }),
   )
