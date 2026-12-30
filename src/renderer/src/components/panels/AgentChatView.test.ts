@@ -348,7 +348,7 @@ test('AgentChatView', async () => {
   assert.equal(activeConversationStage(runningTool.entries, runningTool.activeTurn), 'tool')
   assert.equal(
     row(deriveConversationTimelineRows(runningTool.entries, runningTool.activeTurn), 'working').label,
-    'Searching…',
+    'Working…',
   )
 
   // --- reasoning rides the turn row, separate from prose ---------------------
@@ -1017,7 +1017,11 @@ test('AgentChatView', async () => {
     'both live lanes mount expanded outside the settled work group',
   )
   assert.ok(laneMarkup.includes('aria-busy="true"'), 'the timeline stays live while lanes run')
-  assert.equal((laneMarkup.match(/>running</g) ?? []).length, 2, 'running steps carry an accessible status')
+  assert.equal(
+    (laneMarkup.match(/>running</g) ?? []).length,
+    1,
+    'a running step in a lane carries an accessible status',
+  )
   assert.equal(
     (laneMarkup.match(/>Working · </g) ?? []).length,
     2,

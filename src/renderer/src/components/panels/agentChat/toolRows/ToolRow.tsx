@@ -743,6 +743,9 @@ export type ToolRowHeading = {
   body?: (output: ConversationJsonValue | undefined) => React.ReactNode | null
 }
 
+/** The id that a step keeps its open state under. */
+export const toolDisclosure = (toolId: string) => `tool:${toolId}`
+
 // Memoized: a turn's steps sit under the reply streaming into it, and a step's
 // entry keeps its identity until the step itself changes.
 export const ToolRow = memo(function ToolRow({
@@ -759,7 +762,7 @@ export const ToolRow = memo(function ToolRow({
   const { environment } = transport
   const detailKey = `${environment.id ?? environment.route ?? ''}:${key}:${tool.id}`
   // Open or closed is the view's, as every other row's is: filed by its key.
-  const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', `tool:${tool.id}`, false)
+  const [open, setOpen] = useConversationDisclosure(context?.viewKey ?? '', toolDisclosure(tool.id), false)
   const [fetched, setFetched] = useState<ConversationToolDetail | undefined>(() => cachedDetail(detailKey))
   // What was fetched while the tool was still running is a snapshot of a moving
   // target: it is never cached, and it is dropped once the tool has finished.

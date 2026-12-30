@@ -22,11 +22,9 @@ import {
   type PhoneChatSignIn,
   SubagentStartRow,
   ChatSignIn,
-  ThinkingRow,
-  ToolGroup,
+  WorkRunRow,
   AgentNoticeRow,
   SideQuestionRow,
-  ReasoningBox,
   type StepDetailSource,
 } from "./conversationParts";
 import { failureWords } from "./failedTurn";
@@ -39,13 +37,13 @@ import { readResidentRoutineMessage } from "../../../../src/shared/residents";
 import { RoutineMessage } from "../residents/RoutineMessage";
 import { AskerLine } from "./RequestCard";
 import { cliForChatProvider } from "./launchLogic";
-import { isSubagentStart, subagentStartFacts } from "./subagentLogic";
+import { subagentStartFacts } from "./subagentLogic";
 import { SentWordsFold } from "./SentWordsFold";
 import { CompactGlyph } from "./toolGlyphs";
 import { messageCopyText } from "./copyText";
 import { copy as appCopy } from "../../../../src/shared/copy";
 import { noticePlace } from "../../../../src/shared/subagent-sign-in-place";
-import { parseOptionLabel, readAnsweredQuestion } from "../../../../packages/conversation-timeline/src/public";
+import { isSubagentStart, parseOptionLabel, readAnsweredQuestion } from "../../../../packages/conversation-timeline/src/public";
 
 // One row of a chat's transcript, by its kind: the person's bubble, the reply,
 // its steps, a plan, a settled question, and the quiet lines between them.
@@ -247,37 +245,24 @@ export const ConversationItem = memo(function ConversationItem({
         {` · ${row.text}`}
       </Text>
     );
-  if (row.kind === "reasoning")
-    return row.box ? (
-      <ReasoningBox texts={row.texts ?? [row.text]} live={streaming} onNotice={onNotice} />
-    ) : (
-      <ThinkingRow text={row.text} live={streaming} onNotice={onNotice} />
-    );
   if (row.kind === "tools") {
-    const starts = row.tools.filter(isSubagentStart);
-    if (!starts.length) return <ToolGroup tools={row.tools} source={source} />;
-    const rest = row.tools.filter((tool) => !isSubagentStart(tool));
-    const chatCli = cli;
+    // A sub-agent's start stands in view alone; one that failed is a step of a run.
+    const start = row.tools.length === 1 && !row.items && row.tools[0].status !== "error" ? row.tools[0] : null;
+    if (!start || !isSubagentStart(start))
+      return <WorkRunRow tools={row.tools} items={row.items} live={row.live} source={source} />;
+    const { subagentId } = subagentStartFacts(start, cli);
+    const started = subagentId ? subagents?.find((candidate) => candidate.agentId === subagentId) : undefined;
     return (
       <View>
-        {starts.map((tool) => {
-          const { subagentId } = subagentStartFacts(tool, chatCli);
-          const started = subagentId ? subagents?.find((candidate) => candidate.agentId === subagentId) : undefined;
-          return (
-            <View key={tool.id}>
-            <PlaceLight ids={[tool.id]} />
-            <SubagentStartRow
-              tool={tool}
-              chatCli={chatCli}
-              subagent={started}
-              now={Date.now()}
-              onOpen={started && onOpenSubagent ? () => onOpenSubagent(started) : onOpenAgents}
-            />
-            </View>
-          );
-        })}
-        {signInsAt(starts.map((tool) => tool.id))}
-        {rest.length ? <ToolGroup tools={rest} source={source} /> : null}
+        <PlaceLight ids={[start.id]} />
+        <SubagentStartRow
+          tool={start}
+          chatCli={cli}
+          subagent={started}
+          now={Date.now()}
+          onOpen={started && onOpenSubagent ? () => onOpenSubagent(started) : onOpenAgents}
+        />
+        {signInsAt([start.id])}
       </View>
     );
   }

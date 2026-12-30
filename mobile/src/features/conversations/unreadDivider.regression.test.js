@@ -137,5 +137,5 @@ test("a reply that opens by thinking takes the divider above its thought", () =>
     event("turn_completed", 203, { turnId: "t2" }),
   ];
   const id = divider(events, { openedAt: 1_000, seenAt: 150 });
-  assert.equal(projectPhoneConversation(events).rows.find((row) => row.id === id).kind, "reasoning");
+  assert.equal(projectPhoneConversation(events).rows.find((row) => row.id === id).items[0].thought.text, "Consider it.");
 });

@@ -46,6 +46,29 @@ and revoked. A remote client chooses a permanent rule only where the machine
 it drives advertises `conversation-permanent-approvals`, and the rule is that
 machine's, saved for its own workspace.
 
+### What an agent thinks and does on the way to a reply
+
+Everything that an agent thought and did between two pieces of its own words
+rests behind one closed line, in every chat and on the phone (owner ruling
+2026-12-30, which replaces the box that kept the newest thinking of a working
+turn open). The line says what the run did ("Read 3 files and ran 1 command"),
+with a pill of the lines that its edits added and removed. While the turn is in
+the run, the line says what the agent does now ("Reading parser.ts…",
+"Thinking…"). Steps that failed are counted on the line in both cases. Thinking
+has no part in the words unless the run holds nothing else ("Thought for 8s").
+
+Pressing the line opens the thoughts and the steps in the order they happened,
+and each of them opens on its own. A run that was opened stays open while the
+turn goes on. A run of one finished step is that step's own row, and the only
+thing in a run opens together with it.
+
+These always stay in view beside the runs: the agent's own words, the sub-agents
+that it sent off, what it made for the person to look at, its use of the
+knowledge base, and any question or approval that waits. The working line under
+the turn does not repeat the step or the thought. The grouping is one module,
+`packages/conversation-timeline/src/workRuns.ts`, which the desktop and the phone
+both read.
+
 ### Permission modes
 
 Each agent's permission menu lists its CLI's own modes under the CLI's own names

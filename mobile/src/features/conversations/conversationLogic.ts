@@ -1,5 +1,6 @@
 import { parseChatLink, type ChatLink } from "../../../../packages/studio-protocol/src/chat-link";
 import {
+  countToolKinds,
   presentToolItem,
   type ConversationEvent as ProjectedEvent,
   type ConversationListedThread as ConversationThread,
@@ -8,6 +9,7 @@ import {
 } from "../../../../packages/conversation-protocol/src/public";
 import {
   deriveConversationRows,
+  isSubagentStart,
   projectConversation,
   stepsLineCounts,
   type LineCounts,
@@ -26,7 +28,7 @@ import type { PhoneChatOffers } from "../../api/chatOffers";
 import { cliForChatProvider, offeredPermissionPresets, PERMISSION_PRESET_OPTIONS } from "./launchLogic";
 import { applyContextEvent, type ContextReading } from "./contextUsage";
 import { keepUnchanged } from "./keepUnchanged";
-import { formatDuration, isSubagentStart } from "./subagentLogic";
+import { formatDuration } from "./subagentLogic";
 import { formatTokenCount } from "./promptCache";
 import { parseSentImages } from "./sentPhotos";
 import { phoneShownToUser, type ShownCards } from "./shownSteps";
@@ -160,7 +162,7 @@ export function phoneRowsOptions(cards: ShownCards): ConversationRowsOptions {
 }
 
 const phoneRowsFor = (cards: ShownCards): ConversationRowsOptions => ({
-  staysInView: isSubagentStart,
+  staysInView: (tool) => isSubagentStart(tool) && tool.status !== "error",
   shownToUser: (tool) => phoneShownToUser(tool, cards),
   sentImages: parseSentImages,
   studioNoticeText: withoutStudioNoticePrefix,
@@ -395,12 +397,7 @@ export function describeToolGroup(tools: RowTool[]): {
   failed: number;
   lines?: LineCounts;
 } {
-  const counts = new Map<ConversationToolKind, number>();
-  for (const tool of tools) {
-    const kind = presentToolItem(tool).icon;
-    counts.set(kind, (counts.get(kind) ?? 0) + 1);
-  }
-  const ranked = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const ranked = countToolKinds(tools).slice(0, 3);
   const [head = "", ...rest] = ranked.map(([kind, count]) => CLAUSES[kind](count));
   const lines = stepsLineCounts(tools);
   return {
@@ -597,11 +594,10 @@ export function streamingTurn(replies: readonly ReplyClock[]): string | null {
 
 /**
  * Whether a reply row may still change: a message of the streaming turn, or
- * one with no turn while a turn is busy (a delta that names none), and thinking while it is still arriving. Its diagrams and formulas draw
+ * one with no turn while a turn is busy (a delta that names none). Its diagrams and formulas draw
  * only once their blocks are complete while it is (`replyBlockReady`).
  */
 export function rowStreaming(row: ConversationRow, turn: string | null, turnBusy: boolean): boolean {
-  if (row.kind === "reasoning") return row.live;
   if (!drawnAsReply(row) || row.kind !== "message") return false;
   return row.turn ? row.turn === turn : turnBusy;
 }

@@ -10,6 +10,7 @@
 // difference is an option here (`ConversationRowsOptions`), never a reading of
 // the events of its own.
 
+import { atWork, foldWork, placeOfWork, turnWork, workingRunId, type WorkItem, type WorkWords } from './workRuns.js'
 import { presentAgentFailure, type AgentFailureAction } from './agentFailure.js'
 import type { AgentFailureKind } from './protocol.js'
 import { isStudioCompactionReason } from './protocol.js'
@@ -86,7 +87,22 @@ export type AgentLane = {
 export type SentImage = { id: string; name?: string; ref?: string }
 
 export type PlanStatus = 'pending' | 'approved' | 'denied' | 'cancelled'
-type ToolsRow = { kind: 'tools'; id: string; tools: RowTool[]; turn?: string }
+/**
+ * A run of work: everything that the agent thought and did between two pieces
+ * of its own words, drawn as one line that opens (`workRuns.ts`). A step that
+ * stands in view, and a step that used the knowledge base, is a row of its own.
+ */
+type ToolsRow = {
+  kind: 'tools'
+  id: string
+  /** Its steps; empty for a run of nothing but thinking. */
+  tools: RowTool[]
+  /** Its thinking and its steps in the order they happened, when it holds any thinking. */
+  items?: WorkItem<RowTool>[]
+  /** The agent is at work in this run now. */
+  live?: true
+  turn?: string
+}
 type QuestionRow = {
   kind: 'question'
   id: string
@@ -139,27 +155,6 @@ export type ConversationRow =
       turn?: string
       notices?: ConversationAgentNotice[]
     }
-  /**
-   * What the model thought on its way to the reply, one row per stretch of
-   * thinking, where in the turn it happened. `live` while it is the last thing
-   * the running turn has said: the model is thinking now.
-   *
-   * While its turn is working, its newest stretch is marked `box` (its text
-   * alone in `texts`): drawn open where it happened, as the desktop's Reasoning
-   * box, with the steps that follow it below. Once the turn settles it is a
-   * row like the others.
-   */
-  | {
-      kind: 'reasoning'
-      id: string
-      text: string
-      at: number
-      live: boolean
-      turn?: string
-      box?: true
-      texts?: string[]
-    }
-  /** A run of steps between two things the agent said or thought, drawn as one group that opens. */
   | ToolsRow
   /** An agent the chat spawned: its own card, standing between the turn's steps. */
   | { kind: 'agent'; id: string; lane: AgentLane }
@@ -248,9 +243,9 @@ export type ConversationRows = {
 
 /** How a narrow screen lays the rows out, where clients differ. */
 export type ConversationRowsOptions = {
-  /** A step that stands in view as a card of its own, as an agent's does (a Studio subagent's start): not counted as a step. */
+  /** A step that stands in view on its own, as an agent's card does (a Studio subagent's start): never in a run, and not counted as a step. */
   staysInView?: (tool: RowTool) => boolean
-  /** A step whose result is for the person to look at: not counted as a step. */
+  /** A step whose result is for the person to look at: never in a run, and not counted as a step. */
   shownToUser?: (tool: RowTool) => boolean
   /** The pictures a message carries, from what the log kept of them. */
   sentImages?: (attachments: readonly ConversationStoredImageAttachment[]) => SentImage[]
@@ -404,7 +399,6 @@ export function deriveConversationRows(
   // The latest message's place in the log, which a turn's checkpoint opens
   // from when its end names none.
   let messageSeq: number | undefined
-  let toolGroup: ToolsRow | undefined
 
   const collectLanes = (tool: TranscriptToolEntry) => {
     if (isLaneStep(tool)) lanes.push(laneOf(tool))
@@ -418,7 +412,6 @@ export function deriveConversationRows(
       approval.status === 'pending' && !live && approval.blocking !== false ? 'cancelled' : approval.status
     if (status === 'pending') pending.push({ id: approval.requestId, entry: approval })
     if (approval.requestKind === 'question' && approval.questions?.length && status !== 'pending') {
-      toolGroup = undefined
       rows.push({
         kind: 'question',
         id: `question:${approval.requestId}`,
@@ -429,7 +422,6 @@ export function deriveConversationRows(
       return
     }
     if (approval.requestKind !== 'plan') return
-    toolGroup = undefined
     plans[approval.requestId] = { plan: approval.plan ?? '', status }
     rows.push({
       kind: 'plan',
@@ -439,36 +431,58 @@ export function deriveConversationRows(
       status,
     })
   }
-  // A step joins the run it follows; an agent is a card of its own, and the
-  // steps after it start a new run. A step that stays in view (a Studio
-  // subagent's start) is a run of its own too, so it is drawn where it came
-  // rather than gathered out of a run.
-  const placeStep = (tool: TranscriptToolEntry, turn: string) => {
-    if (isLaneStep(tool)) {
-      toolGroup = undefined
-      rows.push({ kind: 'agent', id: `agent:${tool.id}`, lane: laneOf(tool) })
-      return
+  // Calls nested under a call that is not an agent are its turn's steps. A
+  // workflow's agents are read on its board, not laid out under its call: a
+  // workflow of twenty agents would otherwise be twenty cards here.
+  const withNested = (tool: TranscriptToolEntry): TranscriptToolEntry[] =>
+    isLaneStep(tool) || tool.name === 'Workflow' ? [tool] : [tool, ...(tool.children ?? []).flatMap(withNested)]
+  const standsApart = (tool: TranscriptToolEntry) => staysInView(rowTool(tool)) || shownToUser(rowTool(tool))
+  // A turn's work as rows: its runs, and what stands between them.
+  const placeWork = (
+    parts: readonly (WorkItem<TranscriptToolEntry> | WorkWords)[],
+    working: boolean,
+    turn: string,
+    at: number,
+  ) => {
+    const nested = parts.flatMap((part): (WorkItem<TranscriptToolEntry> | WorkWords)[] =>
+      part.kind === 'step'
+        ? withNested(part.step).map((step) => ({ kind: 'step' as const, id: step.id, step }))
+        : [part],
+    )
+    const blocks = foldWork(nested, (tool) => (isLaneStep(tool) ? 'agent' : placeOfWork(tool, standsApart)))
+    // An agent's card ends the run before it here, so a turn that waits for an
+    // agent has no run that it is in.
+    const live = working ? workingRunId(blocks, []) : null
+    for (const block of blocks) {
+      if (block.kind === 'words')
+        rows.push({ kind: 'message', id: block.id, role: 'assistant', text: block.text, at, turn })
+      else if (block.kind === 'agent') rows.push({ kind: 'agent', id: `agent:${block.id}`, lane: laneOf(block.step) })
+      else if (block.kind === 'run')
+        rows.push({
+          kind: 'tools',
+          id: `tools:${block.items[0]!.id}`,
+          tools: block.steps.map(rowTool),
+          ...(block.items.length > block.steps.length
+            ? {
+                items: block.items.map((item) => (item.kind === 'step' ? { ...item, step: rowTool(item.step) } : item)),
+              }
+            : {}),
+          ...(block.id === live ? { live: true as const } : {}),
+          turn,
+        })
+      else
+        rows.push({
+          kind: 'tools',
+          id: `tools:${block.id}`,
+          tools: block.kind === 'reads' ? block.steps.map(rowTool) : [rowTool(block.step)],
+          turn,
+        })
     }
-    const step = rowTool(tool)
-    if (staysInView(step)) {
-      toolGroup = undefined
-      rows.push({ kind: 'tools', id: `tools:${tool.id}`, tools: [step], turn })
-    } else if (toolGroup) toolGroup.tools.push(step)
-    else {
-      toolGroup = { kind: 'tools', id: `tools:${tool.id}`, tools: [step], turn }
-      rows.push(toolGroup)
-    }
-    // A workflow's agents are read on its board, not laid out under its call:
-    // a workflow of twenty agents would otherwise be twenty cards here.
-    if (tool.name === 'Workflow') return
-    // Calls nested under a call that is not an agent are its turn's steps.
-    for (const child of tool.children ?? []) placeStep(child, turn)
   }
 
   for (let index = 0; index < entries.length; index++) {
     const entry = entries[index]!
     if (entry.kind === 'compaction') {
-      toolGroup = undefined
       rows.push({
         kind: 'compaction',
         id: entry.id,
@@ -482,7 +496,6 @@ export function deriveConversationRows(
       continue
     }
     if (entry.kind === 'handoff') {
-      toolGroup = undefined
       rows.push({
         kind: 'handoff',
         id: entry.id,
@@ -494,7 +507,6 @@ export function deriveConversationRows(
       continue
     }
     if (entry.kind === 'sideQuestion') {
-      toolGroup = undefined
       rows.push({
         kind: 'sideQuestion',
         id: entry.id,
@@ -505,13 +517,11 @@ export function deriveConversationRows(
       continue
     }
     if (entry.kind === 'subagentAnswer') {
-      toolGroup = undefined
       const { createdAt: _at, ...asked } = entry
       rows.push(asked)
       continue
     }
     if (entry.kind === 'commandOutput') {
-      toolGroup = undefined
       rows.push({
         kind: 'command',
         id: entry.id,
@@ -522,7 +532,6 @@ export function deriveConversationRows(
       continue
     }
     if (entry.kind === 'user') {
-      toolGroup = undefined
       if (entry.seq !== undefined) messageSeq = entry.seq
       if (entry.commandId) acknowledged.add(entry.commandId)
       // The turn it opened: the next turn in the entries, past what the turn
@@ -576,7 +585,7 @@ export function deriveConversationRows(
     if (entry.kind !== 'assistant') {
       // A call outside its turn's run (none are, today): drawn as a step.
       collectLanes(entry)
-      placeStep(entry, entry.turnId)
+      placeWork([{ kind: 'step', id: entry.id, step: entry }], false, entry.turnId, 0)
       continue
     }
     const turn = entry.turnId
@@ -617,69 +626,15 @@ export function deriveConversationRows(
       })
     }
     const at = entry.startedAt ?? 0
-    const reasoningRow = (id: string, text: string, isLive: boolean): ConversationRow | null =>
-      text.trim() ? { kind: 'reasoning', id, text: text.trimStart(), at, live: isLive, turn } : null
-    // The turn's words and steps in the order they came: before each step,
-    // the thinking and then the prose that led to it.
-    const ledTo = new Map<string, ConversationRow[]>()
-    const leadsTo = (stepId: string, row: ConversationRow) => {
-      const led = ledTo.get(stepId)
-      if (led) led.push(row)
-      else ledTo.set(stepId, [row])
-    }
-    for (const { beforeToolUseId: stepId, text } of entry.reasoningSegments ?? []) {
-      const row = reasoningRow(`reasoning:${turn}:${stepId}`, text, false)
-      if (row) leadsTo(stepId, row)
-    }
-    entry.intermediateText?.forEach(({ beforeToolUseId: stepId, text }, order) =>
-      leadsTo(stepId, { kind: 'message', id: `${turn}:${stepId}:${order}`, role: 'assistant', text, at, turn }),
-    )
-    const placeWords = (words: ConversationRow[]) => {
-      toolGroup = undefined
-      rows.push(...words)
-    }
-    for (const tool of tools) {
-      const words = ledTo.get(tool.id)
-      if (words) placeWords(words)
-      ledTo.delete(tool.id)
-      placeStep(tool, turn)
-    }
-    // Words before a step that is not on this page are kept, after its steps.
-    for (const words of ledTo.values()) placeWords(words)
+    // The thinking since the last step, which leads to the reply, is in the last run.
+    placeWork(turnWork(entry, tools, atWork(entry)), atWork(entry), turn, at)
     for (const approval of approvals) requestOf(approval, live || projection.activeTurn)
-    // Thinking since the last step, ahead of the reply it led to; live while
-    // it is still the last thing the turn has said.
-    const trailing = reasoningRow(
-      `reasoning:${turn}`,
-      entry.reasoning,
-      live && entry.reasoningLive === true && !entry.text,
-    )
-    if (trailing) {
-      toolGroup = undefined
-      rows.push(trailing)
-    }
-    if (entry.text) {
-      toolGroup = undefined
-      rows.push({ kind: 'message', id: `${turn}:reply`, role: 'assistant', text: entry.text, at, turn })
-    }
+    if (entry.text) rows.push({ kind: 'message', id: `${turn}:reply`, role: 'assistant', text: entry.text, at, turn })
     const ended = entry.completedAt !== undefined && !live
     const durationMs =
       entry.durationMs ??
       (ended && entry.startedAt !== undefined ? Math.max(0, entry.completedAt! - entry.startedAt) : undefined)
-    // The thinking of a turn still working is out in the open (owner ruling
-    // 2026-11-20): it often says what the agent is about to do, and its later
-    // words assume the person read it. Its newest stretch is the open box,
-    // where it happened, and the steps that follow it come in below it.
-    if (live) {
-      for (let at = rows.length - 1; at >= firstRow; at--) {
-        const row = rows[at]!
-        if (row.kind !== 'reasoning') continue
-        rows[at] = { ...row, box: true, texts: [row.text] }
-        break
-      }
-    }
     if (!ended) continue
-    toolGroup = undefined
     const endedAt = entry.completedAt!
     if (entry.status === 'failed') {
       // Said as what it means, not as the provider's raw words dressed as a
@@ -764,9 +719,8 @@ export function deriveConversationRows(
   lanes.sort((a, b) => a.startedAt - b.startedAt)
   const background = lanes.filter((lane) => lane.status === 'running' && lane.agent?.background === true)
   const turnBusy = projection.activeTurn
-  const kept = rows.filter((row) => row.kind !== 'tools' || row.tools.length > 0)
   return {
-    rows: kept,
+    rows,
     retrying: turnBusy ? retrying : null,
     pending,
     acknowledged,

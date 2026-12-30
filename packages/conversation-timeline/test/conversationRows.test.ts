@@ -172,6 +172,12 @@ test('the rows lay a turn out as it happened: its message, what it said, its ste
   )
 })
 
+/** A run as the test reads it: its steps by id, its thinking in brackets. */
+function workOf(row: Extract<ReturnType<typeof deriveConversationRows>['rows'][number], { kind: 'tools' }>): string {
+  if (!row.items) return row.tools.map((tool) => tool.id).join('+')
+  return row.items.map((item) => (item.kind === 'thought' ? `(${item.thought.text})` : item.id)).join('+')
+}
+
 test('what the agent says between two runs of steps stands between them, outside either', () => {
   const events = [
     event('user_message', 1, { turnId: 't', text: 'fix it' }),
@@ -189,84 +195,38 @@ test('what the agent says between two runs of steps stands between them, outside
   ]
   const rows = deriveConversationRows(projectConversation(events)).rows
   assert.deepEqual(
-    rows.map((row) =>
-      row.kind === 'message'
-        ? row.text
-        : row.kind === 'tools'
-          ? row.tools.map((tool) => tool.id).join('+')
-          : row.kind === 'reasoning'
-            ? `thought:${row.text}`
-            : row.kind,
-    ),
-    [
-      'fix it',
-      'Reading the config first.',
-      'a+b',
-      'thought:The port is hard-coded.',
-      'c',
-      'The answer is 8080.',
-      'meta',
-    ],
+    rows.map((row) => (row.kind === 'message' ? row.text : row.kind === 'tools' ? workOf(row) : row.kind)),
+    ['fix it', 'Reading the config first.', 'a+b+(The port is hard-coded.)+c', 'The answer is 8080.', 'meta'],
   )
   assert.ok(
-    rows.every((row) => !('box' in row && row.box)),
-    'a settled turn has no open box',
+    rows.every((row) => !('live' in row && row.live)),
+    'nothing is at work in a settled turn',
   )
   const meta = rows.at(-1)!
   assert.equal(meta.kind === 'meta' && meta.steps, 3)
   assert.equal(meta.kind === 'meta' && meta.failed, 1, 'a step that went wrong still counts on the footer')
 })
 
-test("a working turn's newest thinking is the open box where it happened, and the steps after it come below", () => {
-  const working = [
+test('a working turn is one run that grows under the same id until the agent speaks', () => {
+  const events = [
     event('user_message', 1, { turnId: 't', text: 'fix it' }),
     event('turn_started', 2, { turnId: 't' }),
     event('reasoning_delta', 3, { turnId: 't', text: 'Read the test first.' }),
-    event('tool_started', 4, { turnId: 't', toolUseId: 'read', name: 'Read', kind: 'file_read' }),
-    event('tool_output', 5, { turnId: 't', toolUseId: 'read', status: 'ok' }),
-    event('reasoning_delta', 6, { turnId: 't', text: 'The fixture is stale.' }),
   ]
-  const kinds = (rows: ReturnType<typeof deriveConversationRows>['rows']) =>
-    rows.map((row) => (row.kind === 'reasoning' ? (row.box ? `box:${row.text}` : `thought:${row.text}`) : row.kind))
-  // Thinking now: the newest stretch is the box, at the bottom.
-  assert.deepEqual(kinds(deriveConversationRows(projectConversation(working)).rows), [
-    'message',
-    'thought:Read the test first.',
-    'tools',
-    'box:The fixture is stale.',
-  ])
-  // A step after it: the box stays where it was and the step comes in below.
-  const stepped = [
-    ...working,
-    event('tool_started', 7, { turnId: 't', toolUseId: 'edit', name: 'Edit', kind: 'file_edit' }),
-  ]
-  const live = deriveConversationRows(projectConversation(stepped)).rows
-  assert.deepEqual(kinds(live), [
-    'message',
-    'thought:Read the test first.',
-    'tools',
-    'box:The fixture is stale.',
-    'tools',
-  ])
-  const box = live[3]!
-  assert.deepEqual(box.kind === 'reasoning' && box.texts, ['The fixture is stale.'])
-
-  const settled = deriveConversationRows(
-    projectConversation([
-      ...stepped,
-      event('content_delta', 8, { turnId: 't', text: 'Fixed.' }),
-      event('turn_completed', 9, { turnId: 't', status: 'complete' }),
-    ]),
-  ).rows
-  assert.deepEqual(kinds(settled), [
-    'message',
-    'thought:Read the test first.',
-    'tools',
-    'thought:The fixture is stale.',
-    'tools',
-    'message',
-    'meta',
-  ])
+  const runs = () =>
+    deriveConversationRows(projectConversation(events)).rows.flatMap((row) =>
+      row.kind === 'tools' ? [{ id: row.id, work: workOf(row), live: row.live === true }] : [],
+    )
+  const id = 'tools:thought:t:0'
+  assert.deepEqual(runs(), [{ id, work: '(Read the test first.)', live: true }])
+  events.push(event('tool_started', 4, { turnId: 't', toolUseId: 'read', name: 'Read', kind: 'file_read' }))
+  assert.deepEqual(runs(), [{ id, work: '(Read the test first.)+read', live: true }])
+  events.push(event('tool_output', 5, { turnId: 't', toolUseId: 'read', status: 'ok' }))
+  events.push(event('reasoning_delta', 6, { turnId: 't', text: 'The fixture is stale.' }))
+  assert.deepEqual(runs(), [{ id, work: '(Read the test first.)+read+(The fixture is stale.)', live: true }])
+  events.push(event('content_delta', 7, { turnId: 't', text: 'Fixed.' }))
+  events.push(event('turn_completed', 8, { turnId: 't', status: 'complete' }))
+  assert.deepEqual(runs(), [{ id, work: '(Read the test first.)+read+(The fixture is stale.)', live: false }])
 })
 
 test("a workflow's agents are lanes to open, not cards under its call", () => {

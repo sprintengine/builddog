@@ -1,10 +1,11 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const { isSubagentStart } = require("../../../.mobile-test-build/packages/conversation-timeline/src/public.js");
 const {
   chatSubagentName,
   chatSubagentStatus,
   directLanes,
-  isSubagentStart,
+  agentWork,
   parentRelation,
   stepsBackTo,
   subagentCounts,
@@ -96,6 +97,21 @@ test("a parent's link goes back to its screen under the top when it is there", (
   assert.equal(stepsBackTo(routes, (route) => route === "ConversationAgents"), 2, "the nearest under the top");
   assert.equal(stepsBackTo(routes, (route) => route === "ConversationAgents" && false), null);
   assert.equal(stepsBackTo(["Conversation:parent"], () => true), null, "the top itself is not under the top");
+});
+
+test("an agent's own thread folds its steps between its words, as a chat does", () => {
+  const step = (id, startedAt, over = {}) => ({ id, name: "Read", status: "ok", startedAt, ...over });
+  const lane = {
+    status: "running",
+    steps: [step("a", 1), step("b", 2, { status: "error" }), step("c", 5), step("card", 6), step("d", 7)],
+    messages: [{ at: 3, text: "Found it." }, { at: 9, text: "Writing it up." }],
+  };
+  const { blocks, afterSteps } = agentWork(lane, (tool) => tool.id === "card");
+  assert.deepEqual(
+    blocks.map((block) => (block.kind === "words" ? block.text : block.kind === "run" ? block.steps.map((tool) => tool.id).join("+") : `${block.kind} ${block.step.id}`)),
+    ["a+b", "Found it.", "c", "apart card", "d"],
+  );
+  assert.deepEqual(afterSteps, ["Writing it up."]);
 });
 
 test("a subagent the turn started stays in view, where it came, out of the runs of steps around it", () => {

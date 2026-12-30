@@ -76,12 +76,21 @@ test('a group that edited files wears the lines it added and removed after its w
   expect(reads).not.toContain('data-diff-stat-pill')
 })
 
-test('the step running now stays outside the fold', () => {
-  const live: TranscriptToolEntry = { ...tool('c', 'Bash'), status: 'running', input: { command: 'npm test' } }
-  const html = renderToStaticMarkup(<WorkTimeline tools={[tool('a'), tool('b'), live]} live />)
-  expect(html).toContain('Read 2 files')
-  expect(html.match(/data-tool-kind=/g)).toHaveLength(1)
-  expect(html).toContain('>running<')
+test('a run at work is one line that says what it does now, and a failure still shows on it', () => {
+  const live: TranscriptToolEntry = {
+    ...tool('c', 'Bash'),
+    toolKind: 'command',
+    status: 'running',
+    input: { command: 'npm test' },
+  }
+  const failed: TranscriptToolEntry = { ...tool('b', 'Bash'), toolKind: 'command', outputStatus: 'error' }
+  const html = renderToStaticMarkup(<WorkTimeline tools={[tool('a'), failed, live]} live />)
+  expect(html.match(/<button/g)).toHaveLength(1)
+  expect(html).not.toContain('data-tool-kind')
+  expect(html).not.toContain('Read 2 files')
+  expect(html.replace(/<[^>]+>/g, '')).toMatch(/Running npm script test….*1 failed/)
+  // Between two steps it is thinking.
+  expect(renderToStaticMarkup(<WorkTimeline tools={[tool('a')]} live />)).toContain('Thinking…')
 })
 
 test('a step duration rounds once, so it never reads "1m 60s"', () => {
@@ -177,7 +186,7 @@ test('what the agent says between two runs of steps reads as its words, outside 
   expect(html).not.toContain('Worked for')
 })
 
-test('steps that came after a stretch of thinking are drawn after it, settled or working', () => {
+test('thinking and steps rest behind one line, settled or working, and none of the thinking shows', () => {
   const reasoningSegments = [{ text: 'The port is hard-coded.', beforeToolUseId: 'c', durationMs: 3000 }]
   const tools = [tool('a'), tool('b'), command('c'), command('d')]
   const settled = renderToStaticMarkup(
@@ -188,53 +197,26 @@ test('steps that came after a stretch of thinking are drawn after it, settled or
       chrome={chrome}
     />,
   )
-  expect(settled.indexOf('Read 2 files')).toBeLessThan(settled.indexOf('Thought for 3s'))
-  expect(settled.indexOf('Thought for 3s')).toBeLessThan(settled.indexOf('Ran 2 commands'))
-  expect(settled).not.toContain('data-reasoning-box')
+  expect(settled.match(/data-work-run=""/g)).toHaveLength(1)
+  expect(settled).toContain('Read 2 files and ran 2 commands')
+  expect(settled).not.toContain('Thought for')
+  expect(settled).not.toContain('The port is hard-coded.')
 
-  // Working, the newest stretch is the open box, where it happened, and the
-  // steps after it come in below it.
   const working = renderToStaticMarkup(
     <AssistantTurnBlock
-      entry={assistant({ reasoningSegments })}
-      tools={[...tools.slice(0, 3), { ...command('d'), status: 'running' }]}
+      entry={assistant({ reasoningSegments, reasoning: 'Now the edge cases.', reasoningLive: true })}
+      tools={tools}
       decisions={[]}
       chrome={chrome}
     />,
   )
-  expect(working.match(/data-reasoning-box=""/g)).toHaveLength(1)
-  expect(working.indexOf('Read 2 files')).toBeLessThan(working.indexOf('data-reasoning-box'))
-  expect(working.indexOf('data-reasoning-box')).toBeLessThan(working.indexOf('The port is hard-coded.'))
-  // The steps after it (here drawn as rows: one settled, one running).
-  expect(working.indexOf('The port is hard-coded.')).toBeLessThan(working.indexOf('data-tool-kind'))
+  expect(working.match(/data-work-run=""/g)).toHaveLength(1)
+  expect(working).toContain('Thinking…')
+  expect(working).not.toContain('Now the edge cases.')
+  expect(working).not.toContain('Read 2 files')
 })
 
-test('a working turn’s thinking since its last step is the open box at the bottom; settled, it rests as "Thought for"', () => {
-  const working = renderToStaticMarkup(
-    <AssistantTurnBlock
-      entry={assistant({
-        text: 'Here is the plan.',
-        reasoning: 'Now the edge cases.',
-        reasoningSegments: [{ text: 'First pass.', beforeToolUseId: 'a' }],
-        reasoningDurationMs: 4000,
-        reasoningLive: true,
-      })}
-      tools={[tool('a')]}
-      decisions={[]}
-      chrome={chrome}
-    />,
-  )
-  // One labelled box, open, holding the newest stretch; the earlier one rests
-  // closed where it happened, before the step it led to.
-  expect(working.match(/data-reasoning-box=""/g)).toHaveLength(1)
-  expect(working).toContain('>Reasoning<')
-  expect(working.indexOf('First pass.')).toBeLessThan(working.indexOf('data-reasoning-box'))
-  expect(working.indexOf('First pass.')).toBeLessThan(working.indexOf('data-tool-kind'))
-  expect(working.indexOf('data-tool-kind')).toBeLessThan(working.indexOf('data-reasoning-box'))
-  expect(working.indexOf('data-reasoning-box')).toBeLessThan(working.indexOf('Now the edge cases.'))
-  expect(working.indexOf('Now the edge cases.')).toBeLessThan(working.indexOf('Here is the plan.'))
-  // Not a live region: a screen reader is not read every token of it.
-  expect(working).not.toContain('role="log"')
+test('a run of nothing but thinking says how long it thought', () => {
   const settled = renderToStaticMarkup(
     <AssistantTurnBlock
       entry={assistant({
@@ -248,9 +230,9 @@ test('a working turn’s thinking since its last step is the open box at the bot
       chrome={chrome}
     />,
   )
-  expect(settled).not.toContain('data-reasoning-box')
   expect(settled).toContain('Thought for 4s')
   expect(settled).toContain('aria-expanded="false"')
+  expect(settled).not.toContain('First pass.')
 })
 
 test('a settled turn’s footer counts its steps and says when some went wrong', () => {

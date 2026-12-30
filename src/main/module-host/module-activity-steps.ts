@@ -2,8 +2,8 @@
 // `getActivityService`, `steps` and `followSteps`).
 //
 // The events are folded by the timeline package, exactly as the chat view folds
-// them, and the runs of work are split where the chat splits them
-// (`partitionWorkTimeline`). So the words of a step are the words that the chat
+// them, and the runs of work are split where the agent thought or wrote
+// (`partitionWorkTimeline`; the chat itself splits them only at its words). So the words of a step are the words that the chat
 // shows above those calls, whichever agent wrote them: nothing here reads a
 // provider's own events, and a field that its agent did not give is absent.
 

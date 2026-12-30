@@ -137,7 +137,7 @@ import {
   streamingTurn,
   turnChangesLabel,
 } from "./conversationLogic";
-import type { ChangedTurn, ConversationRow } from "../../../../packages/conversation-timeline/src/public";
+import { isSubagentStart, type ChangedTurn, type ConversationRow } from "../../../../packages/conversation-timeline/src/public";
 import { type FailedTurnAgain, type PhoneChatSignIn, ChatSignIn, type StepDetailSource } from "./conversationParts";
 import { markUnreadOffered } from "./chatLifecycleLogic";
 import { chatOpenedKey } from "./conversationListLogic";
@@ -185,7 +185,6 @@ import {
   backgroundWorkLabel,
   formatElapsed,
   harnessName,
-  isSubagentStart,
   parentRelation,
   subagentCounts,
   workingLabel,

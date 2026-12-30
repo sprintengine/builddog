@@ -8304,6 +8304,7 @@ export const en = {
         stoppingThisAgent: 'Stopping this agent…',
         stopThisAgent: 'Stop this agent',
         stoppingThisAgent2: 'Stopping this agent',
+        thinking: 'Thinking…',
         stepCount: (steps: number) => `${steps} ${steps === 1 ? 'step' : 'steps'}`,
         failedCount: (failed: unknown) => `${failed} failed`,
         showEarlierSteps: (count: number) => `Show ${count} earlier ${count === 1 ? 'step' : 'steps'}`,
@@ -8486,7 +8487,6 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/reasoningBlock.tsx
       reasoningBlock: {
-        reasoning: 'Reasoning',
         thinking: 'Thinking',
         thoughtFor: (duration: string) => `Thought for ${duration}`,
         thought: 'Thought',
@@ -10310,7 +10310,6 @@ export const en = {
       conversationParts: {
         thinking: 'Thinking',
         thinkingNow: 'Thinking…',
-        reasoning: 'Reasoning',
         linkCannotBeOpened: 'This link can’t be opened from a chat.',
         failed: (summary: unknown, failed: unknown) => `${summary}, ${failed} failed`,
         linesAddedRemoved: (added: number, removed: number) =>
