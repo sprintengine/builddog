@@ -245,7 +245,7 @@ own spellchecker and downloads nothing.
 | `limits.agents.allow`             | list of text                 | any     | The only agent CLIs that may run, by id. BuildDog does not install or update any other either. The ids are `antigravity`, `claude-code`, `codex`, `cursor`, `grok`, `kimi-claude`, `kimi-code`, `muse`, `opencode` and `zai`.                                                                                                                                            |
 | `limits.agents.allowCustom`       | true or false                | true    | Whether people may add agents of their own: any program that speaks the Agent Client Protocol. When it is false, none can be added, and the ones that are there do not run.                                                                                                                                                                                              |
 | `limits.agents.env`               | variables for each agent CLI | none    | Environment variables that BuildDog sets for every launch of an agent CLI, by the CLI's id. They are set last, over the person's own. For example, `CLAUDE_CODE_USE_BEDROCK` set to `1` for `claude-code` routes Claude Code through your own Amazon Bedrock account.                                                                                                    |
-| `limits.agents.maxPermissionMode` | `manual`, `auto` or `bypass` | none    | The most that an agent may do without asking. A launch that asks for more is started at this level. A launch that leaves the level to the CLI's own configuration starts at `manual`, because the policy cannot tell how much that configuration allows. `manual` asks before every change, `auto` edits files in the workspace without asking, and `bypass` never asks. |
+| `limits.agents.maxPermissionMode` | `manual`, `auto` or `bypass` | none    | The most that an agent may do without asking. A launch that asks for more is started at this level. A launch that leaves the level to the CLI's own configuration starts at `manual`, because the policy cannot tell how much that configuration allows. `manual` asks before every change, `auto` allows more, as the table for each CLI says, and `bypass` never asks. |
 | `limits.agentTelemetry.enabled`   | true or false                | true    | Whether agent CLIs may send telemetry to their vendors. When it is false, BuildDog starts every agent CLI with the switches that turn its telemetry off.                                                                                                                                                                                                                 |
 
 An agent that a person added has an id that starts with `acp-` and is made from
@@ -257,10 +257,33 @@ BuildDog cannot make these agents ask before they act, so none of them runs
 while `limits.agents.maxPermissionMode` is `manual` or `auto`. A BuildDog that is
 older than the key refuses a policy that has it, so update BuildDog first.
 
+`auto` is each CLI's own middle level, and it can run commands without asking.
+Read this table before you choose it:
+
+| CLI                  | What `auto` allows without asking a person                                                                                                                                                                 |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude-code`        | Any tool call that Claude Code's own classifier judges safe, commands included. It turns the risky ones back to the agent. Where the plan or the model does not offer this mode, Claude Code asks instead. |
+| `grok`               | Any tool call that Grok's own classifier judges safe, commands included. It holds the risky ones back, and in a chat a person is asked about those.                                                        |
+| `codex`              | Edits and commands inside the workspace sandbox, with no network. Codex's own reviewer, not a person, judges each request to go past the sandbox.                                                          |
+| `cursor`             | Any tool call that Cursor's own classifier judges safe, commands included. It asks about the rest.                                                                                                         |
+| `kimi-claude`, `zai` | Edits to files in the workspace. Commands ask, except the ones that Claude Code knows to be safe.                                                                                                          |
+| `opencode`           | Edits to files in the project. Commands, web requests and anything outside the project ask.                                                                                                                |
+| `antigravity`        | In a terminal, what Antigravity decides needs no approval. A chat does not start at this level.                                                                                                            |
+| `kimi-code`          | In a chat, routine edits and commands. A command that Kimi Code reads as dangerous, a file of secrets and the git folder ask. A terminal agent does not start at this level.                               |
+| `muse`               | Nothing, because Muse has no flag for the level and does not start at it.                                                                                                                                  |
+
+A person may also pick a CLI's own mode at this level: Accept edits, where edits
+go through and commands ask, or Codex's Workspace mode, which works like its
+`auto` except that a person is asked to go past the sandbox. In a chat,
+BuildDog also answers some requests itself at `auto`: edits and lookups inside
+the workspace, and the tools of the MCP servers that the person connected. It
+never does that for a tool that starts another agent or publishes files. If
+people must be asked before every change, choose `manual`.
+
 Some agent CLIs have no flag for a level. Cursor and Antigravity have none for
-`manual`, and Kimi Code has none for `manual` or `auto`. A terminal agent on
-such a CLI does not start at that level, and BuildDog says why, because the CLI
-would otherwise run by its own rules. Cursor's Ask and Plan modes and
+`manual`, and Kimi Code and Muse have none for `manual` or `auto`. A terminal
+agent on such a CLI does not start at that level, and BuildDog says why, because
+the CLI would otherwise run by its own rules. Cursor's Ask and Plan modes and
 Antigravity's Plan mode only read, so they still start under `manual`.
 
 An extension or another program can ask for a chat with tools that it uses
