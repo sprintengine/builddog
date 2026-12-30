@@ -825,7 +825,6 @@ export const en = {
         opensDetails: (what: string) => `${what}. Open project details.`,
       },
       openThread: (name: string) => `Open ${name}`,
-      madeBy: (thread: string) => `From ${thread}`,
     },
     // What a project does at set times: the Work tab, and the row in its chat when one starts.
     // The rest of its words are the dog bots' (`residents`).

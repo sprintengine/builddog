@@ -138,7 +138,6 @@ export function ProjectSheet({
       now.artifacts.map((made) => (
         <ArtifactOutput
           artifact={made.artifact}
-          from={made.thread ? words.madeBy(made.thread) : null}
           key={`${made.agentId}:${made.artifact.id}`}
           onPress={() => openArtifact(made)}
         />

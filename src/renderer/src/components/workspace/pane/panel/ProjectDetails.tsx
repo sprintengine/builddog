@@ -26,7 +26,7 @@ import { SubagentIcon } from '../../../panels/agentChat/subagentIcon'
 import { openSubagentView } from '../../../panels/agentChat/subagentViewStack'
 import { useChatProject } from '../../../projects/projectsModel'
 import { ProjectMark } from '../../../projects/ProjectTile'
-import { CardButton, GhostButton, LinkButton, PullRequestGlyph, RowButton, TruncatedText } from '../../../ui'
+import { CardButton, GhostButton, LinkButton, PullRequestGlyph, RowButton, Tooltip, TruncatedText } from '../../../ui'
 import { Chevron, Disclosure } from '../../../ui/Disclosure'
 import { openPullRequestExternally } from '../../PullRequestMark'
 import { ChatPanelSubagents } from './ChatPanelSubagents'
@@ -278,40 +278,37 @@ const PREVIEW_SCALE = 0.225
 const Preview = memo(ArtifactBody)
 
 function ArtifactTile({ made, open }: { made: ProjectArtifact; open: () => void }) {
-  const { artifact, transport, key, thread } = made
+  const { artifact, transport, key } = made
   const version = artifact.versions[0]!.version
   const { read } = useArtifactContent(transport, key, artifact.id, version)
   const artifactWords = copy.panels.agentChat.artifacts
   return (
-    <CardButton
-      variant="bordered"
-      onClick={open}
-      aria-label={artifactWords.open(artifact.title, version)}
-      className="flex min-w-0 flex-col overflow-hidden !p-0 text-left"
-      data-project-artifact={artifact.id}
-    >
-      <span className="relative block h-[72px] w-full overflow-hidden bg-[color:var(--bg-surface-raised)]">
-        {read?.ok ? (
-          // Drawn at a page's own width and made small, so that it is the artifact and not a cut of its corner.
-          <span
-            inert
-            className="pointer-events-none absolute left-0 top-0 block origin-top-left p-4"
-            style={{ width: PREVIEW_WIDTH, transform: `scale(${PREVIEW_SCALE})` }}
-          >
-            <Preview title={artifact.title} format={artifact.format} read={read.read} preview />
-          </span>
-        ) : (
-          <span className="grid h-full place-items-center text-[color:var(--text-muted)]">
-            <ArtifactGlyph format={artifact.format} className="icon-sm" />
-          </span>
-        )}
-      </span>
-      <span className="flex w-full min-w-0 flex-col px-2.5 py-1.5">
-        <TruncatedText as="span" text={artifact.title} className="min-w-0 text-meta text-[color:var(--text-strong)]" />
-        <span className="truncate text-micro text-[color:var(--text-muted)]">
-          {thread ? words.madeBy(thread) : artifactWords.version(version)}
+    // The picture alone: its name is said on hover, and to a screen reader.
+    <Tooltip content={artifact.title} wrapperClassName="flex min-w-0">
+      <CardButton
+        variant="bordered"
+        onClick={open}
+        aria-label={artifactWords.open(artifact.title, version)}
+        className="flex w-full min-w-0 flex-col overflow-hidden !p-0 text-left"
+        data-project-artifact={artifact.id}
+      >
+        <span className="relative block h-[72px] w-full overflow-hidden bg-[color:var(--bg-surface-raised)]">
+          {read?.ok ? (
+            // Drawn at a page's own width and made small, so that it is the artifact and not a cut of its corner.
+            <span
+              inert
+              className="pointer-events-none absolute left-1/2 top-0 block origin-top p-4"
+              style={{ width: PREVIEW_WIDTH, marginLeft: -PREVIEW_WIDTH / 2, transform: `scale(${PREVIEW_SCALE})` }}
+            >
+              <Preview title={artifact.title} format={artifact.format} read={read.read} preview />
+            </span>
+          ) : (
+            <span className="grid h-full place-items-center text-[color:var(--text-muted)]">
+              <ArtifactGlyph format={artifact.format} className="icon-sm" />
+            </span>
+          )}
         </span>
-      </span>
-    </CardButton>
+      </CardButton>
+    </Tooltip>
   )
 }

@@ -164,7 +164,10 @@ test('the threads stand by what the person has to do, each with one line of wher
   expect(group('done')).toBe('Done · 1')
   press('Done · 1')
   expect(group('done')).toContain('Rename a file')
-  expect(place.querySelector('[data-project-artifact="plan"]')?.textContent).toBe('Launch planVersion 2')
+  // An artifact is its picture, with no words under it.
+  const tile = place.querySelector('[data-project-artifact="plan"]')
+  expect(tile?.textContent).toBe('')
+  expect(tile?.getAttribute('aria-label')).toContain('Launch plan')
 })
 
 test('a thread opens, another takes its place, and a pull request opens in the browser', () => {

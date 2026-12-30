@@ -54,14 +54,12 @@ export function OutputCard({
   );
 }
 
-/** Something that an agent made and named: what it is, who made it where that is worth saying, and when. */
+/** Something that an agent made and named: what it is, and when. */
 export function ArtifactOutput({
   artifact,
-  from,
   onPress,
 }: {
   artifact: StudioArtifact;
-  from?: string | null;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
@@ -69,7 +67,7 @@ export function ArtifactOutput({
   const at = artifact.versions[0]?.at;
   return (
     <OutputCard
-      line={[words.format[artifact.format], from, at ? formatTimestamp(new Date(at).toISOString()) : null].filter(Boolean).join(" · ")}
+      line={[words.format[artifact.format], at ? formatTimestamp(new Date(at).toISOString()) : null].filter(Boolean).join(" · ")}
       onPress={onPress}
       tile={<ArtifactGlyph format={artifact.format} ink={ink} size={iconSize.md} />}
       tint={ink}
