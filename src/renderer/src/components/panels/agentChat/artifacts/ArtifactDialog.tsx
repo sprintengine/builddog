@@ -287,6 +287,7 @@ function Shown({
                   format={format}
                   read={read.read}
                   pickRef={pickRef}
+                  onRightClick={comments.onRightClick}
                   layer={comments.layer}
                 />
               </ConversationLinkProvider>

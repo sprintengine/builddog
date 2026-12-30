@@ -17,15 +17,16 @@
 // - Elements that only exist to load, frame, refresh or re-base a document
 //   are taken out before it is built, so none is relied on the policy alone.
 //
-// The app and the frame speak only by postMessage, and only of four things:
-// the content's height, the window's theme, a link the person clicked, and
-// which element is at a point the person is commenting on
+// The app and the frame speak only by postMessage, and only of five things:
+// the content's height, the window's theme, a link the person clicked,
+// which element is at a point the person is commenting on, and where the
+// person right-clicked, which the frame says only once the app has asked for it
 // (`sealedVisualMessages.ts`). A small reporter is put first in the document
 // to send the height and take the theme, since without a shared origin the
 // app cannot read the frame's document to measure it.
 
 import { ELEMENT_ATTRIBUTES } from './element-describe'
-import { SEALED_VISUAL_CHANNEL, SEALED_VISUAL_URL_PREFIX } from './sealed-visual'
+import { KEEPS_ITS_MENU, SEALED_VISUAL_CHANNEL, SEALED_VISUAL_URL_PREFIX } from './sealed-visual'
 import { baseStylesheet, MAX_VISUAL_SOURCE, VISUAL_EMPTY, VISUAL_TOO_LARGE, type VisualTheme } from './visual-document'
 
 /** Whether a visual's source asks to run: it carries a `<script>` element. */
@@ -59,10 +60,14 @@ const REMOVED_ELEMENTS = 'meta, base, link, iframe, frame, frameset, object, emb
 // click on a link into a request the app decides on: the frame never follows
 // a link itself. While the person comments on the visual the app covers it and
 // asks what is at a point (`pick-at`); the answer says the element as
-// `element-describe.ts` does, which the frame cannot import. The app checks every message it receives, so nothing here
+// `element-describe.ts` does, which the frame cannot import. Where a comment can
+// be left the app asks for right-clicks (`right-clicks`), and is sent the place of
+// each one that the visual has not answered itself and that is not on
+// something to copy or type in, as `visualRightClick.ts` does for a page that
+// the app can read. That is a place and nothing of what is there. The app checks every message it receives, so nothing here
 // has to be trusted, and the visual's own script could send the same.
 const REPORTER = `(function () {
-  var host = window.parent, channel = ${JSON.stringify(SEALED_VISUAL_CHANNEL)}, last = -1;
+  var host = window.parent, channel = ${JSON.stringify(SEALED_VISUAL_CHANNEL)}, last = -1, rightClicks = false, before = null;
   ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel'].forEach(function (name) {
     try { Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false }); } catch (error) {}
   });
@@ -122,6 +127,7 @@ const REPORTER = `(function () {
       send({ type: 'picked', id: data.id, element: found });
       return;
     }
+    if (data.type === 'right-clicks') { rightClicks = data.wanted === true; return; }
     if (data.type !== 'theme') return;
     var root = document.documentElement.style, variables = data.variables || {};
     for (var name in variables) {
@@ -141,6 +147,21 @@ const REPORTER = `(function () {
     if (!href || href.charAt(0) === '#') return;
     event.preventDefault();
     if (event.isTrusted) send({ type: 'open-link', href: href });
+  }, true);
+  function selected() { return String(window.getSelection() || ''); }
+  function onRightClick(event) {
+    var words = selected(), target = event.target;
+    if (event.defaultPrevented || words && (before === null || before === words)) return;
+    if (target && target.closest && target.closest(${JSON.stringify(KEEPS_ITS_MENU)})) return;
+    event.preventDefault();
+    send({ type: 'right-click', x: event.clientX, y: event.clientY });
+  }
+  window.addEventListener('mousedown', function () { before = selected(); }, true);
+  window.addEventListener('mouseup', function () { before = null; }, true);
+  window.addEventListener('contextmenu', function (event) {
+    window.removeEventListener('contextmenu', onRightClick);
+    // Added last each time, so that every listener of the visual's own goes first.
+    if (rightClicks && event.isTrusted) window.addEventListener('contextmenu', onRightClick);
   }, true);
 })();`
 

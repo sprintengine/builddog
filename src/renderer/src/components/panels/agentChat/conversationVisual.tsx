@@ -36,6 +36,7 @@ type VisualFrameProps = {
   maxHeight?: number
   onHeight?: (height: number) => void
   pickerRef?: VisualPickerRef
+  onRightClick?: (at: { x: number; y: number }) => void
 }
 
 /**
@@ -156,7 +157,9 @@ export function useVisualDrawing(
         source={code}
         heightKey={drawn.heightKey}
         measureWidth={measureWidth}
-        frame={(onHeight, pickerRef) => drawn.frame({ maxHeight: VISUAL_VIEWER_MAX_HEIGHT, onHeight, pickerRef })}
+        frame={(onHeight, pickerRef, onRightClick) =>
+          drawn.frame({ maxHeight: VISUAL_VIEWER_MAX_HEIGHT, onHeight, pickerRef, onRightClick })
+        }
       />
     ),
   }

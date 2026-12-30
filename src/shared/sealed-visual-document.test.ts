@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, test } from 'vitest'
-import { SEALED_VISUAL_URL_PREFIX } from './sealed-visual'
+import { SEALED_VISUAL_CHANNEL, SEALED_VISUAL_URL_PREFIX } from './sealed-visual'
 import {
   asVisualParts,
   buildScriptedVisualDocument,
@@ -99,4 +99,104 @@ test('the parts script is the parser itself, and runs on its own in another wind
   expect(remote?.head).not.toContain('link')
   expect(asVisualParts({ head: '', body: 1, title: '', empty: false })).toBeNull()
   expect(asVisualParts('nope')).toBeNull()
+})
+
+/** The reporter, run over a window of the test's own, where an event can be the person's. */
+function reporter(source: string) {
+  const { doc } = build(source)
+  const sent: Array<Record<string, unknown>> = []
+  const host = { postMessage: (data: Record<string, unknown>) => void sent.push(data) }
+  type Listener = (event: unknown) => void
+  const listeners: Array<{ type: string; listener: Listener; capture: boolean }> = []
+  let words = ''
+  const window = {
+    parent: host,
+    getSelection: () => words,
+    addEventListener: (type: string, listener: Listener, capture = false) => {
+      if (!listeners.some((each) => each.type === type && each.listener === listener && each.capture === capture))
+        listeners.push({ type, listener, capture })
+    },
+    removeEventListener: (type: string, listener: Listener, capture = false) => {
+      const at = listeners.findIndex(
+        (each) => each.type === type && each.listener === listener && each.capture === capture,
+      )
+      if (at >= 0) listeners.splice(at, 1)
+    },
+  }
+  new Function('window', 'document', doc.head.querySelector('script')!.textContent!)(window, doc)
+  const fire = (type: string, event: Record<string, unknown>) => {
+    // As a browser does: those that catch it on its way in, then the ones it bubbles up to.
+    for (const capture of [true, false])
+      for (const each of listeners.filter((one) => one.type === type && one.capture === capture)) each.listener(event)
+  }
+  const rightClick = (selector: string, over: Record<string, unknown> = {}) => {
+    const event = {
+      isTrusted: true,
+      defaultPrevented: false,
+      target: doc.querySelector(selector),
+      clientX: 12,
+      clientY: 30,
+      preventDefault: () => void (event.defaultPrevented = true),
+      ...over,
+    }
+    fire('contextmenu', event)
+    return event.defaultPrevented
+  }
+  return {
+    sent,
+    window,
+    rightClick,
+    press: (type: string) => fire(type, {}),
+    select: (next: string) => void (words = next),
+    want: (wanted: unknown) =>
+      fire('message', { source: host, data: { channel: SEALED_VISUAL_CHANNEL, type: 'right-clicks', wanted } }),
+  }
+}
+
+const drawing =
+  '<p id="plan">Pro</p><a id="more" href="https://example.com/">More</a><input id="code"><script></script>'
+
+test('a right-click is reported only once the app asks, for the person’s own, and as a place alone', () => {
+  const { sent, rightClick, want } = reporter(drawing)
+  expect(rightClick('#plan')).toBe(false)
+  want(true)
+  expect(rightClick('#plan', { isTrusted: false })).toBe(false)
+  expect(sent).toEqual([])
+  expect(rightClick('#plan')).toBe(true)
+  expect(sent).toEqual([{ channel: SEALED_VISUAL_CHANNEL, type: 'right-click', x: 12, y: 30 }])
+  want(false)
+  expect(rightClick('#plan')).toBe(false)
+  expect(sent).toHaveLength(1)
+})
+
+test('a visual that answers a right-click itself keeps it, however late it listens', () => {
+  const { sent, window, rightClick, want } = reporter(drawing)
+  want(true)
+  rightClick('#plan')
+  const own = (event: unknown) => (event as { preventDefault: () => void }).preventDefault()
+  window.addEventListener('contextmenu', own)
+  expect(rightClick('#plan')).toBe(true)
+  expect(sent).toHaveLength(1)
+  window.removeEventListener('contextmenu', own)
+  rightClick('#plan')
+  expect(sent).toHaveLength(2)
+})
+
+test('a right-click on something to copy or type in is left to the menu that was there', () => {
+  const { sent, rightClick, want, select, press } = reporter(drawing)
+  want(true)
+  expect(rightClick('#more')).toBe(false)
+  expect(rightClick('#code')).toBe(false)
+  select('Pro')
+  press('mousedown')
+  expect(rightClick('#plan')).toBe(false)
+  press('mouseup')
+  expect(rightClick('#plan')).toBe(false)
+  expect(sent).toEqual([])
+  // A Mac selects the word under a right-click by itself, which is not a selection to keep.
+  select('')
+  press('mousedown')
+  select('Pro')
+  expect(rightClick('#plan')).toBe(true)
+  expect(sent).toHaveLength(1)
 })

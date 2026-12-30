@@ -81,3 +81,16 @@ test('it passes messages between the app and the visual, and nobody else', () =>
     ['visual', 'pick-at'],
   ])
 })
+
+test('whether the app wants right-clicks reaches the visual once it can hear, and each change after', () => {
+  const { sent, app, post, load } = page()
+  post(app, { type: 'draw', html: '<p>one</p>' })
+  post(app, { type: 'right-clicks', wanted: true })
+  expect(sent).toEqual([])
+  load()
+  post(app, { type: 'right-clicks', wanted: false })
+  expect(sent.map(({ to, data }) => [to, data.wanted])).toEqual([
+    ['visual', true],
+    ['visual', false],
+  ])
+})

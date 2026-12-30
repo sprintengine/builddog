@@ -34,6 +34,8 @@ type BodyProps = {
   preview?: boolean
   /** Filled with what says which element is at a point. */
   pickRef?: RefObject<PickOnVisual | null>
+  /** Told of a right-click in a page's frame, at a point of the window. */
+  onRightClick?: (at: { x: number; y: number }) => void
   /** What stands over the drawing: the comments. */
   layer?: ReactNode
 }
@@ -89,7 +91,7 @@ function usePick(pickRef: BodyProps['pickRef'], pick: PickOnVisual | null) {
   })
 }
 
-function PageBody({ read, preview, pickRef, layer }: BodyProps) {
+function PageBody({ read, preview, pickRef, onRightClick, layer }: BodyProps) {
   const drawn = useDrawnVisual(read.content, true)
   const boxRef = useRef<HTMLDivElement | null>(null)
   const pickerRef = useRef<VisualPicker | null>(null)
@@ -104,7 +106,9 @@ function PageBody({ read, preview, pickRef, layer }: BodyProps) {
   if (drawn.state !== 'drawn') return <ArtifactWait />
   return (
     <div ref={boxRef} className="relative w-full">
-      {drawn.frame(preview ? { maxHeight: PREVIEW_HEIGHT } : { maxHeight: VISUAL_VIEWER_MAX_HEIGHT, pickerRef })}
+      {drawn.frame(
+        preview ? { maxHeight: PREVIEW_HEIGHT } : { maxHeight: VISUAL_VIEWER_MAX_HEIGHT, pickerRef, onRightClick },
+      )}
       {layer}
     </div>
   )

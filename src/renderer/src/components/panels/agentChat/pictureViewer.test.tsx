@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { ViewablePicture } from './pictureViewer'
+import { VisualCommentsProvider } from './visualCommentStore'
 
 let root: Root
 let host: HTMLDivElement
@@ -77,4 +78,29 @@ test('a picture on its own has nothing to walk, and still opens where it lives',
   await click('Open in a tab')
   expect(open).toHaveBeenCalledOnce()
   expect(shown()).toBeUndefined()
+})
+
+test('the open picture’s own menu starts with a comment on the place under it, in a chat that takes one', async () => {
+  const comment = vi.fn()
+  const nothing = { comments: [], sends: 0 }
+  const chat = { subscribe: () => () => undefined, read: () => nothing, comment, edit: vi.fn(), send: vi.fn() }
+  const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100))
+  const items = () => [...document.querySelectorAll('[role=menu] [role=menuitem]')].map((each) => each.textContent)
+  const rightClick = () =>
+    act(
+      async () =>
+        void document
+          .querySelector('[data-diagram-viewer] img')!
+          .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 25 })),
+    )
+  await act(async () => root.render(<VisualCommentsProvider value={null}>{picture('alone')}</VisualCommentsProvider>))
+  await click('Open alone')
+  await rightClick()
+  expect(items()).toEqual(['Copy image', 'Save picture…'])
+  await act(async () => root.render(<VisualCommentsProvider value={chat}>{picture('alone')}</VisualCommentsProvider>))
+  await rightClick()
+  expect(items()).toEqual(['Leave a comment', 'Copy image', 'Save picture…'])
+  await act(async () => document.querySelector<HTMLElement>('[role=menuitem]')!.click())
+  expect(comment.mock.calls[0]?.[0]).toMatchObject({ visual: { kind: 'picture', spot: { x: 25, y: 25 } } })
+  box.mockRestore()
 })

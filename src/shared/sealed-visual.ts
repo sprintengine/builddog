@@ -9,6 +9,13 @@ export const SEALED_VISUAL_URL_PREFIX = 'data:text/html;charset=utf-8;builddog-v
 /** The `channel` every message between a sealed visual and the app carries. */
 export const SEALED_VISUAL_CHANNEL = 'builddog-visual'
 
+/**
+ * What a right-click in a visual's page leaves to the menu that is there
+ * already: links and pictures, which it copies, and fields, which it pastes in.
+ */
+// not-copy: a CSS selector that code matches elements against.
+export const KEEPS_ITS_MENU = 'a, img, image, input, textarea, select, [contenteditable]'
+
 /** Whether a frame's address is a sealed visual's. */
 export function isSealedVisualUrl(url: string | undefined | null): boolean {
   return typeof url === 'string' && url.startsWith(SEALED_VISUAL_URL_PREFIX)

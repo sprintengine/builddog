@@ -435,3 +435,45 @@ test('a link to a sub-agent’s artifact shows the sub-agent beside it, and clos
   expect(readSubagentViews('view-1', 'agent-1')).toEqual(was)
   putSubagentViews('view-1', 'agent-1', [])
 })
+
+const menuItems = () => [...document.querySelectorAll('[role=menu] [role=menuitem]')].map((each) => each.textContent)
+
+/** Right-clicks `on`, which jsdom lays out nowhere: the drawing gets a box, and `on` is what is under the pointer. */
+async function rightClickOn(on: Element) {
+  const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100))
+  document.elementsFromPoint = () => [on]
+  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 25, button: 2 })
+  await act(async () => void on.dispatchEvent(event))
+  return { event, done: () => box.mockRestore() }
+}
+
+test('a right-click on an open document comments on the part under it, and only where its chat takes comments', async () => {
+  const comment = vi.fn()
+  const nothing = { comments: [], sends: 0 }
+  const comments = { subscribe: () => () => undefined, read: () => nothing, comment, edit: vi.fn(), send: vi.fn() }
+  const lent = { transport, key, name: 'Plan the launch', cwd: '/repo' }
+  const giveBack = lendToArtifacts({ ...lent, comments: null })
+  await show(<ArtifactDialog opened={{ owner, agentId: 'agent-1', artifactId: 'plan', turnId: null, version: null }} />)
+  await act(async () => say([artifact()]))
+  const words = () => document.querySelector('[data-artifact-open] p')!
+  const readOnly = await rightClickOn(words())
+  expect(readOnly.event.defaultPrevented).toBe(false)
+  expect(menuItems()).toEqual([])
+  readOnly.done()
+
+  act(giveBack)
+  let takeBack = () => undefined as void
+  await act(async () => void (takeBack = lendToArtifacts({ ...lent, comments })))
+  const open = await rightClickOn(words())
+  expect(menuItems()).toEqual(['Leave a comment'])
+  await act(async () => document.querySelector<HTMLElement>('[role=menuitem]')!.click())
+  expect(comment).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      quote: 'The words of version 2',
+      visual: expect.objectContaining({ name: 'Launch plan, version 2', spot: { x: 25, y: 25 } }),
+    }),
+    expect.anything(),
+  )
+  open.done()
+  act(takeBack)
+})

@@ -48,6 +48,8 @@ beforeEach(() => {
   root = createRoot(container)
   // A visual of 200 by 100, at the corner of the window.
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100))
+  // jsdom lays nothing out, so the drawing is what is under every point.
+  document.elementsFromPoint = () => [...container.querySelectorAll('[data-drawing] *')].reverse()
 })
 
 afterEach(() => {
@@ -62,7 +64,10 @@ function Viewer({ content, pick }: { content: string; pick?: PickOnVisual }) {
   return (
     <>
       {actions}
-      {layer}
+      <div>
+        <div data-drawing="" dangerouslySetInnerHTML={{ __html: content }} />
+        {layer}
+      </div>
     </>
   )
 }
@@ -91,7 +96,9 @@ async function clickAt(x: number, y: number, detail = 1) {
 
 test('outside a chat a viewer offers no comments', () => {
   render({ inChat: false })
-  expect(container.innerHTML).toBe('')
+  expect(container.querySelector('button[aria-label]')).toBeNull()
+  expect(rightClick(50, 25)).toBe(false)
+  expect(menuItems()).toEqual([])
 })
 
 test('the visual takes its own clicks until Comment is on', () => {
@@ -188,4 +195,96 @@ test('the visual that a comment is on is found where the transcript draws it', (
   expect(drawnVisual(container, visualKey('<b>one</b>'))).toBe(container.querySelector('button'))
   expect(drawnVisual(container, visualKey(picture))).toBe(container.querySelector('img'))
   expect(drawnVisual(container, visualKey('gone'))).toBeNull()
+})
+
+function rightClick(x: number, y: number, on: string | Element = '[data-drawing] > *', init: MouseEventInit = {}) {
+  const event = new MouseEvent('contextmenu', {
+    bubbles: true,
+    cancelable: true,
+    clientX: x,
+    clientY: y,
+    button: 2,
+    ...init,
+  })
+  const target = typeof on === 'string' ? container.querySelector(on)! : on
+  act(() => void target.dispatchEvent(event))
+  return event.defaultPrevented
+}
+const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]')]
+const choose = (label: string) =>
+  act(async () => {
+    menuItems()
+      .find((each) => each.textContent === label)!
+      .click()
+    await Promise.resolve()
+  })
+
+test('a right-click comments on the part that was under it, and does not leave Comment on', async () => {
+  const pick = vi.fn(async () => ({ pick: button, size: { width: 200, height: 100 } }))
+  render({ pick })
+  expect(rightClick(50, 25)).toBe(true)
+  // Asked at the right-click, and not where or when the item is chosen.
+  expect(pick).toHaveBeenCalledExactlyOnceWith({ x: 0.25, y: 0.25 }, { x: 50, y: 25 })
+  expect(menuItems().map((each) => each.textContent)).toEqual(['Leave a comment'])
+  expect(draft).toBe('')
+  await choose('Leave a comment')
+  expect(pick).toHaveBeenCalledOnce()
+  expect(collectQuotes(draft)[0]).toMatchObject({
+    quote: 'Pay now',
+    visual: { spot: { x: 25, y: 25 }, element: { selector: '#pay' } },
+  })
+  expect(chat.comment).toHaveBeenCalledWith(expect.anything(), { left: 50, right: 50, top: 5, bottom: 25 })
+  expect(named('Edit comment 1: Pay now')).toBeDefined()
+  expect(cover()).toBeUndefined()
+})
+
+test('with Comment on a right-click opens the same menu, and Escape closes the menu first', async () => {
+  render()
+  act(() => named('Comment')!.click())
+  rightClick(100, 40, cover()!)
+  expect(menuItems().map((each) => each.textContent)).toEqual(['Leave a comment'])
+  const escape = () => new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+  act(() => void document.body.dispatchEvent(escape()))
+  expect(menuItems()).toEqual([])
+  expect(cover()).toBeDefined()
+  rightClick(100, 40, cover()!)
+  await choose('Leave a comment')
+  expect(collectQuotes(draft)[0]?.visual?.spot).toEqual({ x: 50, y: 40 })
+})
+
+test('what a right-click could copy is in the menu, and one that was answered already is left alone', async () => {
+  render({ content: '<p>Read <a href="https://example.com/a">the source</a></p>' })
+  rightClick(10, 10, 'a')
+  expect(menuItems().map((each) => each.textContent)).toEqual(['Leave a comment', 'Copy link'])
+  act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })))
+
+  document.getSelection()!.selectAllChildren(container.querySelector('p')!)
+  rightClick(10, 10, 'p')
+  expect(menuItems().map((each) => each.textContent)).toEqual(['Leave a comment', 'Copy link', 'Copy'])
+  act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })))
+  document.getSelection()!.removeAllRanges()
+
+  container.querySelector('p')!.addEventListener('contextmenu', (event) => event.preventDefault())
+  rightClick(10, 10, 'a')
+  expect(menuItems()).toEqual([])
+})
+
+test('a picture can be copied from the menu, and one that only the window can copy keeps its menu', () => {
+  render({ content: '<img src="data:image/png;base64,AAAA">' })
+  rightClick(10, 10)
+  expect(menuItems().map((each) => each.textContent)).toEqual(['Leave a comment', 'Copy image'])
+  act(() => root.unmount())
+  root = createRoot(container)
+  render({ content: '<img src="https://example.com/a.png">' })
+  expect(rightClick(10, 10)).toBe(false)
+  expect(menuItems()).toEqual([])
+})
+
+test('from the keyboard, on the viewer around the visual, the comment is on the whole', async () => {
+  render()
+  // A pointer beside the visual is not on it.
+  expect(rightClick(300, 300, container)).toBe(false)
+  expect(rightClick(0, 0, container, { button: 0 })).toBe(true)
+  await choose('Leave a comment')
+  expect(collectQuotes(draft)[0]?.visual?.spot).toBeUndefined()
 })

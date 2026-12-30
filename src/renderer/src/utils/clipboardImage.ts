@@ -10,6 +10,12 @@
 /** A picture as the chat holds one: its type and its bytes as base64. */
 export type ClipboardImage = { mediaType: string; dataBase64: string }
 
+/** The picture that a `data:` URL holds, or null for one that is on the web. */
+export function pictureBytes(src: string): ClipboardImage | null {
+  const found = /^data:([^;,]+);base64,(.*)$/su.exec(src)
+  return found && { mediaType: found[1], dataBase64: found[2].replace(/\s/gu, '') }
+}
+
 /** The picture as PNG base64: as it is when it is one already, else redrawn. */
 async function pngBase64(image: ClipboardImage): Promise<string> {
   if (image.mediaType.split(';', 1)[0]?.trim().toLowerCase() === 'image/png') return image.dataBase64
