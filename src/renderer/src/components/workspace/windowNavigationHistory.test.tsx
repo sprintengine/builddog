@@ -227,7 +227,6 @@ test('windowNavigationHistory: Back works through the Extensions page and its ca
     act(() => store().openGlobalSurface(EXTENSIONS_CATALOGUE_SURFACE_ID))
     await settle()
     assert.deepEqual(where(), catalogue, 'the catalogue fills the main area beside the chats')
-    assert.equal(store().activeModalSurface, null, 'and no pop-up opens')
 
     // Open a chat (as its row does), then walk back through both pages.
     act(() => store().setActiveWorkspaceForWindow('win1', 'w2'))
@@ -293,7 +292,6 @@ test('windowNavigationHistory: Settings opens at a section, and Back walks its s
     primaryWorkspaceWindowId: 'win1',
     workspaceWindows: [windowState],
     activeGlobalSurface: null,
-    activeModalSurface: null,
   })
 
   const noop = () => {}
@@ -368,7 +366,6 @@ test('windowNavigationHistory: Settings opens at a section, and Back walks its s
     act(() => store().openSettingsOverlay({ initialTab: 'agents' }))
     await settle()
     assert.deepEqual(where(), settings('agents'), 'Settings opens as a page, on the section it was asked for')
-    assert.equal(store().activeModalSurface, null, 'and no pop-up opens')
 
     // Picking a section, as its row in the sidebar does.
     act(() => store().setSettingsSection('appearance'))
@@ -457,7 +454,6 @@ test('windowNavigationHistory: the Extensions page keeps its filter and search t
       },
     ],
     activeGlobalSurface: null,
-    activeModalSurface: null,
     extensionsPage: { filter: 'all', query: '' },
   })
 

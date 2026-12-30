@@ -1,6 +1,6 @@
 import React from 'react'
 
-import type { RegisteredGlobalSurface, RegisteredModalSurface } from '../../../modules/renderer-host'
+import type { RegisteredGlobalSurface } from '../../../modules/renderer-host'
 import { DoorModuleNotInstalledSurface } from '../ModuleAbsenceSurfaces'
 import { CATALOGUE_VIEWS, type CatalogueView } from './extensions/extensionsSurfaceTarget'
 
@@ -41,24 +41,6 @@ export function resolveActiveDoorSurface(
   // An absent door brings no rail, so it must not take the sidebar column:
   // the drawer row that led here stays put, which is also the way back.
   return { ...absentSurface(surfaceId, entry, openExtensions), railPlacement: 'inline' }
-}
-
-// The same resolution for a MODAL surface (doors→modals, 2026-09-01). A
-// deep-link opener — a notification whose module was toggled off since, say —
-// must produce feedback, not a silent no-op: the modal opens
-// on the same explainer the absent door shows, named, with the CTA into
-// Plugins. The trigger glyphs never hit this (they are enablement-filtered);
-// only programmatic opens do. The subset of RegisteredModalSurface the mount
-// needs; no trigger fields, because nothing renders a trigger for it.
-export function resolveActiveModalSurface(
-  surfaceId: string,
-  getSurface: (id: string) => RegisteredModalSurface | undefined,
-  moduleEnabled: (moduleId: string) => boolean,
-  openExtensions: OpenExtensions,
-): Pick<RegisteredModalSurface, 'id' | 'moduleId' | 'label' | 'Component'> {
-  const entry = getSurface(surfaceId)
-  if (entry && moduleEnabled(entry.moduleId)) return entry
-  return absentSurface(surfaceId, entry, openExtensions)
 }
 
 function absentSurface(

@@ -220,7 +220,7 @@ export type WindowTabFocusDeps = {
   windowId: string
   state: () => HeldChatState
   sources: HeldChatSources
-  /** Bring a chat that this window holds to its front, which closes an open door or modal surface. */
+  /** Bring a chat that this window holds to its front, which closes an open door. */
   bringForward: (layerId: string) => void
   /** Bring an agent's tab forward in a layer now, or when the layer mounts, adding it when the layout has none. */
   revealAgentTab: (layerId: string, agentId: string, name: string, viewKey: string) => void

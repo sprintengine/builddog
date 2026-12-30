@@ -6812,16 +6812,6 @@ export const en = {
         `Global surface "${id}" declares an unknown railPlacement "${railPlacement}"; use "sidebar" or "inline".`,
       globalSurfaceIsAlreadyRegistered: (id: unknown, moduleId: unknown) =>
         `Global surface "${id}" is already registered by module "${moduleId}".`,
-      modalSurfaceIdMustBe: 'Modal surface id must be a non-empty string.',
-      modalSurfaceIdSettingsIs: 'Modal surface id "settings" is reserved for the app\'s own Settings.',
-      modalSurfaceIdUsageIs: 'Modal surface id "usage" is reserved for the app\'s own usage dashboard.',
-      modalSurfaceMustHaveA: (id: unknown) => `Modal surface "${id}" must have a non-empty label.`,
-      modalSurfaceIsAlreadyRegistered: (id: unknown, moduleId: unknown) =>
-        `Modal surface "${id}" is already registered by module "${moduleId}".`,
-      modalSurfaceHasALauncher: (id: unknown) => `Modal surface "${id}" has a launcher with an empty label.`,
-      modalSurfaceHasALauncher2: (id: unknown, letter: unknown) =>
-        `Modal surface "${id}" has a launcher letter "${letter}"; it must be exactly one character.`,
-      modalSurfaceHasALauncher3: (id: unknown) => `Modal surface "${id}" has a launcher without a Glyph component.`,
       toastRequiresAPayloadObject: 'toast(...) requires a payload object.',
       toastToneMustBeNeutral: 'toast(...) tone must be "neutral", "accent", "good", "warn" or "error".',
       toastRequiresANonEmpty: 'toast(...) requires a non-empty message.',
@@ -20583,7 +20573,6 @@ export const en = {
       },
       // src/renderer/src/components/workspace/globalSurface/GlobalSurfaceShell.tsx
       globalSurfaceShell: {
-        close: 'Close',
         list: (ariaLabel: unknown) => `${ariaLabel} list`,
         back: 'Back',
       },

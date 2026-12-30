@@ -27,7 +27,6 @@ import {
   normalizeLayoutTemplates,
   normalizeProjectColors,
   SETTINGS_SURFACE_ID,
-  USAGE_SURFACE_ID,
 } from './settingsSlice'
 import { normalizeTextGenerationSettings } from '../../../../shared/text-generation/contract'
 import type { ProjectColorSetting } from '../../utils/projectColor'
@@ -371,8 +370,6 @@ test('settingsSlice', async () => {
     extensionsPage: { filter: 'all' as const, query: '' },
     automationsOverlay: { open: false, projectPath: null, runTarget: null },
     activeGlobalSurface: null as string | null,
-    activeModalSurface: null as string | null,
-    activeModalSurfaceWorkspaceId: null as string | null,
     chatListView: 'projects' as ChatListView,
     sidebarShows: 'both' as SidebarShows,
     chatRowLayout: DEFAULT_CHAT_ROW_LAYOUT,
@@ -391,7 +388,6 @@ test('settingsSlice', async () => {
   // section, and whether an update check was asked for.
   slice.openSettingsOverlay({ initialTab: 'integrations', checkForUpdates: true })
   assert.equal(carrier.activeGlobalSurface, SETTINGS_SURFACE_ID, 'settings opens as a page')
-  assert.equal(carrier.activeModalSurface, null, 'and not as a pop-up')
   assert.equal(carrier.settingsOverlay.initialTab, 'integrations')
   assert.equal(typeof carrier.settingsOverlay.checkForUpdatesRequestId, 'number')
   slice.closeSettingsOverlay()
@@ -441,13 +437,10 @@ test('settingsSlice', async () => {
   slice.setDiffView('side-by-side')
   assert.equal(carrier.diffView, 'side-by-side', 'and back')
 
-  // Closing settings never closes somebody ELSE's page or modal.
-  carrier.activeModalSurface = 'notebooks'
+  // Closing settings never closes somebody ELSE's page.
   carrier.activeGlobalSurface = 'changelog'
   slice.closeSettingsOverlay()
-  assert.equal(carrier.activeModalSurface, 'notebooks', 'another open modal survives a settings close')
   assert.equal(carrier.activeGlobalSurface, 'changelog', 'another open page survives a settings close')
-  carrier.activeModalSurface = null
   carrier.activeGlobalSurface = null
 
   // openExtensionsSurface opens the plugins and skills catalogue as a page in
@@ -459,64 +452,12 @@ test('settingsSlice', async () => {
   carrier.settingsOverlay = { initialTab: 'modules', checkForUpdatesRequestId: null }
   slice.openExtensionsSurface()
   assert.equal(carrier.activeGlobalSurface, 'extensions', 'Browse marketplace opens the catalogue page')
-  assert.equal(carrier.activeModalSurface, null, 'and no pop-up')
   assert.equal('connectorsSurface' in carrier, false, 'the modal-era store flag is gone')
   assert.equal(carrier.settingsOverlay.initialTab, 'modules', 'the Settings request keeps its section for Back')
   carrier.activeGlobalSurface = 'changelog'
   slice.openGlobalSurface('extensions')
   assert.equal(carrier.activeGlobalSurface, 'extensions', 'the surface id opens the page, whoever asks')
-  assert.equal(carrier.activeModalSurface, null)
   carrier.activeGlobalSurface = null
-
-  // A door underneath survives a modal's open/close round-trip: the modal is a
-  // float over the card region, not a routing of it.
-  carrier.activeGlobalSurface = 'changelog'
-  slice.openModalSurface('notebooks')
-  assert.equal(carrier.activeModalSurface, 'notebooks')
-  assert.equal(carrier.activeGlobalSurface, 'changelog', 'the door under the modal stays put')
-  slice.closeModalSurface()
-  assert.equal(carrier.activeGlobalSurface, 'changelog', 'closing the modal lands back on the door')
-
-  // The opener's workspace rides with the modal (D5/WP-C): the pane strip passes
-  // the workspace it was picked in, and the shell hands it to the surface body —
-  // a modal floats over the window, so this is the only thing that says which
-  // workspace it acts on. It is set, replaced and cleared with the modal itself,
-  // never left behind for the next one to inherit.
-  slice.openModalSurface('notebooks', { workspaceId: 'ws-7' })
-  assert.equal(carrier.activeModalSurfaceWorkspaceId, 'ws-7', 'the opener records its workspace')
-  slice.closeModalSurface()
-  assert.equal(carrier.activeModalSurfaceWorkspaceId, null, 'and closing the modal takes it')
-  slice.openModalSurface('notebooks', { workspaceId: 'ws-7' })
-  slice.openModalSurface('notebooks')
-  assert.equal(
-    carrier.activeModalSurfaceWorkspaceId,
-    null,
-    'an opener with no workspace clears the last one — a stale id would act on a workspace nobody named',
-  )
-  slice.openModalSurface('notebooks', { workspaceId: 'ws-7' })
-  slice.openSettingsOverlay()
-  assert.equal(carrier.activeModalSurface, null, 'the Settings page closes the modal, as any page does')
-  assert.equal(carrier.activeModalSurfaceWorkspaceId, null, 'and the workspace it was opened from')
-  slice.closeSettingsOverlay()
-  slice.openModalSurface('notebooks', { workspaceId: 'ws-7' })
-  slice.openGlobalSurface('changelog')
-  assert.equal(carrier.activeModalSurfaceWorkspaceId, null, 'and a door open clears it with the modal it closes')
-  slice.closeGlobalSurface()
-  carrier.activeGlobalSurface = null
-
-  // The reverse is NOT symmetric: opening a door closes the modal, or a history
-  // step to a door would mount it invisibly behind the modal's scrim.
-  slice.openModalSurface('notebooks')
-  slice.openGlobalSurface('changelog')
-  assert.equal(carrier.activeGlobalSurface, 'changelog')
-  assert.equal(carrier.activeModalSurface, null, 'a door open closes the modal over it')
-  slice.openModalSurface('notebooks')
-  slice.openExtensionsSurface()
-  assert.equal(carrier.activeModalSurface, null, 'the catalogue page closes the modal it was opened from')
-  assert.equal(carrier.activeGlobalSurface, 'extensions')
-  slice.closeGlobalSurface()
-  carrier.activeGlobalSurface = null
-  carrier.activeModalSurface = null
 
   // The door-routed full-page surface (global-surfaces epic 1704) is a mount kind,
   // not an overlay: openGlobalSurface sets the active surface id, closeGlobalSurface
@@ -539,13 +480,11 @@ test('settingsSlice', async () => {
   // The Extensions browse deep-link opens the catalogue page, not a settings
   // overlay.
   {
-    carrier.activeModalSurface = null
     carrier.activeGlobalSurface = null
     carrier.settingsOverlay = { initialTab: null, checkForUpdatesRequestId: null }
     consumePendingExtensionsSurfaceTarget()
     slice.openSettingsOverlay({ initialTab: EXTENSIONS_BROWSE_DEEPLINK })
     assert.equal(carrier.activeGlobalSurface, 'extensions', 'the deep-link routes to the catalogue page')
-    assert.equal(carrier.activeModalSurface, null, 'and opens no pop-up')
     assert.equal(carrier.settingsOverlay.initialTab, null, 'and names no settings section')
     assert.deepEqual(consumePendingExtensionsSurfaceTarget(), { view: 'plugins' }, 'on the Plugins view')
   }
@@ -1622,8 +1561,6 @@ function pageCarrier() {
     settingsOverlay: { initialTab: null, checkForUpdatesRequestId: null } as SettingsOverlayState,
     extensionsPage: { filter: 'all' as const, query: '' },
     activeGlobalSurface: null as string | null,
-    activeModalSurface: null as string | null,
-    activeModalSurfaceWorkspaceId: null as string | null,
     chatListView: 'all' as ChatListView,
     sidebarShows: 'both' as SidebarShows,
     chatRowLayout: DEFAULT_CHAT_ROW_LAYOUT,
@@ -1708,16 +1645,6 @@ test('a plain open of Settings starts on General, with nothing left from an earl
   assert.equal(carrier.settingsOverlay.initialTab, 'remote', 'the glyph on an open page keeps its section')
   slice.openSettingsOverlay({ initialTab: 'agents' })
   assert.equal(carrier.settingsOverlay.initialTab, 'agents')
-})
-
-test('a modal request for Settings or Usage opens the page', () => {
-  const { carrier, slice } = pageCarrier()
-  slice.openModalSurface('usage')
-  assert.equal(carrier.activeGlobalSurface, USAGE_SURFACE_ID, 'Usage is a page')
-  assert.equal(carrier.activeModalSurface, null, 'and no pop-up opens')
-  slice.openModalSurface('settings')
-  assert.equal(carrier.activeGlobalSurface, SETTINGS_SURFACE_ID)
-  assert.equal(carrier.activeModalSurface, null)
 })
 
 test('using the switch for CLI version checks records that the person chose', () => {

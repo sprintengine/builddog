@@ -94,7 +94,6 @@ async function openPage(initialTab?: string): Promise<void> {
 test('Settings opens as a page on the section a deep link names', async () => {
   await openPage('appearance')
   expect(useWorkspaceStore.getState().activeGlobalSurface).toBe(SETTINGS_SURFACE_ID)
-  expect(useWorkspaceStore.getState().activeModalSurface).toBeNull()
   expect(selectedSection()).toBe('appearance')
 })
 

@@ -13,8 +13,6 @@ export const NOT_PICTURED = {
   'component:SettingsPage': 'The page around the sections: every Settings screen shows it.',
   'component:BrowseStorefront':
     'Its dialog opens for a skills plugin in the signed index, and the index that we publish lists agent CLIs only.',
-  'component:WorkspaceManager':
-    'It draws only a dialog given to registerModalSurface, and nothing in the app calls that.',
   'component:MachineDiagnosticsDialog': NO_MACHINE,
   'menu:MachineRow': NO_MACHINE,
   'menu:MachineMarkPicker': NO_MACHINE,

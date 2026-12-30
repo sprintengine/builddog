@@ -24,7 +24,7 @@ import { useConversationImportScan } from '../onboarding/useConversationImportSc
 import { useFirstRunSetup } from '../setup/firstRunSetup'
 import { importableCount } from '../onboarding/conversationImport'
 import { EmptyState as KitEmptyState, PrimaryButton } from '../ui'
-import { MODAL_SURFACE_SELECTOR, Modal, questionDialogOpen } from '../ui/Modal'
+import { MODAL_SURFACE_SELECTOR, questionDialogOpen } from '../ui/Modal'
 import { SuspenseFallback } from '../ui/SuspenseFallback'
 import { useNotificationStore } from '../../store/notificationStore'
 import { generatedWorkspaceTitleRequester } from '../../store/generatedWorkspaceTitle'
@@ -293,13 +293,8 @@ import {
 import { layoutTemplateChoices } from './pane/layoutTemplates'
 import { APPLY_LAYOUT_TEMPLATE_MENU_COMMAND } from '../../../../shared/app-menu-bar'
 import { GlobalSurfaceBarSlotContext } from './globalSurface/surfaceBarSlot'
-import { ModalSurfaceFrame } from './globalSurface/GlobalSurfaceShell'
 import { GlobalSurfaceErrorBoundary } from './globalSurface/surfaceErrorBoundary'
-import {
-  doorLabelForSurfaceId,
-  resolveActiveDoorSurface,
-  resolveActiveModalSurface,
-} from './globalSurface/absentDoorSurface'
+import { doorLabelForSurfaceId, resolveActiveDoorSurface } from './globalSurface/absentDoorSurface'
 import {
   ContextRailColumn,
   ContextRailSlotContext,
@@ -765,16 +760,6 @@ export default function WorkspaceManager() {
   const extensionsFilter = useWorkspaceStore((s) => s.extensionsPage.filter)
   const openSettingsOverlay = useWorkspaceStore((s) => s.openSettingsOverlay)
   const closeSettingsOverlay = useWorkspaceStore((s) => s.closeSettingsOverlay)
-  // The modal surface floating over this window (doors→modals, 2026-09-01):
-  // its registered id, or null. A float, not a mount kind — the card region
-  // keeps whatever owns it underneath.
-  const activeModalSurface = useWorkspaceStore((s) => s.activeModalSurface)
-  // The workspace the open modal was opened from (the pane strip passes its
-  // own). Handed to the surface body below — a modal floats over the window
-  // rather than inside a workspace card, so this is the only thing that tells
-  // it which workspace it is acting on.
-  const activeModalSurfaceWorkspaceId = useWorkspaceStore((s) => s.activeModalSurfaceWorkspaceId)
-  const closeModalSurface = useWorkspaceStore((s) => s.closeModalSurface)
   // The door-routed full-page surface for this window (global-surfaces epic 1704):
   // its registered id, or null when a workspace owns the card region.
   const activeGlobalSurface = useWorkspaceStore((s) => s.activeGlobalSurface)
@@ -1296,22 +1281,6 @@ export default function WorkspaceManager() {
     inPlace: settingsSectionInPlace || (activeGlobalSurface === PROJECTS_SURFACE_ID && projectsPlaceMovedInPlace()),
   })
 
-  // Resolve the active MODAL surface (doors→modals, 2026-09-01) to its
-  // registered entry, gated on the owning module's live enablement. An id
-  // whose surface is unregistered or whose module is disabled resolves to the
-  // explicit absence explainer inside the modal — a deep-link opener (a run
-  // notification for a since-disabled module) must produce feedback, never a
-  // silent no-op. The trigger glyphs are enablement-filtered and never hit it.
-  const activeModalSurfaceEntry = useMemo(() => {
-    if (!activeModalSurface) return null
-    return resolveActiveModalSurface(
-      activeModalSurface,
-      (id) => getRendererHost().getModalSurface(id),
-      moduleEnabled,
-      (target) => openExtensionsSurface(target),
-    )
-  }, [activeModalSurface, moduleEnabled, moduleRegistryGeneration, openExtensionsSurface])
-
   // The first-run "you have no agent CLI" card. Two halves:
   //   - shouldShowFirstRunCliCard is the honest answer to "does this machine
   //     have any agent CLI", and refuses to answer until the probe resolves;
@@ -1538,15 +1507,6 @@ export default function WorkspaceManager() {
   const surfaceExit = useMemo<SurfaceExit>(
     () => ({ leave: (close) => (close ? surfaceTrigger.leave(close) : leaveGlobalSurface()) }),
     [surfaceTrigger, leaveGlobalSurface],
-  )
-
-  // The modal host's exit: the same SurfaceExit contract the door host provides,
-  // so one surface component (GlobalSurfaceShell's bar chevron included) leaves
-  // correctly from either host. No trigger-focus bookkeeping here — Modal itself
-  // restores focus to the element that opened it.
-  const modalSurfaceExit = useMemo<SurfaceExit>(
-    () => ({ leave: (close) => (close ?? closeModalSurface)() }),
-    [closeModalSurface],
   )
 
   // A door has to hold the keyboard to have a keyboard exit at all.
@@ -3119,14 +3079,10 @@ export default function WorkspaceManager() {
       presentNewChatPanel(folderPath, connector, forcedSelection)
       // The panel mounts inside the workspace-card container, which is inert and
       // painted over while a door surface is active — the door closes first or
-      // this click is a visible no-op. An
-      // open modal (a connector "New chat" comes from the Plugins modal) closes
-      // for the same reason: the panel would open behind its scrim.
-      // closeModalSurface also clears the settings request.
+      // this click is a visible no-op.
       closeGlobalSurface()
-      closeModalSurface()
     },
-    [closeGlobalSurface, closeModalSurface, presentNewChatPanel],
+    [closeGlobalSurface, presentNewChatPanel],
   )
   // New chat always begins a new draft (owner, 2026-12-06). When the window's
   // draft has something in it, whether its door is open or parked behind a
@@ -3332,7 +3288,6 @@ export default function WorkspaceManager() {
       // layout, so the hosting surface — the Plugins modal, or a door in the
       // no-host fallback — must close first or the new tab lands behind it.
       closeGlobalSurface()
-      closeModalSurface()
       void addNewCliAgent(resolveTemplateAgentCli(null, lastSelectedCli, agentCliCatalog), [skill])
     },
   }
@@ -4682,7 +4637,6 @@ export default function WorkspaceManager() {
     const found = route === null ? null : remoteScheduledAgentNow(route, id)
     if (!local && !found) return
     closeGlobalSurface()
-    closeModalSurface()
     setNewChatPanelState({
       folderPath: local?.folderPath ?? null,
       folderLabel: local ? newChatFolderLabel(local.folderPath) : null,
@@ -5520,62 +5474,6 @@ export default function WorkspaceManager() {
                     <React.Suspense fallback={null}>
                       <ConversationImportCard scan={conversationImportScan} onDone={markConversationImportOffered} />
                     </React.Suspense>
-                  ) : null}
-                  {/* Fifth mount kind (doors→modals, 2026-09-01): a modal surface floats
-            over whatever owns the region — a workspace, a door, the empty state
-            — in the shipped Modal shell: workbench width, panel layout, the
-            darkening scrim (blurred only while no terminal is in view —
-            terminals render at 60fps behind it), FocusTrap, Escape/scrim close, focus restored to
-            the element that opened it. Reviews and a module's own modals live
-            here — pick-and-close tasks over work that stays put; every
-            destination the shell's own chrome offers is a door in the mount
-            above (Extensions drawer ruling, 2026-09-05). With no bar/rail slot providers
-            in scope, GlobalSurfaceShell renders its documented inline fallback
-            — bar on top, aside rail beside the canvas — which is exactly the
-            modal-interior anatomy. */}
-                  {activeModalSurfaceEntry ? (
-                    <Modal
-                      // Keyed by surface id: swapping one modal surface for another must
-                      // remount the Modal so its FocusTrap and initial-focus effect
-                      // re-run — an in-place body swap dropped focus to <body>, outside
-                      // the trap, with the background reachable on Tab.
-                      key={activeModalSurfaceEntry.id}
-                      open
-                      onClose={closeModalSurface}
-                      label={activeModalSurfaceEntry.label}
-                      size="workbench"
-                      layout="panel"
-                      // The page recedes behind a workbench (owner ruling
-                      // 2026-11-03): blurred as well as dimmed, on the
-                      // palette's terms — never over a terminal in view.
-                      backdrop="glass"
-                    >
-                      {/* The frame owns the modal chrome contract (owner, 2026-09-01:
-                one close mechanism — an X in the title bar): it provides the
-                context the shell's bar claims, and renders the same bar itself
-                while nothing claims it — a body loading in Suspense, or a
-                third-party body that never renders GlobalSurfaceShell. */}
-                      <ModalSurfaceFrame label={activeModalSurfaceEntry.label} close={closeModalSurface}>
-                        <SurfaceExitContext.Provider value={modalSurfaceExit}>
-                          {/* A modal-surface failure stays contained (same contract as the
-                  door boundary): the fallback offers Close/Reload
-                  inside the dialog instead of white-screening the renderer. */}
-                          <GlobalSurfaceErrorBoundary
-                            surfaceId={activeModalSurfaceEntry.id}
-                            surfaceLabel={activeModalSurfaceEntry.label}
-                            onClose={closeModalSurface}
-                          >
-                            <React.Suspense
-                              fallback={<SuspenseFallback label={appCopy.workspace.workspaceManager.loadingSurface} />}
-                            >
-                              <activeModalSurfaceEntry.Component
-                                workspaceId={activeModalSurfaceWorkspaceId ?? undefined}
-                              />
-                            </React.Suspense>
-                          </GlobalSurfaceErrorBoundary>
-                        </SurfaceExitContext.Provider>
-                      </ModalSurfaceFrame>
-                    </Modal>
                   ) : null}
                 </div>
               </div>

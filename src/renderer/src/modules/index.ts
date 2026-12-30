@@ -185,7 +185,7 @@ if (typeof window !== 'undefined') {
         // record, and a chat on a paired machine by the agents that its
         // machine lists. A chat comes to the front only in this window, and
         // only once its agent or its file tab is known to be there. Bringing
-        // a chat forward closes an open door or modal surface
+        // a chat forward closes an open door
         // (utils/agentTabReveal.ts), which must not happen for a call that
         // then answers false. Its agent's tab comes forward as the sidebar
         // brings one forward for a chat opened by its address: a paired

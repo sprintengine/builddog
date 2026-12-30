@@ -34,7 +34,6 @@ import { copy } from '../../../shared/copy'
 // module is off.
 export type ModuleSurfaceRegistry = {
   getGlobalSurfaces(moduleEnabled?: (moduleId: string) => boolean): ReadonlyArray<{ id: string; moduleId: string }>
-  getModalSurfaces(moduleEnabled?: (moduleId: string) => boolean): ReadonlyArray<{ id: string; moduleId: string }>
   getSettingsSections(moduleEnabled?: (moduleId: string) => boolean): ReadonlyArray<{ id: string; moduleId: string }>
   getModuleCommands(moduleEnabled?: (moduleId: string) => boolean): ReadonlyArray<{ id: string; moduleId: string }>
   getTopBarItems(moduleEnabled?: (moduleId: string) => boolean): ReadonlyArray<{ id: string; moduleId: string }>
@@ -64,7 +63,6 @@ export function collectModuleSurfaces(registry: ModuleSurfaceRegistry): Record<s
     for (const entry of registered) surfacesFor(entry.moduleId)[kind].push(entry.id)
   }
   collect('globalSurfaces', registry.getGlobalSurfaces())
-  collect('modalSurfaces', registry.getModalSurfaces())
   collect('settingsSections', registry.getSettingsSections())
   collect('commands', registry.getModuleCommands())
   collect('topBarItems', registry.getTopBarItems())

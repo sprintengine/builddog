@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 
 import type { PanePopOutState } from '../../../../../../shared/ipc/pane-popout'
 import { normalizeWorkspacePaneState } from '../../../../store/slices/workspacePaneSlice'
-import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../../../modules'
+import { selectModuleEnabled } from '../../../../modules'
 import { useWorkspaceStore, workspaceRegistryReady } from '../../../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import type { WorkspacePaneTab, WorkspacePaneTabKind } from '../../../../../../shared/workspace'
@@ -89,23 +89,16 @@ export default function PanePopOutWindow({ popOutId, workspaceId }: Props) {
   const workspacePresent = useWorkspaceStore((s) => popOutChatPresent(s, workspaceId))
   const pageVisible = useWindowPageVisible()
   const moduleOverrides = useWorkspaceStore((s) => s.appSettings.modules)
-  // A module that finishes loading after the window renders adds its row
-  // without a reload, as in the pane.
-  const [moduleRegistryGeneration, setModuleRegistryGeneration] = useState(0)
-  useEffect(() => onThirdPartyRendererModulesLoaded(() => setModuleRegistryGeneration((n) => n + 1)), [])
   const { noTerminal } = usePaneReach(workspaceId)
   const addKinds = useMemo(
     () =>
       popOutAddKinds(
         withoutTerminal(
-          composePaneKinds(getRendererHost().getModalSurfaceLaunchers(), (moduleId) =>
-            selectModuleEnabled(moduleOverrides, moduleId),
-          ),
+          composePaneKinds((moduleId) => selectModuleEnabled(moduleOverrides, moduleId)),
           noTerminal,
         ),
       ),
-    // moduleRegistryGeneration: a late third-party load re-derives the list.
-    [moduleOverrides, moduleRegistryGeneration, noTerminal],
+    [moduleOverrides, noTerminal],
   )
 
   const act = useCallback(

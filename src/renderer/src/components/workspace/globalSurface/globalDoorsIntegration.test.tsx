@@ -119,16 +119,10 @@ test('globalDoorsIntegration', async () => {
     const container: HTMLDivElement = dom.window.document.createElement('div')
     dom.window.document.body.appendChild(container)
 
-    // ═══ 1. The doors, and the one modal surface left, on the real kernel ══════
+    // ═══ 1. The doors, on the real kernel ═════════════════════════════════════
     // Registration is module-owned and eager, so this reads the SAME host the app
-    // boots with — not a hand-built one. Extensions (user-facing "Plugins")
-    // spent 2026-09-01 to 2026-09-05 in the modal registry and is a door
-    // again (Extensions drawer ruling: a destination the shell's own chrome
-    // offers routes the card region, it does not float over it). The modal
-    // registry is now EMPTY in a stock build — Reviews, its last member,
-    // left for the installable Reviews module (2026-09-10), which registers its
-    // own modal surface and pane-row launcher when installed. Design left the
-    // same way for its installable extension (2026-12-11).
+    // boots with — not a hand-built one. Design left it for its
+    // installable extension (2026-12-11).
     {
       const host = getRendererHost()
       // The door registry, with the user-facing labels the drawer and the rail
@@ -159,18 +153,6 @@ test('globalDoorsIntegration', async () => {
         'the extensions door declares no rail, so there is nothing to take the drawer’s column',
       )
       assert.ok(host.getGlobalSurface('extensions')?.Icon, 'the extensions door offers a glyph for its drawer row')
-      // A stock build registers no modal surface at all, and no bundled module
-      // contributes a pane-strip launcher row.
-      assert.deepEqual(
-        host.getModalSurfaces().map((surface) => [surface.id, surface.label] as const),
-        [],
-        'the modal registry is empty in a stock build; Settings is core and never registered',
-      )
-      assert.deepEqual(
-        host.getModalSurfaceLaunchers(),
-        [],
-        'and no bundled module contributes a pane-strip launcher row',
-      )
       console.log('ok - the doors, each backed by and gated on its module')
     }
 

@@ -991,12 +991,6 @@ test('designSystemConformance', async () => {
         'components/ui/CommandPalette.tsx': /OVERLAY_SHELL_CHROME_CLASS\b[\s\S]*surface-glass/,
         // Migrated onto Modal outright — no shell of its own left to check.
         'components/diagnostics/DiagnosticsOverlay.tsx': /<Modal\b/,
-        // The modal-surface host: Settings and Reviews mount through this one
-        // Modal. Plugins, Automations and Design were modals here from
-        // 2026-09-01 until the Extensions drawer ruling (2026-09-05) made them
-        // card-region surfaces again; the Diff popout was here too until the
-        // diff got its own OS window.
-        'components/workspace/WorkspaceManager.tsx': /<Modal\b/,
       }
       for (const [file, pattern] of Object.entries(shells)) {
         const source = readSourceWithCopy(join(process.cwd(), 'src/renderer/src', file), 'utf8')
