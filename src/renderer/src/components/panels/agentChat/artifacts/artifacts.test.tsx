@@ -487,10 +487,10 @@ async function openToComment(content: string) {
   const giveBack = lendToArtifacts({ transport, key, name: 'Plan the launch', cwd: '/repo', comments })
   await show(<ArtifactDialog opened={{ owner, agentId: 'agent-1', artifactId: 'plan', turnId: null, version: null }} />)
   await act(async () => say([artifact({ format: 'page' })]))
-  const frame = '[data-artifact-open] iframe'
-  // A page without a script is drawn once its sanitizer is imported, which a busy machine takes its time over.
-  await import('dompurify')
-  await vi.waitFor(() => act(async () => expect(document.querySelector(frame)).not.toBeNull()), 15_000)
+  // A page without a script is drawn once its sanitizer is imported. The wait does not
+  // throw inside `act`, which would lose the update that it waits for.
+  for (let turn = 0; turn < 500 && !document.querySelector('[data-artifact-open] iframe'); turn++)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)))
   // jsdom lays nothing out: each frame is 200 by 100, at the window's corner.
   const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100))
   const sizes = (['clientWidth', 'offsetWidth', 'clientHeight', 'offsetHeight'] as const).map((side) =>
