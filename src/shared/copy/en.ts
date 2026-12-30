@@ -15864,8 +15864,12 @@ export const en = {
       noSuchVersion: (id: string, version?: number) =>
         version === undefined ? `This chat has no artifact "${id}".` : `"${id}" has no version ${version} any more.`,
       pictureHasNoEdits: 'A picture cannot be changed with edits. Save the new one by its path.',
-      editNotFound: (index: number) =>
-        `Nothing was saved: the text that edit ${index} looks for is not in the newest version. Read it with artifact.read.`,
+      editNotFound: (index: number, holdsRedacted: boolean) =>
+        `Nothing was saved: the text that edit ${index} looks for is not in the newest version. Read it with artifact.read.${
+          holdsRedacted
+            ? ' A secret that the person saved is kept there as [redacted], so write [redacted] in its place in find.'
+            : ''
+        }`,
       editNotUnique: (index: number) =>
         `Nothing was saved: the text that edit ${index} looks for is there more than once. Give more of the text around it.`,
       tooLong: (characters: number) =>

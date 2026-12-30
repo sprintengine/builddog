@@ -434,6 +434,11 @@ chat's own artifacts are rewritten to name the new chat
 own connection (`artifacts.list`, `artifacts.read`), so a chat on a paired
 machine, in a browser tab or on the phone shows the same.
 
+A secret that the person saved on that server is written as `[redacted]` in an
+artifact's content, title and notes, as it is in the chat's own record. That
+goes for a save, an edit, a fork, and a chat that arrives from another machine
+or leaves for one. A picture's bytes are not looked at.
+
 In the chat a save is a card with the name, the version and a preview. An older
 save keeps its line and loses its preview once a newer version is there. The
 agent's card beside the chat lists what the agent in view has saved. A link that

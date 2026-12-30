@@ -8,6 +8,7 @@ import type { StudioArtifact } from '../../../packages/studio-protocol/src/publi
 import { testDatabaseAt } from '../../../tests/studio-database'
 import type { McpConnectionContext } from '../../shared/modules/mcp-tools'
 import type { ConversationEvent } from '../../shared/conversation-runtime'
+import { createSecretMask } from '../agent-secrets/secret-mask'
 import { withArtifactsOf } from './artifact-links'
 import { createArtifactTools } from './artifact-tools'
 import { createArtifacts, MAX_ARTIFACT_VERSIONS, parseMovedArtifacts } from './artifacts'
@@ -25,7 +26,8 @@ const PNG = Buffer.from(
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'artifacts-'))
   let clock = 1000
-  const artifacts = createArtifacts({ database: testDatabaseAt(dir), now: () => (clock += 1) })
+  const mask = createSecretMask()
+  const artifacts = createArtifacts({ database: testDatabaseAt(dir), now: () => (clock += 1), mask })
   const tools = new Map(
     createArtifactTools({
       artifacts,
@@ -38,7 +40,7 @@ function fixture() {
     const result = await tools.get(name)!.handler(args, context)
     return result.structuredContent as Record<string, unknown>
   }
-  return { dir, artifacts, call }
+  return { dir, artifacts, mask, call }
 }
 
 const page = { artifactId: 'checkout', title: 'Checkout', format: 'page', content: '<button>Pay</button>' }
@@ -280,4 +282,95 @@ test('a deleted chat’s artifacts are deleted with it', async () => {
   assert.deepEqual(await artifacts.list(CHAT), [])
   assert.equal((await artifacts.read(CHAT, 'checkout')).ok, false)
   assert.equal((await artifacts.list({ workspaceId: 'ws-2', agentId: 'a' })).length, 1)
+})
+
+// A made-up value that is also valid base64, so that a picture's bytes can hold it.
+const SECRET = 'madeUpKey1234567890abcdef'
+
+test('a saved secret is kept in no part of an artifact, and a picture’s bytes are left alone', async () => {
+  const { artifacts, mask, call } = fixture()
+  mask.add(SECRET)
+  // The secret straddles the place where a title and a note are cut.
+  const saved = await call('artifact.save', {
+    artifactId: 'setup',
+    title: `${'t'.repeat(110)}${SECRET}`,
+    note: `${'n'.repeat(190)}${SECRET}`,
+    format: 'document',
+    content: `KEY=${SECRET}`,
+  })
+  assert.equal(saved.title, `${'t'.repeat(110)}[redacted]`)
+  const [setup] = await artifacts.list(CHAT)
+  assert.equal(setup!.title, saved.title)
+  assert.equal(setup!.versions[0]!.note, `${'n'.repeat(190)}[redacted]`)
+  assert.equal((await call('artifact.read', { artifactId: 'setup' })).content, 'KEY=[redacted]')
+  // The same again is still no new version.
+  assert.equal((await call('artifact.save', { artifactId: 'setup', content: `KEY=${SECRET}` })).version, 1)
+
+  await artifacts.save(CHAT, { id: 'shot', title: 'Shot', format: 'picture', mediaType: 'image/png', content: SECRET })
+  const shot = await artifacts.read(CHAT, 'shot')
+  assert.ok(shot.ok && shot.read.content === SECRET)
+})
+
+test('an edit finds its place beside a masked secret, and is told how when it does not', async () => {
+  const { mask, call } = fixture()
+  const contentOf = async () => (await call('artifact.read', { artifactId: 'setup' })).content
+  // Saved before the person handed the value over, so this version still holds it.
+  await call('artifact.save', { artifactId: 'setup', title: 'Setup', format: 'document', content: `KEY=${SECRET};` })
+  mask.add(SECRET)
+  const edit = (find: string, replace: string) =>
+    call('artifact.save', { artifactId: 'setup', edits: [{ find, replace }] })
+  assert.equal((await edit(`KEY=${SECRET}`, `TOKEN=${SECRET}`)).ok, true)
+  assert.equal(await contentOf(), 'TOKEN=[redacted];')
+
+  const part = await edit(SECRET.slice(0, 12), 'x')
+  assert.equal(part.ok, false)
+  assert.match(JSON.stringify(part), /write \[redacted\] in its place/)
+  assert.equal((await edit('TOKEN=[redacted]', 'KEY=[redacted]')).ok, true)
+  assert.equal(await contentOf(), 'KEY=[redacted];')
+
+  // Two edits that put a secret together from its halves.
+  const halves = await call('artifact.save', {
+    artifactId: 'setup',
+    edits: [
+      { find: 'KEY=[redacted]', replace: `KEY=${SECRET.slice(0, 12)}` },
+      { find: ';', replace: SECRET.slice(12) },
+    ],
+  })
+  assert.equal(halves.ok, true)
+  assert.equal(await contentOf(), 'KEY=[redacted]')
+})
+
+test('a secret that was saved after an artifact goes to no fork and no other machine', async () => {
+  const { artifacts, mask, call } = fixture()
+  await call('artifact.save', {
+    artifactId: 'setup',
+    title: `Setup ${SECRET}`,
+    note: `With ${SECRET}`,
+    format: 'document',
+    content: `KEY=${SECRET}`,
+  })
+  await artifacts.save(CHAT, { id: 'shot', title: 'Shot', format: 'picture', mediaType: 'image/png', content: SECRET })
+  const sentBefore = await artifacts.pack(CHAT)
+  mask.add(SECRET)
+
+  const isClean = async (chat: typeof CHAT) => {
+    const setup = (await artifacts.list(chat)).find(({ id }) => id === 'setup')!
+    assert.equal(setup.title, 'Setup [redacted]')
+    assert.equal(setup.versions[0]!.note, 'With [redacted]')
+    const read = await artifacts.read(chat, 'setup')
+    assert.ok(read.ok && read.read.content === 'KEY=[redacted]')
+    const shot = await artifacts.read(chat, 'shot')
+    assert.ok(shot.ok && shot.read.content === SECRET)
+  }
+  const fork = { ...CHAT, agentId: 'fork' }
+  await artifacts.fork(CHAT, fork, 2000)
+  await isClean(fork)
+
+  const sent = (await artifacts.pack(CHAT)).find(({ id }) => id === 'setup')!
+  assert.deepEqual([sent.title, sent.note, sent.content], ['Setup [redacted]', 'With [redacted]', 'KEY=[redacted]'])
+
+  // A machine that sent it as it was, to one that knows the secret.
+  const arrived = { workspaceId: 'ws-9', agentId: 'agent-9' }
+  await artifacts.unpack(arrived, sentBefore)
+  await isClean(arrived)
 })

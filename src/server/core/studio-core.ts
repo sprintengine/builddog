@@ -2300,7 +2300,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
 
   // What chats' agents save under a name for the person (`artifact.save`): kept
   // here beside the chats, and deleted with them.
-  const artifacts = createArtifacts({ database, log: log('Artifacts') })
+  const artifacts = createArtifacts({ database, mask: secretMask, log: log('Artifacts') })
   const stopSweepingArtifacts = workspaceRegistry.subscribe(artifacts.sweeper(() => workspaceRegistry.getTombstones()))
 
   // The person's projects, and the one chat of each. The long-lived agents'

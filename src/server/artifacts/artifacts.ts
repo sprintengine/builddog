@@ -9,6 +9,7 @@ import { copy } from '../../shared/copy'
 import { errorMessage } from '../../shared/errors'
 import { isRecord } from '../../shared/records'
 import { MAX_VISUAL_SOURCE } from '../../shared/visual-document'
+import type { SecretMask } from '../agent-secrets/secret-mask'
 import type { StudioDatabase } from '../db/database'
 
 // What chats' agents make and name for the person (`artifact.save`,
@@ -20,7 +21,13 @@ import type { StudioDatabase } from '../db/database'
 // version keeps its whole content, so any two can be looked at side by side.
 // Only the agent writes; what the person says about one goes to the agent as a
 // message with comments.
+//
+// What is written here is kept, drawn, and sent to other machines, so the
+// secrets that the person saved are taken out of it first, as they are from
+// the chat's own record. A picture's bytes stay as they are.
 
+/** What the mask leaves where a secret stood. */
+const REDACTED = '[redacted]'
 /** The most versions kept of one artifact: the oldest go first. */
 export const MAX_ARTIFACT_VERSIONS = 40
 /** The most artifacts that one chat's agent keeps. */
@@ -29,6 +36,9 @@ export const MAX_CHAT_ARTIFACTS = 200
 export const MAX_OLDER_BYTES = 64 * 1024 * 1024
 /** The most of a chat's artifacts that travels with it to another machine. */
 const MAX_MOVED_ARTIFACT_BYTES = 32 * 1024 * 1024
+/** The most characters of a title, and of a note on a version. */
+export const MAX_ARTIFACT_TITLE = 120
+export const MAX_ARTIFACT_NOTE = 200
 export const MAX_PICTURE_BYTES = 5 * 1024 * 1024
 /** The most characters that each written format holds. A page is held to what a chat draws. */
 export const MAX_ARTIFACT_CHARS: Record<Exclude<StudioArtifactFormat, 'picture'>, number> = {
@@ -101,6 +111,11 @@ export function parseMovedArtifacts(value: unknown): MovedArtifact[] {
   })
 }
 
+/** One line of text, cut to a length; undefined for none. */
+function line(text: string | undefined, max: number): string | undefined {
+  return text?.replace(/\s+/gu, ' ').trim().slice(0, max) || undefined
+}
+
 const keyOf = (chat: ArtifactChat) => JSON.stringify([chat.workspaceId, chat.agentId])
 
 export type Artifacts = ReturnType<typeof createArtifacts>
@@ -110,10 +125,20 @@ export function createArtifacts(deps: {
   now?: () => number
   /** `MAX_OLDER_BYTES`, or less in a test. */
   maxOlderBytes?: number
+  /** The secrets that the person saved, which nothing kept here may hold. */
+  mask?: Pick<SecretMask, 'text' | 'empty'>
   log?: (message: string) => void
 }) {
   const said = copy.server.artifacts
   const now = deps.now ?? Date.now
+  const masked = (text: string): string => deps.mask?.text(text) ?? text
+  /** What is written of a version, without the person's secrets. */
+  const cleaned = <T extends Pick<MovedArtifact, 'title' | 'note' | 'format' | 'content'>>(row: T): T => ({
+    ...row,
+    title: masked(row.title),
+    note: row.note === null ? null : masked(row.note),
+    content: row.format === 'picture' ? row.content : masked(row.content),
+  })
   /** Who follows each chat, and which of its lists was asked for and told last. */
   const followers = new Map<
     string,
@@ -184,7 +209,9 @@ export function createArtifacts(deps: {
        WHERE workspace_id = ? AND agent_id = ? AND artifact_id = ?`,
       of,
     )
-    const title = input.title ?? before?.title
+    // Masked before they are cut, since half a secret would no longer be known for one.
+    const title = line(input.title && masked(input.title), MAX_ARTIFACT_TITLE) ?? (before && masked(before.title))
+    const note = line(input.note && masked(input.note), MAX_ARTIFACT_NOTE) ?? null
     const format = input.format ?? before?.format
     if (!title || !format) return invalid(said.newNeedsTitleAndFormat(input.id))
     if (before && before.format !== format) return invalid(said.formatStays(input.id, before.format))
@@ -204,14 +231,19 @@ export function createArtifacts(deps: {
     if ('edits' in input) {
       if (!newest?.ok) return { ok: false, code: 'not_found', message: said.noSuchVersion(input.id) }
       if (format === 'picture') return invalid(said.pictureHasNoEdits)
-      content = newest.read.content
-      for (const [index, { find, replace }] of input.edits.entries()) {
+      // The agent may still write a secret as it knows it, so both sides of the search are masked alike.
+      content = masked(newest.read.content)
+      for (const [index, edit] of input.edits.entries()) {
+        const find = masked(edit.find)
+        const replace = masked(edit.replace)
         const at = content.indexOf(find)
-        if (at < 0) return invalid(said.editNotFound(index + 1))
+        if (at < 0) return invalid(said.editNotFound(index + 1, content.includes(REDACTED)))
         if (content.indexOf(find, at + 1) >= 0) return invalid(said.editNotUnique(index + 1))
         content = content.slice(0, at) + replace + content.slice(at + find.length)
       }
     } else content = input.content
+    // Again after the edits, which can put the two halves of a secret together.
+    if (format !== 'picture') content = masked(content)
     if (format !== 'picture' && content.length > MAX_ARTIFACT_CHARS[format])
       return invalid(said.tooLong(MAX_ARTIFACT_CHARS[format]))
     if (!content.trim()) return invalid(said.empty)
@@ -233,7 +265,7 @@ export function createArtifacts(deps: {
         sql: `INSERT INTO artifact_versions
               (workspace_id, agent_id, artifact_id, version, at, note, media_type, content)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        params: [...of, version, at, input.note ?? null, input.mediaType ?? null, content],
+        params: [...of, version, at, note, input.mediaType ?? null, content],
       },
       {
         sql: `DELETE FROM artifact_versions
@@ -255,6 +287,49 @@ export function createArtifacts(deps: {
     ])
     tell(chat)
     return { ok: true, id: input.id, title, version }
+  }
+
+  /** What takes out of a fork's copy the secrets that were saved only after its chat's artifacts were. */
+  async function forkCleaning(from: ArtifactChat, to: ArtifactChat, until: number) {
+    if (!deps.mask || deps.mask.empty) return []
+    const rows = await deps.database.all<Omit<MovedRow, 'updated_at' | 'media_type' | 'at'>>(
+      `SELECT artifact_id, title, format, version, note, CASE format WHEN 'picture' THEN '' ELSE content END AS content
+       FROM artifacts JOIN artifact_versions USING (workspace_id, agent_id, artifact_id)
+       WHERE workspace_id = ? AND agent_id = ? AND at <= ?`,
+      [from.workspaceId, from.agentId, until],
+    )
+    return rows.flatMap((row) => {
+      const { title, note, content } = cleaned(row)
+      const of = [to.workspaceId, to.agentId, row.artifact_id]
+      return [
+        ...(title === row.title
+          ? []
+          : [
+              {
+                sql: `UPDATE artifacts SET title = ? WHERE workspace_id = ? AND agent_id = ? AND artifact_id = ?`,
+                params: [title, ...of],
+              },
+            ]),
+        ...(note === row.note
+          ? []
+          : [
+              {
+                sql: `UPDATE artifact_versions SET note = ?
+                      WHERE workspace_id = ? AND agent_id = ? AND artifact_id = ? AND version = ?`,
+                params: [note, ...of, row.version],
+              },
+            ]),
+        ...(content === row.content
+          ? []
+          : [
+              {
+                sql: `UPDATE artifact_versions SET content = ?
+                      WHERE workspace_id = ? AND agent_id = ? AND artifact_id = ? AND version = ?`,
+                params: [content, ...of, row.version],
+              },
+            ]),
+      ]
+    })
   }
 
   return {
@@ -294,6 +369,7 @@ export function createArtifacts(deps: {
     /** Give a fork what its chat had saved by the time that it was forked at, so that its cards and its agent have it. */
     async fork(from: ArtifactChat, to: ArtifactChat, until: number): Promise<void> {
       const of = [to.workspaceId, to.agentId, from.workspaceId, from.agentId, until]
+      const cleaning = await forkCleaning(from, to, until)
       await deps.database.batch([
         {
           sql: `INSERT OR IGNORE INTO artifact_versions
@@ -310,6 +386,7 @@ export function createArtifacts(deps: {
                     AND v.agent_id = kept.agent_id AND v.artifact_id = kept.artifact_id AND v.at <= ?)`,
           params: of,
         },
+        ...cleaning,
       ])
       tell(to)
     },
@@ -325,12 +402,10 @@ export function createArtifacts(deps: {
          WHERE held <= ? ORDER BY artifact_id, version`,
         [chat.workspaceId, chat.agentId, maxBytes],
       )
-      return rows.map(({ artifact_id: id, updated_at: updatedAt, media_type: mediaType, ...row }) => ({
-        ...row,
-        id,
-        updatedAt,
-        mediaType,
-      }))
+      // The other machine does not know this one's secrets, so they are taken out before it is sent.
+      return rows.map(({ artifact_id: id, updated_at: updatedAt, media_type: mediaType, ...row }) =>
+        cleaned({ ...row, id, updatedAt, mediaType }),
+      )
     },
 
     /** Keep what came with a chat that moved here. */
@@ -338,7 +413,7 @@ export function createArtifacts(deps: {
       if (!moved.length) return
       const of = [chat.workspaceId, chat.agentId]
       await deps.database.batch(
-        moved.flatMap(({ id, title, format, updatedAt, version, at, note, mediaType, content }) => [
+        moved.map(cleaned).flatMap(({ id, title, format, updatedAt, version, at, note, mediaType, content }) => [
           {
             sql: `INSERT OR IGNORE INTO artifacts (workspace_id, agent_id, artifact_id, title, format, updated_at)
                   VALUES (?, ?, ?, ?, ?, ?)`,
