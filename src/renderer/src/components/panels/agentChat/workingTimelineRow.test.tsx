@@ -8,27 +8,19 @@ import { SubagentStartRow } from './subagentStartRow'
 import { SubagentDepthProvider } from './subagentViewStack'
 import { WorkingTimelineRow } from './timelineRows'
 
-// The live line under a running turn, with the agent's latest thought on a
-// line of its own.
+// The live line under a running turn.
 
 const row = {
   kind: 'working' as const,
   id: 'working-indicator-row',
   stage: 'tool' as const,
-  label: 'Reading pricing.css…',
+  label: 'Working…',
   turnId: 'turn-thought',
-  latestThought: 'Start with the card grid.',
 }
 
-test('the thought shows under the label', () => {
+test('the working line is one line: its label and nothing of the thinking', () => {
   const html = renderToStaticMarkup(<WorkingTimelineRow row={row} />)
-  expect(html).toContain('Reading pricing.css…')
-  expect(html).toContain('data-latest-thought')
-  expect(html).toContain('Start with the card grid.')
-})
-
-test('a row with no thought draws the label alone', () => {
-  const html = renderToStaticMarkup(<WorkingTimelineRow row={{ ...row, latestThought: undefined }} />)
+  expect(html).toContain('Working…')
   expect(html).not.toContain('data-latest-thought')
 })
 

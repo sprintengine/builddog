@@ -191,9 +191,6 @@ test("which rows are still streaming", () => {
   // An older desktop's deltas name no turn: streaming while a turn is busy.
   assert.equal(rowStreaming(message(undefined), null, true), true);
   assert.equal(rowStreaming(message(undefined), null, false), false);
-  // Thinking streams while it is still arriving.
-  assert.equal(rowStreaming({ kind: "reasoning", id: "r", turn: "two", text: "", at: 0, live: true }, live, true), true);
-  assert.equal(rowStreaming({ kind: "reasoning", id: "r", turn: "two", text: "", at: 0, live: false }, live, true), false);
 });
 
 test("the plain parser reads none of it", () => {

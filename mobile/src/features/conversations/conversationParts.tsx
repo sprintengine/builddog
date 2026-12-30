@@ -1,5 +1,5 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
+import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Linking, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
 
 import { CliLogo } from "../../components/glyphs/CliLogo";
 import { PrimaryButton } from "../../components/PrimaryButton";
@@ -24,6 +24,7 @@ import type {
   AgentLane,
   LineCounts,
   RowTool,
+  WorkItem,
 } from "../../../../packages/conversation-timeline/src/public";
 import {
   describeToolGroup,
@@ -40,14 +41,21 @@ import { PlaceLight, useLitPlace } from "./placeLight";
 import { DisclosureGlyph, SideQuestionGlyph, ThoughtGlyph, ToolKindGlyph } from "./toolGlyphs";
 import {
   knowledgeSearchSources,
+  presentToolItem,
   type ConversationAgentNotice,
   type ConversationSubagent,
   type ConversationWorkflow,
 } from "../../../../packages/conversation-protocol/src/public";
-import { agentNoticeTitle, stepsLineCounts } from "../../../../packages/conversation-timeline/src/public";
+import {
+  agentNoticeTitle,
+  runningStepWords,
+  stepsLineCounts,
+  thinkingTime,
+} from "../../../../packages/conversation-timeline/src/public";
 import {
   chatSubagentName,
   chatSubagentStatus,
+  formatDuration,
   laneDetail,
   laneLabel,
   laneStatus,
@@ -169,15 +177,18 @@ export const ToolStepRow = memo(function ToolStepRow({
   tool,
   source,
   knowledge = false,
+  startsOpen = false,
 }: {
   tool: RowTool;
   source: StepDetailSource;
   /** A search of the chat's knowledge base: its glyph and question, opening onto the sources it returned. */
   knowledge?: boolean;
+  /** The one step of a run that was just opened: the press that opened the run was for it. */
+  startsOpen?: boolean;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startsOpen);
   const { request, live, chat } = source;
   const cacheKey = `${chat}\0${tool.id}`;
   const [detail, setDetail] = useState<ToolDetail | null>(() => toolDetails.get(cacheKey) ?? null);
@@ -290,102 +301,148 @@ export const ToolStepRow = memo(function ToolStepRow({
   );
 });
 
+/** What a run of work is drawn from: a `tools` row, or an agent's own steps. */
+type RunOfWork = {
+  /** Its steps; empty for a run of nothing but thinking. */
+  tools: RowTool[];
+  /** Its thinking and its steps in order, when it holds any thinking. */
+  items?: WorkItem<RowTool>[];
+  /** The agent is at work in it now. */
+  live?: boolean;
+};
+
 /**
- * A run of steps. Settled steps rest behind one summary line ("Read 4 files ·
- * 1 search"), closed until tapped, with any failures in error ink so they are
- * never folded out of sight. Live work stays outside the fold, and so do the
- * pictures Codex generated: they are what their steps were for.
+ * One row of an agent's work. What it showed the person is a card of its own
+ * (`ShownStepCards.tsx`), and the reads from the chat's knowledge base and its
+ * searches are rows of their own, as the desktop draws them: using the
+ * knowledge base is what they are there to show (owner ruling 2026-12-03).
+ * Everything else is a run behind one line (`WorkRunFold`).
  */
-export function ToolGroup({ tools, source }: { tools: RowTool[]; source: StepDetailSource }) {
-  // The reads from the chat's knowledge base and its searches stand as rows of
-  // their own between the folds of the rest, as the desktop draws them: using
-  // the knowledge base is what they are there to show (owner ruling 2026-12-03).
-  const runs = useMemo(() => knowledgeStepRuns(tools), [tools]);
-  if (!runs) return <StepFold tools={tools} source={source} />;
-  return (
-    <>
-      {runs.map((run) =>
-        run.kind === "reads" ? (
-          <View key={run.tools[0].id}>
-            <PlaceLight ids={run.tools.map((tool) => tool.id)} />
-            <KnowledgeReadsRow tools={run.tools} />
-          </View>
-        ) : run.kind === "search" ? (
-          <ToolStepRow key={run.tools[0].id} tool={run.tools[0]} source={source} knowledge />
-        ) : (
-          <StepFold key={run.tools[0].id} tools={run.tools} source={source} />
-        ),
-      )}
-    </>
-  );
+export function WorkRunRow({ tools, items, live = false, source }: RunOfWork & { source: StepDetailSource }) {
+  const styles = useThemedStyles(createStyles);
+  const only = tools.length === 1 && !items ? tools[0] : undefined;
+  const knowledge = useMemo(() => (items ? undefined : knowledgeStepRuns(tools)?.[0]), [items, tools]);
+  if (only && drawsAsCard(only, source))
+    return (
+      <View style={styles.steps}>
+        <PlaceLight ids={[only.id]} over />
+        <ShownStepCard tool={only} source={source} step={<ToolStepRow tool={only} source={source} />} />
+      </View>
+    );
+  if (knowledge?.kind === "reads")
+    return (
+      <View>
+        <PlaceLight ids={knowledge.tools.map((tool) => tool.id)} />
+        <KnowledgeReadsRow tools={knowledge.tools} />
+      </View>
+    );
+  if (knowledge?.kind === "search") return <ToolStepRow tool={knowledge.tools[0]} source={source} knowledge />;
+  return <WorkRunFold tools={tools} items={items} live={live} source={source} />;
 }
 
-function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSource }) {
+/**
+ * Everything that the agent thought and did between two pieces of its own
+ * words, behind one line that rests closed (owner ruling 2026-12-30). While
+ * the agent is at work in it the line says what it does now; settled, it says
+ * what was done, with any failures in error ink so that they are never folded
+ * out of sight. Pressed, it opens to the thoughts and the steps in the order
+ * they happened, and it stays open as more come in. A single settled step is
+ * its own line. Pictures stay under a closed run: they are what their steps
+ * were for.
+ */
+function WorkRunFold({ tools, items, live = false, source }: RunOfWork & { source: StepDetailSource }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
-  // What the agent showed the person is a card of its own, never one of the
-  // run's steps (`ShownStepCards.tsx`).
-  const cards = tools.filter((tool) => drawsAsCard(tool, source));
-  const steps = cards.length ? tools.filter((tool) => !cards.includes(tool)) : tools;
-  const settled = steps.filter((tool) => tool.status !== "running");
-  const running = steps.filter((tool) => tool.status === "running");
+  const work = useMemo<WorkItem<RowTool>[]>(
+    () => items ?? tools.map((step) => ({ kind: "step", id: step.id, step })),
+    [items, tools],
+  );
+  const settled = useMemo(() => tools.filter((tool) => tool.status !== "running"), [tools]);
+  const now = tools.findLast((tool) => tool.status === "running");
+  const single = work.length === 1;
+  const alone = single && !live && !open ? tools[0] : undefined;
   // A jump to a step that this fold hides opens it.
   const lit = useLitPlace();
-  const holdsLit = lit !== null && settled.some((tool) => tool.id === lit);
+  const holdsLit = lit !== null && !alone && tools.some((tool) => tool.id === lit);
   useEffect(() => {
     if (holdsLit) setOpen(true);
   }, [holdsLit]);
+  const pictures = source.images ? <StepPictures images={source.images} tools={settled} /> : null;
+  if (alone)
+    return (
+      <View style={styles.steps}>
+        <ToolStepRow tool={alone} source={source} />
+        {pictures}
+      </View>
+    );
+  const words = copy.phone.conversations.conversationParts;
+  const thoughtWords = copy.panels.agentChat.reasoningBlock;
   const group = describeToolGroup(settled);
-  const clauses = [group.head, ...group.rest].join(" · ");
-  const lines = group.lines
-    ? copy.phone.conversations.conversationParts.linesAddedRemoved(group.lines.added, group.lines.removed)
-    : "";
-  const summary = lines ? copy.phone.conversations.conversationParts.summaryWithLines(clauses, lines) : clauses;
+  const time = thinkingTime(work);
+  const head = now
+    ? runningStepWords(now)
+    : live
+      ? words.thinkingNow
+      : settled.length === 1
+        ? presentToolItem(settled[0]).title
+        : settled.length
+          ? group.head
+          : time === undefined
+            ? thoughtWords.thought
+            : thoughtWords.thoughtFor(formatDuration(time));
+  const working = live || now !== undefined;
+  const rest = working || settled.length < 2 ? "" : group.rest.join(" · ");
+  const lines = working ? undefined : group.lines;
+  const linesWords = lines ? words.linesAddedRemoved(lines.added, lines.removed) : "";
+  const clauses = rest ? `${head} · ${rest}` : head;
+  const summary = linesWords ? words.summaryWithLines(clauses, linesWords) : clauses;
   return (
     <View style={styles.steps}>
-      {settled.length > 1 ? (
-        <>
-          <DisclosureLine open={open} onToggle={setOpen} label={group.failed ? copy.phone.conversations.conversationParts.failed(summary, group.failed) : summary}>
-            <ToolKindGlyph kind={group.kind} color={group.failed ? colors.toneError : colors.textSubtle} />
-            <Text numberOfLines={1} style={styles.groupHead}>
-              {group.head}
-              {group.rest.length ? <Text style={styles.groupRest}> · {group.rest.join(" · ")}</Text> : null}
-            </Text>
-            {/* Its own words, so that a long line is cut before them and never in them. */}
-            {group.failed ? (
-              <Text style={[styles.groupHead, styles.groupFailed]}>{copy.phone.conversations.conversationParts.failedCount(group.failed)}</Text>
-            ) : null}
-            {group.lines ? <LineCountPill counts={group.lines} label={lines} /> : null}
-          </DisclosureLine>
-          {open ? (
-            <View style={styles.rail}>
-              {settled.map((tool) => (
-                <ToolStepRow key={tool.id} tool={tool} source={source} />
-              ))}
-            </View>
-          ) : source.images ? (
-            settled.map((tool) => {
-              const picture = toolPicture(tool);
-              return picture?.placement === "inline" && source.images ? (
-                <ConversationPicture key={tool.id} images={source.images} picture={picture} toolUseId={tool.id} />
-              ) : null;
-            })
-          ) : null}
-        </>
-      ) : (
-        settled.map((tool) => <ToolStepRow key={tool.id} tool={tool} source={source} />)
-      )}
-      {source.images ? <StepPictures images={source.images} tools={settled} /> : null}
-      {running.map((tool) => (
-        <ToolStepRow key={tool.id} tool={tool} source={source} />
-      ))}
-      {cards.map((tool) => (
-        <View key={tool.id}>
-          <PlaceLight ids={[tool.id]} over />
-          <ShownStepCard tool={tool} source={source} step={<ToolStepRow tool={tool} source={source} />} />
+      <DisclosureLine open={open} onToggle={setOpen} label={group.failed ? words.failed(summary, group.failed) : summary}>
+        {now || (settled.length && !live) ? (
+          <ToolKindGlyph
+            kind={now ? toolStep(now).kind : group.kind}
+            color={working ? colors.toneGood : group.failed ? colors.toneError : colors.textSubtle}
+          />
+        ) : (
+          <ThoughtGlyph color={working ? colors.toneGood : colors.textSubtle} />
+        )}
+        <Text numberOfLines={1} style={styles.groupHead}>
+          {head}
+          {rest ? <Text style={styles.groupRest}> · {rest}</Text> : null}
+        </Text>
+        {/* Its own words, so that a long line is cut before them and never in them. */}
+        {group.failed ? (
+          <Text style={[styles.groupHead, styles.groupFailed]}>{words.failedCount(group.failed)}</Text>
+        ) : null}
+        {lines ? <LineCountPill counts={lines} label={linesWords} /> : null}
+      </DisclosureLine>
+      {open ? (
+        <View style={styles.rail}>
+          {work.map((item) =>
+            item.kind === "step" ? (
+              <ToolStepRow key={item.id} tool={item.step} source={source} startsOpen={single} />
+            ) : (
+              <ThinkingRow
+                key={item.id}
+                text={item.thought.text}
+                live={item.thought.live === true}
+                bare={single}
+                onNotice={source.onNotice}
+              />
+            ),
+          )}
         </View>
-      ))}
+      ) : source.images ? (
+        settled.map((tool) => {
+          const picture = toolPicture(tool);
+          return picture?.placement === "inline" && source.images ? (
+            <ConversationPicture key={tool.id} images={source.images} picture={picture} toolUseId={tool.id} />
+          ) : null;
+        })
+      ) : null}
+      {pictures}
     </View>
   );
 }
@@ -438,21 +495,25 @@ function LineCountPill({ counts, label }: { counts: LineCounts; label: string })
 export const ThinkingRow = memo(function ThinkingRow({
   text,
   live,
+  bare = false,
   onNotice,
 }: {
   text: string;
   /** The model is thinking this now. */
   live: boolean;
+  /** The only thing in its run, whose line already says that it is thinking: the words alone. */
+  bare?: boolean;
   onNotice: (message: string) => void;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(bare);
   const preview = useMemo(() => (open ? "" : reasoningPreview(text)), [open, text]);
   const onLinkBlocked = useLinkBlocked(onNotice);
   const label = live ? copy.phone.conversations.conversationParts.thinkingNow : copy.phone.conversations.conversationParts.thinking;
   return (
     <View>
+      {bare ? null : (
       <DisclosureLine open={open} onToggle={setOpen} label={preview ? `${label} ${preview}` : label}>
         <ThoughtGlyph color={live ? colors.toneGood : colors.textSubtle} />
         <Text style={[styles.groupHead, styles.thoughtLabel]}>{label}</Text>
@@ -462,79 +523,11 @@ export const ThinkingRow = memo(function ThinkingRow({
           </Text>
         ) : null}
       </DisclosureLine>
-      {open ? (
-        <View style={[styles.rail, styles.thought]}>
+      )}
+      {open || bare ? (
+        <View style={bare ? styles.thought : [styles.rail, styles.thought]}>
           <MarkdownDocument body={text} variant="chat" tone="muted" onLinkBlocked={onLinkBlocked} />
         </View>
-      ) : null}
-    </View>
-  );
-});
-
-/**
- * The newest thinking of a turn still working, out in the open where it
- * happened, as the desktop's Reasoning box (owner ruling 2026-11-20): an
- * agent's thinking often says what it is about to do, and its later words
- * assume the person read it. The steps after it come in below it. A labelled
- * box of its own, so it never reads as the reply, open until tapped shut; it
- * follows the newest words down unless the person has scrolled up to read.
- * Once a newer stretch begins, or the turn settles, it rests in its place as a
- * thinking row.
- */
-export const ReasoningBox = memo(function ReasoningBox({
-  texts,
-  live,
-  onNotice,
-}: {
-  texts: readonly string[];
-  /** The model is thinking now, rather than running a step or writing. */
-  live: boolean;
-  onNotice: (message: string) => void;
-}) {
-  const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
-  const [open, setOpen] = useState(true);
-  const scroll = useRef<ScrollView>(null);
-  const atEnd = useRef(true);
-  const onLinkBlocked = useLinkBlocked(onNotice);
-  const toggle = (next: boolean) => {
-    if (next) atEnd.current = true;
-    setOpen(next);
-  };
-  const label = copy.phone.conversations.conversationParts.reasoning;
-  const preview = useMemo(() => (open ? "" : reasoningPreview(texts.at(-1) ?? "")), [open, texts]);
-  return (
-    <View style={styles.reasoningBox}>
-      <DisclosureLine open={open} onToggle={toggle} label={preview ? `${label} ${preview}` : label} style={styles.reasoningHead}>
-        <ThoughtGlyph color={live ? colors.toneGood : colors.textSubtle} />
-        <Text style={[styles.groupHead, styles.thoughtLabel]}>{live ? `${label}\u2026` : label}</Text>
-        {preview ? (
-          <Text numberOfLines={1} style={styles.thoughtPreview}>
-            {preview}
-          </Text>
-        ) : null}
-      </DisclosureLine>
-      {open ? (
-        <ScrollView
-          ref={scroll}
-          nestedScrollEnabled
-          style={styles.reasoningBody}
-          contentContainerStyle={styles.reasoningContent}
-          scrollEventThrottle={64}
-          onScroll={({ nativeEvent }) => {
-            const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
-            atEnd.current = contentSize.height - contentOffset.y - layoutMeasurement.height <= 8;
-          }}
-          onContentSizeChange={() => {
-            if (atEnd.current) scroll.current?.scrollToEnd({ animated: false });
-          }}
-        >
-          {texts.map((text, index) => (
-            <View key={index} style={index ? styles.reasoningNext : null}>
-              <MarkdownDocument body={text} variant="chat" tone="muted" onLinkBlocked={onLinkBlocked} />
-            </View>
-          ))}
-        </ScrollView>
       ) : null}
     </View>
   );
@@ -972,19 +965,6 @@ const createStyles = (theme: Theme) => {
     thoughtLabel: { flexShrink: 0 },
     thoughtPreview: { ...typography.body, fontSize: 14, color: colors.textSubtle, flexShrink: 1 },
     thought: { paddingTop: space["2xs"] },
-    reasoningBox: {
-      marginVertical: space.xs,
-      ...raisedCard(theme),
-    },
-    reasoningHead: { paddingHorizontal: space.sm },
-    reasoningBody: { maxHeight: 240, borderTopWidth: 1, borderTopColor: colors.borderSubtle },
-    reasoningContent: { paddingHorizontal: space.md, paddingVertical: space.sm },
-    reasoningNext: {
-      marginTop: space.sm,
-      paddingTop: space.sm,
-      borderTopWidth: 1,
-      borderTopColor: colors.borderSubtle,
-    },
     noticeEnd: { flexDirection: "row", alignItems: "center", gap: space.xs },
     noticeTime: { ...typography.meta, color: colors.textSubtle },
     lane: {

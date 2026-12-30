@@ -7,16 +7,13 @@ import type { TranscriptToolEntry } from './conversationProjection'
 import { harnessName, SubagentIcon, useLaneParentCli } from './subagentIcon'
 import { useOpenSubagentsPanel } from './subagentStatus'
 import { useOpenSubagent } from './subagentViewStack'
+import { isSubagentStart } from './turnFolds'
 import { ToolKindGlyph } from './toolRows/ToolKindGlyph'
 import { asRecord } from '../../../../../shared/records'
 import { copy } from '../../../../../shared/copy'
 
 // `subagent.start` in the parent's transcript: one row that says who was
 // started and opens it as a chat, in place of a tool call and its JSON.
-
-export function isSubagentStart(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): boolean {
-  return studioToolName(tool) === 'subagent_start' || tool.name.endsWith('subagent.start')
-}
 
 /** The sub-agent that a `subagent.start` or `subagent.resume` call gave its task to, once it has answered. */
 export function subagentTasked(tool: TranscriptToolEntry): string | null {

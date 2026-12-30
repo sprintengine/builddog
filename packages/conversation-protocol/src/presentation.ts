@@ -227,12 +227,25 @@ export function toolActionVerb(name: string, live: boolean): string {
   return kind === 'other' || kind === 'mcp' ? `${live ? 'Calling' : 'Called'} ${name}` : verbs[kind][live ? 1 : 0]
 }
 
-export function summarizeToolGroup(items: PresentableTool[]): string {
+/**
+ * How many steps there are of each kind, the most first. A call to a server's
+ * tool and one to any other tool are both "called a tool" to a person, so they
+ * are counted together, as the kind that came first.
+ */
+export function countToolKinds(
+  items: readonly Pick<PresentableTool, 'name' | 'kind'>[],
+): [ConversationToolKind, number][] {
   const counts = new Map<ConversationToolKind, number>()
   for (const item of items) {
-    const kind = presentedToolKind(item)
+    let kind = presentedToolKind(item)
+    if (kind === 'mcp' && counts.has('other')) kind = 'other'
+    else if (kind === 'other' && counts.has('mcp')) kind = 'mcp'
     counts.set(kind, (counts.get(kind) ?? 0) + 1)
   }
+  return [...counts].sort((a, b) => b[1] - a[1])
+}
+
+export function summarizeToolGroup(items: PresentableTool[]): string {
   const nouns: Record<ConversationToolKind, string> = {
     command: 'command',
     file_read: 'file',
@@ -247,8 +260,7 @@ export function summarizeToolGroup(items: PresentableTool[]): string {
     other: 'tool',
   }
   const plurals: Partial<Record<string, string>> = { directory: 'directories', query: 'queries' }
-  const clauses = [...counts]
-    .sort((a, b) => b[1] - a[1])
+  const clauses = countToolKinds(items)
     .slice(0, 3)
     .map(([kind, count]) => {
       const noun = nouns[kind]
