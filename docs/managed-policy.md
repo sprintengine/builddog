@@ -443,11 +443,11 @@ has permission rules of its own, OpenCode does not start, and BuildDog names the
 agent. A plugin that the person installed in OpenCode still runs its own code.
 
 A CLI can keep allow rules of its own, in its own configuration. In a chat on
-Claude Code, Kimi K3, Z.AI or OpenCode, those rules do not skip a request at
-`manual`. BuildDog cannot switch them off for a chat on Codex or Grok, or for any
-CLI in a terminal, where the CLI can also offer to remember an answer itself.
-If that matters, manage those rules with the CLI's own configuration, or leave
-the CLI out of `limits.agents.allow`.
+Claude Code or OpenCode, those rules do not skip a request at `manual`. BuildDog
+cannot switch them off for a chat on Codex or Grok, or for any CLI in a
+terminal, where the CLI can also offer to remember an answer itself. If that
+matters, manage those rules with the CLI's own configuration, or leave the CLI
+out of `limits.agents.allow`.
 
 When `limits.agentTelemetry.enabled` is false, every agent CLI is started with
 these environment variables: `DISABLE_TELEMETRY=1`,
@@ -626,6 +626,9 @@ bots, SSH machines and agents that a person adds do not.
 
   For any other CLI, look in that CLI's own documentation.
 
-- The policy governs BuildDog. It does not configure the agent CLIs beyond the
-  environment variables that it sets for them, so a CLI's own configuration
-  files still apply.
+- The policy governs BuildDog. It does not manage the configuration files of
+  the agent CLIs, so what a person sets there still applies, except where this
+  page says otherwise. In Claude Code, those files cannot replace a variable
+  that the policy sets. Another CLI may let its own files win. Codex, for
+  example, reads a `.env` file in its own folder, and a variable in that file
+  replaces the one from the policy.
