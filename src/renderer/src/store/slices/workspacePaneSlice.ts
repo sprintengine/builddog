@@ -477,6 +477,21 @@ function nextActiveAfterClose(tabs: WorkspacePaneTab[], closedIndex: number): st
   return tabs[closedIndex]?.id ?? tabs[closedIndex - 1]?.id ?? null
 }
 
+/**
+ * Closes the artifact that was opened first, of those out of view, so that
+ * another can open in a full side. Whether it closed one. Only an artifact goes:
+ * it is saved, and opens again from its chat. Nothing that a person wrote goes
+ * with it, because a comment is in the message box of the chat that made it,
+ * and one that is still being written is on an artifact in view.
+ */
+function makeRoomForArtifact(id: WorkspaceId, pane: WorkspacePaneState): boolean {
+  const index = pane.tabs.findIndex((tab) => tab.kind === 'artifact' && !isPaneTabOnScreen(id, tab.id))
+  if (index === -1) return false
+  rememberClosedPaneTab(id, pane.tabs[index]!)
+  pane.tabs.splice(index, 1)
+  return true
+}
+
 export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceActions {
   return {
     popOutPaneTabs: (id, tabIds, popOutId) =>
@@ -562,10 +577,10 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
           }
           opened = existing.id
         } else {
-          if (pane.tabs.length >= MAX_PANE_TABS) return
           if (input.kind === 'document' && !input.document) return
           if (input.kind === 'extension' && !input.extension) return
           if (input.kind === 'artifact' && !input.artifact) return
+          if (pane.tabs.length >= MAX_PANE_TABS && !(input.kind === 'artifact' && makeRoomForArtifact(id, pane))) return
           const tab: WorkspacePaneTab = { id: nanoid(8), kind: input.kind }
           if (input.title) tab.title = input.title
           if (input.kind === 'browser' && input.url) tab.url = input.url

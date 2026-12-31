@@ -1016,7 +1016,7 @@ export function DiffSourceViewer({
       // goes the way the diff window's does, to the window that holds the chat.
       const accepted =
         variant === 'pane' && paneHost !== 'pop-out'
-          ? deliverQuoteToWorkspaceChat(workspaceId, quote.text, source.chatAgentId) !== null
+          ? Boolean(deliverQuoteToWorkspaceChat(workspaceId, quote.text, source.chatAgentId))
           : (await window.api.sendDiffToChat({ workspaceId, text: quote.text }).catch(() => null))?.accepted === true
       if (!accepted) setBandError(appCopy.auxWindows.diffViewer.noOpenChatToAdd)
       return accepted

@@ -14,6 +14,7 @@ import { chatSourcesAvailable, WINDOW_STUDIO_ROUTE } from '../../../../studio/en
 import { projectLeadingTo } from '../../../projects/projectsModel'
 import { requestChatLinkOpen } from '../../../workspace/otherMachines/environmentChatOpenRequest'
 import { environmentChatSourceViews, environmentIdOfRoute } from '../../../workspace/otherMachines/environmentChatsNow'
+import { paneOpensHandedOff } from '../../../workspace/pane/popout/panePopOutRedirect'
 import { localConversationTransport, type ConversationTransport } from '../conversationTransport'
 import { paneChatOfView, type PaneChat } from '../paneChat'
 import { readSubagentViews } from '../subagentViewStack'
@@ -82,7 +83,13 @@ export function openArtifact({ owner, agentId, under, artifactId, version, turnI
     asked: { key: nanoid(8), version, turnId },
   }
   if (chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)) {
-    useWorkspaceStore.getState().openPaneTab(workspaceId, { kind: 'artifact', artifact })
+    const tabId = useWorkspaceStore.getState().openPaneTab(workspaceId, { kind: 'artifact', artifact })
+    if (tabId === null && !paneOpensHandedOff(workspaceId))
+      showToast({
+        tone: 'warn',
+        title: copy.panels.agentChat.artifacts.sideFull,
+        description: copy.panels.agentChat.artifacts.closeATab,
+      })
     return
   }
   alone = { workspaceId, artifact }

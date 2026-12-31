@@ -1,11 +1,12 @@
-import { Actions, TabNode, TabSetNode, type Model } from 'flexlayout-react'
+import { Actions, DockLocation, TabNode, TabSetNode, type Model } from 'flexlayout-react'
 import { useSyncExternalStore } from 'react'
 
 import type { WorkspaceId } from '../../../../../shared/workspace'
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { getModel } from '../../../utils/modelRegistry'
-import { dockOfTabset, isConversationTab, tabsets } from './paneDock'
+import { chatTabset, dockOfTabset, isConversationTab, paneTabIdOfNode, revealNode, tabsets } from './paneDock'
+import { subscribePaneSlots } from './paneSlots'
 
 // The right side of a chat: the strips that stand beside the chat, with the
 // Work tab in one of them. Every chat has one. A project's is shown from the
@@ -100,22 +101,24 @@ export function placeChatSide(workspaceId: WorkspaceId, side: PlacedSide | null)
   emit()
 }
 
+/** The agent whose chat a tab holds; null for any other tab. */
+function agentOfTab(node: unknown): string | null {
+  if (!isConversationTab(node)) return null
+  const config = node.getConfig() as { agentId?: string; remoteAgentId?: string } | undefined
+  return config?.agentId ?? config?.remoteAgentId ?? node.getId()
+}
+
 /**
  * The chat of a layout that the person is on: the one in the strip they were in
  * last, or else the one that the side was about, while each is in view.
  */
 export function agentOfSide(workspaceId: WorkspaceId, model: Model): string | null {
-  const agentOf = (node: unknown): string | null => {
-    if (!isConversationTab(node)) return null
-    const config = node.getConfig() as { agentId?: string; remoteAgentId?: string } | undefined
-    return config?.agentId ?? config?.remoteAgentId ?? node.getId()
-  }
-  const active = agentOf(model.getActiveTabset()?.getSelectedNode())
+  const active = agentOfTab(model.getActiveTabset()?.getSelectedNode())
   if (active) return active
   const strips = tabsets(model)
   const before = placed.get(workspaceId)?.agentId ?? useWorkspaceStore.getState().focusedAgentByWorkspaceId[workspaceId]
-  const inView = strips.flatMap((strip) => agentOf(strip.getSelectedNode()) ?? [])
-  const all = strips.flatMap((strip) => strip.getChildren().flatMap((node) => agentOf(node) ?? []))
+  const inView = strips.flatMap((strip) => agentOfTab(strip.getSelectedNode()) ?? [])
+  const all = strips.flatMap((strip) => strip.getChildren().flatMap((node) => agentOfTab(node) ?? []))
   for (const agents of [inView, all]) {
     if (before && agents.includes(before)) return before
     if (agents[0]) return agents[0]
@@ -218,6 +221,51 @@ export function toggleChatSide(workspaceId: WorkspaceId): void {
       document.querySelector<HTMLElement>('[data-pane-switch]')?.focus()
     }),
   )
+}
+
+function tabOfAgent(model: Model, agentId: string): TabNode | null {
+  const all = tabsets(model).flatMap((strip) => strip.getChildren())
+  return all.find((node): node is TabNode => agentOfTab(node) === agentId) ?? null
+}
+
+/**
+ * Whether an agent's chat is not drawn, and will not be until somebody opens
+ * it: its tab is closed, or the window came up with another tab over it. One
+ * that is only loading is open.
+ */
+export function useChatNotOpen(workspaceId: WorkspaceId, agentId: string): boolean {
+  const read = () => {
+    const model = getModel(workspaceId)
+    if (!model) return false
+    const tab = tabOfAgent(model, agentId)
+    if (!tab) return true
+    // The layout draws a tab from the first time that it is seen, and its types leave that out.
+    if ((tab as unknown as { isRendered: () => boolean }).isRendered()) return false
+    const maximised = model.getMaximizedTabset()
+    return !tab.isSelected() || (maximised !== undefined && maximised !== tab.getParent())
+  }
+  return useSyncExternalStore((listener) => subscribePaneSlots(workspaceId, listener), read)
+}
+
+/** Brings an agent's chat forward, in a tab of its own again where that was closed, and keeps the side beside it. */
+export function openChatOfAgent(workspaceId: WorkspaceId, agentId: string, name: string): void {
+  const model = getModel(workspaceId)
+  if (!model) return
+  leaveMaximised(workspaceId)
+  const tab = tabOfAgent(model, agentId)
+  if (tab) revealNode(model, tab.getId())
+  else {
+    const json = { type: 'tab', name, component: 'agent', config: { agentId } }
+    const chats = chatTabset(model)
+    const front = chats?.getSelectedNode()
+    // With no chat left, the strip may be the one that the person reads a tool in, and the chat goes to the left of it.
+    const [to, at] =
+      chats && !(front instanceof TabNode && paneTabIdOfNode(front))
+        ? [chats.getId(), DockLocation.CENTER]
+        : [model.getRootRow()!.getId(), DockLocation.LEFT]
+    model.doAction(Actions.addTab(json, to, at, -1, true))
+  }
+  if (!placed.get(workspaceId)?.narrow) showChatSide(workspaceId)
 }
 
 /**

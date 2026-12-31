@@ -7669,6 +7669,7 @@ export const en = {
       artifacts: {
         artifact: 'Artifact',
         artifacts: 'Artifacts',
+        chat: 'Chat',
         showAll: (count: number) => `Show all ${count}`,
         version: (n: number) => `Version ${n}`,
         versionWithNote: (n: number, note: string) => `Version ${n}: ${note}`,
@@ -7679,6 +7680,10 @@ export const en = {
         couldNotShow: "Couldn't show this",
         gone: 'It is no longer kept with its chat.',
         machineAway: "The machine that has this isn't connected",
+        chatNotOpen: 'The chat that this belongs to isn’t open',
+        openChat: 'Open the chat',
+        sideFull: 'There are too many tabs open here',
+        closeATab: 'Close one, then open this again.',
         versions: 'Versions',
         pickVersion: (n: number) => `Version ${n}, pick another`,
         commentsGoTo: (name: string) => `Comments go to ${name}.`,

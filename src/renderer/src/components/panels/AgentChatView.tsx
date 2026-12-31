@@ -266,7 +266,7 @@ import {
   quoteAsMarkdown,
 } from '../../../../shared/chat-quotes'
 import { openUrlInPane } from '../workspace/pane/browser/openInPane'
-import { useChatQuotes } from './agentChat/useChatQuotes'
+import { sayQuoteTooLong, useChatQuotes } from './agentChat/useChatQuotes'
 import { useRingedPictures } from './agentChat/useRingedPictures'
 import { findArtifactPicture } from './agentChat/artifacts/chatArtifacts'
 import { ChatQuoteActionsProvider } from './agentChat/chatQuotes'
@@ -4159,24 +4159,24 @@ function ConversationChatBodyAt({
     nextNumber: chatQuotes.nextNumber(),
     browserQuotes: transport.capabilities.browserQuotes,
   })
-  const insertPageQuoteRef = useRef<NonNullable<MountedChatView['insertPageQuote']>>(() => undefined)
+  const insertPageQuoteRef = useRef<NonNullable<MountedChatView['insertPageQuote']>>(() => false)
   insertPageQuoteRef.current = (citation, anchor, written) => {
     const comment = written?.comment ?? ''
     if (!transport.capabilities.browserQuotes || !citation.page) {
-      quoteIntoComposer(
-        citation.page ? pageQuoteAsMarkdown({ quote: citation.quote, comment, page: citation.page }) : citation.quote,
-      )
+      const quote = citation.page
+        ? pageQuoteAsMarkdown({ quote: citation.quote, comment, page: citation.page })
+        : citation.quote
+      if (draft.length + quote.length + 4 > MAX_DRAFT_CHARS) return sayQuoteTooLong(false)
+      quoteIntoComposer(quote)
       if (written?.send) sendNext()
       composerRef.current?.focus()
-      return
+      return true
     }
-    if (written) {
-      quotePassage(citation, comment, written.send)
-      return
-    }
+    if (written) return quotePassage(citation, comment, written.send)
+    // Nothing is written on it yet, so a refusal here loses no words.
     if (anchor) {
       chatQuotes.cite(citation, anchor)
-      return
+      return true
     }
     // Handed over with no box on screen (from a browser tab in a window of its
     // own): the editor opens over the composer.
@@ -4188,6 +4188,7 @@ function ConversationChatBodyAt({
         { above: true },
       )
     else chatQuotes.cite(citation, { left: 0, right: 0, top: 0, bottom: 0 })
+    return true
   }
   // An extension's text (chatDelivery.ts): the same chip, or a blockquote for a
   // machine that does not read a quote's token.

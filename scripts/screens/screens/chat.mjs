@@ -183,6 +183,13 @@ const removePluginSource = (ui) =>
     delete store.scans[PLUGIN_SOURCE.id]
   })
 
+/** Puts the menus and the artifact's side away. A small window shows it in the chat's place. */
+async function closeArtifact(ui) {
+  await ui.press('Escape')
+  const hide = ui.button('Hide the right side')
+  if (await hide.count()) await hide.click()
+}
+
 export default [
   { name: 'chat-reply', group: 'Chat', run: (ui) => ui.openChat('reply') },
   { name: 'chat-tool-call', group: 'Chat', run: (ui) => ui.openChat('tool') },
@@ -314,17 +321,16 @@ export default [
   }),
   ownChat({
     name: 'chat-artifact-open',
-    covers: ['component:ArtifactDialog'],
+    covers: ['pane:artifact'],
     message: '!artifact again',
     until: 'It is ready to look at',
     show: async (ui) => {
       await ui.click('Open Checkout, version 2')
-      await ui.waitFor(ui.button('Close'))
       // The page is drawn in a frame of its own, once its content is read.
       await ui.waitFor(ui.page.locator('[data-artifact-open] iframe'))
       await ui.moveMouseAway()
     },
-    leave: (ui) => ui.page.keyboard.press('Escape'),
+    leave: closeArtifact,
   }),
   ownChat({
     name: 'chat-artifact-comment-menu',
@@ -339,16 +345,11 @@ export default [
       await page.click({ button: 'right', position: { x: 60, y: 40 } })
       await ui.waitFor(ui.page.getByRole('menuitem', { name: 'Leave a comment' }))
     },
-    // An artifact left open would cover every screen after this one.
-    leave: async (ui) => {
-      await ui.press('Escape')
-      await ui.click('Close')
-      await ui.page.locator('[data-artifact-open]').waitFor({ state: 'detached' })
-    },
+    leave: closeArtifact,
   }),
   ownChat({
     name: 'chat-artifact-versions',
-    covers: ['menu:ArtifactDialog'],
+    covers: ['menu:ArtifactPane'],
     message: '!artifact with versions',
     until: 'It is ready to look at',
     show: async (ui) => {
@@ -356,10 +357,7 @@ export default [
       await ui.click('Version 2, pick another')
       await ui.waitFor(ui.page.getByRole('menuitem').first())
     },
-    leave: async (ui) => {
-      await ui.page.keyboard.press('Escape')
-      await ui.page.keyboard.press('Escape')
-    },
+    leave: closeArtifact,
   }),
   ownChat({
     name: 'chat-link-preview',
@@ -448,14 +446,14 @@ export default [
     until: 'you said "Open a pull request',
     before: startPullRequestBranch,
     show: async (ui) => {
-      await ui.click('Show agent details')
+      await ui.click('Show the right side')
       await ui.click('Create a pull request from this branch')
       await ui.page.getByRole('textbox', { name: 'Title' }).fill('Keep the start offset of each token')
       await ui.page.getByRole('textbox', { name: 'Description' }).fill('An error can now point at the right place.')
     },
     after: async (ui) => {
       await dropPullRequestBranch(ui)
-      const hide = ui.button('Hide agent details')
+      const hide = ui.button('Hide the right side')
       if (await hide.count()) await hide.click()
     },
   }),

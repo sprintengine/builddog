@@ -604,6 +604,7 @@ async function mountRemote({
         'conversation-queued-attachments': queuedAttachments,
         'conversation-permanent-approvals': permanentApprovals,
         'conversation-quote-tokens': quotes,
+        'conversation-browser-quotes': quotes,
         'conversation-steer-sends': steerSends,
         'conversation-decline-sends': declineSends,
         'conversation-stop-subagent': stopSubagents,
@@ -1426,7 +1427,7 @@ test("an agent at work in a chat over there has a Stop on its row in the panel's
     await startAgent(chat)
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 450)))
     const rowStop = chat.host.querySelector<HTMLButtonElement>(
-      '[data-subagent-row] button[aria-label="Stop this agent"]',
+      'section[aria-label="Subagents"] button[aria-label="Stop this agent"]',
     )
     expect(rowStop).not.toBeNull()
     await chat.act(async () => rowStop!.click())
@@ -4567,7 +4568,7 @@ test("the strip under a paired machine's chat names its agents' local servers, a
   }
 })
 
-/** Selects a word of the reply and presses the toolbar's Quote, as the person does. */
+/** Selects the words of the reply and saves the box that opens under them, as the person does. */
 async function quoteReply(chat: Awaited<ReturnType<typeof mountRemote>>) {
   // A chat's draft outlives its pane, and these tests share one chat.
   await chat.act(async () => chat.type(''))
@@ -4582,10 +4583,10 @@ async function quoteReply(chat: Awaited<ReturnType<typeof mountRemote>>) {
   const view = chat.document.defaultView!
   const range = chat.document.createRange()
   range.selectNodeContents(words)
-  const box = { left: 0, right: 10, top: 0, bottom: 10, width: 10, height: 10, x: 0, y: 0, toJSON: () => '' }
+  const place = { left: 0, right: 10, top: 0, bottom: 10, width: 10, height: 10, x: 0, y: 0, toJSON: () => '' }
   Object.assign(view.Range.prototype, {
-    getClientRects: () => [box],
-    getBoundingClientRect: () => box,
+    getClientRects: () => [place],
+    getBoundingClientRect: () => place,
   })
   const selection = view.getSelection()!
   selection.removeAllRanges()
@@ -4594,8 +4595,8 @@ async function quoteReply(chat: Awaited<ReturnType<typeof mountRemote>>) {
     chat.document.dispatchEvent(new view.Event('selectionchange'))
     await new Promise((resolve) => setTimeout(resolve, 40))
   })
-  const toolbar = chat.document.querySelector('[data-quote-toolbar]')
-  await chat.act(async () => toolbar!.querySelector('button')!.click())
+  const box = chat.document.querySelector('[data-quote-box]')
+  await chat.act(async () => box!.querySelector('button')!.click())
 }
 
 test('a machine that expands a quote gets a chip in the composer, as a chat here does', async () => {
@@ -5092,3 +5093,30 @@ test('a workflow in a chat over there has its pill and its board, and Stop on th
     await chat.unmount()
   }
 })
+
+test.each([
+  ['a passage too long to carry', true, '', 'あ'.repeat(6000)],
+  ['a full message box', true, 'x'.repeat(119_950), 'Start your free trial'],
+  ['a full message box, on a machine that gets a blockquote', false, 'x'.repeat(119_950), 'Start your free trial'],
+] as const)(
+  'a comment on a web page is not taken with %s, and the draft is as it was',
+  async (_, quotes, draft, words) => {
+    const { mountedChatViewFor } = await import('./mountedChatViews')
+    const chat = await mountRemote({ access: 'operate', quotes })
+    try {
+      await chat.act(async () => chat.type(draft))
+      const page = { url: 'http://localhost:5173/pricing', title: 'Pricing' }
+      const citation = { turnId: 'browser', quote: words, exact: words, prefix: '', suffix: '', page }
+      let taken: boolean | undefined
+      await chat.act(async () => {
+        const view = mountedChatViewFor('local-workspace', key.agentId)!
+        taken = view.insertPageQuote!(citation, null, { comment: 'Too small', send: false })
+      })
+      expect(taken).toBe(false)
+      expect(chat.draft()).toBe(draft)
+    } finally {
+      await chat.act(async () => chat.type(''))
+      await chat.unmount()
+    }
+  },
+)

@@ -237,12 +237,13 @@ export function registerWindowIpc(ipcMain: IpcMain, options: RegisterWindowIpcOp
     event: IpcMainInvokeEvent,
     channels: { push: string; ack: string },
     payload: Omit<Request, 'requestId'>,
-  ): Promise<BrowserWindow | null> => {
+  ): Promise<{ window: BrowserWindow; noRoom: boolean } | null> => {
     const sender = BrowserWindow.fromWebContents(event.sender)
     // Only an aux window hands a diff back; the registry already knows which
     // those are, so the check costs a Map scan.
     if (!sender || !options.isAuxWindow(sender)) return null
     const windows = dockDiffCandidates(sender, options.isAuxWindow)
+    const full = new Set<BrowserWindow>()
     const taker = await offerToFirstTaker<Request>({
       targets: windows.map((win) => ({
         id: win,
@@ -254,14 +255,17 @@ export function registerWindowIpc(ipcMain: IpcMain, options: RegisterWindowIpcOp
         // The ack's SENDER, resolved here rather than trusted from the message:
         // `offerToFirstTaker` compares it with the window it asked, so a window
         // acking a hand-off it was never sent is ignored.
-        const onAck = (ackEvent: IpcMainEvent, id: unknown): void => {
-          listener(BrowserWindow.fromWebContents(ackEvent.sender), id)
+        const onAck = (ackEvent: IpcMainEvent, id: unknown, noRoom: unknown): void => {
+          const from = BrowserWindow.fromWebContents(ackEvent.sender)
+          if (from && noRoom === true) full.add(from)
+          listener(from, id)
         }
         ipcMain.on(channels.ack, onAck)
         return () => ipcMain.removeListener(channels.ack, onAck)
       },
     })
-    return windows.find((win) => win === taker?.id) ?? null
+    const window = windows.find((win) => win === taker?.id)
+    return window ? { window, noRoom: full.has(window) } : null
   }
 
   // The diff window's "Show in the app". Shaped like a docked file, but it is a
@@ -324,9 +328,11 @@ export function registerWindowIpc(ipcMain: IpcMain, options: RegisterWindowIpcOp
       { push: 'workspace:diff-to-chat', ack: 'window:diff-to-chat-ack' },
       payload,
     )
-    if (taker && !taker.isDestroyed()) {
-      if (taker.isMinimized()) taker.restore()
-      taker.focus()
+    // The person goes on in the window that they wrote in.
+    if (taker?.noRoom) return { accepted: false, noRoom: true }
+    if (taker && !taker.window.isDestroyed()) {
+      if (taker.window.isMinimized()) taker.window.restore()
+      taker.window.focus()
     }
     return { accepted: taker !== null }
   })

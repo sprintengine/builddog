@@ -240,6 +240,24 @@ export function standsBeside(workspaceId: string, agentId: string): boolean {
   )
 }
 
+/**
+ * Whether this is a subagent's chat that nobody opened: it is drawn out of
+ * sight for an artifact of its own that is open (`needThreads`), and for
+ * nothing else.
+ */
+export function drawnForArtifactOnly(workspaceId: string, agentId: string): boolean {
+  const prefix = `${workspaceId}\0`
+  return (
+    [...needed].some(
+      ([key, threads]) => key.startsWith(prefix) && threads.some((thread) => thread.agentId === agentId),
+    ) &&
+    ![...stacks].some(
+      ([key, views]) =>
+        key.startsWith(prefix) && views.some((view) => view.kind === 'chat' && view.agentId === agentId),
+    )
+  )
+}
+
 /** Whether a subagent's chat is the one that its stack shows now, wherever the stack stands. */
 export function subagentInView(workspaceId: string, agentId: string): boolean {
   const prefix = `${workspaceId}\0`

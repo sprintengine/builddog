@@ -6,7 +6,7 @@ import type { WorkspaceId } from '../../../../../shared/workspace'
 import WorkspacePane from './WorkspacePane'
 import { showAgentPage } from './browser/agentPage'
 import { hiddenBrowserLayerStyle } from './WorkspacePaneBody'
-import { useRecordingWorkspaceIds } from './browser/recordingTabs'
+import { usePaintingWorkspaceIds } from './browser/paintingTabs'
 import { usePanePopOutHost } from './popout/panePopOutHost'
 import { closePaneTabAndItsTerminal } from './paneTerminals'
 
@@ -50,7 +50,7 @@ export function WorkspacePaneColumn({
       .join('\n'),
   )
   const ids = mountedIds ? mountedIds.split('\n') : []
-  const recordingWorkspaceIds = useRecordingWorkspaceIds()
+  const paintingWorkspaceIds = usePaintingWorkspaceIds()
 
   // browser.open from an agent: the window SHOWING that workspace answers. A
   // window that merely retains the workspace off screen stays out of it, so no
@@ -120,7 +120,7 @@ export function WorkspacePaneColumn({
             // recorded waits behind the front pane instead, so the tab keeps
             // painting (WorkspacePaneBody.hiddenBrowserLayerStyle).
             className="absolute inset-0"
-            style={active ? undefined : hiddenBrowserLayerStyle(recordingWorkspaceIds.has(workspaceId))}
+            style={active ? undefined : hiddenBrowserLayerStyle(paintingWorkspaceIds.has(workspaceId))}
             aria-hidden={!active}
             // Agents still drive this pane's browser tabs: their input goes to
             // each guest over CDP, which `inert` does not touch (verified; see

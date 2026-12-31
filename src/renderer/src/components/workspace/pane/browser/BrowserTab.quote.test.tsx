@@ -10,6 +10,7 @@ import {
   BROWSER_QUOTE_KEY_CHANNEL,
   BROWSER_SELECTION_CHANNEL,
   BROWSER_SELECTION_MOVED_CHANNEL,
+  type BrowserTabState,
 } from '../../../../../../shared/browser'
 import type { WorkspacePaneTab } from '../../../../../../shared/workspace'
 import type { SelectionAnchor, SelectionCitation, WrittenComment } from '../../../panels/agentChat/quoteSelection'
@@ -39,6 +40,10 @@ beforeAll(() => {
     {
       platform: 'darwin',
       getWindowZoomFactor: () => 1,
+      onBrowserState: (hear: typeof browserState) => {
+        browserState = hear
+        return () => undefined
+      },
       browserConfig: async () => ({ partition: 'persist:test', preloadUrl: 'file:///guest.js' }),
       clipboardWriteText: async (text: string) => {
         clipboard.push(text)
@@ -52,7 +57,13 @@ beforeAll(() => {
 })
 
 const cleanups: (() => void)[] = []
+/** What main says of the tab. */
+let browserState: (state: Partial<BrowserTabState> & { tabId: string }) => void = () => undefined
+/** The chat refuses a quote: it is too long, or there is no room for it. */
+let chatIsFull = false
+
 afterEach(() => {
+  chatIsFull = false
   for (const cleanup of cleanups.splice(0)) cleanup()
   clipboard.length = 0
 })
@@ -90,7 +101,11 @@ async function mountTab(paneHost: 'pane' | 'pop-out' = 'pane'): Promise<{
       agentId: 'agent',
       isFocused: () => false,
       toggleModelPicker: () => undefined,
-      insertPageQuote: (citation, anchor, written) => cited.push({ citation, anchor, written }),
+      insertPageQuote: (citation, anchor, written) => {
+        if (chatIsFull) return false
+        cited.push({ citation, anchor, written })
+        return true
+      },
     }),
   )
   const host = dom.window.document.createElement('div')
@@ -296,3 +311,56 @@ test('what is typed on the page goes into the box, and the comment into the chat
   assert.deepEqual(cited[0]!.written, { comment: 'Wh', send: true })
   assert.equal(field(), null)
 })
+
+test('a page paints out of view while an agent works in it, for its screenshots, and not after', async () => {
+  const { usePaintingTabsStore } = await import('./paintingTabs')
+  const painting = () => Object.values(usePaintingTabsStore.getState().needed).map(({ tabId }) => tabId)
+  await mountTab()
+  const says = (controller: BrowserTabState['controller']) =>
+    act(async () => browserState({ tabId: 'tab-1', url: 'http://localhost:5173/cart', title: 'Cart', controller }))
+  await says('human')
+  assert.deepEqual(painting(), [])
+  await says('agent')
+  assert.deepEqual(painting(), ['tab-1'])
+  await says('none')
+  assert.deepEqual(painting(), [])
+})
+
+test.each(['pane', 'pop-out'] as const)(
+  'a comment that the chat has no room for stays in its box, and goes once there is room (%s)',
+  async (paneHost) => {
+    const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+    const sent: string[] = []
+    api.sendDiffToChat = async ({ text }: { text: string }) => {
+      if (chatIsFull) return { accepted: false, noRoom: true }
+      sent.push(text)
+      return { accepted: true }
+    }
+    chatIsFull = true
+    const { host, cited } = await mountTab(paneHost)
+    await fromGuest(host, BROWSER_SELECTION_CHANNEL, {
+      url: 'http://localhost:5173/pricing',
+      title: 'Pricing',
+      text: '無料で始めましょう',
+      rect: { left: 40, top: 100, right: 120, bottom: 140 },
+      viewport: { width: 400, height: 800 },
+    })
+    await fromGuest(host, BROWSER_QUOTE_KEY_CHANNEL, { text: '小' })
+    const field = () => dom.window.document.querySelector<HTMLTextAreaElement>('[data-quote-box] textarea')
+    const save = () =>
+      act(async () => {
+        field()!.dispatchEvent(
+          new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+        )
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    await save()
+    assert.equal(field()?.value, '小')
+    assert.deepEqual(clipboard, [])
+    chatIsFull = false
+    await save()
+    assert.equal(field(), null)
+    assert.equal(paneHost === 'pane' ? cited.length : sent.length, 1)
+    delete api.sendDiffToChat
+  },
+)

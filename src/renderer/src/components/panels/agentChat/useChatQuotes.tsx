@@ -533,10 +533,15 @@ function withTokenAt(
 function quoteFits(bare: string, token: string, draft: string): boolean {
   const tooLong = bare.length > QUOTE_TOKEN_MAX_CHARS
   if (!tooLong && draft.length + token.length + 2 <= MAX_DRAFT_CHARS) return true
+  return sayQuoteTooLong(tooLong)
+}
+
+/** Says why a quote was refused: it is too long by itself, or for the room that is left. */
+export function sayQuoteTooLong(byItself: boolean): false {
   showToast({
     tone: 'neutral',
     title: copy.panels.agentChat.useChatQuotes.selectionTooLongToQuote,
-    description: tooLong
+    description: byItself
       ? copy.panels.agentChat.useChatQuotes.selectAShorterPassage
       : copy.panels.agentChat.useChatQuotes.noRoomLeftInThe,
   })

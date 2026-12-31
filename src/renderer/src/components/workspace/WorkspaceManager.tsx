@@ -714,7 +714,9 @@ export default function WorkspaceManager() {
   useEffect(() => {
     if (typeof window.api.onDiffToChat !== 'function') return
     return window.api.onDiffToChat((request) =>
-      answerDiffToChat(request, workspaceWindowId, (requestId) => window.api.ackDiffToChat?.(requestId)),
+      answerDiffToChat(request, workspaceWindowId, (requestId, noRoom) =>
+        window.api.ackDiffToChat?.(requestId, noRoom),
+      ),
     )
   }, [workspaceWindowId])
   // Background mode is read by main at last-window-close, so it is mirrored

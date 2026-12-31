@@ -32,6 +32,7 @@ export const NOT_PICTURED = {
   'menu:CatalogueSurface': 'It holds the sources that do not fit in the row, and the walk has too few of them.',
   'menu:LocalServersMenu': 'It lists servers that an agent started and left running, and the stand-ins start none.',
   'menu:PullRequestMark': 'It is on a chat whose branch has a pull request, which only a real forge can tell.',
+  'menu:WorkAgentRow': 'It is on an agent with several pull requests, which only a real forge can tell.',
   'pill:pr': 'It is on a chat whose branch has a pull request, which only a real forge can tell.',
   'pill:running': 'It counts what an agent left running, and the stand-ins start nothing.',
   'pill:workflow': 'It follows a workflow that Claude Code runs, which the stand-in does not do.',

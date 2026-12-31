@@ -140,10 +140,10 @@ async function openPicture(ui) {
   return viewer
 }
 
-// A wide window keeps the details beside the chat until they are hidden.
-async function hideDetails(ui) {
+// A wide window keeps the side beside the chat until they are hidden.
+async function hideSide(ui) {
   await ui.dismiss()
-  const hide = ui.button('Hide agent details')
+  const hide = ui.button('Hide the right side')
   if (await hide.count()) await hide.click()
 }
 
@@ -336,16 +336,15 @@ export default [
     show: sendPictures,
   }),
   {
-    name: 'chat-details',
+    name: 'chat-side',
     group: 'Chat',
-    covers: ['menu:BandPanelToggle'],
     run: async (ui) => {
       await ui.openChat('reply')
-      await ui.click('Show agent details')
-      await ui.waitFor(ui.page.getByLabel('Agent details', { exact: true }).getByText('Permissions', { exact: true }))
+      await ui.click('Show the right side')
+      await ui.waitFor(ui.page.locator('[data-chat-details]'))
       await ui.moveMouseAway()
     },
-    after: hideDetails,
+    after: hideSide,
   },
   {
     // The time that the message being written goes out, and its card.
@@ -376,12 +375,11 @@ export default [
     covers: ['menu:spawnFooter'],
     run: async (ui) => {
       await ui.openChat('reply')
-      await ui.click('Show agent details')
+      await ui.click(/^Engine: /)
       await ui.click(/^Permissions:/)
       await ui.waitFor(ui.page.getByRole('menuitemradio'))
       await ui.moveMouseAway()
     },
-    after: hideDetails,
   },
   {
     name: 'chat-file-menu',
@@ -509,13 +507,13 @@ export default [
     },
   },
   {
-    // The words that a person selects in a reply can be quoted in the next message.
+    // The words that a person selects in a reply get a comment box under them.
     name: 'chat-quote-selection',
     group: 'Chat',
     run: async (ui) => {
       await ui.openChat('reply')
       await selectReply(ui)
-      await ui.waitFor(ui.button('Quote'))
+      await ui.waitFor(ui.page.locator('[data-quote-box]'))
     },
     after: clearSelection,
   },
@@ -527,7 +525,9 @@ export default [
     run: async (ui) => {
       await ui.openChat('reply')
       await selectReply(ui)
-      await ui.click('Quote')
+      await ui.waitFor(ui.page.locator('[data-quote-box]'))
+      await ui.page.keyboard.type('Say which token')
+      await ui.press('Enter')
       await ui.wait(600)
     },
     after: async (ui) => {

@@ -41,6 +41,7 @@ import { BrowserToolbar, type BrowserToolbarHandle } from './BrowserToolbar'
 import { BrowserViewMenu } from './BrowserViewMenu'
 import { BrowserRecordingIndicator } from './BrowserRecordingIndicator'
 import { useTabRecording } from './useTabRecording'
+import { usePaintingTabsStore } from './paintingTabs'
 import {
   buildBrowserElementBlock,
   guestBoxOnScreen,
@@ -179,7 +180,7 @@ function readWindowZoom(): number {
 }
 
 /** What came of handing a page quote to the chat. */
-type PageQuoteDelivery = 'delivered' | 'no-chat' | 'failed' | 'too-long'
+type PageQuoteDelivery = 'delivered' | 'no-chat' | 'failed' | 'refused'
 
 type BrowserTabProps = {
   workspaceId: string
@@ -196,6 +197,15 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
   // An agent's recording of this tab is captured and encoded here, where the
   // guest is (browser.record_start).
   useTabRecording(tab.id, workspaceId)
+  // While an agent works in the page it goes on painting out of view, or the
+  // agent's screenshots of it would never come.
+  const agentWorksIn = state?.controller === 'agent'
+  useEffect(() => {
+    if (!agentWorksIn) return
+    const { begin, end } = usePaintingTabsStore.getState()
+    begin(`agent:${tab.id}`, tab.id, workspaceId)
+    return () => end(`agent:${tab.id}`)
+  }, [agentWorksIn, tab.id, workspaceId])
   const [picking, setPicking] = useState(false)
   // What a pick does: quote the element (a click on the picker), or copy it
   // (the picker's right-click menu).
@@ -446,7 +456,8 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
   // no chat drawn beside it: the quote goes to the window that holds the chat,
   // the way the diff window's "Add to chat" does, as its token alone. What
   // came of it: taken, no chat to take it, a hand-off that failed on the way,
-  // or a quote too long to carry, which has already been said.
+  // or a quote that is too long to carry or that the chat has no room for,
+  // which has already been said.
   const deliverPageQuote = useCallback(
     async (
       citation: SelectionCitation,
@@ -461,13 +472,22 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
             title: appCopy.panels.agentChat.useChatQuotes.selectionTooLongToQuote,
             description: appCopy.panels.agentChat.useChatQuotes.selectAShorterPassage,
           })
-          return 'too-long'
+          return 'refused'
         }
         const result = await window.api.sendDiffToChat({ workspaceId, text: token }).catch(() => null)
         if (!result || result.refused) return 'failed'
+        if (result.noRoom) {
+          showToast({
+            tone: 'neutral',
+            title: appCopy.panels.agentChat.useChatQuotes.selectionTooLongToQuote,
+            description: appCopy.panels.agentChat.useChatQuotes.noRoomLeftInThe,
+          })
+          return 'refused'
+        }
         return result.accepted ? 'delivered' : 'no-chat'
       }
-      return deliverPageQuoteToWorkspaceChat(workspaceId, citation, anchor, written) !== null ? 'delivered' : 'no-chat'
+      const taken = deliverPageQuoteToWorkspaceChat(workspaceId, citation, anchor, written)
+      return taken === null ? 'no-chat' : taken === false ? 'refused' : 'delivered'
     },
     [paneHost, workspaceId],
   )
@@ -495,13 +515,19 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
   // opened for, whatever becomes of them on the page.
   const quoteBoxRef = useRef<QuoteBoxHandle | null>(null)
   const [writingOn, setWritingOn] = useState<{ selection: BrowserPageSelection; anchor: SelectionAnchor } | null>(null)
-  const quotePageSelection = (selection: BrowserPageSelection, anchor: SelectionAnchor, written: WrittenComment) => {
-    closeQuoteBox()
+  // The box closes once its words are in the chat, or copied where they could
+  // not go there. A chat that has no room for them leaves it open.
+  const quotePageSelection = async (
+    selection: BrowserPageSelection,
+    anchor: SelectionAnchor,
+    written: WrittenComment,
+  ): Promise<boolean> => {
     const citation = pageQuoteOfSelection(selection)
-    void deliverPageQuote(citation, anchor, written).then((delivery) => {
-      if (delivery === 'delivered') sendToGuest(BROWSER_CLEAR_SELECTION_CHANNEL)
-      else if (delivery !== 'too-long') void copyPageQuote(citation, delivery, written.comment)
-    })
+    const delivery = await deliverPageQuote(citation, anchor, written)
+    if (delivery === 'refused') return false
+    closeQuoteBox()
+    if (delivery === 'delivered') sendToGuest(BROWSER_CLEAR_SELECTION_CHANNEL)
+    else void copyPageQuote(citation, delivery, written.comment)
     return true
   }
   const closeQuoteBox = () => {
@@ -523,7 +549,7 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
         }
         const citation = pageQuoteOfElement(picked)
         const delivery = await deliverPageQuote(citation, onScreen(box, picked.viewport))
-        if (delivery === 'delivered' || delivery === 'too-long') return
+        if (delivery === 'delivered' || delivery === 'refused') return
         // A chat that is there but could not be reached is still where the
         // person meant it to go: the quote is copied for them to paste.
         if (delivery === 'failed') return void (await copyPageQuote(citation, delivery))
@@ -675,7 +701,7 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
       // A pane out in a window of its own has no composer beside it: the words
       // go to the window that holds the chat, as a quote's do.
       const toComposer = async (): Promise<boolean> => {
-        if (paneHost !== 'pop-out') return deliverQuoteToWorkspaceChat(workspaceId, words) !== null
+        if (paneHost !== 'pop-out') return Boolean(deliverQuoteToWorkspaceChat(workspaceId, words))
         const handed = await window.api.sendDiffToChat({ workspaceId, text: words }).catch(() => null)
         return handed?.accepted === true && !handed.refused
       }
