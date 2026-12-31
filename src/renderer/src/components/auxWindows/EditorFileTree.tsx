@@ -11,6 +11,7 @@ import { revealLabel } from '../../utils/revealLabel'
 import { hostPlatform } from '../../clientCapabilities'
 import { FileExplorerTree, type FileExplorerTreeHandle, type FileExplorerTreeSource } from '../panels/FileExplorer'
 import { copy as appCopy } from '../../../../shared/copy'
+import { plainPathOf } from '../../../../shared/machine-paths'
 
 // The editor window's file tree: where the open file lives, shown beside it.
 //
@@ -117,7 +118,11 @@ export function EditorFileTree({
           tree rather than a ruled-off band, so the column reads as one piece
           from the window's top to its foot. */}
       <div className="flex h-[36px] shrink-0 items-center gap-1 pl-2 pr-1.5">
-        <Tooltip content={rootPath ?? ''} placement="bottom" wrapperClassName="flex min-w-0 flex-1">
+        <Tooltip
+          content={rootPath ? plainPathOf(rootPath) : ''}
+          placement="bottom"
+          wrapperClassName="flex min-w-0 flex-1"
+        >
           <span className="flex min-w-0 items-center gap-2 text-meta">
             <FileTreeFolderIcon />
             <span className="truncate font-medium text-[color:var(--text-strong)]">

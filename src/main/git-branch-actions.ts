@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
@@ -5,6 +6,8 @@ import type { GitCommandResult, GitRepoOperation, GitResetMode } from './git'
 import { gitPushTarget, originDefaultBranch } from './git-push-target'
 import { getGitBranches, gitRemotes, NOT_ON_A_REMOTE } from './git-read-models'
 import { explainCommitFailure, explainRemoteFailure } from './git-remote-failure'
+import { listGitStashes, restoreGitStash } from './git-stash'
+import { getGitOperationInProgress } from './git-status'
 import { gitRefusal, runGitCommand, toFilesystemPath } from './git-utils'
 import { readBranchName } from './git-branch-span'
 import { copy } from '../shared/copy'
@@ -218,23 +221,26 @@ export async function pullGitBranchWithStash(
   const mergeArgs = (await upstreamWasFetched(repoRoot))
     ? ['merge', '--ff', '--no-edit', '@{upstream}']
     : ['pull', '--no-rebase', '--ff', '--no-edit']
+  // Putting changes aside makes git forget the merge that they belong to.
+  const operation = await getGitOperationInProgress(repoRoot)
+  if (operation) return gitRefusal(copy.main.gitBranchActions.finishBeforePulling(operation))
   const statusResult = await runGitCommand(repoRoot, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])
   if (!statusResult.ok) return statusResult
   if (stop.signal.aborted) return stopped(fetchResult)
   stop.writingFiles = true
 
-  let stashCreated = false
+  let stashed: string | null = null
   if (statusResult.stdout.length > 0) {
-    const stashResult = await runGitCommand(repoRoot, [
-      'stash',
-      'push',
-      '--include-untracked',
-      '-m',
-      copy.main.gitBranchActions.autoStashBeforePull,
-    ])
+    // The stash is shared with every other worktree, so the entry is known by a
+    // name that only this pull gave it, never by being the newest one.
+    const name = copy.main.gitBranchActions.autoStashBeforePull(randomUUID().slice(0, 8))
+    const stashResult = await runGitCommand(repoRoot, ['stash', 'push', '--include-untracked', '-m', name])
     appendGitCommandOutput(outputs, 'stash', stashResult)
     if (!stashResult.ok) return stashResult
-    stashCreated = !/No local changes to save/i.test(`${stashResult.stdout}\n${stashResult.stderr}`)
+    if (!/No local changes to save/i.test(`${stashResult.stdout}\n${stashResult.stderr}`)) {
+      stashed = (await listGitStashes(repoRoot)).stashes.find((stash) => stash.message === name)?.hash ?? null
+      if (!stashed) return gitRefusal(copy.main.gitBranchActions.pullFailedChangesStashed(null))
+    }
   }
 
   const mergeResult = await explainConflictStop(repoRoot, 'merge', await runGitCommand(repoRoot, mergeArgs))
@@ -247,15 +253,15 @@ export async function pullGitBranchWithStash(
     return {
       ...pullResult,
       stdout: outputs.join('\n\n'),
-      message: stashCreated
+      message: stashed
         ? copy.main.gitBranchActions.pullStoppedOnConflictsChangesStashed(pullResult.message)
         : pullResult.message,
     }
   }
 
-  const popResult = stashCreated ? await runGitCommand(repoRoot, ['stash', 'pop']) : null
+  const restored = stashed ? await restoreGitStash(repoRoot, stashed) : null
   // not-copy: The label is the git command that ran.
-  if (popResult) appendGitCommandOutput(outputs, 'stash pop', popResult)
+  if (restored) appendGitCommandOutput(outputs, 'stash apply', restored)
   const stdout = outputs.join('\n\n')
 
   if (!pullResult.ok) {
@@ -263,13 +269,15 @@ export async function pullGitBranchWithStash(
       ...pullResult,
       stdout,
       message:
-        popResult?.ok === false
+        restored?.ok === false
           ? copy.main.gitBranchActions.pullFailedChangesStashed(pullResult.message)
           : pullResult.message,
     }
   }
-  if (popResult?.ok === false) {
-    return { ...popResult, stdout, message: copy.main.gitBranchActions.stashReapplyDidNotFinish(popResult.message) }
+  if (restored?.ok === false) {
+    // On conflicts git names them on stdout, and the message is only the command that failed.
+    const reason = /conflict/i.test(restored.stdout) ? null : restored.message
+    return { ...restored, stdout, message: copy.main.gitBranchActions.stashReapplyDidNotFinish(reason) }
   }
   return { ...pullResult, stdout: stdout || pullResult.stdout, message: null }
 }

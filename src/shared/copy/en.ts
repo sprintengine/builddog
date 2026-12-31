@@ -3765,11 +3765,13 @@ export const en = {
         `${message ?? 'Git pull failed.'}\n\nYour changes are safe in the Git stash, but they couldn’t be put back cleanly. Find them under Stashes.`,
       pullStoppedOnConflictsChangesStashed: (message: string | null) =>
         `${message ?? 'The merge stopped on conflicts.'}\n\nYour uncommitted changes are safe in the Git stash. Once the conflicts are resolved, put them back from Stashes.`,
+      finishBeforePulling: (operation: 'merge' | 'rebase' | 'cherry-pick' | 'revert') =>
+        `A ${operation} isn’t finished yet. Finish it or abort it, then pull.`,
       pushStopped: 'Push stopped. If it had already reached the remote, Fetch will show it.',
       fetchStopped: 'Fetch stopped.',
       pullStopped: 'Pull stopped. Your files haven’t changed.',
       stashReapplyDidNotFinish: (message: string | null) =>
-        `${message ?? 'Git reapplied the stash with conflicts.'}\n\nThe pull finished, but your stashed changes couldn't be put back cleanly. Resolve any conflicts in your files. If there are conflicts, Git also keeps your changes in the stash.`,
+        `${message ?? 'Git reapplied the stash with conflicts.'}\n\nThe pull finished, but your stashed changes couldn't be put back cleanly. Resolve any conflicts in your files. Your changes are also still in the stash. Find them under Stashes.`,
       refNamesCannotStartWithDash: (kind: 'branch' | 'tag') =>
         `${kind === 'branch' ? 'Branch' : 'Tag'} names cannot start with a dash.`,
       cannotFindBranchOrCommit: (target: unknown) => `Cannot find branch or commit "${target}".`,
@@ -3790,7 +3792,7 @@ export const en = {
         `You're not on a branch (HEAD is detached), so you can't ${operation}. Check out a branch first.`,
       commitStashOrDiscardBefore: (operation: 'merge' | 'rebase' | 'cherry-pick' | 'revert') =>
         `Commit, stash, or discard your tracked changes ${{ merge: 'before merging', rebase: 'before rebasing', 'cherry-pick': 'before cherry-picking', revert: 'before reverting a commit' }[operation]}.`,
-      autoStashBeforePull: 'BuildDog auto-stash before pull',
+      autoStashBeforePull: (id: string) => `BuildDog auto-stash before pull (${id})`,
       chooseADifferentBranchToMerge: 'Choose a different branch or commit to merge.',
       chooseADifferentBranchToRebaseOnto: 'Choose a different branch or commit to rebase onto.',
       cherryPickingAMergeCommit:
@@ -7015,7 +7017,6 @@ export const en = {
     extensionsProvider: {
       notReadYetOpenIt: 'Open this in Extensions once to see its skills and plugins here.',
       notReadYet: 'Not read yet',
-      marketplace: 'Marketplace',
       installed: 'Installed',
     },
   },
@@ -10379,6 +10380,8 @@ export const en = {
       },
       // mobile/src/features/conversations/ConversationScreen.tsx
       conversationScreen: {
+        aScheduledMessageCarriesText:
+          'Scheduled messages can only have text. Remove the pictures and files first, or send it now.',
         getsTheConversation: 'gets this conversation with your next message',
         commandOutput: 'Command output',
         chat: 'Chat',
@@ -10538,6 +10541,12 @@ export const en = {
         thisDesktop: 'This desktop',
         signedOut: (desktop: unknown) => `${desktop} no longer accepts this phone.`,
         notAnswering: (desktop: unknown) => `${desktop} is offline.`,
+        updateDesktop: (desktop: unknown) =>
+          `${desktop} has an older version of BuildDog than this phone. Update BuildDog on that computer.`,
+        updatePhone: (desktop: unknown) =>
+          `${desktop} has a newer version of BuildDog than this phone. Update the app on this phone.`,
+        updateEither: (desktop: unknown) =>
+          `${desktop} and this phone have versions of BuildDog that don’t work together. Update the older one.`,
         chatsFrom: (ago: unknown) => `Its chats here are from ${ago}.`,
         pairAgain: 'Pair again',
         didNotAnswer: 'The desktop didn’t respond in time.',
@@ -10672,6 +10681,7 @@ export const en = {
         thatTimeHasPassedPick: 'That time has passed. Pick a later one.',
         didNotScheduleIt: (desktopName: unknown) => `${desktopName} couldn’t schedule it.`,
         theChatDidNotStart: 'The chat didn’t start.',
+        yourMessageIsInNewChat: 'Your message is in New chat.',
         theFileCouldNotBe: 'Couldn’t add the file.',
         thePictureCouldNotBe: 'Couldn’t add the picture.',
         didnTAnswerIsTailscale: (name: unknown) => `${name} didn’t answer. Is Tailscale on for both devices?`,
@@ -10694,6 +10704,10 @@ export const en = {
         startingOn: (desktop: string) => `Starting on ${desktop}…`,
         schedulingOn: (desktop: string) => `Scheduling on ${desktop}…`,
         makingItsContainer: 'Setting up its container',
+        aFreshContainerNeedsAProject: 'This was to run in a fresh container, and that needs a project.',
+        noFreshContainerOn: (desktop: string) =>
+          `This was to run in a fresh container, but ${desktop} doesn’t make them now.`,
+        runOn: (desktop: string) => `Run on ${desktop}`,
         didNotSayWhereItsContainer: (machine: string) =>
           `${machine} started the chat in a container. Find it under Chats.`,
         schedule: 'Schedule',
@@ -17478,6 +17492,8 @@ export const en = {
       },
       // src/server/web/preview-service.ts
       previewService: {
+        offByPolicy: (organization: string) =>
+          `${organization} has turned off the browser in this BuildDog, so it opens no previews.`,
         aPreviewIsOfA: 'Enter a port number to preview.',
         portIsBuildDogsOwn: (port: unknown) => `Port ${port} is BuildDog's own.`,
         portsBelowAreNotPreviewed: (port: unknown) => `Ports below ${port} can't be previewed.`,
@@ -19611,6 +19627,10 @@ export const en = {
         freshChipLabel: (where: string) => `A fresh container, on ${where}`,
         onlyAChatRunsInAFreshContainer: 'Only a chat runs in a fresh container',
         pickAChatOrThisComputer: 'Pick a chat, or run this one on this computer.',
+        theContainerIsNotReady: 'A fresh container can’t be made yet',
+        tryAgainOrPickAnotherPlace: 'Docker hasn’t answered. Try again in a moment, or pick where this chat runs.',
+        containersAreOff: 'Containers aren’t available here any more',
+        sendAgainToStartOnThisComputer: 'Send it again to start the chat on this computer instead.',
         removeTheAttachedFilesPicturesAndSkills:
           'Remove the attached files, pictures and skills, or run the chat on this computer.',
         // The first line that New chat shows once Enter starts a fresh container, before its machine says a step.
@@ -20034,13 +20054,10 @@ export const en = {
         builtInAutomationsTerminals: 'Built-in: automations, terminals, browser',
         skills: 'Skills',
         mCPServers: 'MCP servers',
-        browse: 'Browse',
         skillsAndMCPs: 'Skills and MCPs',
         show: 'Show',
-        searchTheMarketplace: 'Search the marketplace',
         searchMCPServers: 'Search MCP servers',
         searchSkills: 'Search skills',
-        searchTheMarketplace2: 'Search the marketplace',
         searchMCPServers2: 'Search MCP servers',
         searchSkills2: 'Search skills',
         skillsAndMCPServers: 'Skills and MCP servers',
@@ -20048,8 +20065,6 @@ export const en = {
         manageExtensions: 'Manage extensions →',
         installing: 'Installing',
         adding: 'Adding',
-        marketplace: 'Marketplace',
-        installed: 'Installed',
         install: 'Install',
         thatDidNotWork: 'That did not work.',
         openAProjectFolderTo: 'Open a folder to install skills.',
@@ -20067,8 +20082,6 @@ export const en = {
         couldntInstall: 'Couldn’t install',
         couldntAdd: 'Couldn’t add',
         couldNotListThatMachines: 'Couldn’t list that machine’s skills.',
-        theMarketplaceCouldNotBe: 'Couldn’t load the marketplace.',
-        theMarketplaceIsEmpty: 'The marketplace is empty',
         skillsInThisWorkspace: 'Skills in this workspace',
         availableToInstall: 'Available to install',
         connected: 'Connected',

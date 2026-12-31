@@ -27,13 +27,13 @@ import 'flexlayout-react/style/combined.css'
 import { FLEX_LAYOUT_ICONS } from './flexLayoutIcons'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { showToast } from '../../store/toastStore'
+import { closeTabsAsking, filePathOfTab } from './pane/closeFileTabs'
 import { saveFileBeforeClose, type AskToOverwrite } from './pane/saveFileBeforeClose'
 import { askChatChange } from '../../studio/pendingChatChanges'
 import { chatViewOfWorkspace, selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
 import { openExternalFileWindow } from '../auxWindows/openFileWindow'
 import { getRendererHost, selectModuleEnabled } from '../../modules'
-import { guardsExtensionEditorClose } from '../../modules/extension-editors'
 import { basename, samePath } from '../../utils/paths'
 import { isServerDocument } from '../../utils/serverDocuments'
 import { EXTENSIONS_BROWSE_DEEPLINK } from '../settings/extensionsRoute'
@@ -1244,24 +1244,29 @@ function WorkspaceLayoutBody({
     [closeFile, terminalSessions, updateAgent, workspaceAgents, workspaceId],
   )
 
-  const closeTab = useCallback(
-    (node: TabNode) => {
-      const close = () => {
-        cleanupNode(node)
-        modelRef.current?.doAction(Actions.deleteTab(node.getId()))
-      }
-      if (!guardsExtensionEditorClose(workspaceId, node, close)) close()
+  const closeTabs = useCallback(
+    (nodes: readonly TabNode[]) => {
+      const tabs = nodes.map((node) => ({
+        path: filePathOfTab(node),
+        close: () => {
+          // Closed some other way while its question was open.
+          if (!modelRef.current?.getNodeById(node.getId())) return
+          cleanupNode(node)
+          modelRef.current.doAction(Actions.deleteTab(node.getId()))
+        },
+      }))
+      void closeTabsAsking(workspaceId, tabs, dialog)
     },
-    [cleanupNode, workspaceId],
+    [cleanupNode, dialog, workspaceId],
   )
+  const closeTab = useCallback((node: TabNode) => closeTabs([node]), [closeTabs])
 
   // What the layout itself asks for. The model's own doAction does not come
   // through here, so closing or hiding a tab by it runs no cleanup of its own.
   const handleAction = useCallback(
     (action: Action) => {
       if (action.type === Actions.DELETE_TAB) {
-        // The whole close is `closeTab`'s: a file open in an extension's editor
-        // hands over its edits, and asks about any that would be lost, first.
+        // The whole close is `closeTab`'s: a file with unsaved edits asks first.
         const node = modelRef.current?.getNodeById(action.data.node)
         if (node instanceof TabNode) {
           closeTab(node)
@@ -1354,13 +1359,16 @@ function WorkspaceLayoutBody({
       const parent = node.getParent()
       if (!(parent instanceof TabSetNode)) return
 
-      // A copy: each close takes its tab out of the list the strip hands back.
-      ;[...parent.getChildren()].forEach((child) => {
-        if (!(child instanceof TabNode) || child.getId() === node.getId() || !child.isEnableClose()) return
-        closeTab(child)
-      })
+      closeTabs(
+        parent
+          .getChildren()
+          .filter(
+            (child): child is TabNode =>
+              child instanceof TabNode && child.getId() !== node.getId() && child.isEnableClose(),
+          ),
+      )
     },
-    [closeTab],
+    [closeTabs],
   )
 
   const hideAllAgentTabs = useCallback(() => {

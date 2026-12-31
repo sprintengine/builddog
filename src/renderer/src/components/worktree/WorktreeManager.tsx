@@ -46,6 +46,7 @@ import { worktreesApi } from '../../studio/worktrees'
 import { agentDisplayTitle } from '../../../../shared/agent-state'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
+import { plainPathOf } from '../../../../shared/machine-paths'
 
 type WorktreeMessage = {
   tone: 'neutral' | 'error' | 'success'
@@ -854,7 +855,7 @@ export default function WorktreeManager({
                         ? 'text-[color:var(--text-subtle)] line-through decoration-[color:var(--text-subtle)]'
                         : 'text-[color:var(--text-default)]'
                     }`}
-                    title={row.path}
+                    title={plainPathOf(row.path)}
                   >
                     {rowLabel(row, poolSlot)}
                   </div>

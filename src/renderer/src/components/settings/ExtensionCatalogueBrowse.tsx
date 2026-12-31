@@ -94,6 +94,15 @@ function ListingMark({
   )
 }
 
+/** What a listing offers here: its own state, unless the machine's managed policy refuses what its button would do. */
+function offeredState(listing: StudioCatalogueListing, refusal: string | null): ReturnType<typeof installState> {
+  const state = installState(listing)
+  return refusal && (state.kind === 'install' || state.kind === 'update') ? { kind: 'blocked', words: refusal } : state
+}
+
+/** Why the managed policy of the machine shown refuses a listing, in words; null when it may be installed. */
+export type ListingRefusal = (catalogue: string, listing: StudioCatalogueListing) => string | null
+
 /** The marks' size in a row: the Extensions page's. */
 const ROW_ICON_SIZE = 30
 
@@ -116,6 +125,7 @@ function ListingRow({
   catalogue,
   listing,
   busy,
+  refusal,
   onOpen,
   onInstall,
   onUpdate,
@@ -123,11 +133,12 @@ function ListingRow({
   catalogue: string
   listing: StudioCatalogueListing
   busy: boolean
+  refusal: string | null
   onOpen: () => void
   onInstall: (() => void) | null
   onUpdate: (() => void) | null
 }): JSX.Element {
-  const state = installState(listing)
+  const state = offeredState(listing, refusal)
   const words =
     state.kind === 'installed'
       ? copy.settings.extensionCatalogueBrowse.installed
@@ -220,6 +231,7 @@ export function CatalogueListingRows({
   listings,
   onOpen,
   busyId,
+  refusalOf,
   onInstall,
   onUpdate,
 }: {
@@ -227,6 +239,7 @@ export function CatalogueListingRows({
   onOpen: (catalogue: string, id: string) => void
   /** The extension whose install or update is under way, whose row shows it. */
   busyId: string | null
+  refusalOf: ListingRefusal
   /** Starts the install; the row stays busy until what it returns has settled. */
   onInstall: ((from: CatalogueInstallSource) => void | Promise<void>) | null
   onUpdate: ((id: string, version: string) => void) | null
@@ -262,6 +275,7 @@ export function CatalogueListingRows({
           catalogue={catalogue}
           listing={listing}
           busy={pressed === listing.id || busyId === listing.id}
+          refusal={refusalOf(catalogue, listing)}
           onOpen={() => onOpen(catalogue, listing.id)}
           onInstall={onInstall ? () => void install(catalogue, listing) : null}
           onUpdate={onUpdate ? () => onUpdate(listing.id, listing.version) : null}
@@ -276,6 +290,7 @@ export function ExtensionCataloguePage({
   catalogue,
   id,
   busy,
+  refusalOf,
   onBack,
   onInstall,
   onUpdate,
@@ -283,6 +298,7 @@ export function ExtensionCataloguePage({
   catalogue: string
   id: string
   busy: boolean
+  refusalOf: ListingRefusal
   onBack: () => void
   /** Install the release this page shows: all of it, so a catalogue that lists anything else now is refused. */
   onInstall: ((from: CatalogueInstallSource) => void) | null
@@ -343,7 +359,7 @@ export function ExtensionCataloguePage({
       </div>
     )
 
-  const state = installState(entry)
+  const state = offeredState(entry, refusalOf(catalogue, entry))
   const access = accessItems(entry.permissions)
   const source = `${entry.source.url}${entry.source.path ? ` (${entry.source.path})` : ''} at ${entry.commit.slice(0, 12)}`
   return (

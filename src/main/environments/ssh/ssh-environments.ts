@@ -223,6 +223,8 @@ export class SshEnvironments {
   private readonly preparing = new Map<string, string>()
   /** The chats' containers being started again now, by id. */
   private readonly starting = new Set<string>()
+  /** The containers that Docker is being asked to stop now, by id, each with its answer to come. */
+  private readonly stopping = new Map<string, Promise<SshEnvironmentResult>>()
   private tree: { dir: string; digest: string } | null | undefined
   private readonly path: string
   private readonly log: (message: string) => void
@@ -550,7 +552,12 @@ export class SshEnvironments {
   }
 
   list(): SshEnvironmentSummary[] {
-    return this.saved.map((saved) => {
+    return this.saved.map((each) => {
+      // One that is being stopped is shown as stopped at once, though its record waits for Docker.
+      const saved =
+        each.container && this.stopping.has(each.id)
+          ? { ...each, container: { ...each.container, stopped: true } }
+          : each
       const refused = this.sshRefusal(saved)
       if (refused)
         return {
@@ -677,6 +684,7 @@ export class SshEnvironments {
     // The long-lived agents' container is woken by their computer alone, which checks the switch and the image first.
     if (this.stopped(id) && isResidentsContainer(this.get(id)))
       return { ok: false, message: copy.main.environments.container.residentsComputer.asleep }
+    await this.stopping.get(id)
     // The person asked for it: a chat's container that was stopped is started again.
     if (this.stopped(id)) this.updateContainer(id, { stopped: false })
     return this.asked(() => machine.connect({ interactive: true }))
@@ -1036,15 +1044,16 @@ export class SshEnvironments {
     return { ok: true }
   }
 
-  /** Whether a chat's container is stopped while its chat rests. */
+  /** Whether a chat's container is stopped while its chat rests, or being stopped now. */
   private stopped(id: string): boolean {
-    return this.get(id)?.container?.stopped === true
+    return this.get(id)?.container?.stopped === true || this.stopping.has(id)
   }
 
   /**
-   * Stop a chat's container while its chat is idle or settled: marked stopped
-   * first, so nothing in the background starts it again, then its session is
-   * let go and Docker stops it. Its files stay.
+   * Stop a chat's container while its chat is idle or settled: its session is
+   * let go and Docker stops it. Nothing in the background starts it again
+   * meanwhile, and it is marked stopped once Docker says that it is. Its files
+   * stay.
    */
   async stopChatContainer(id: string): Promise<SshEnvironmentResult> {
     if (!this.get(id)?.container?.chat)
@@ -1061,19 +1070,37 @@ export class SshEnvironments {
     return this.stopContainer(id)
   }
 
-  private async stopContainer(id: string): Promise<SshEnvironmentResult> {
+  /** Ask Docker to stop a container. Calls made at once share one answer. */
+  private stopContainer(id: string): Promise<SshEnvironmentResult> {
+    const running = this.stopping.get(id)
+    if (running) return running
+    const stopping = this.askToStop(id).finally(() => {
+      this.stopping.delete(id)
+      this.changed()
+    })
+    this.stopping.set(id, stopping)
+    this.changed()
+    return stopping
+  }
+
+  private async askToStop(id: string): Promise<SshEnvironmentResult> {
     const saved = this.get(id)
     if (!saved?.container)
       return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
-    this.updateContainer(id, { stopped: true })
-    this.machines.get(id)?.rest()
     const where = this.hostWords(saved.container.host)
+    // Its chat was used since the stop was decided, so it is left to start.
+    if (this.starting.has(id))
+      return { ok: false, message: copy.main.environments.ssh.sshEnvironments.theContainerWasNotStopped(where, '') }
+    this.machines.get(id)?.rest()
     // In the background: an SSH machine that would ask a question is left as it is.
     const result = await this.docker(saved.container.host, saved.container, { interactive: false })
       .stop(saved.container.name, saved.container.context ?? null, { timeoutMs: 60_000 })
       .catch((error: unknown) => ({ stopped: null, said: errorMessage(error) }))
     const said = result.stopped
-    if (said === 'yes' || said === 'absent') return { ok: true }
+    if (said === 'yes' || said === 'absent') {
+      this.updateContainer(id, { stopped: true })
+      return { ok: true }
+    }
     const last = result.said
     this.log(`The container ${saved.container.name} on ${where} was not stopped (${said ?? 'no answer'}): ${last}`)
     return { ok: false, message: copy.main.environments.ssh.sshEnvironments.theContainerWasNotStopped(where, last) }
@@ -1105,6 +1132,7 @@ export class SshEnvironments {
   private async startContainer(id: string, ms: number): Promise<SshEnvironmentResult> {
     const refused = this.policyRefusal(id)
     if (refused) return { ok: false, message: refused }
+    await this.stopping.get(id)
     if (this.stopped(id)) this.updateContainer(id, { stopped: false })
     if (this.connection(id)) return { ok: true }
     this.starting.add(id)

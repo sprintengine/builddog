@@ -4,10 +4,12 @@ import type { EnvironmentId, SharedPlace } from '../../../../../packages/studio-
 import { copy } from '../../../../shared/copy'
 import type { EnvironmentEntry } from '../../../../shared/environments'
 import type { MachineKind } from '../../../../shared/machine-identity'
+import { policyAllows } from '../../../../shared/policy/policy-limits'
 import { addedByWords, placeSentence, placeViews, type PlaceView } from '../../../../shared/place-states'
 import { clientSupports } from '../../clientCapabilities'
 import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { useSharedPlaces } from '../../hooks/useSharedPlaces'
+import { useManagedPolicy } from '../../studio/managedPolicy'
 import { windowPolicyAllows } from '../../studio/policyFeatures'
 import { writePlaceRecord } from '../../studio/sharedPlaces'
 import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
@@ -39,6 +41,7 @@ export function usePlaceViews(environments: readonly EnvironmentEntry[]): {
   const read = useSharedPlaces()
   const presence = useTailnetPresence()
   const nameMachine = useMachineNamer()
+  const managed = useManagedPolicy()
   const views = useMemo(() => {
     if (!read) return []
     const byId = new Map(environments.flatMap((entry) => (entry.environmentId ? [[entry.environmentId, entry]] : [])))
@@ -52,8 +55,12 @@ export function usePlaceViews(environments: readonly EnvironmentEntry[]): {
         const entry = byId.get(id)
         return entry ? nameMachine(entry.machine, entry.displayName) : null
       },
+      sshRefused:
+        managed && !policyAllows(managed.policy, 'sshMachines')
+          ? copy.main.environments.ssh.sshPolicy.offByPolicy(managed.organization)
+          : null,
     })
-  }, [read, environments, presence.mesh, nameMachine])
+  }, [read, environments, presence.mesh, nameMachine, managed])
   const addedByOf = useCallback(
     (id: EnvironmentId | null) => addedByWords(id ? views.find((each) => each.place.id === id) : undefined),
     [views],
@@ -239,7 +246,7 @@ export function LearnedPlaceRows({
                   </span>
                 )
               }
-              recessed={view.here.kind === 'cannot-open'}
+              recessed={view.here.kind === 'cannot-open' || view.here.kind === 'refused'}
               name={view.place.name}
               stateLine={sentence}
               {...(onForget

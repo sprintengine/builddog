@@ -48,6 +48,7 @@ const records: Record<string, ConversationListWorkspace> = {
 function host(lifecycleList: boolean) {
   const runtime = {
     listSessions: () => ({ ok: true, sessions: [] }),
+    awaitsAnswer: async () => false,
     listThreads: async (key: { workspaceId: string }) => ({ ok: true, threads: threads[key.workspaceId] ?? [] }),
     getProviderCapabilities: () => undefined,
   } as unknown as ConversationBackend

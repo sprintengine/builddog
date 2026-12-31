@@ -447,6 +447,39 @@ test('a chat that is working, or asking something, is not moved', async () => {
   expect(await chat.move('pointed')).toMatchObject({ ok: false, message: expect.stringContaining('Answer the agent') })
 })
 
+test('a chat still waits for the answer to its question once its session is gone', async () => {
+  const ask: NonNullable<Script['extra']> = (input) => [
+    event(input, 'approval_requested', {
+      requestId: 'asked',
+      kind: 'question',
+      blocking: false,
+      questions: [{ question: 'Which tag?' }],
+    }),
+  ]
+  const script: Script = {}
+  const chat = await setup('told', script)
+  const awaits = async () => {
+    const listed = await chat.runtime.listThreads(chat.key)
+    assert.ok(listed.ok)
+    return chat.runtime.awaitsAnswer(chat.key, listed.threads[0]!.lastSeq)
+  }
+  await chat.send('one')
+  await chat.restart()
+  expect(await awaits()).toBe(false)
+
+  script.extra = ask
+  await chat.send('two')
+  await chat.restart()
+  expect(await awaits()).toBe(true)
+
+  // Answered, in a session that then goes too.
+  delete script.extra
+  const sessionId = await chat.start()
+  assert.ok((await chat.runtime.respondToRequest({ sessionId, requestId: 'asked', approved: false })).ok)
+  await chat.restart()
+  expect(await awaits()).toBe(false)
+})
+
 test('a chat kept to a mode is not moved to an agent that has no such mode', async () => {
   const chat = await setup('told')
   await chat.send('one')

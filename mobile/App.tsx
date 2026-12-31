@@ -141,7 +141,7 @@ function AppShell() {
     setRemovedPlaceIds(list.removedPlaceIds ?? []);
   };
 
-  // What each tailnet desktop says it speaks, re-read on foreground. A Studio updates under a standing pairing, so the pair-time answer
+  // What each tailnet desktop says it speaks, re-read as the app opens and on foreground. A Studio updates under a standing pairing, so the pair-time answer
   // goes stale; one GET per desktop per foreground keeps the desktop's row
   // honest about which side is behind, and is how the chat list learns that a
   // desktop now streams chats (`conversations`). Nothing is written when
@@ -149,6 +149,8 @@ function AppShell() {
   const sessionsRef = useRef(sessions);
   sessionsRef.current = sessions;
   useEffect(() => {
+    // Before the stored pairings are read there is no desktop to ask.
+    if (!pairingsRead) return;
     let live = true;
     const refreshDeclarations = async () => {
       const paired = sessionsRef.current.filter((candidate) => candidate.status !== "revoked");
@@ -192,7 +194,7 @@ function AppShell() {
     };
     // Reads the ref, so a new pairing is picked up on the next foreground
     // rather than re-running for every list change.
-  }, [sessionListStore]);
+  }, [sessionListStore, pairingsRead]);
 
   // Every screen shares the desktops' connections, so the app wakes them,
   // whichever screen is in front: the chat list has none of its own to wake.

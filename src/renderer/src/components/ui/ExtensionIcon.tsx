@@ -13,7 +13,7 @@ import React, { useState, type JSX } from 'react'
 import { glyphGraphemeCount } from '../../../../shared/skills'
 import { useArtworkSrc } from '../../studio/remoteArtwork'
 import { iconHasOwnPlate } from './iconPlate'
-import { mcpBrandIcon } from './mcpBrandIcons'
+import { useMcpBrandIcon } from './mcpBrandIconsLoader'
 import { mcpMonogram } from './mcpMonogram'
 
 export function ExtensionIcon({
@@ -67,6 +67,9 @@ export function ExtensionIcon({
   // does, the slot shows what it would show with no picture.
   const shown = useArtworkSrc(icon)
   const picture = icon && shown && failedSrc !== icon ? shown : null
+  // Undefined until the brand marks have arrived. The slot is then its chip
+  // alone, at its full size, so that no monogram flashes before a mark.
+  const brand = useMcpBrandIcon(mark || glyph || picture ? null : slug)
   // Per-entry icon (data URI or https URL) wins. When it brings its own plate
   // — an app icon — it wears no chip: a white plate behind a framed thing is a
   // second frame (owner ruling 2026-09-01). Everything else keeps the chip
@@ -89,7 +92,6 @@ export function ExtensionIcon({
       />
     )
   }
-  const brand = picture ? null : mcpBrandIcon(slug)
   // `overflow-hidden` is the last guard on the glyph: the validator caps it at
   // two graphemes and the size below fits two, but a string that is wider than
   // its count promised still ends at the chip's edge and not across the name.
@@ -143,7 +145,7 @@ export function ExtensionIcon({
         >
           <path d={brand.path} fill={`#${brand.hex}`} />
         </svg>
-      ) : (
+      ) : brand === undefined ? null : (
         <span
           style={{ fontSize: Math.round(size * 0.42) }}
           className="font-mono font-semibold text-[color:var(--icon-chip-ink)]"

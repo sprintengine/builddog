@@ -9,7 +9,8 @@ import type { RemoteConversation, RemoteSessionRow } from '../otherMachines/remo
  * the session alone left a row blank after a restart. The list reads the
  * chat's transcript, as it does for every device that follows this computer.
  *
- * Only an agent with something to say is here: a reply, or a failure. A chat
+ * Only an agent with something to say is here: a reply, a failure, or a
+ * question that still waits for an answer. A chat
  * keeps the array it had while its agents say the same, so its row, which is
  * memoized, is not drawn again each time that the list is read.
  */
@@ -20,13 +21,18 @@ export function listedAgentsByChat(
   const byChat = new Map<string, readonly ConversationSessionSummary[]>()
   for (const row of rows) {
     if (row.route !== WINDOW_STUDIO_ROUTE) continue
-    const agents = row.agents.filter((agent) => agent.replyPreview || agent.phase === 'failed').map(atRest)
+    const agents = row.agents.filter((agent) => agent.replyPreview || saysAtRest(agent.phase)).map(atRest)
     if (agents.length === 0) continue
     const prior = previous?.get(row.workspaceId)
     byChat.set(row.workspaceId, prior && saysTheSame(prior, agents) ? prior : agents)
   }
   return byChat
 }
+
+/** The phases that outlast a session. An agent listed in any other has finished. */
+type PhaseAtRest = 'failed' | 'waiting_for_input'
+const saysAtRest = (phase: RemoteSessionRow['phase']): phase is PhaseAtRest =>
+  phase === 'failed' || phase === 'waiting_for_input'
 
 /** A listed agent as the summary a chat's line is drawn from: at rest, whatever it was doing when its session ended. */
 function atRest(agent: RemoteSessionRow): ConversationSessionSummary {
@@ -39,7 +45,7 @@ function atRest(agent: RemoteSessionRow): ConversationSessionSummary {
     modelId: agent.modelId ?? '',
     displayName: agent.title,
     status: 'stopped',
-    phase: agent.phase === 'failed' ? 'failed' : 'completed',
+    phase: saysAtRest(agent.phase) ? agent.phase : 'completed',
     createdAt: finishedAt ?? 0,
     updatedAt: finishedAt ?? 0,
     ...(finishedAt === undefined ? {} : { lastTurnEndedAt: finishedAt }),

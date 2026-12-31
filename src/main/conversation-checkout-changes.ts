@@ -251,6 +251,37 @@ export function createConversationCheckoutChanges(deps: {
     return stepsOf(top)
   }
 
+  // The last step listed in each checkout, and how the checkout read just
+  // before, so that reading one file after another does not list the step each
+  // time. The list says only which files may be read and how each one changed:
+  // their text is always read as it is now.
+  type Listed = { key: string; reading: string | null; diff: Awaited<ReturnType<typeof diffBranchSelection>> }
+  const listings = new Map<string, Listed>()
+  // The branch's base is part of a listing, and it can move while the checkout stands still.
+  const listingKey = async (top: string, selection: ConversationChangesSelection): Promise<string> =>
+    selection.kind === 'commit'
+      ? selection.hash
+      : selection.kind === 'uncommitted'
+        ? 'uncommitted'
+        : `span:${(await stepsOf(top)).baseOid}`
+  const listStep = async (top: string, selection: ConversationChangesSelection, reading: string | null) => {
+    const key = await listingKey(top, selection)
+    const diff = await diffBranchSelection(top, selection)
+    listings.set(top, { key, reading, diff })
+    return diff
+  }
+  /** One file of a step, from the held list while the checkout has not moved. */
+  const listedFile = async (top: string, selection: ConversationChangesSelection, path: string) => {
+    // A commit reads the same whatever the checkout does.
+    const reading = selection.kind === 'commit' ? selection.hash : await readingOf(top)
+    const held = listings.get(top)
+    if (held && reading && held.reading === reading && held.key === (await listingKey(top, selection))) {
+      const file = held.diff.files.find((entry) => entry.path === path)
+      if (file) return file
+    }
+    return (await listStep(top, selection, reading)).files.find((entry) => entry.path === path)
+  }
+
   return {
     watch(chat, listener) {
       let stopped = false
@@ -300,7 +331,11 @@ export function createConversationCheckoutChanges(deps: {
       if (!top) return { ok: false, code: 'not_found', message: NO_CHECKOUT }
       if (!(await allowed(top, selection)))
         return { ok: false, code: 'not_found', message: copy.main.conversationCheckoutChanges.thatCommitIsNotOne }
-      const diff = await diffBranchSelection(top, selection)
+      const diff = await listStep(
+        top,
+        selection,
+        selection.kind === 'commit' ? selection.hash : (watched.get(top)?.reading ?? (await readingOf(top))),
+      )
       return {
         ok: true,
         files: diff.files.slice(0, CONVERSATION_MAX_CHANGED_FILES).map((file) => ({
@@ -321,7 +356,7 @@ export function createConversationCheckoutChanges(deps: {
       if (!(await allowed(top, selection)))
         return { ok: false, code: 'not_found', message: copy.main.conversationCheckoutChanges.thatCommitIsNotOne }
       // Only a file the step lists, as it reads now.
-      const listed = (await diffBranchSelection(top, selection)).files.find((file) => file.path === path)
+      const listed = await listedFile(top, selection, path)
       if (!listed)
         return { ok: false, code: 'not_found', message: copy.main.conversationCheckoutChanges.thatFileIsNotAmong }
       // The revisions the Diff tab reads a step between (branchSteps.ts,

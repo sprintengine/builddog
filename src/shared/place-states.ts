@@ -52,6 +52,8 @@ export type PlaceHere =
   | { kind: 'known' }
   | { kind: 'introducing' }
   | { kind: 'needs-set-up' }
+  /** The managed policy of this device does not allow it; `words` says so. */
+  | { kind: 'refused'; words: string }
   /** A WSL distribution or an SSH machine that a phone opens through the desktop that holds it. */
   | { kind: 'carried' }
   | { kind: 'cannot-open'; why: PlaceUnreachable }
@@ -87,6 +89,8 @@ export function placeViews(input: {
   client: 'desktop' | 'phone' | 'browser'
   /** What this device calls a machine, when it has a name for it. */
   nameOf: (id: EnvironmentId) => string | null
+  /** Why the managed policy of this desktop opens no SSH machine, in words, when it does not. */
+  sshRefused?: string | null
 }): PlaceView[] {
   const places = sharedPlacesOf(input.shared)
   const listedAs = new Map(places.map((place) => [place.id, place.name]))
@@ -125,7 +129,8 @@ export function placeViews(input: {
       }
       case 'ssh':
         if (carriedBy(place.addedBy)) return carried()
-        return view(input.client === 'phone' ? { kind: 'cannot-open', why: 'ssh' } : { kind: 'needs-set-up' })
+        if (input.client === 'phone') return view({ kind: 'cannot-open', why: 'ssh' })
+        return view(input.sshRefused ? { kind: 'refused', words: input.sshRefused } : { kind: 'needs-set-up' })
       case 'container':
         if (input.client === 'phone') return view({ kind: 'cannot-open', why: 'elsewhere' })
         // The container of a paired machine is listed among this device's
@@ -165,6 +170,8 @@ export function placeSentence(view: PlaceView): string {
       return words.introducing(named)
     case 'needs-set-up':
       return words.needsSetUp(named)
+    case 'refused':
+      return view.here.words
     case 'carried':
       return words.carried(named)
     case 'cannot-open':

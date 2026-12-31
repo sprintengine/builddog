@@ -16,6 +16,7 @@ import {
   type ChatListRow,
 } from "../conversations/conversationListLogic";
 import type { SubagentChatParent } from "../conversations/subagentLogic";
+import { projectKey, projectNeedsYou, type PhoneProject } from "../projects/phoneProjects";
 import type { Resident } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
 
@@ -44,8 +45,11 @@ export interface Notice {
   machine: string | null;
   /** When it happened, for the row's age. */
   at: number;
-  /** Where opening it lands: the chat itself, or the chat of one of the person's long-lived agents. */
-  target: { deviceId: string; thread: ConversationThread; parent?: SubagentChatParent } | { deviceId: string; residentId: string };
+  /** Where opening it lands: the chat itself, the chat of one of the person's long-lived agents, or a project's chat. */
+  target:
+    | { deviceId: string; thread: ConversationThread; parent?: SubagentChatParent }
+    | { deviceId: string; residentId: string }
+    | { deviceId: string; projectId: string };
 }
 
 export interface NoticeBuildInput {
@@ -57,6 +61,8 @@ export interface NoticeBuildInput {
   machines?: ReadonlyMap<string, string>;
   /** The person's long-lived agents, which are in no chat list. */
   residents?: readonly { deviceId: string; resident: Pick<Resident, "id" | "name" | "state" | "needs" | "lastAt"> }[];
+  /** The person's projects, whose threads are in no chat list while they run on the project's own machine. */
+  projects?: readonly PhoneProject[];
 }
 
 /**
@@ -81,6 +87,7 @@ export function buildNotices(input: NoticeBuildInput): Notice[] {
   const machineOf = (deviceId: string, host?: ConversationThread["host"]) =>
     (input.machines?.size ?? 0) > 1 ? (input.machines?.get(deviceId) ?? host?.label ?? null) : null;
 
+  const waiting: ChatListRow[] = [];
   for (const row of input.chats) {
     const { thread } = row;
     const openedAt = input.openedAt[chatOpenedKey(row.deviceId, thread.agentId)] ?? null;
@@ -90,6 +97,7 @@ export function buildNotices(input: NoticeBuildInput): Notice[] {
     const target = { deviceId: row.deviceId, thread, ...(row.threadOf ? { parent: row.threadOf } : {}) };
     const key = `${row.deviceId}:${thread.agentId}`;
     if (state === "needs-input") {
+      waiting.push(row);
       notices.push({
         id: `chat-waiting:${key}`,
         lane: "needs-you",
@@ -137,6 +145,30 @@ export function buildNotices(input: NoticeBuildInput): Notice[] {
       machine: machineOf(deviceId),
       at: resident.lastAt ?? input.now,
       target: { deviceId, residentId: resident.id },
+    });
+  }
+
+  // A project says that something of it waits, whichever of its threads that is.
+  // Where the chat that waits is in the list, its own notice has said so already.
+  for (const project of input.projects ?? []) {
+    if (!projectNeedsYou(project)) continue;
+    const { deviceId, chatId } = project;
+    const isLead = (row: ChatListRow) =>
+      row.deviceId === deviceId && row.thread.workspaceId === chatId && row.thread.agentId === project.agentId;
+    const isThread = ({ threadOf }: ChatListRow) => threadOf?.at?.deviceId === deviceId && threadOf.at.workspaceId === chatId;
+    if (waiting.some((row) => isLead(row) || isThread(row))) continue;
+    notices.push({
+      id: `project-waiting:${projectKey(project)}`,
+      lane: "needs-you",
+      title:
+        project.work.state === "approval"
+          ? copy.phone.notices.noticesLogic.needsApproval(project.name)
+          : copy.phone.notices.noticesLogic.askedAQuestion(project.name),
+      message: null,
+      context: null,
+      machine: (input.machines?.size ?? 0) > 1 ? project.machineName : null,
+      at: input.chats.find(isLead)?.thread.updatedAt ?? project.updatedAt,
+      target: { deviceId, projectId: project.id },
     });
   }
 

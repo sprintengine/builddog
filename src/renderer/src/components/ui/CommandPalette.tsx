@@ -122,6 +122,7 @@ import { filesApi } from '../../studio/files'
 import { useManagedPolicy } from '../../studio/managedPolicy'
 import { schedulesRefusalOf } from '../../studio/schedulesPolicy'
 import { copy as appCopy } from '../../../../shared/copy'
+import { plainPathOf } from '../../../../shared/machine-paths'
 
 const NO_PULL_REQUESTS: readonly BranchPullRequest[] = []
 const NO_LAYOUT_TEMPLATES: readonly ChatLayoutTemplate[] = []
@@ -137,8 +138,7 @@ const NO_PROJECTS: readonly WindowProject[] = []
 type CommandGroup = PaletteCommandGroup
 
 // The extensions group holds everything a source offers that is not a bare
-// skill: the plugins its marketplace lists, and the first-party registry's
-// entries.
+// skill: the plugins its marketplace lists.
 const PALETTE_GROUP_LABELS: Record<CommandGroup, string> = appCopy.ui.commandPalette.groupLabels
 
 /**
@@ -221,6 +221,8 @@ interface Props {
   onStartChatWith: (text: string) => void
   /** Settings, opened on the Remote tab: the machines this one is paired with. */
   onOpenRemoteConnections: () => void
+  /** Open one of this computer's chats as its sidebar row does. */
+  onSelectWorkspace: (id: WorkspaceId) => void
   /** Open another environment's chat as its sidebar row does; the id of the chat here that shows it, or null. */
   onOpenEnvironmentChat?: (spec: RemoteSessionOpenSpec) => string | null
   /** Opens one of this computer's chats beside the project that it is a thread of; null for every other chat. */
@@ -269,6 +271,7 @@ export default function CommandPalette({
   onRunCommand,
   onStartChatWith,
   onOpenRemoteConnections,
+  onSelectWorkspace,
   onOpenEnvironmentChat,
   onOpenThread,
   projects = NO_PROJECTS,
@@ -308,7 +311,6 @@ export default function CommandPalette({
   const [skillsActiveOptionId, setSkillsActiveOptionId] = useState<string | undefined>(undefined)
   // One selector per action, never the whole store: destructuring
   // `useWorkspaceStore()` subscribed the open palette to every store write.
-  const setActiveWorkspaceForWindow = useWorkspaceStore((state) => state.setActiveWorkspaceForWindow)
   const setActiveFile = useWorkspaceStore((state) => state.setActiveFile)
   const openExtensionsSurface = useWorkspaceStore((state) => state.openExtensionsSurface)
   const keybindingSettings = useWorkspaceStore((state) => state.appSettings.keybindings)
@@ -809,7 +811,7 @@ export default function CommandPalette({
             group: 'agents',
             run: () => {
               if (project && onOpenProject) onOpenProject(project)
-              else if (here) setActiveWorkspaceForWindow(workspaceWindowId, row.workspaceId as WorkspaceId)
+              else if (here) onSelectWorkspace(row.workspaceId as WorkspaceId)
               else onOpenEnvironmentChat?.(openSpecOfConversation(row))
               onClose()
             },
@@ -911,7 +913,7 @@ export default function CommandPalette({
             {
               id: 'git.worktrees.open',
               label: appCopy.ui.commandPalette.gitManageWorktrees,
-              description: chatFolderPath ?? appCopy.ui.commandPalette.openTheGitPanel,
+              description: chatFolderPath ? plainPathOf(chatFolderPath) : appCopy.ui.commandPalette.openTheGitPanel,
               shortcut: shortcutFor('git.worktrees.open'),
               mark: commandMark('git.worktrees.open'),
               group: 'commands' as const,
@@ -927,7 +929,7 @@ export default function CommandPalette({
         ? openFiles.map((file): Command => ({
             id: `file-${file.path}`,
             label: file.name,
-            description: file.path,
+            description: plainPathOf(file.path),
             file: file.name,
             group: 'files',
             run: () => {
@@ -950,12 +952,11 @@ export default function CommandPalette({
     chatFolderPath,
     chatProjectPath,
     openFiles,
-    setActiveWorkspaceForWindow,
+    onSelectWorkspace,
     setActiveFile,
     onClose,
     onRunCommand,
     onOpenRemoteConnections,
-    workspaceWindowId,
     keybindingPlatform,
     keybindingSettings,
     activeScopes,
@@ -1116,7 +1117,7 @@ export default function CommandPalette({
     dispatchExtensionsSurfaceTarget({
       view: 'plugins',
       pluginId: row.pluginId,
-      ...(row.sourceId ? { sourceId: row.sourceId } : {}),
+      sourceId: row.sourceId,
     })
     onClose()
   }
@@ -1131,8 +1132,8 @@ export default function CommandPalette({
   }
 
   // A plugin: one press only when the answer is unambiguous AND safe. Hooks,
-  // MCP servers, an unread linked repository, several skills or a first-party
-  // registry entry all mean a page — see `planPluginRow`, which owns that ruling.
+  // MCP servers, an unread linked repository or several skills all mean a page
+  // — see `planPluginRow`, which owns that ruling.
   const onSelectPlugin = (row: ExtensionPluginRow) => {
     const plan = planPluginRow(row)
     if (plan.kind === 'deep-link') {
@@ -1313,7 +1314,7 @@ export default function CommandPalette({
   }, [builtinSkills, installedSkills])
 
   // Every skill and plugin every configured source holds, from the cached scans
-  // the Extensions door reads — plus the first-party registry. This is the one
+  // the Extensions door reads. This is the one
   // that makes the palette a search for things you have NOT installed.
   const installedDirNames = useMemo(() => new Set(installedSkills.map((skill) => skill.id)), [installedSkills])
   // Constructed once, deliberately: it warms by reading every source's cached

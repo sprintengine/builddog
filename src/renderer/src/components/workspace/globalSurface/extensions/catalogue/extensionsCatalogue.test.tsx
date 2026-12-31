@@ -472,7 +472,6 @@ test('extensionsCatalogue', async () => {
       ],
     }),
     // A check that could not run: never silence that reads as "up to date".
-    readMarketplacePluginUpdateStates: async () => ({ ok: false, message: 'not checked here' }),
     // A subscription, not a read: the proxy's async default would hand React a
     // Promise where an unsubscribe belongs.
     onSkillSourcesUpdated: () => () => {},

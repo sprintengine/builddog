@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { subagentEffort, subagentModel, subagentResultPreview, subagentRunsOn } from './subagentResult'
+import { subagentEffort, subagentModel, subagentResultPreview, subagentRunsOn } from './subagentFacts'
 import { AgentCardContent } from './subagentStatus'
 import { SubagentLane } from './timelineRows'
 import { setConversationDisclosures } from './conversationViewState'

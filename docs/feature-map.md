@@ -106,7 +106,8 @@ to leave out of the lists are `StudioProject.threadsElsewhere`. The window finds
 with `src/renderer/src/components/panels/agentChat/threadPlaces.ts`, draws it with `ListedSubagentChat`
 (`src/renderer/src/components/panels/AgentChatView.tsx`), and opens the project for whatever names one
 (`projectThreadToOpen` in `src/renderer/src/components/projects/projectsModel.ts`). The phone does so in
-`mobile/src/features/conversations/`: `threadPlaces.ts`, `usePhonePlaces.ts` and `ThreadElsewhereScreen.tsx`. Doc: `docs/design/project-agents.md`. Tests: `src/server/studio-server.project-agent.test.ts` (end
+`mobile/src/features/conversations/`: `threadPlaces.ts`, `usePhonePlaces.ts` and `ThreadElsewhereScreen.tsx`. A project
+that waits for the person is on the phone's bell through `mobile/src/features/notices/noticesLogic.ts`. Doc: `docs/design/project-agents.md`. Tests: `src/server/studio-server.project-agent.test.ts` (end
 to end, with the stand-in agent in `tests/docker/bin/opencode`), `src/server/projects/project-agent.test.ts`,
 `src/server/projects/project-notes.test.ts`,
 `src/server/studio-server.project-threads-elsewhere.test.ts` (two whole servers, paired, each of them started again),
@@ -245,7 +246,8 @@ phone's own settings refuse is `needsSettings.ts`, which offers Open Settings. T
 server in `src/main/scheduled-messages/scheduled-messages.ts`, acted on through `src/server/core/conversation-host.ts`
 (`sendQueuedNow`, `moveQueued`, and `resumeQueued` after a person's Stop held the queue) and `studio-scheduled-messages.ts`; the desktop's rows are
 `src/renderer/src/components/panels/agentChat/queuedTurnBubble.tsx`, with the queue of a window whose server cannot
-hold one in `composerQueue.ts`; the phone's are `mobile/src/features/conversations/queuedSends.ts` (a photo that waited too long is
+hold one in `composerQueue.ts` (one that the server refuses goes back to it, or to storage when the chat was left
+meanwhile, by `putBackInQueue` in `useComposerDraft.ts`); the phone's are `mobile/src/features/conversations/queuedSends.ts` (a photo that waited too long is
 uploaded again from `mobile/src/features/conversations/uploadSources.ts`), and its side question is
 `mobile/src/features/conversations/sideQuestion.ts`. Tests: `src/server/core/conversation-host.queue.test.ts`,
 `src/main/scheduled-messages/scheduled-messages.test.ts`, `mobile/src/features/conversations/queuedSends.regression.test.js`.
@@ -484,13 +486,23 @@ drawn under the create's command id (`src/renderer/src/components/workspace/mana
 `recordStartingEnvironmentChat` in `src/renderer/src/studio/pendingChatChanges.ts`, `StartingElsewhere` in
 `src/renderer/src/components/panels/agentChat/pendingFirstMessage.tsx`). The answer puts the chat in the row's place and
 its pane in the starting pane's. A refusal takes the row away and opens New chat again on the draft, or keeps the draft
-in Drafts when the person has moved on. A fresh container keeps New chat open on its setup steps instead. The phone
+in Drafts when the person has moved on. A fresh container keeps New chat open on its setup steps instead, and its chat
+opens there only if New chat still shows the draft that it was sent from. The answer to a container or a schedule
+forgets that draft alone, and only while it says what was sent (`sentNewChatDraft` in `newChatDraft.ts`). The setup is
+the draft's (`containerSetups.ts`), so New chat opened again on it shows the steps and holds the send, and a container
+that fails while the person is elsewhere says so as a toast. A container that cannot be made refuses the send until the
+person picks another place by hand, which clears it from the draft (`pickPlaceOverContainer` in
+`NewAgentPanel.tsx`). A machine that New chat remembers does not. The phone
 shows the same chat as starting over New (`StartingChatScreen` in
 `mobile/src/features/conversations/ConversationScreen.tsx`, `routesAfterRefusedStart` in
-`mobile/src/features/conversations/launchLogic.ts`), for a chat with no pictures or files. Tests:
+`mobile/src/features/conversations/launchLogic.ts`), for a chat with no pictures or files. A start or a schedule that
+fails after the phone's New chat was closed is said in a notice, and the next New chat opens with its words
+and its fresh container, or asks where to run it when none can be made
+(`mobile/src/features/conversations/unsentChats.ts`). Tests:
 `src/renderer/src/components/workspace/manager/environmentNewChat.test.ts`,
 `src/renderer/src/components/panels/agentChat/pendingFirstMessage.test.ts`,
-`mobile/src/features/conversations/launchLogic.regression.test.js`.
+`mobile/src/features/conversations/launchLogic.regression.test.js`,
+`mobile/src/features/conversations/newChatScreen.regression.test.js`.
 A chat in a WSL distribution takes its folder from this computer's project list, so a folder opened for one is kept
 there as a clone is: `browseNewChatProject` in `src/renderer/src/components/workspace/WorkspaceManager.tsx` as the
 folder is picked, and `rememberProject` in `environmentNewChat.ts` once the chat has started (a fresh container's
@@ -669,7 +681,10 @@ the rows draw them in `src/renderer/src/components/workspace/sidebar/WorkspaceRo
 `src/renderer/src/components/workspace/sidebar/rowParts.tsx` (`ProjectLine`, `RowPieces`) and
 `src/renderer/src/components/workspace/sidebar/rowSeat.tsx`. What a row of this computer says of a chat with no session
 (after a restart, or a move to another agent) is in `src/renderer/src/components/workspace/sidebar/restingChats.ts`, with
-`src/renderer/src/components/workspace/sidebar/restingChats.test.ts`. The By connection
+`src/renderer/src/components/workspace/sidebar/restingChats.test.ts`. A chat whose agent asked a question and ended its
+turn still waits for the answer then: `awaitsAnswer` in `src/main/conversation-runtime.ts` reads that off the
+transcript for the list, and `src/renderer/src/components/workspace/otherMachines/useChatsAskingAtRest.ts` marks the
+chat in the window. The By connection
 folds are in `src/renderer/src/components/workspace/sidebar/connectionSections.ts`. The phone's own settings are in
 `mobile/src/features/conversations/chatGrouping.ts`. Tests:
 `src/renderer/src/components/workspace/sidebar/chatRowLayout.test.ts`,
@@ -1224,6 +1239,11 @@ raise their own. Their "always allow" rules are listed and revoked in Settings â
 `src/main/agent-attention.test.ts`, `src/main/agent-keep-awake.test.ts`,
 `src/renderer/src/components/settings/ConversationApprovalSettings.remote.test.tsx`, and the wsl row's approval in
 `tests/cross-client/wsl.ts`.
+The rules are kept and matched in `src/main/conversation-approval-rules.ts` with
+`src/shared/conversation/approvalRules.ts`, and `src/main/workspace-links.ts` follows links before a rule answers.
+Test: `src/main/conversation-approval-rules.test.ts`. What a permission mode answers is in
+`src/shared/conversation/permissionModes.ts`, and `src/main/conversation-runtime.ts` follows links the same way before
+Auto answers. Test: `src/main/conversation-runtime-permission-modes.test.ts`.
 
 **The menu bar icon and its count** (macOS: the icon is there while the app runs, with the number of chats and
 long-lived agents that are working beside it; Windows and Linux: the icon shows only while the app runs with no window
@@ -1396,7 +1416,9 @@ a Markdown file drawn a part at a time, there, in the editor window and in a Doc
 **Unsaved files** (asked about before a window that holds some is closed or reloaded, and before a quit or a
 restart to update): each window says which it holds, `src/renderer/src/utils/unsavedFiles.ts`; the desktop app's
 main process asks, `src/main/unsaved-files.ts`, and names them in the quit question, `src/main/quit-confirmation.ts`.
-A browser tab shows the browser's own question. Tests: `src/renderer/src/utils/unsavedFiles.test.ts`,
+A browser tab shows the browser's own question. Closing a tab, or the other tabs, asks about each file with unsaved
+edits: `src/renderer/src/components/workspace/pane/closeFileTabs.ts`. Tests: `src/renderer/src/utils/unsavedFiles.test.ts`,
+`src/renderer/src/components/workspace/WorkspaceLayout.middleClose.test.tsx`,
 `src/main/unsaved-files.test.ts`, `src/main/quit-confirmation.test.ts`.
 
 **Editor window** (a file beside its folder's tree, in a window of its own): `src/renderer/src/components/auxWindows/ExternalEditorWindow.tsx`,
@@ -1960,7 +1982,7 @@ file's line and column, are checked in `src/renderer/src/modules/extension-frame
 **Comments on a mock-up, a diagram or a picture in a chat**: the button, the outline and the pins in
 `src/renderer/src/components/panels/agentChat/visualComments.tsx`, the comments of an open viewer in
 `visualCommentStore.ts` beside it; what is at a point, in `src/renderer/src/lib/visual/visualPicker.ts` (a frame that the
-app can read) and `src/shared/visual-pick.ts` (one it cannot, asked by message); a right-click in a page's frame, in
+app can read, and a visual inside an open document) and `src/shared/visual-pick.ts` (one it cannot, asked by message); a right-click in a page's frame, in
 `src/renderer/src/lib/visual/visualRightClick.ts` and `src/shared/sealed-visual-document.ts`; the page that a visual with a script
 runs in, `src/shared/sealed-visual-host.ts`, served by the shell and by `src/server/web/visual-host-route.ts`; an
 element's description, shared with the browser pane, in `src/shared/element-describe.ts`; the quote is the chat's own
@@ -1971,7 +1993,8 @@ element's description, shared with the browser pane, in `src/shared/element-desc
 `mobile/src/components/document/rich/VisualBlock.tsx` and `mobile/src/features/conversations/ConversationImage.tsx`.
 Doc: `docs/conversations.md` ("Commenting on a mock-up, a diagram or a picture"). Tests:
 `src/renderer/src/components/panels/agentChat/visualComments.test.tsx`, `src/shared/visual-pick.test.ts`,
-`src/shared/sealed-visual-host.test.ts`, `src/shared/sealed-visual-document.test.ts`,
+`src/renderer/src/lib/visual/visualPicker.test.ts`, `src/shared/sealed-visual-host.test.ts`,
+`src/shared/sealed-visual-document.test.ts`,
 `src/renderer/src/components/ui/SealedVisualFrame.test.tsx`, `src/renderer/src/components/ui/VisualFrame.test.tsx`,
 `mobile/src/components/document/rich/visualFrame.regression.test.js`,
 `mobile/src/features/conversations/comments.regression.test.js`,
@@ -2202,7 +2225,8 @@ installed and shows or hides each catalogue (`shownListings` in
 
 **Extension artwork** (the marks that extensions, MCP servers, plugins and skill sources wear, drawn without a window
 reaching an outside host): the slot in `src/renderer/src/components/ui/ExtensionIcon.tsx`; MCP brand marks that ship
-with the app in `src/renderer/src/components/ui/mcpBrandIcons.ts`, picked by `src/renderer/src/components/ui/mcpIconSlug.ts`;
+with the app in `src/renderer/src/components/ui/mcpBrandIcons.ts`, fetched after the first paint by
+`mcpBrandIconsLoader.ts` there, and picked by `src/renderer/src/components/ui/mcpIconSlug.ts`;
 a picture that a catalogue names at an https address (a plugin's logo, a source owner's GitHub avatar) read by the
 window's own BuildDog in `src/server/extensions/catalogue/remote-artwork.ts` and asked for by
 `src/renderer/src/studio/remoteArtwork.ts` (`useArtworkSrc`, a paired window and a browser tab too). Wire:
@@ -2645,7 +2669,8 @@ updates in `src/main/update-service.ts`; the spellchecker in `src/main/spellchec
 in `src/main/agent-policy.ts`, `src/main/terminal-launch.ts`, `src/main/conversation-runtime.ts` and
 `src/server/core/studio-cli-runtimes.ts`; installing and updating an agent CLI in `src/main/cli-runtime-install.ts`; the hosted feeds in `src/server/policy/feed-policy.ts`; extensions in
 `src/server/extensions/extension-policy.ts` and `src/server/extensions/extension-plan.ts` (the `policy_blocked`
-reason); remote control in `src/server/policy/remote-control-policy.ts` and
+reason), with what a window leaves out in `src/renderer/src/studio/extensionsPolicy.ts` and the words that both use in
+`src/shared/policy/extension-refusal.ts`; remote control in `src/server/policy/remote-control-policy.ts` and
 `src/main/automation/tailnet/tailnet-service.ts`; the home machine in `src/server/policy/home-machine-policy.ts`; work at a set time in
 `src/server/policy/schedules-policy.ts`, which `src/server/core/studio-scheduled-agents.ts`,
 `src/server/residents/routine-book.ts`, `src/server/projects/project-routines.ts`,

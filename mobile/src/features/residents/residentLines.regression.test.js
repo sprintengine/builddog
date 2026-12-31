@@ -78,6 +78,16 @@ test("a home machine that can't take a new one says why", () => {
   assert.equal(lines.noNewResidentLine({ state: "ready", name: "mini" }), null);
 });
 
+test("a home machine that speaks another version says what to update, not that it is out of reach", () => {
+  const stale = [{ deviceId: "mini", desktopName: "mini", kind: "update-desktop", since: 1 }];
+  const away = { state: "away", name: "mini", session: { deviceId: "mini" } };
+  const line = lines.noNewResidentLine(away, stale);
+  assert.match(line, /^mini has an older version of BuildDog/u);
+  assert.doesNotMatch(line, /Can’t reach/u);
+  assert.match(lines.noNewResidentLine(away, [{ ...stale[0], kind: "not-answering" }]), /Can’t reach mini/u);
+  assert.match(lines.noNewResidentLine({ ...away, session: null }, stale), /Can’t reach mini/u);
+});
+
 test("an open maker follows the home machine to another desktop, and stays when only the connection drops", () => {
   const madeOn = (desktops) => {
     const place = lines.newResidentPlace(desktops, "air");

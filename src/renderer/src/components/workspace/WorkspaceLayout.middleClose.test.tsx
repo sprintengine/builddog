@@ -61,6 +61,7 @@ async function mountStrip(tabs: { id: string; name: string; component: string; c
   const { act } = React
   const { createRoot } = await import('react-dom/client')
   const { default: WorkspaceLayout } = await import('./WorkspaceLayout')
+  const { ConfirmDialogProvider, useConfirmDialog } = await import('../ui/ConfirmDialog')
   const { useWorkspaceStore } = await import('../../store/workspaceStore')
 
   useWorkspaceStore.setState((state) => ({
@@ -85,6 +86,11 @@ async function mountStrip(tabs: { id: string; name: string; component: string; c
     ] as SeedRecord[]),
   }))
 
+  let dialog: ReturnType<typeof useConfirmDialog> | null = null
+  const Dialog = () => {
+    dialog = useConfirmDialog()
+    return null
+  }
   const container = dom.window.document.createElement('div')
   dom.window.document.body.appendChild(container)
   const root = createRoot(container)
@@ -111,10 +117,42 @@ async function mountStrip(tabs: { id: string; name: string; component: string; c
     [...dom.window.document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === label)
 
   act(() => {
-    root.render(React.createElement(WorkspaceLayout, { workspaceId: 'w1' }))
+    root.render(
+      React.createElement(
+        ConfirmDialogProvider,
+        null,
+        React.createElement(Dialog),
+        React.createElement(WorkspaceLayout, { workspaceId: 'w1' }),
+      ),
+    )
   })
   await settle()
-  return { container, settle, tabButton, mouse, menuItem, unmount: () => act(() => root.unmount()) }
+  /** Gives an open file text that is not on disk, as typing in its editor does. */
+  const type = (path: string, name: string) =>
+    act(() => {
+      const store = useWorkspaceStore.getState()
+      store.openFile('w1', path, name, 'saved\n')
+      store.updateFileContent('w1', path, 'typed\n')
+    })
+  const question = () => dom.window.document.querySelector('[role="dialog"], [role="alertdialog"]')?.textContent ?? null
+  const answer = async (label: string): Promise<void> => {
+    const found = [...dom.window.document.querySelectorAll('button')].find((button) => button.textContent === label)
+    assert.ok(found, `a "${label}" button`)
+    act(() => found.click())
+    await settle()
+  }
+  return {
+    container,
+    settle,
+    tabButton,
+    mouse,
+    menuItem,
+    type,
+    question,
+    answer,
+    dialog: () => dialog,
+    unmount: () => act(() => root.unmount()),
+  }
 }
 
 // No tab is a real panel: this is about the strip, not what it shows.
@@ -185,6 +223,84 @@ test('a file closed with a middle-click can be reopened', async () => {
       name: 'notes.md',
     })
     assert.equal(takeLastClosedTab('w1'), null, 'and it is remembered once')
+  } finally {
+    strip.unmount()
+  }
+})
+
+const words = copy.extensions.extensionEditorView
+const fileTab = (name: string) => ({
+  id: name,
+  name,
+  component: 'file-editor',
+  config: { filePath: `/Users/dev/alpha/${name}` },
+})
+
+test('a file with unsaved edits asks before a middle-click or its shortcut closes it', async () => {
+  const { getEditorBuffer } = await import('../../utils/editorBuffers')
+  const { closeActiveLayoutTab } = await import('./manager/layoutTabActions')
+  const path = '/Users/dev/alpha/notes.md'
+  const strip = await mountStrip([fileTab('notes.md'), plain('a', 'Draft')])
+  try {
+    strip.type(path, 'notes.md')
+    strip.mouse(strip.tabButton('notes.md')!, 'auxclick', 1)
+    await strip.settle()
+    assert.ok(strip.question()?.includes(words.unsavedTitle('notes.md')))
+    await strip.answer(words.stay)
+    assert.ok(strip.tabButton('notes.md'), 'the tab stays')
+    assert.equal(getEditorBuffer('w1', path), 'typed\n', 'with its edits')
+
+    const { act } = await import('react')
+    act(() => void closeActiveLayoutTab('w1', [], strip.dialog()))
+    await strip.settle()
+    assert.ok(strip.question()?.includes(words.unsavedTitle('notes.md')))
+    await strip.answer(words.discard)
+    assert.equal(Boolean(strip.tabButton('notes.md')), false)
+    assert.equal(getEditorBuffer('w1', path), '', 'the edits went with the tab')
+  } finally {
+    strip.unmount()
+  }
+})
+
+test('Close other tabs asks about one unsaved file at a time, and Cancel keeps the rest', async () => {
+  const strip = await mountStrip([plain('a', 'Draft'), fileTab('one.md'), fileTab('two.md'), plain('b', 'Other')])
+  try {
+    strip.type('/Users/dev/alpha/one.md', 'one.md')
+    strip.type('/Users/dev/alpha/two.md', 'two.md')
+    strip.mouse(strip.tabButton('Draft')!, 'contextmenu', 2)
+    await strip.settle()
+    strip.mouse(strip.menuItem(copy.workspace.workspaceLayout.closeOtherTabs)!, 'click', 0)
+    await strip.settle()
+    assert.equal(Boolean(strip.tabButton('Other')), false, 'a tab with nothing to lose closes at once')
+    assert.ok(strip.question()?.includes(words.unsavedTitle('one.md')))
+    await strip.answer(words.discard)
+    assert.equal(Boolean(strip.tabButton('one.md')), false)
+    assert.ok(strip.question()?.includes(words.unsavedTitle('two.md')))
+    await strip.answer(words.stay)
+    assert.ok(strip.tabButton('two.md'))
+    assert.equal(strip.question(), null)
+  } finally {
+    strip.unmount()
+  }
+})
+
+test('the close button of a file with unsaved edits asks first, and closes it once they are discarded', async () => {
+  const strip = await mountStrip([fileTab('notes.md'), plain('a', 'Draft')])
+  const press = async () => {
+    const button = strip.tabButton('notes.md')!.querySelector('.flexlayout__tab_button_trailing')
+    assert.ok(button, 'the tab has a close button')
+    strip.mouse(button, 'click', 0)
+    await strip.settle()
+    assert.ok(strip.question()?.includes(words.unsavedTitle('notes.md')))
+  }
+  try {
+    strip.type('/Users/dev/alpha/notes.md', 'notes.md')
+    await press()
+    await strip.answer(words.stay)
+    assert.ok(strip.tabButton('notes.md'), 'Cancel keeps the tab')
+    await press()
+    await strip.answer(words.discard)
+    assert.equal(Boolean(strip.tabButton('notes.md')), false)
   } finally {
     strip.unmount()
   }

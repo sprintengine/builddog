@@ -2131,7 +2131,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
         {banded ? null : (
           <FileTreeRootRow
             name={rootName}
-            path={rootPath}
+            path={plainPathOf(rootPath)}
             expanded={isSearching || !rootCollapsed}
             onToggle={() => {
               if (!isSearching) setRootCollapsed((current) => !current)
@@ -2710,7 +2710,7 @@ export default function FileExplorer({ workspaceId }: Props) {
                 ? appCopy.environments.notOnMachineYet.folderNotReached(reach.machine)
                 : appCopy.panels.fileExplorer.savedFolderIsMissing
             }
-            body={<span className="block max-w-full truncate font-mono">{folderPath}</span>}
+            body={<span className="block max-w-full truncate font-mono">{plainPathOf(folderPath)}</span>}
             action={
               <>
                 <OutlineButton onClick={() => void recheckFolder()}>{appCopy.panels.fileExplorer.retry}</OutlineButton>

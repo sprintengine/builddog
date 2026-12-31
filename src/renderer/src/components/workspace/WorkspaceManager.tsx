@@ -148,6 +148,8 @@ import { ArtifactHost } from '../panels/agentChat/artifacts/ArtifactHost'
 import { goToResidentOfLink } from '../residents/residentsPlace'
 import { watchResidentDesktops } from '../../studio/residents'
 import { workingChatsReport } from './otherMachines/workingChatsReport'
+import { useChatsAskingAtRest } from './otherMachines/useChatsAskingAtRest'
+import { withListedAgents } from './sidebar/restingChats'
 import { ResidentsRailButton } from '../residents/ResidentsRailButton'
 import { AppRail, railDoorsOf, railSurfacesOf, type RailSection, type RailSurface } from './AppRail'
 import { useRailBadges } from './useRailBadges'
@@ -264,6 +266,9 @@ import {
   rescopeNewChatDraft,
   resumeNewChatDraft,
   startAnotherNewChatDraft,
+  clearSentNewChatDraft,
+  sentNewChatDraft,
+  type SentNewChatDraft,
   subscribeNewChatDrafts,
   writeNewChatDraft,
 } from './agentComposer/newChatDraft'
@@ -2577,20 +2582,25 @@ export default function WorkspaceManager() {
   // A sub-agent's failure does not mark its chat failed (`combinedAgentActivity`).
   const subagentIdList = useWorkspaceStore(useShallow((s) => selectSubagentIds(s.workspaces)))
   const subagentIds = useMemo(() => new Set(subagentIdList), [subagentIdList])
+  // A chat whose session is gone may still wait for an answer.
+  const chatsAskingAtRest = useChatsAskingAtRest()
   const activityByWorkspaceIdRef = useRef<Record<string, WorkspaceActivity> | null>(null)
   const activityByWorkspaceId = useMemo(() => {
     const map: Record<string, WorkspaceActivity> = {}
     for (const workspace of workspaces) {
       map[workspace.id] = combinedAgentActivity(
         getWorkspaceActivity(workspace, terminalSessions),
-        conversationSessionsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATION_SESSIONS,
+        withListedAgents(
+          conversationSessionsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATION_SESSIONS,
+          chatsAskingAtRest[workspace.id] ?? NO_CONVERSATION_SESSIONS,
+        ),
         subagentIds,
       )
     }
     const stable = stableRecord(map, activityByWorkspaceIdRef.current)
     activityByWorkspaceIdRef.current = stable
     return stable
-  }, [workspaces, terminalSessions, conversationSessionsByWorkspaceId, subagentIds])
+  }, [workspaces, terminalSessions, conversationSessionsByWorkspaceId, chatsAskingAtRest, subagentIds])
 
   // Workspaces whose agents are resident (live PTY) right now, so the sidebar can
   // bold them as "hot" — instant to switch into, versus suspended/exited rows that
@@ -3168,6 +3178,26 @@ export default function WorkspaceManager() {
     setNewChatPanelState(null)
     if (newChatPanelIsDraftRef.current) clearNewChatDraft(workspaceWindowId)
   }, [workspaceWindowId])
+  /** Whether New chat is open on this draft. */
+  const newChatShows = useCallback(
+    (draftId: string | null): boolean =>
+      draftId !== null &&
+      openDoorIsChatDraft(newChatPanelStateRef.current) &&
+      currentNewChatDraftId(workspaceWindowId) === draftId,
+    [workspaceWindowId],
+  )
+  // What New chat sent was taken, which can be long after it was sent: that
+  // draft goes, unless the person has changed it since, and New chat closes
+  // only if it shows it. Answers whether it closed.
+  const closeSentNewChat = useCallback(
+    (sent: SentNewChatDraft): boolean => {
+      const shown = newChatShows(sent.id)
+      if (!clearSentNewChatDraft(sent)) return false
+      if (shown) setNewChatPanelState(null)
+      return shown
+    },
+    [newChatShows],
+  )
   // The project the door is scoped to rides with the draft, so a reopen lands
   // on the project the person last picked — Browse, the selector, or a clone.
   const newChatPanelFolderPath = openDoorIsChatDraft(newChatPanelState) ? newChatPanelState?.folderPath : undefined
@@ -3490,6 +3520,8 @@ export default function WorkspaceManager() {
     if (newChatConfirmInFlight.current) return null
     newChatConfirmInFlight.current = true
     const { hostId } = request.confirm
+    // A door making an extension is no draft: it closes, and leaves the parked draft as it was.
+    const sent = openDoorIsChatDraft(newChatPanelState) ? sentNewChatDraft(workspaceWindowId) : null
     try {
       return await confirmNewChatWith(
         {
@@ -3536,7 +3568,7 @@ export default function WorkspaceManager() {
             // Last opened on the machine that New chat stood on.
             if (hostId) useWorkspaceStore.getState().rememberProjectFolder(folder, hostId)
           },
-          closePanel: closeNewChatPanel,
+          closePanel: () => void (sent ? closeSentNewChat(sent) : setNewChatPanelState(null)),
           refuseElsewhere: (folder) =>
             showToast({
               tone: 'error',
@@ -3748,8 +3780,7 @@ export default function WorkspaceManager() {
   // One chat of the sidebar brought to the front, whichever machine it is on, as a click on its row opens it.
   const openRailChat = useStableCallback((chat: RailChat) => {
     if (chat.conversation) openRemoteSession(openSpecOfConversation(chat.conversation))
-    else if (!openThreadOfProjectRef.current({ environmentId: ownEnvironmentId, chatId: chat.key }))
-      setActiveWorkspaceForWindow(workspaceWindowId, chat.key)
+    else sidebarSelectWorkspace(chat.key as WorkspaceId)
   })
   // A failure that reaches the log says so in the corner, with Open chat or
   // Open the log, unless the chat on screen already shows it (utils/logEntries.ts).
@@ -3774,6 +3805,8 @@ export default function WorkspaceManager() {
         draftKey: workspaceWindowId,
         create: createEnvironmentChat,
         closeNewChat: closeNewChatPanel,
+        closeSentNewChat,
+        newChatShows,
         showStarting: (starting) => {
           startingElsewhereChunk.preload()
           setStartingInFront(starting)
@@ -3798,7 +3831,15 @@ export default function WorkspaceManager() {
         },
         rememberLayout: rememberLaunchedLayout,
       }),
-    [closeNewChatPanel, openEnvironmentChatAt, recordProjectUse, showNewChatPanel, workspaceWindowId],
+    [
+      closeNewChatPanel,
+      closeSentNewChat,
+      newChatShows,
+      openEnvironmentChatAt,
+      recordProjectUse,
+      showNewChatPanel,
+      workspaceWindowId,
+    ],
   )
 
   // A panel command sent with a workspace id reaches that workspace's panel only.
@@ -3961,8 +4002,6 @@ export default function WorkspaceManager() {
           })
           return true
         }
-        // As a sidebar click on its row: New chat parks, a door gives way.
-        setNewChatPanelState(null)
         openRailChat(nextChat)
         return true
       }
@@ -3972,6 +4011,7 @@ export default function WorkspaceManager() {
           numberedChats(drawnSidebarChatKeys(document), railChatsNow(), windowActiveWorkspaceId),
           windowActiveWorkspaceId,
           commandId === 'workspace.switch.previous' ? -1 : 1,
+          newChatPanelOpen,
         )
         if (!nextChat) return false
         openRailChat(nextChat)
@@ -4018,7 +4058,7 @@ export default function WorkspaceManager() {
           return true
         }
         if (closeActiveToolTab(windowActiveWorkspaceId)) return true
-        return closeActiveLayoutTab(windowActiveWorkspaceId, terminalSessions)
+        return closeActiveLayoutTab(windowActiveWorkspaceId, terminalSessions, dialog)
       }
       if (commandId === 'layout.tab.reopen') {
         if (!windowActiveWorkspaceId) return false
@@ -5334,9 +5374,9 @@ export default function WorkspaceManager() {
                               // which parks the editor. A paired machine's runs
                               // are its chats, listed under that machine.
                               onOpenScheduledRun={editingRemote ? undefined : sidebarSelectWorkspace}
-                              onScheduled={(agent) => {
+                              onScheduled={(agent, sent) => {
                                 if (editingScheduledAgent) setNewChatPanelState(null)
-                                else closeNewChatPanel()
+                                else closeSentNewChat(sent)
                                 const words = scheduledAgentScheduleWords(agent.schedule)
                                 showToast({
                                   tone: 'good',
@@ -5544,6 +5584,7 @@ export default function WorkspaceManager() {
             onRunCommand={runPersonCommand}
             onStartChatWith={startChatWith}
             onOpenRemoteConnections={() => openSettings(false, 'remote')}
+            onSelectWorkspace={sidebarSelectWorkspace}
             onOpenEnvironmentChat={sidebarOpenRemoteSession}
             onOpenThread={openOwnThread}
             projects={windowProjects}

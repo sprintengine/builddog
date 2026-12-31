@@ -44,7 +44,8 @@ import {
   MAX_ATTACHMENTS_PER_TURN,
   splitImageDataUrl,
 } from './agentChat/imageAttachments'
-import { attachmentCountLabel, attachmentPreviewUrl, ComposerAttachmentStrip } from './ComposerAttachmentStrip'
+import { attachmentCountLabel } from './attachmentCountLabel'
+import { attachmentPreviewUrl, ComposerAttachmentStrip } from './ComposerAttachmentStrip'
 import { systemViewer } from './agentChat/pictureViewer'
 import { buildModelGroups } from './agentChat/modelGroups'
 import { ComposerContextMenu, editingShortcut } from './agentChat/composerControls'

@@ -26,7 +26,6 @@ import {
   type MarketplacePluginVerifyResult,
   type MarketplaceRegistryReadInput,
   type MarketplaceRegistryReadResult,
-  type MarketplaceUpdateStatesResult,
   type ModuleRegistrySnapshot,
   type ModuleRegistrySnapshotWriteResult,
   type PluginAvailabilityResult,
@@ -56,7 +55,6 @@ import { errorMessage } from '../../../shared/errors'
 
 export type ExtensionsApi = {
   readMarketplaceRegistry(input?: MarketplaceRegistryReadInput): Promise<MarketplaceRegistryReadResult>
-  readMarketplacePluginUpdateStates(input?: MarketplaceRegistryReadInput): Promise<MarketplaceUpdateStatesResult>
   /** Review an entry: what installing it would do, and the one-time approval that installs exactly that. */
   verifyMarketplacePlugin(input: { id: string }): Promise<MarketplacePluginVerifyResult>
   installMarketplacePluginFromRegistry(
@@ -132,7 +130,6 @@ async function answered<T>(work: () => Promise<T>, failed: (message: string) => 
 
 export const extensionsApi: ExtensionsApi = {
   readMarketplaceRegistry: (input = {}) => extensions.call('marketplace.read', input),
-  readMarketplacePluginUpdateStates: (input = {}) => extensions.call('marketplace.updateStates', input),
   verifyMarketplacePlugin: ({ id }) => extensions.call('marketplace.verify', { id }),
   installMarketplacePluginFromRegistry: (input) =>
     answered(

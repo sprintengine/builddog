@@ -134,6 +134,73 @@ test('a merge that a pull cannot make puts uncommitted changes back', async () =
   assert.equal(git(ours, 'stash', 'list'), '')
 })
 
+test.skipIf(process.platform === 'win32')(
+  'pulls that overlap in two worktrees each put back the changes of their own worktree',
+  async () => {
+    const { ours, theirs } = clones()
+    git(theirs, 'push', '-q', 'origin', 'HEAD:other')
+    git(ours, 'fetch', '-q')
+    const second = join(ours, '..', 'second')
+    git(ours, 'worktree', 'add', '-q', '-b', 'other', second, 'origin/other')
+    commit(theirs, 'theirs.txt', 'theirs\n')
+    git(theirs, 'push', '-q', 'origin', 'HEAD:main', 'HEAD:other')
+    writeFileSync(join(ours, 'file.txt'), 'work in the first\n')
+    writeFileSync(join(second, 'file.txt'), 'work in the second\n')
+    // Both pulls have put their changes aside before either puts them back, and
+    // the one that stashed first is the first to finish.
+    const at = (name: string) => join(ours, '..', name)
+    hook(
+      ours,
+      'post-merge',
+      `branch=$(git symbolic-ref --short HEAD)\ntouch '${at('merged-')}'$branch\nwhile [ ! -e '${at('go-')}'$branch ]; do sleep 0.05; done`,
+    )
+
+    const first = pullGitBranchWithStash(ours)
+    await until(() => existsSync(at('merged-main')))
+    const last = pullGitBranchWithStash(second)
+    await until(() => existsSync(at('merged-other')))
+    writeFileSync(at('go-main'), '')
+    const firstResult = await first
+    writeFileSync(at('go-other'), '')
+    const secondResult = await last
+
+    assert.equal(firstResult.ok, true, firstResult.message ?? '')
+    assert.equal(secondResult.ok, true, secondResult.message ?? '')
+    assert.equal(readFileSync(join(ours, 'file.txt'), 'utf8'), 'work in the first\n')
+    assert.equal(readFileSync(join(second, 'file.txt'), 'utf8'), 'work in the second\n')
+    assert.equal(git(ours, 'stash', 'list'), '')
+  },
+)
+
+test('an entry that something else stashes during a pull stays in the stash', async () => {
+  const { ours, theirs } = clones()
+  const second = join(ours, '..', 'second')
+  git(ours, 'worktree', 'add', '-q', '-b', 'other', second)
+  commit(theirs, 'theirs.txt', 'theirs\n')
+  git(theirs, 'push', '-q')
+  writeFileSync(join(ours, 'file.txt'), 'work in the first\n')
+  hook(
+    ours,
+    'post-merge',
+    `unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE\ncd '${second}' && echo 'work in the second' > file.txt && git stash push -q -m 'set aside by hand'`,
+  )
+  const result = await pullGitBranchWithStash(ours)
+  assert.equal(result.ok, true, result.message ?? '')
+  assert.equal(readFileSync(join(ours, 'file.txt'), 'utf8'), 'work in the first\n')
+  assert.match(git(ours, 'stash', 'list'), /^stash@\{0\}: On other: set aside by hand\n$/)
+})
+
+test('changes that conflict with what a pull took in stay in the stash, and the person is told', async () => {
+  const { ours, theirs } = clones()
+  commit(theirs, 'file.txt', 'theirs\n')
+  git(theirs, 'push', '-q')
+  writeFileSync(join(ours, 'file.txt'), 'unsaved work\n')
+  const result = await pullGitBranchWithStash(ours)
+  assert.equal(result.ok, false)
+  assert.equal(result.message, copy.main.gitBranchActions.stashReapplyDidNotFinish(null))
+  assert.match(git(ours, 'stash', 'show', '-p'), /\+unsaved work/)
+})
+
 test('a pull that stops on conflicts keeps the changes in the stash and says where they are', async () => {
   const { ours, theirs } = clones()
   commit(theirs, 'file.txt', 'theirs\n')
@@ -273,4 +340,29 @@ test('a commit that is refused says why, with git’s own words under it', async
   hook(ours, 'pre-commit', 'echo "2 problems in file.txt" >&2; exit 1')
   const refused = await commitGitChanges(ours, 'mine')
   assert.equal(refused.message, `${words.checkRefused}\n\n2 problems in file.txt`)
+})
+
+test('a pull is refused while a merge or a cherry-pick waits to be finished, and leaves it as it is', async () => {
+  for (const [operation, marker] of [
+    ['merge', 'MERGE_HEAD'],
+    ['cherry-pick', 'CHERRY_PICK_HEAD'],
+  ] as const) {
+    const { ours, theirs } = clones()
+    git(ours, 'switch', '-q', '-c', 'side')
+    commit(ours, 'file.txt', 'side\n')
+    git(ours, 'switch', '-q', 'main')
+    commit(ours, 'file.txt', 'main\n')
+    commit(theirs, 'theirs.txt', 'theirs\n')
+    git(theirs, 'push', '-q')
+    assert.throws(() => git(ours, operation, 'side'))
+    writeFileSync(join(ours, 'file.txt'), 'both, resolved by hand\n')
+    git(ours, 'add', 'file.txt')
+
+    const result = await pullGitBranchWithStash(ours)
+    assert.equal(result.ok, false)
+    assert.equal(result.message, copy.main.gitBranchActions.finishBeforePulling(operation))
+    assert.ok(existsSync(join(ours, '.git', marker)))
+    assert.equal(git(ours, 'diff', '--cached', '--name-only'), 'file.txt\n')
+    assert.equal(git(ours, 'stash', 'list'), '')
+  }
 })

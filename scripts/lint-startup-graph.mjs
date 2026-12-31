@@ -32,6 +32,12 @@ const KEPT_OUT = {
   'src/renderer/src/components/panels/agentChat/LaneChatView.tsx': "the chat view's subagent page",
   'src/renderer/src/components/panels/agentChat/timelineRows.tsx': "the chat view's transcript",
   'src/renderer/src/components/panels/agentChat/ComposerField.tsx': "the chat view's text box",
+  'src/renderer/src/components/panels/agentChat/conversationLinks.tsx': "the chat view's Markdown and links",
+  'src/renderer/src/components/panels/agentChat/planCard.tsx': "the chat view's plan card",
+  'src/renderer/src/components/panels/agentChat/subagentResult.tsx': "the chat view's subagent report",
+  'src/renderer/src/components/panels/ComposerAttachmentStrip.tsx': 'the strip of attached pictures',
+  'src/renderer/src/utils/markdownClipboardHtml.tsx': "the clipboard's own copy of React's HTML renderer",
+  'src/renderer/src/components/ui/mcpBrandIcons.ts': 'the brand marks of MCP servers',
   'packages/surface-reader/src/reader.ts': "the reader that draws an extension's surface",
 }
 

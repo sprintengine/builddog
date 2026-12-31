@@ -167,6 +167,7 @@ test("next and previous step on to another machine's chat, and on from one", () 
 test('the only chat has no next one, and a chat that is not in the list steps to the first', () => {
   const [only] = railChats([], [far('only', { layerId: 'layer-only' })], NOW)
   assert.equal(getNextChat([only!], 'layer-only', 1), null)
+  assert.equal(getNextChat([only!], 'layer-only', 1, true), only, 'under New chat it is somewhere to go')
   assert.equal(getNextChat([only!], 'elsewhere', 1), only)
   assert.equal(getNextChat([], null, 1), null)
 })

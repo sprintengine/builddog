@@ -1,20 +1,17 @@
-import { realpath } from 'fs/promises'
-import { dirname, resolve } from 'path'
 import { randomUUID } from 'crypto'
 import type { StudioDatabase } from '../server/db/database'
 import { STUDIO_MCP_SERVER_ID } from '../shared/product-identity'
 import type { ConversationApprovalDecision } from '../shared/conversation-runtime'
 import {
-  approvalFilePath,
   approvalRuleCandidate,
-  isApprovalPathInGitDirectory,
-  isPathWithinApprovalRoot,
+  approvalRulePaths,
   matchesApprovalRule,
   isConversationApprovalRule,
   type ApprovalRuleRequest,
   type ConversationApprovalRule,
 } from '../shared/conversation/approvalRules'
 import { copy } from '../shared/copy'
+import { reallyInWorkspace } from './workspace-links'
 
 /**
  * Grants live in the data folder's database (`approval_rules`, in the order
@@ -155,28 +152,8 @@ export class ConversationApprovalRuleStore {
   }
 }
 
+/** Whether every file that the request names is really inside the workspace, links followed. */
 async function safeFileScope(request: ApprovalRuleRequest, workspaceRoot: string): Promise<boolean> {
-  const candidate = approvalRuleCandidate(request, workspaceRoot)
-  if (!candidate) return false
-  if (candidate.matcher.type !== 'path') return true
-  const path = approvalFilePath(request, workspaceRoot)
-  if (!path) return false
-  try {
-    const root = await realpath(workspaceRoot)
-    let existing = resolve(path)
-    // A Write may name a file or several parent directories that do not exist.
-    // Resolve the first existing ancestor; a symlink there must stay in scope.
-    for (;;) {
-      try {
-        const real = await realpath(existing)
-        // A symlink inside the workspace may point into its git directory.
-        return isPathWithinApprovalRoot(real, root) && !isApprovalPathInGitDirectory(real, root)
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || dirname(existing) === existing) return false
-        existing = dirname(existing)
-      }
-    }
-  } catch {
-    return false
-  }
+  const paths = approvalRulePaths(request, workspaceRoot)
+  return paths !== null && (await reallyInWorkspace(paths, workspaceRoot))
 }

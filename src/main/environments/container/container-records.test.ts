@@ -529,7 +529,7 @@ test('a chat’s container is stopped while its chat rests, and nothing in the b
   )
   const stopped = await machines.stopChatContainer(id)
   assert.equal(stopped.ok, true)
-  assert.equal(machines.get(id)?.container?.stopped, true, 'marked stopped before Docker is asked')
+  assert.equal(machines.get(id)?.container?.stopped, true)
   const saved = JSON.parse(readFileSync(join(dir, 'ssh-environments.json'), 'utf8')) as {
     environments: SavedSshEnvironment[]
   }
@@ -549,6 +549,41 @@ test('a chat’s container is stopped while its chat rests, and nothing in the b
   assert.equal(machines.get(id)?.container?.stopped, false)
   assert.equal(started.ok, false, 'the stand-in Docker does not start it')
   assert.match(readFileSync(join(scratch, 'chat-calls'), 'utf8'), /^start builddog-abcdef0123456789$/mu)
+  machines.shutdown()
+})
+
+test('a container is marked stopped only once Docker says that it is, and a start meanwhile waits for the answer', async () => {
+  const id = 'abcdef0123456781'
+  const answers = join(scratch, 'docker-answers')
+  const calls = join(scratch, 'mark-calls')
+  const { machines } = setup(
+    [
+      `echo "$@" >> "${calls}"`,
+      'case "$1" in',
+      '  inspect) echo 1 ;;',
+      `  stop) sleep 0.3; test -e "${answers}" ;;`,
+      '  start) exit 1 ;;',
+      'esac',
+    ].join('\n'),
+    [chatContainer(id)],
+  )
+  // Docker does not stop it, so it still runs, and the record does not say otherwise.
+  const failing = machines.stopChatContainer(id)
+  assert.equal(machines.get(id)?.container?.stopped, undefined, 'not marked before Docker has answered')
+  assert.equal(await machines.connectQuietly(id, 1_000), false, 'nothing in the background starts it meanwhile')
+  assert.equal((await failing).ok, false)
+  assert.notEqual(machines.get(id)?.container?.stopped, true)
+
+  writeFileSync(answers, '')
+  const stopping = machines.stopChatContainer(id)
+  const starting = machines.startChatContainer(id, 5_000)
+  assert.equal((await stopping).ok, true)
+  await starting
+  assert.equal(machines.get(id)?.container?.stopped, false, 'it was stopped, and then started again')
+  const asked = readFileSync(calls, 'utf8').split('\n')
+  assert.ok(
+    asked.findIndex((line) => line.startsWith('start ')) > asked.findLastIndex((line) => line.startsWith('stop ')),
+  )
   machines.shutdown()
 })
 

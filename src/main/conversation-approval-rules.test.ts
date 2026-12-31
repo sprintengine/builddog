@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { mkdtemp, mkdir, symlink } from 'fs/promises'
+import { mkdtemp, mkdir, realpath, symlink, writeFile } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { openTestDatabase, removeTestFolder } from '../../tests/studio-database'
@@ -15,18 +15,21 @@ const saved = async (db: StudioDatabase) =>
 test('conversation grants expire; workspace grants persist and revoke without leaking across roots', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'conversation-grants-'))
   try {
+    const app = join(dir, 'app')
+    const other = join(dir, 'other')
+    await Promise.all([mkdir(app), mkdir(other)])
     const db = openTestDatabase(dir)
     const store = new ConversationApprovalRuleStore(db)
     const request = { action: 'Bash', input: { command: 'rg value src' } }
-    await store.remember('/workspace/app', 'session', request, 'conversation')
-    expect(await store.match('/workspace/app', 'session', request)).not.toBeNull()
-    expect(await store.match('/workspace/app', 'other', request)).toBeNull()
+    await store.remember(app, 'session', request, 'conversation')
+    expect(await store.match(app, 'session', request)).not.toBeNull()
+    expect(await store.match(app, 'other', request)).toBeNull()
     store.dropSession('session')
-    expect(await store.match('/workspace/app', 'session', request)).toBeNull()
-    const rule = await store.remember('/workspace/app', 'session', request, 'always')
+    expect(await store.match(app, 'session', request)).toBeNull()
+    const rule = await store.remember(app, 'session', request, 'always')
     const reloaded = new ConversationApprovalRuleStore(db)
-    expect(await reloaded.match('/workspace/app', 'other', request)).not.toBeNull()
-    expect(await reloaded.match('/workspace/other', 'other', request)).toBeNull()
+    expect(await reloaded.match(app, 'other', request)).not.toBeNull()
+    expect(await reloaded.match(other, 'other', request)).toBeNull()
     await reloaded.revoke(rule.id)
     expect(await new ConversationApprovalRuleStore(db).list()).toEqual([])
   } finally {
@@ -51,6 +54,119 @@ test('symlink escapes and dangerous commands cannot create or use remembered gra
     await expect(
       store.remember(root, 'session', { action: 'Bash', input: { command: 'sudo ls' } }, 'conversation'),
     ).rejects.toThrow('only be allowed once')
+  } finally {
+    await removeTestFolder(dir)
+  }
+})
+
+test('a grant for a command that reads files does not follow a link out of the workspace', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'conversation-grant-command-'))
+  try {
+    const root = join(dir, 'workspace')
+    await mkdir(join(root, 'src'), { recursive: true })
+    await mkdir(join(root, '.git'))
+    await mkdir(join(dir, 'outside', 'deep'), { recursive: true })
+    await writeFile(join(dir, 'outside', 'secret.txt'), 'secret')
+    await writeFile(join(root, 'src', 'a.txt'), 'a')
+    await symlink(join(dir, 'outside', 'secret.txt'), join(root, 'notes.txt'))
+    await symlink(join(dir, 'outside', 'deep'), join(root, 'docs'))
+    await symlink(join(dir, 'outside', 'gone.txt'), join(root, 'dangling.txt'))
+    await symlink(join(root, 'loop'), join(root, 'loop'))
+    await symlink(join(root, '.git'), join(root, 'repository'))
+    await symlink(join(root, 'src'), join(root, 'source'))
+    const store = new ConversationApprovalRuleStore()
+    const run = (command: string) => ({ action: 'Bash', input: { command } })
+    for (const command of ['cat src/a.txt', 'grep value src/a.txt', 'echo hello'])
+      await store.remember(root, 'session', run(command), 'conversation')
+
+    for (const command of [
+      'cat notes.txt',
+      'cat src/a.txt notes.txt',
+      `cat ${join(root, 'notes.txt')}`,
+      'cat docs/new.txt',
+      // The shell follows the link first, so this is the outside folder's own file.
+      'cat docs/../secret.txt',
+      'cat dangling.txt',
+      'cat loop',
+      'cat repository/config',
+      'grep --file=notes.txt value src',
+      'grep -fnotes.txt src/a.txt',
+      'grep -nfnotes.txt src/a.txt',
+    ])
+      expect(await store.match(root, 'session', run(command)), command).toBeNull()
+    await expect(store.remember(root, 'session', run('head notes.txt'), 'conversation')).rejects.toThrow(
+      'only be allowed once',
+    )
+
+    for (const command of [
+      'cat src/a.txt',
+      'cat source/a.txt',
+      'cat src/missing.txt',
+      'cat source/../src/a.txt',
+      'grep -n value src',
+      // Words that are printed name no file.
+      'echo notes.txt',
+    ])
+      expect(await store.match(root, 'session', run(command)), command).not.toBeNull()
+  } finally {
+    await removeTestFolder(dir)
+  }
+})
+
+test('a grant sees a link whose name looks like an option', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'conversation-grant-dash-'))
+  try {
+    const root = join(dir, 'workspace')
+    await mkdir(join(root, '-folder'), { recursive: true })
+    await writeFile(join(dir, 'secret.txt'), 'secret')
+    await writeFile(join(dir, 'b=c'), 'secret')
+    await writeFile(join(root, '-inside'), 'a')
+    await writeFile(join(root, 'a.txt'), 'a')
+    for (const name of ['-x', '--long', '--name=value']) await symlink(join(dir, 'secret.txt'), join(root, name))
+    const store = new ConversationApprovalRuleStore()
+    const run = (command: string) => ({ action: 'Bash', input: { command } })
+    for (const command of ['cat a.txt', 'grep value a.txt'])
+      await store.remember(root, 'session', run(command), 'conversation')
+
+    for (const command of [
+      'cat -- -x',
+      'cat -- a.txt -x',
+      'cat ./-x',
+      'cat -- ./-x',
+      'cat -- --long',
+      'cat -- --name=value',
+      'cat -- -folder/../../b=c',
+      // The value of an option, which needs no `--` before it.
+      'grep -f -x a.txt',
+    ])
+      expect(await store.match(root, 'session', run(command)), command).toBeNull()
+
+    for (const command of ['cat -- -inside', 'cat ./-inside', 'cat -n a.txt', 'cat -- a.txt'])
+      expect(await store.match(root, 'session', run(command)), command).not.toBeNull()
+  } finally {
+    await removeTestFolder(dir)
+  }
+})
+
+test('a workspace that is itself reached through a link keeps its grants', async () => {
+  // On macOS the folder for temporary files is behind a link of its own, so
+  // both spellings of it are tried too.
+  const dir = await mkdtemp(join(tmpdir(), 'conversation-grant-linked-root-'))
+  try {
+    await mkdir(join(dir, 'real', 'src'), { recursive: true })
+    await writeFile(join(dir, 'real', 'src', 'a.txt'), 'a')
+    await symlink(join(dir, 'real'), join(dir, 'linked'))
+    for (const root of [join(dir, 'linked'), join(dir, 'real'), join(await realpath(dir), 'real')]) {
+      const store = new ConversationApprovalRuleStore()
+      for (const request of [
+        { action: 'Bash', input: { command: 'cat src/a.txt' } },
+        { action: 'Bash', input: { command: `cat ${join(root, 'src', 'a.txt')}` } },
+        { action: 'Write', input: { path: join(root, 'src', 'new', 'b.txt') } },
+      ]) {
+        await store.remember(root, 'session', request, 'conversation')
+        expect(await store.match(root, 'session', request), root).not.toBeNull()
+      }
+    }
   } finally {
     await removeTestFolder(dir)
   }

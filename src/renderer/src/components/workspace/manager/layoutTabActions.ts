@@ -2,7 +2,7 @@
 // and where a tab dropped outside the window opens.
 
 import { convertNewAgentTabToAgent, addAgentTabAfter, addAgentTabTiled, getModel } from '../../../utils/modelRegistry'
-import { guardsExtensionEditorClose } from '../../../modules/extension-editors'
+import { closeTabsAsking, filePathOfTab, type CloseFileDialog } from '../pane/closeFileTabs'
 import { TabNode, Actions, type Model, TabSetNode } from 'flexlayout-react'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { rememberClosedLayoutTab } from '../../../utils/recentlyClosedTabs'
@@ -55,10 +55,12 @@ export function getNextChat<Chat extends { layerId: string | null }>(
   chats: readonly Chat[],
   activeLayerId: string | null,
   step: 1 | -1,
+  // Whether New chat stands over the active chat: a lone chat is then somewhere to go.
+  covered = false,
 ): Chat | null {
   const activeIndex = activeLayerId === null ? -1 : chats.findIndex((chat) => chat.layerId === activeLayerId)
   if (activeIndex === -1) return chats[0] ?? null
-  if (chats.length < 2) return null
+  if (chats.length < 2) return covered ? chats[activeIndex]! : null
   return chats[(activeIndex + step + chats.length) % chats.length] ?? null
 }
 
@@ -158,7 +160,11 @@ export function stopActiveTerminal(
   return true
 }
 
-export function closeActiveLayoutTab(workspaceId: string, terminalSessions: TerminalSessionSnapshot[]): boolean {
+export function closeActiveLayoutTab(
+  workspaceId: string,
+  terminalSessions: TerminalSessionSnapshot[],
+  dialog: CloseFileDialog,
+): boolean {
   const model = getModel(workspaceId)
   const tabset = model?.getActiveTabset() ?? (model ? firstTabset(model) : null)
   if (!model || !tabset) return false
@@ -166,14 +172,11 @@ export function closeActiveLayoutTab(workspaceId: string, terminalSessions: Term
   const selectedIndex = tabset.getSelected()
   const selectedNode = tabset.getChildren()[selectedIndex]
   if (!(selectedNode instanceof TabNode) || !selectedNode.isEnableClose()) return false
-  // A file open in an extension's editor hands over its edits first.
-  if (
-    guardsExtensionEditorClose(workspaceId, selectedNode, () =>
-      closeLayoutTab(workspaceId, selectedNode, terminalSessions),
-    )
-  )
-    return true
-  closeLayoutTab(workspaceId, selectedNode, terminalSessions)
+  const close = () => {
+    // Closed some other way while its question was open.
+    if (model.getNodeById(selectedNode.getId())) closeLayoutTab(workspaceId, selectedNode, terminalSessions)
+  }
+  void closeTabsAsking(workspaceId, [{ path: filePathOfTab(selectedNode), close }], dialog)
   return true
 }
 

@@ -106,6 +106,7 @@ import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
 import { randomId } from '../../../../shared/random-id'
+import { plainPathOf } from '../../../../shared/machine-paths'
 import { usePaneFolder } from './agentChat/paneFolder'
 
 /** How long a success line stays under the panel before it clears. */
@@ -1547,7 +1548,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
   const handleCopyPath = async (rows: GitChangeRow[], kind: CopyPathKind): Promise<void> => {
     if (rows.length === 0) return
     const spell = (row: GitChangeRow): string =>
-      kind === 'absolute' ? row.path : kind === 'relative' ? row.relativePath : row.filename
+      kind === 'absolute' ? plainPathOf(row.path) : kind === 'relative' ? row.relativePath : row.filename
     const text = rows.map(spell).join('\n')
     await copyToClipboard(
       text,
@@ -1829,7 +1830,9 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
             {appCopy.panels.gitPanel.branch}
             <span className="font-mono">{branchName}</span>
             {appCopy.panels.gitPanel.isAlreadyCheckedOutAt}
-            <div className="mt-2 font-mono text-meta text-[color:var(--text-muted)]">{checkedOutElsewhere.path}</div>
+            <div className="mt-2 font-mono text-meta text-[color:var(--text-muted)]">
+              {plainPathOf(checkedOutElsewhere.path)}
+            </div>
             <div className="mt-2">{appCopy.panels.gitPanel.gitMayRefuseToSwitch}</div>
           </>
         ),

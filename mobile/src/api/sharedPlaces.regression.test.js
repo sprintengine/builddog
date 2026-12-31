@@ -71,3 +71,14 @@ test("an introduction is read for the place that it was asked for, and refused f
   assert.equal(await askIntroduction(target(), "env-other", options), null);
   closeDesktopStudios();
 });
+
+test("a desktop that did not answer is told apart from one that shares nothing", async () => {
+  const desktop = fakeDesktopStudio({
+    owner: true,
+    environmentId: "env-desk",
+    scopes: ["machine:operate"],
+    answer: () => ({ error: { code: "internal_error", message: "No." } }),
+  });
+  await assert.rejects(readDesktopPlaces(target(), { fetchImpl: desktop.fetchImpl, WebSocket: desktop.WebSocket }));
+  closeDesktopStudios();
+});

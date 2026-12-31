@@ -40,6 +40,9 @@ the question stays where it was asked with the option that was picked, and a
 click shows every option. The phone does the same.
 
 Remembered tool permissions are scoped to the conversation or workspace.
+A rule for files, or for a command that reads files, covers what is really in
+the workspace: the machine that holds the files follows every link first, and a
+name that leads out of the workspace, or that cannot be resolved, asks again.
 Requests that cannot be represented safely as a rule offer only a one-time
 decision. Deny-by-default requests focus Deny. Workspace rules can be reviewed
 and revoked. A remote client chooses a permanent rule only where the machine
@@ -93,6 +96,10 @@ manifest). A level a caller names runs the CLI's own mode for it.
 | **Manual**                               | Asks before every action that changes something or reaches out: each edit, command, web request and MCP tool. Reading, searching and listing inside the workspace do not ask, since a card for every file read would stop a chat from getting anywhere. Don't ask sits here: it never asks, and refuses what the person's own rules do not allow.                                                                                            |
 | **Bypass permissions** (Codex: **YOLO**) | Never asks: the CLI's own skip-every-prompt setting.                                                                                                                                                                                                                                                                                                                                                                                         |
 | **Own settings**                         | Passes no permission setting at all, so the CLI runs on its own configured default. That can mean asking, or not.                                                                                                                                                                                                                                                                                                                            |
+
+Inside the workspace means where a file really is. In a chat, the machine that
+holds the files follows every link before Auto answers an edit or a lookup, and
+a path that leads out of the workspace, or that cannot be resolved, asks.
 
 Auto is what an agent starts on when nobody chose (owner request 2026-10-01;
 Bypass before then): it neither asks about everything nor skips every check. A
@@ -411,8 +418,10 @@ its own menu, such as a file link in a document, or a mock-up whose script has
 a menu. In a page's frame, a right-click on selected words, a link, a picture
 or a field keeps the menu that it had, because the app is told the place of a
 right-click in a frame and nothing of what is there. A visual inside an open
-document is such a frame too, and a comment there is on the visual's place in
-the document. With the keyboard on the
+document is such a frame too. A comment there is on the part of the visual that
+was clicked, and its selector starts with which of the document's visuals it
+is, such as `visual:nth-of-type(2) #pay`. Where the visual does not say what is
+at the point, the comment names the visual alone. With the keyboard on the
 viewer, the menu key or Shift+F10 offers a comment on the whole. The phone has
 no such menu, since a long press there selects text.
 

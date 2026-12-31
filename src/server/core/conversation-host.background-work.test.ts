@@ -46,6 +46,7 @@ function session(workspaceId: string, fields: Partial<ConversationSessionSummary
 function hostFor(input: { threads: Record<string, IndexedThread[]>; sessions: ConversationSessionSummary[] }) {
   const runtime = {
     listSessions: () => ({ ok: true, sessions: input.sessions }),
+    awaitsAnswer: async () => false,
     listThreads: async (key: { workspaceId: string }) => ({ ok: true, threads: input.threads[key.workspaceId] ?? [] }),
     getProviderCapabilities: () => undefined,
   } as unknown as ConversationBackend

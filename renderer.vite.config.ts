@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import type { Plugin, UserConfig } from 'vite'
 import type { BuildStamp } from './src/shared/build-stamp'
 import { desktopWindowCsp } from './src/shared/app-window-csp'
+import { withoutFontFallbacks } from './src/shared/font-fallbacks'
 import { readStudioEnv } from './src/shared/studio-env'
 
 // The renderer's Vite config, shared by the desktop build (electron.vite.config.ts)
@@ -218,6 +219,26 @@ export function bundledPackagesPlugin(target: 'main' | 'preload' | 'renderer'): 
   }
 }
 
+// Leaves the older copies of the app's fonts out of a build (src/shared/font-fallbacks.ts).
+function dropFontFallbacksPlugin(): Plugin {
+  return {
+    name: 'builddog-drop-font-fallbacks',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const dropped = new Set<string>()
+      for (const output of Object.values(bundle)) {
+        if (output.type !== 'asset' || !output.fileName.endsWith('.css')) continue
+        const sheet = withoutFontFallbacks(Buffer.from(output.source).toString('utf8'))
+        output.source = sheet.css
+        for (const file of sheet.dropped) dropped.add(file)
+      }
+      for (const fileName of Object.keys(bundle)) {
+        if (dropped.has(fileName.slice(fileName.lastIndexOf('/') + 1))) delete bundle[fileName]
+      }
+    },
+  }
+}
+
 function rendererDevPort(): number {
   const value = readStudioEnv('BUILDDOG_RENDERER_PORT')?.trim()
   if (!value) return 5173
@@ -259,13 +280,17 @@ export function rendererViteConfig(options: { client: StudioClient; devBuild: bo
       // React 19 publishes unminified production builds and leaves minifying to
       // the bundler; React 18's pre-minified files had hidden that this build
       // never minified. `keepNames` keeps `fn.name` and class names intact for
-      // anything that reads them at runtime.
+      // anything that reads them at runtime. ASCII only, as main's bundle is,
+      // because V8 keeps a whole file at two bytes for each character once the
+      // file holds a single character outside Latin-1.
       minify: 'oxc',
       rollupOptions: {
-        output: { keepNames: true },
+        output: { charset: 'ascii', keepNames: true },
         input: rendererInputs(options.client),
       },
     },
+    // The web workers are built by a run of their own, which takes nothing from the options above.
+    worker: { rollupOptions: { output: { charset: 'ascii' } } },
     resolve: {
       alias: {
         '@renderer': resolve('src/renderer/src'),
@@ -289,6 +314,8 @@ export function rendererViteConfig(options: { client: StudioClient; devBuild: bo
       react(),
       tailwindcss(),
       buildStampPlugin(options.devBuild),
+      // Ahead of the record of what ships, which reads the bundle after it.
+      dropFontFallbacksPlugin(),
       ...(options.client === 'desktop' ? [buildIdMetaPlugin(), desktopCspMetaPlugin()] : []),
       ...(options.client === 'desktop' && !options.devBuild ? [bundledPackagesPlugin('renderer')] : []),
     ],

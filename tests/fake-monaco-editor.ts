@@ -89,6 +89,7 @@ function createEditor(initial: string, onChange: (value: string) => void) {
       disposeListeners.forEach((listener) => listener())
     },
     getModel: () => (editor.disposed ? null : model),
+    getSelection: () => null,
     getSelections: () => [],
     getScrollTop: () => 0,
     getScrollLeft: () => 0,

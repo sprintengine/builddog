@@ -7,6 +7,7 @@ import {
   type StudioEnvironmentWork,
 } from '../../../../packages/studio-protocol/src/public'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
+import { hasBackgroundWork } from '../../../server/core/background-work'
 import { isResidentsContainer, placeLine, type ContainerHost, type SavedContainer } from '../../../shared/containers'
 import { copy } from '../../../shared/copy'
 import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, type SavedSshEnvironment } from '../../../shared/ssh-environments'
@@ -90,6 +91,8 @@ export class ResidentsComputer {
   private removing: Promise<Result> | null = null
   /** A stop was asked for while it was waking: the wake ends with it stopped. */
   private stopAsked = false
+  /** Docker did not stop it when it was asked, so the next look asks again, unless it is used first. */
+  private stopOwed = false
   private lastUsed: number
   private timer: ReturnType<typeof setTimeout> | null = null
 
@@ -100,7 +103,9 @@ export class ResidentsComputer {
     this.lastUsed = this.now()
     this.told = JSON.stringify(this.state())
     const used = (id: string) => {
-      if (id === this.saved()?.id) this.lastUsed = this.now()
+      if (id !== this.saved()?.id) return
+      this.lastUsed = this.now()
+      this.stopOwed = false
     }
     deps.machines.onConnected((connection) => used(connection.id))
     deps.machines.onChatContainerUsed(used)
@@ -185,6 +190,7 @@ export class ResidentsComputer {
     if (this.waking) return this.stopAsked ? this.waking.then(() => this.ensure()) : this.waking
     this.lastUsed = this.now()
     this.stopAsked = false
+    this.stopOwed = false
     const waking = this.wake()
       .catch((error: unknown) => ({ ok: false as const, message: errorMessage(error) }))
       .then(async (woken): Promise<ResidentsWake> => {
@@ -357,19 +363,19 @@ export class ResidentsComputer {
     return { ok: true }
   }
 
-  /** Whether an agent works, a screen is watched, somebody has control, or something is kept to be sent. */
+  /** Whether an agent works, a screen is watched, somebody has control, or the server has work of its own to come. */
   private async working(id: string): Promise<boolean | null> {
     const connection = this.deps.machines.connection(id)
     if (!connection) return null
     const work: StudioEnvironmentWork = await connection.owner.request('environment.work', {})
-    return work.working || work.messages > 0 || work.resumes > 0 || work.terminals > 0
+    return work.working || hasBackgroundWork(work)
   }
 
   /** Stop it once nothing has happened in it for a while, and at once when agents were turned off. */
   async check(): Promise<void> {
     const saved = this.saved()
     if (!saved || saved.container.stopped || saved.container.provisioning || this.waking || this.removing) return
-    if (this.deps.availability() !== 'on') return void (await this.stop())
+    if (this.stopOwed || this.deps.availability() !== 'on') return void (await this.stop())
     const working = await this.working(saved.id).catch((error: unknown) => {
       this.log(`Could not tell whether the agents' computer rests: ${errorMessage(error)}`)
       return null
@@ -398,6 +404,7 @@ export class ResidentsComputer {
       if (!saved || saved.container.stopped) return { ok: true }
       await this.closeBrowser(saved.id)
       const stopped = await this.deps.machines.stopResidentsContainer(saved.id)
+      this.stopOwed = !stopped.ok
       if (!stopped.ok) this.log(`The agents' computer was not stopped: ${stopped.message}`)
       return stopped
     })().finally(() => {

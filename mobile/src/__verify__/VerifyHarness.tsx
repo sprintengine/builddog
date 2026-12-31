@@ -394,6 +394,7 @@ function VerifyShell() {
       isFleetRefreshing: false,
       refreshFleet: noop,
       sharedPlaces: null,
+      desktopAnswered: noop,
       forgetPlace: () => undefined,
       selectSession: noop,
       removeSession: noop,

@@ -286,6 +286,17 @@ export function createAgentsSlice(set: AgentsSliceSet): AgentsSlice {
       }),
 
     openFile: (workspaceId, path, name, content) => {
+      // Already open with edits that no disk holds: it comes to the front with
+      // them. What it was last read as stays too, so a save still asks before
+      // it goes over a copy that changed on disk.
+      let unsaved = false
+      set((state) => {
+        const editor = chatViewOfWorkspace(state, workspaceId)?.editorState
+        if (!editor?.openFiles.some((file) => file.path === path && file.isDirty)) return
+        unsaved = true
+        editor.activeFilePath = path
+      })
+      if (unsaved) return
       setEditorBuffer(workspaceId, path, content)
       // Every opener hands over what it just read off disk (or, for a file it
       // just created, the nothing it wrote): the editor's on-disk baseline.

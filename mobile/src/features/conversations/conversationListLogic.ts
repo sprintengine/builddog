@@ -1,4 +1,5 @@
 import type { ConversationListedThread as ConversationThread } from "../../../../packages/conversation-protocol/src/public";
+import { presentStudioFailure } from "../../../../packages/client-runtime/src/public";
 import type { PhoneChatOffers } from "../../api/chatOffers";
 import { pairingMay } from "../../api/pairingGrant";
 import type { MobileSession } from "../../api/types";
@@ -940,8 +941,19 @@ export function chatLaunchAvailability(
 // behind one "unavailable, check the tailnet" line, which was also the wrong
 // advice for a pairing the desktop had dropped.
 
-/** Why a desktop's chats are a last-known list. */
-export type ChatListStaleKind = "signed-out" | "not-answering";
+/**
+ * Why a desktop's chats are a last-known list. The `update-` kinds are a
+ * desktop that speaks another version of the protocol than this app, by the
+ * side that is behind: it answered, so it is never said to be out of reach.
+ */
+export type ChatListStaleKind = "signed-out" | "not-answering" | "update-desktop" | "update-phone" | "update-either";
+
+/** Whether the desktop refused this phone, for its pairing or its version, rather than did not answer. */
+export const chatListRefused = (kind: ChatListStaleKind | null): boolean => kind !== null && kind !== "not-answering";
+
+/** Whether one side has to be updated before the desktop's chats can be read. */
+export const chatListNeedsUpdate = (kind: ChatListStaleKind | null): boolean =>
+  chatListRefused(kind) && kind !== "signed-out";
 
 /** A desktop whose newest list read failed, and since when its chats here date. */
 export interface ChatListStale {
@@ -971,11 +983,16 @@ const ANSWERED_CODES = new Set([
 
 /**
  * What a failed list read means: null for a refusal that is itself the answer
- * (the desktop lists none), else whether it refused this phone or did not answer.
+ * (the desktop lists none), else whether it refused this phone, and for what,
+ * or did not answer.
  */
 export function chatListFailureKind(error: unknown): ChatListStaleKind | null {
   const code = error && typeof error === "object" && "code" in error ? (error as { code?: unknown }).code : null;
   if (typeof code === "string" && ANSWERED_CODES.has(code)) return null;
+  if (code === "unsupported_protocol_version") {
+    const { kind } = presentStudioFailure(error);
+    return kind === "server-outdated" ? "update-desktop" : kind === "client-outdated" ? "update-phone" : "update-either";
+  }
   return typeof code === "string" && SIGNED_OUT_CODES.has(code) ? "signed-out" : "not-answering";
 }
 
@@ -1000,9 +1017,25 @@ export function lastKnownChatRow(row: ChatListRow): ChatListRow {
 export function chatListStaleWords(stale: ChatListStale, now: number): string {
   const words = copy.phone.conversations.chatListStale;
   const name = stale.desktopName.trim() || words.thisDesktop;
-  const lead = stale.kind === "signed-out" ? words.signedOut(name) : words.notAnswering(name);
+  const lead = {
+    "signed-out": words.signedOut,
+    "not-answering": words.notAnswering,
+    "update-desktop": words.updateDesktop,
+    "update-phone": words.updatePhone,
+    "update-either": words.updateEither,
+  }[stale.kind](name);
   if (stale.since === null) return lead;
   return `${lead} ${words.chatsFrom(formatTimestamp(new Date(stale.since).toISOString(), now))}`;
+}
+
+/**
+ * What to update, where that is why this desktop can't be read, else null. The
+ * chat list asks every desktop, so it knows, and a screen that got no answer
+ * of its own says this rather than that the desktop is out of reach.
+ */
+export function chatListUpdateLine(stale: readonly ChatListStale[], deviceId: string): string | null {
+  const entry = stale.find((each) => each.deviceId === deviceId && chatListNeedsUpdate(each.kind));
+  return entry ? chatListStaleWords({ ...entry, since: null }, 0) : null;
 }
 
 /** How often the list in front re-reads while nothing works. */

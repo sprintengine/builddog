@@ -11,7 +11,13 @@ import { CantReach, StateBlock } from "../../components/StateBlock";
 import { useNow } from "../../components/useNow";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, touchSlop, typography, type Theme, fontWeight } from "../../theme/tokens";
-import { formatChatSettledAt, type ChatListRow } from "../conversations/conversationListLogic";
+import {
+  chatListNeedsUpdate,
+  chatListStaleWords,
+  formatChatSettledAt,
+  type ChatListRow,
+  type ChatListStale,
+} from "../conversations/conversationListLogic";
 import { buildNotices, splitNotices, type Notice, type NoticeBuildInput, type NoticeLane } from "./noticesLogic";
 import { copy } from "../../../../src/shared/copy";
 
@@ -26,6 +32,7 @@ import { copy } from "../../../../src/shared/copy";
 export function NoticesScreen({
   chats,
   residents,
+  projects,
   openedAt,
   machines,
   readIds,
@@ -34,10 +41,12 @@ export function NoticesScreen({
   onOpenChat,
   loaded,
   unanswered,
+  stale,
   onRefresh,
 }: {
   chats: readonly ChatListRow[];
   residents: NoticeBuildInput["residents"];
+  projects: NoticeBuildInput["projects"];
   openedAt: Record<string, number>;
   /** Every paired machine's name by its id. */
   machines: ReadonlyMap<string, string>;
@@ -49,6 +58,8 @@ export function NoticesScreen({
   loaded: boolean;
   /** The desktops that did not answer the last read, whose chats are not in here. */
   unanswered: readonly string[];
+  /** The desktops that refused this phone, whose chats are in here as they were last listed. */
+  stale: readonly ChatListStale[];
   onRefresh: () => Promise<void>;
 }) {
   const styles = useThemedStyles(createStyles);
@@ -64,7 +75,7 @@ export function NoticesScreen({
   const refreshControl = useRefreshControl(refresh, refreshing);
   const [lane, setLane] = useState<NoticeLane>("needs-you");
 
-  const notices = useMemo(() => buildNotices({ chats, residents, openedAt, now, machines }), [chats, residents, now, openedAt, machines]);
+  const notices = useMemo(() => buildNotices({ chats, residents, projects, openedAt, now, machines }), [chats, residents, projects, now, openedAt, machines]);
   const lanes = splitNotices(notices, readIds);
   const rows = lane === "needs-you" ? lanes.needsYou : lanes.canWait;
   const noneAnswered = loaded && notices.length === 0 && machines.size > 0 && unanswered.length >= machines.size;
@@ -134,6 +145,13 @@ export function NoticesScreen({
             ))}
           </Card>
         )}
+        {stale
+          .filter((entry) => chatListNeedsUpdate(entry.kind))
+          .map((entry) => (
+            <Text key={entry.deviceId} style={styles.footnote}>
+              {chatListStaleWords(entry, now)}
+            </Text>
+          ))}
         {loaded && !noneAnswered && unanswered.length > 0 ? (
           <Text style={styles.footnote}>{copy.phone.notices.noticesScreen.notHeardFrom(unanswered)}</Text>
         ) : null}

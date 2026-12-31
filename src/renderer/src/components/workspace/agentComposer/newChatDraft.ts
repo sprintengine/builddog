@@ -1,5 +1,6 @@
 import type { WorkspaceSkill } from '../../../../../shared/electron-api'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
+import { parseContainerHost, type ContainerHost } from '../../../../../shared/containers'
 import type { AgentCli } from '../../../../../shared/workspace'
 import type { AgentComposerConnector, AgentComposerSelection } from './useAgentComposer'
 import { indexedDbImageVault, memoryImageVault, type PromptStashImageVault } from '../../panels/agentChat/promptStash'
@@ -65,6 +66,11 @@ export type NewChatDraft = {
    * or null for a chat.
    */
   schedule?: NewChatDraftSchedule | null
+  /**
+   * Where the chat gets a fresh container of its own, or null for none. Absent
+   * until it is picked, which leaves it to the default in Settings.
+   */
+  container?: ContainerHost | null
 }
 
 /** A scheduled agent's draft schedule: a cron, or one moment (`once`, epoch ms) instead of its repeats. */
@@ -170,6 +176,7 @@ function fromStored(stored: StoredDraft): NewChatDraft {
     skills: Array.isArray(stored.skills) ? stored.skills : [],
     mcpServers: Array.isArray(stored.mcpServers) ? stored.mcpServers : [],
     schedule: storedSchedule(stored.schedule),
+    ...(stored.container ? { container: parseContainerHost(stored.container) ?? undefined } : {}),
     // Bytes follow from the vault; until they do an image is not shown.
     images: [],
   }
@@ -396,6 +403,31 @@ export function clearNewChatDraft(key: string): void {
   if (id) entries.delete(id)
   changed()
 }
+
+/** A draft as it was sent, for the answer that comes once New chat may hold another, or other words. */
+export type SentNewChatDraft = { id: string | null; draft: NewChatDraft | null }
+
+/** The window's draft as it is now, noted as it is sent. */
+export function sentNewChatDraft(key: string): SentNewChatDraft {
+  return { id: currentNewChatDraftId(key), draft: readNewChatDraft(key) }
+}
+
+/**
+ * Forget a draft whose chat started, or whose schedule was saved. One that the
+ * person has changed since holds words that were not sent, so it stays.
+ * Answers whether nothing of it is left.
+ */
+export function clearSentNewChatDraft({ id, draft }: SentNewChatDraft): boolean {
+  const now = id ? entries.get(id)?.draft : undefined
+  if (!id || !now) return true
+  if (!draft || contentKey(now) !== contentKey(draft)) return false
+  deleteNewChatDraft(id)
+  return true
+}
+
+/** What the person wrote and attached, as one string to compare. */
+const contentKey = ({ prompt, images, files }: NewChatDraft): string =>
+  JSON.stringify([prompt, images.map((image) => image.id), files])
 
 /**
  * Begin another draft in this window: the one it had is kept in the Drafts

@@ -9,6 +9,8 @@ import {
 import { listAgentListeners, type AgentListener } from './preview-ports'
 import { copy } from '../../shared/copy'
 import { errorMessage } from '../../shared/errors'
+import { policyAllows } from '../../shared/policy/policy-limits'
+import { machinePolicy } from '../policy/machine-policy'
 
 // The previews a web tab has open (phase 9 spec, 3.6; decision R77): which
 // ports may be offered, opening one on a listener of its own, and closing it
@@ -19,7 +21,8 @@ import { errorMessage } from '../../shared/errors'
 //
 // A preview closes when its tab asks, when its browser session is removed,
 // after thirty minutes with no request, or when the server stops. A session
-// holds at most eight.
+// holds at most eight. A managed policy that turns the browser off refuses
+// them all (docs/managed-policy.md).
 
 export const MAX_PREVIEWS_PER_SESSION = 8
 export const PREVIEW_IDLE_MS = 30 * 60 * 1000
@@ -122,11 +125,15 @@ export function createPreviewService(options: PreviewServiceOptions): PreviewSer
 
   return {
     async list() {
+      if (!policyAllows(machinePolicy(), 'browser')) return { ports: [] }
       const own = new Set(options.ownPorts())
       return { ports: (await listPorts().catch(() => [])).filter((entry) => !own.has(entry.port)) }
     },
 
     async open(input) {
+      const policy = machinePolicy()
+      if (policy && !policyAllows(policy, 'browser'))
+        return { ok: false, message: copy.server.web.previewService.offByPolicy(policy.organization) }
       const port = input.port
       if (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535)
         return { ok: false, message: copy.server.web.previewService.aPreviewIsOfA }

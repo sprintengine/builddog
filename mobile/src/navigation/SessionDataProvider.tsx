@@ -33,6 +33,8 @@ interface SessionDataValue {
   refreshFleet: () => void;
   /** The places that the paired desktops share, merged; null until a desktop has shared them. */
   sharedPlaces: SharedPlaces | null;
+  /** A desktop answered a read of its chats: one that the last read of the places did not hear from is asked for them again. */
+  desktopAnswered: (deviceId: string) => void;
   /** Forget a place on every desktop that the phone reaches, so it leaves every device's list. */
   forgetPlace: (placeId: string) => void;
 
@@ -207,6 +209,7 @@ export function SessionDataProvider({
     }),
   );
   const refreshPlaces = useCallback(() => void placesRunner.run(), [placesRunner]);
+  const desktopAnswered = useCallback((deviceId: string) => void placesRunner.answered(deviceId), [placesRunner]);
   // Every desktop that the phone reaches is told; the rest hear it as the list spreads.
   const forgetPlace = useCallback(
     (placeId: string) =>
@@ -255,12 +258,14 @@ export function SessionDataProvider({
       isFleetRefreshing,
       refreshFleet,
       sharedPlaces,
+      desktopAnswered,
       forgetPlace,
       ...actions,
     }),
     [
       actions,
       activeDeviceId,
+      desktopAnswered,
       effectiveSession,
       forgetPlace,
       isFleetRefreshing,

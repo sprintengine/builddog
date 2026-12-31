@@ -69,6 +69,9 @@ test('a desktop that is less than the owner’s own on the machine that holds th
   const guest = views({ pairings: [{ ...deskPairing, scopes: ['conversation:read'] as TailnetScope[] }] })
   assert.deepEqual(guest['build-box']?.here, { kind: 'needs-set-up' })
   assert.deepEqual(guest.Ubuntu?.here, { kind: 'cannot-open', why: 'elsewhere' })
+  // Where the managed policy turns SSH machines off, the row says so and opens nothing.
+  const words = 'Acme allows no SSH machines.'
+  assert.deepEqual(views({ pairings: [], sshRefused: words })['build-box']?.here, { kind: 'refused', words })
   // Not paired with that machine at all, the distribution waits on the pairing.
   assert.deepEqual(views({ pairings: [] }).Ubuntu?.here, { kind: 'cannot-open', why: 'through' })
 })

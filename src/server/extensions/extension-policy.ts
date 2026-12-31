@@ -1,13 +1,16 @@
 import { LOCAL_EXTENSION_PUBLISHER } from '../../../packages/extension-sdk/src/extension-manifest'
 import type { InstalledModule } from '../../main/modules/user-module-registry'
 import {
-  policyAllows,
   policyExtensionRefusal,
   type PolicyExtensionOrigin,
   type PolicyExtensionRefusal,
 } from '../../shared/policy/policy-limits'
+import {
+  extensionInstallRefusal,
+  extensionRefusalWords,
+  type ExtensionInstall,
+} from '../../shared/policy/extension-refusal'
 import type { ManagedPolicy } from '../../shared/policy/policy-schema'
-import { copy } from '../../shared/copy'
 import { inBuilddogContainer } from '../platform/agent-config-dirs'
 import { machinePolicy, policyWasDelivered } from '../policy/machine-policy'
 import {
@@ -111,49 +114,11 @@ export function policyBlocksInstalled(dataDir: string): (installed: InstalledMod
  * were sent to this server, which is how a desktop carries one into a container.
  */
 export function policyInstallRefusal(
-  install: {
-    origin: PolicyExtensionOrigin
-    id?: string
-    publisher?: string | null
-    worker?: boolean
-    uploaded?: boolean
-  },
+  install: ExtensionInstall & { uploaded?: boolean },
   policy: ManagedPolicy | null = machinePolicy(),
 ): string | null {
   if (!policy) return null
-  const words = copy.server.extensions.policy
-  if (!policyAllows(policy, 'extensions')) return words.extensionsOff(policy.organization)
-  // An install whose id is not known yet is not held to the allow list here.
-  // It is held to it once its manifest is read, when the extension is
-  // planned, and it does not load if the list leaves it out.
-  const extensions = policy.limits?.extensions
-  const judged: ManagedPolicy =
-    install.id === undefined && extensions?.allow
-      ? { ...policy, limits: { ...policy.limits, extensions: { ...extensions, allow: undefined } } }
-      : policy
-  const refusal = policyExtensionRefusal(judged, {
-    id: install.id ?? '',
-    publisher: install.publisher ?? null,
-    origin: install.origin,
-    worker: install.worker === true,
-  })
+  const refusal = extensionInstallRefusal(policy, install)
   if (!refusal || (install.uploaded && onlyTheDesktopKnows(refusal))) return null
-  return refusalWords(refusal, policy.organization)
-}
-
-/** A refusal in the words that a person reads. */
-export function refusalWords(refusal: PolicyExtensionRefusal, organization: string): string {
-  const words = copy.server.extensions.policy
-  switch (refusal) {
-    case 'extensions-off':
-      return words.extensionsOff(organization)
-    case 'not-allowed':
-      return words.notAllowed(organization)
-    case 'not-from-catalogue':
-      return words.catalogueOnly(organization)
-    case 'development':
-      return words.noDevelopment(organization)
-    case 'worker':
-      return words.noWorkers(organization)
-  }
+  return extensionRefusalWords(refusal, policy.organization)
 }

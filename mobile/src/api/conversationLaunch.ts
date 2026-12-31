@@ -129,6 +129,8 @@ export type CreateConversationResult =
       message?: string;
       /** The desktop's refusal code, where it gave one New can act on (`worktree_unavailable`). */
       code?: string;
+      /** The desktop did start the chat, and only did not say which one it is. */
+      started?: boolean;
     };
 
 /** What `conversation.create` is asked, without the command id the call adds. */
@@ -336,7 +338,7 @@ export async function createConversation(
       return { ok: false, failure: "unavailable", title: copy.phone.api.conversationLaunch.tookTooLongToStart(machine), message: copy.phone.api.conversationLaunch.ifItStartedItIs };
     const conversation = answer.conversation;
     if (!conversation.workspaceId || !conversation.agentId) {
-      return { ok: false, failure: "refused", title: copy.phone.api.conversationLaunch.didnTSayWhichChat(machine), message: copy.phone.api.conversationLaunch.findItUnderChats };
+      return { ok: false, failure: "refused", started: true, title: copy.phone.api.conversationLaunch.didnTSayWhichChat(machine), message: copy.phone.api.conversationLaunch.findItUnderChats };
     }
     return {
       ok: true,

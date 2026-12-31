@@ -671,8 +671,9 @@ export function ConversationsScreen({
           )
         }
         ListHeaderComponent={
-          // Only a desktop that no longer accepts this phone is named, beside
-          // the way back in: its chats stay below as they were last listed.
+          // Only a desktop that refused this phone is named, beside the way
+          // back in or the side to update: its chats stay below as they were
+          // last listed.
           // One that is only offline is left out of the list without a word.
           <>
             {stale.length ? (
@@ -682,7 +683,7 @@ export function ConversationsScreen({
                     {chatListStaleWords(entry, now)}
                   </Text>
                 ))}
-                {onPairAgain ? (
+                {onPairAgain && stale.some((entry) => entry.kind === "signed-out") ? (
                   <PrimaryButton
                     label={appCopy.phone.conversations.chatListStale.pairAgain}
                     onPress={onPairAgain}

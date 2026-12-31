@@ -94,6 +94,7 @@ async function openOver(route: string, folderPath: string, scope: 'all' | 'files
         onRunCommand={onRunCommand}
         onStartChatWith={onStartChatWith}
         onOpenRemoteConnections={() => {}}
+        onSelectWorkspace={() => {}}
         workspaceWindowId={'window-1' as WorkspaceWindowId}
         workspaces={[]}
         activeWorkspaceId={key as WorkspaceId}
@@ -154,4 +155,11 @@ test('the rows for a chat are there for one on another machine, and name its pro
       `${query}: ${rows.join(' | ')}`,
     ).toBe(true)
   }
+})
+
+test("the Git row names the chat's folder as its own machine spells it", async () => {
+  await openOver('tailnet:pair-1', '/Users/dev/app', 'all')
+  const git = (await type('worktrees')).find((row) => row.includes('/Users/dev/app'))
+  expect(git).toBeDefined()
+  expect(git).not.toContain('paired://')
 })

@@ -158,25 +158,6 @@ export function leaveExtensionEditor(
   return guard ? guard(where, nextKind) : Promise.resolve(true)
 }
 
-/**
- * Close a file tab only once the custom editor shown for it, if any, let it
- * go: true when the editor takes over (and runs `close` itself if it may),
- * false when there is none and the caller closes as usual.
- */
-export function guardsExtensionEditorClose(
-  workspaceId: string,
-  node: { getComponent(): string | undefined; getConfig(): unknown },
-  close: () => void,
-): boolean {
-  if (node.getComponent() !== 'file-editor') return false
-  const path = (node.getConfig() as { filePath?: unknown } | undefined)?.filePath
-  if (typeof path !== 'string' || !hasEditorLeaveGuard(workspaceId, path)) return false
-  void leaveExtensionEditor(workspaceId, path, 'close').then((ok) => {
-    if (ok) close()
-  })
-  return true
-}
-
 /** Tests only: forget every choice. */
 export function resetEditorViewsForTests(): void {
   chosen.clear()

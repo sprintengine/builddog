@@ -129,8 +129,13 @@ import {
   writeNewChatDraft,
   type NewChatDraft,
   type NewChatDraftImage,
+  type SentNewChatDraft,
+  currentNewChatDraftId,
   holdsWords,
+  keepNewChatDraft,
+  sentNewChatDraft,
 } from './newChatDraft'
+import { containerSetupOf, setContainerSetup, useContainerSetup } from './containerSetups'
 import {
   heldTabDraft,
   holdTabLaunch,
@@ -506,8 +511,11 @@ export type NewAgentPanelProps = {
     machineName: string
     pausedAll: ScheduledAgentsPause | null
   } | null
-  /** Told once a scheduled agent was created or saved, with the record main returned. */
-  onScheduled?: (agent: ScheduledAgentView) => void
+  /**
+   * Told once a scheduled agent was created or saved, with the record main
+   * returned and the draft that it was saved from.
+   */
+  onScheduled?: (agent: ScheduledAgentView, sent: SentNewChatDraft) => void
   /** The edited scheduled agent's recent runs, newest first: the chats its runs started. */
   scheduledRuns?: readonly ScheduledRunEntry[]
   /** Open one of those runs' chats. */
@@ -961,8 +969,16 @@ export default function NewAgentPanel({
     [editing, scheduleLayoutTemplateId, lastLayoutTemplateId, setLastLayoutTemplate],
   )
   const pickedLayoutTemplateId = layoutTemplateChoice.pickedId
-  const [freshPlace, setFreshPlace] = React.useState<ContainerHost | null>(null)
-  const freshPicked = React.useRef(false)
+  const [freshPlace, setFreshPlace] = React.useState<ContainerHost | null>(draft?.container ?? null)
+  const freshPicked = React.useRef(draft?.container !== undefined)
+  // A place that the person picks replaces a container that cannot be made,
+  // which nothing on screen shows. A machine that New chat applies by itself
+  // does not, and a container that the cube shows stays until it is left.
+  const pickPlaceOverContainer = () => {
+    if (containerMenu?.fresh.selected) return
+    freshPicked.current = true
+    setFreshPlace(null)
+  }
   // While the machine is asked which CLIs it has, it offers the ones that it
   // had last time, so the picker does not change under the person.
   const cliMachine = remoteTarget?.target.route ?? (isWslHostId(hostId) && windowHasStudio() ? hostId : null)
@@ -1235,10 +1251,13 @@ export default function NewAgentPanel({
   const [launchingHere, setRemoteLaunching] = React.useState(false)
   // A tab that was left and opened again is still waiting on what it sent.
   const tabStarting = React.useSyncExternalStore(subscribeTabLaunches, () => Boolean(tabId && tabLaunchStarting(tabId)))
-  const remoteLaunching = launchingHere || tabStarting
   // A fresh container being set up for the chat, step by step, and why it failed if it did:
-  // shown in the space above the box from the Enter that starts it.
-  const [containerSetup, setContainerSetup] = React.useState<{ steps: string[]; failed: string | null } | null>(null)
+  // shown in the space above the box from the Enter that starts it. It is the draft's, so that
+  // New chat left and opened again on that draft still shows it, and waits for it.
+  const ownSetupKey = React.useId()
+  const setupKeyNow = () => (draftKey ? currentNewChatDraftId(draftKey) : ownSetupKey)
+  const containerSetup = useContainerSetup(setupKeyNow)
+  const remoteLaunching = launchingHere || tabStarting || containerSetup?.failed === null
   const remoteCapable = Boolean(onLaunchRemote)
   const joinsChat = Boolean(inChat)
   // The remembered machine is applied once: in the first render when the
@@ -1470,6 +1489,7 @@ export default function NewAgentPanel({
   // since listed its folders on its page, is asked again so that the project
   // chip drops the old "Unavailable".
   const chooseMachineFolder = (target: EnvironmentTarget, picked: RemoteProject, folder?: string): void => {
+    pickPlaceOverContainer()
     if (remoteTarget?.target.route !== target.route || remoteTarget.error !== null || !remoteTarget.reached) {
       pickRemoteMachine(target, activeIdentity, true, { picked, folder })
       return
@@ -1694,6 +1714,7 @@ export default function NewAgentPanel({
       // moment: the offer waits on the engine list, and a draft must not turn
       // into a chat because it was written before that arrived.
       schedule: mode === 'scheduled' ? { cron, once } : null,
+      ...(freshPicked.current ? { container: freshPlace } : {}),
     })
   }, [
     draftKey,
@@ -1708,6 +1729,7 @@ export default function NewAgentPanel({
     mode,
     cron,
     once,
+    freshPlace,
   ])
 
   const insertPromptPath = (dropped: string) => {
@@ -2334,6 +2356,8 @@ export default function NewAgentPanel({
     failed: string,
     save: () => Promise<{ ok: true; agent: ScheduledAgentView } | { ok: false; message: string }>,
   ) => {
+    // New chat may hold another draft, or more words, by the time that this is answered.
+    const sent = draftKey ? sentNewChatDraft(draftKey) : { id: null, draft: null }
     setScheduleBusy(true)
     try {
       const result = await save()
@@ -2343,7 +2367,7 @@ export default function NewAgentPanel({
       }
       remoteCommandRef.current = null
       if (once === null) rememberSchedule(cron)
-      onScheduled?.(result.agent)
+      onScheduled?.(result.agent, sent)
     } catch (error) {
       fail(failed, errorMessage(error))
     } finally {
@@ -2547,26 +2571,37 @@ export default function NewAgentPanel({
   // A ⌘⏎ launch went out: the box empties for the next task, keeping every
   // choice around it, and keeps the focus (a toast offers to open the chat).
   // Should the host say nothing started (a worktree that could not be made,
-  // which says why itself), the prompt comes back, unless the person has
-  // already typed the next one.
+  // which says why itself), the message comes back. Where the person has begun
+  // the next one, or has left New chat, it goes to Drafts instead.
   //
   // A worktree NAME belongs to the chat it was typed for: the next one asking
   // for the same name would collide with it. The chip stays on, made up at
   // start, until the person names the next one.
+  const boxEmptyRef = React.useRef<boolean | null>(null)
+  React.useEffect(() => {
+    boxEmptyRef.current = prompt === '' && images.length === 0 && files.length === 0
+  }, [prompt, images, files])
+  React.useEffect(() => () => void (boxEmptyRef.current = null), [])
   const keepOnNewChat = (started: void | Promise<boolean>, sentPrompt: string, sentImages: NewChatDraftImage[]) => {
     const sentFiles = files
     const sentWorktreeName = composer.worktreeName
     const setWorktreeName = composer.setWorktreeName
+    const sent = { ...tabDraft(), folderPath: workspaceRoot ?? null, worktreeName: sentWorktreeName }
     setPrompt('')
     setImages([])
     setFiles([])
+    boxEmptyRef.current = true
     if (sentWorktreeName) setWorktreeName('')
     window.requestAnimationFrame(() => promptRef.current?.focus())
     void Promise.resolve(started).then((ok) => {
       if (ok !== false) return
-      setPrompt((current) => (current === '' ? sentPrompt : current))
-      setImages((current) => (current.length === 0 ? sentImages : current))
-      setFiles((current) => (current.length === 0 ? sentFiles : current))
+      if (!boxEmptyRef.current) {
+        keepNewChatDraft(sent)
+        return
+      }
+      setPrompt(sentPrompt)
+      setImages(sentImages)
+      setFiles(sentFiles)
       if (sentWorktreeName) setWorktreeName((current) => (current === '' ? sentWorktreeName : current))
     })
   }
@@ -2601,6 +2636,9 @@ export default function NewAgentPanel({
   const chatHasMessage = (text: string) => !isChatLaunch || holdsWords(text) || images.length > 0 || files.length > 0
   const launch = (text: string, options: { stay?: boolean } = {}) => {
     if (!canLaunch || !extensionReady) return
+    // The draft holds what is sent from here on: a start that waited for a
+    // picture or for dictated words runs before the write above has.
+    if (draftKey) writeNewChatDraft(draftKey, { prompt: text, images, files })
     // Staying applies to a chat or agent started now on this computer; a
     // scheduled agent, an extension and another machine's chat each close
     // the door as ⏎ does.
@@ -2614,7 +2652,18 @@ export default function NewAgentPanel({
     if (!chatHasMessage(text)) return
     const fresh = containerMenu?.fresh.selected ?? null
     // A container that failed to set up is said until the next start, of any chat.
-    if (!remoteLaunching) setContainerSetup(null)
+    const setupKey = setupKeyNow() ?? ownSetupKey
+    if (!remoteLaunching) setContainerSetup(setupKey, null)
+    // A container picked is never swapped for this computer without the person knowing.
+    if (freshPlace && !fresh && !extensionMode) {
+      const words = appCopy.workspace.agentComposer.containerMenu
+      if (containerMenu) warn(words.theContainerIsNotReady, words.tryAgainOrPickAnotherPlace)
+      else {
+        warn(words.containersAreOff, words.sendAgainToStartOnThisComputer)
+        setFreshPlace(null)
+      }
+      return
+    }
     if (fresh) {
       const confirm = buildLaunchConfirm(selection)
       const words = appCopy.workspace.agentComposer.containerMenu
@@ -2632,7 +2681,7 @@ export default function NewAgentPanel({
       const folder = workspaceRoot && !projectless ? workspaceRoot : null
       // Said at once, so that the Enter is seen to have started it; the machine's own steps follow.
       const first = words.settingUpAFreshContainerOn(fresh.where)
-      setContainerSetup({ steps: [first], failed: null })
+      setContainerSetup(setupKey, { steps: [first], failed: null })
       // Asked of this computer's own server, which asks the shell to make the
       // container, clone the project there and start the chat in it.
       launchRemotely({
@@ -2643,17 +2692,22 @@ export default function NewAgentPanel({
         container: { place: fresh.place },
         // A failure comes with no steps of its own: the ones already shown stay above it.
         onContainerSetup: ({ steps, failed }) =>
-          setContainerSetup((shown) => ({
-            steps: steps.length > 0 ? steps : (shown?.steps ?? [first]),
+          setContainerSetup(setupKey, {
+            steps: steps.length > 0 ? steps : (containerSetupOf(setupKey)?.steps ?? [first]),
             failed: failed ?? null,
-          })),
+          }),
         ...(folder !== null ? { folder } : { noProject: true as const }),
         remoteWorkspaceId: '',
         remoteWorkspaceName: folder !== null ? basename(folder) : fresh.where,
         remoteWorkspaceRoot: null,
         branch: null,
         remoteRepository: null,
-      }).catch(() => {})
+      })
+        .catch(() => {})
+        // Started, so there is nothing more to say; a failure stays until the next start.
+        .finally(() => {
+          if (containerSetupOf(setupKey)?.failed === null) setContainerSetup(setupKey, null)
+        })
       return
     }
     // A shell beside another machine's chat is the host's to open, on that machine.
@@ -3679,7 +3733,7 @@ export default function NewAgentPanel({
             onRetry={() => launch(prompt)}
             onWithoutContainer={() => {
               containerMenu?.pick(null)
-              setContainerSetup(null)
+              setContainerSetup(setupKeyNow() ?? ownSetupKey, null)
               promptRef.current?.focus()
             }}
           />
@@ -3721,7 +3775,13 @@ export default function NewAgentPanel({
                 onDismiss={() => setClosedDriveHint(driveHintKey)}
                 actions={
                   hostChoosable && stillOffered(driveAdvisory.fasterHost) ? (
-                    <GhostButton size="xs" onClick={() => pickLocalHost(driveAdvisory.fasterHost)}>
+                    <GhostButton
+                      size="xs"
+                      onClick={() => {
+                        pickPlaceOverContainer()
+                        pickLocalHost(driveAdvisory.fasterHost)
+                      }}
+                    >
                       {driveAdvisory.fasterLabel}
                     </GhostButton>
                   ) : undefined
@@ -4203,6 +4263,7 @@ export default function NewAgentPanel({
                 selectedRoute={pickedRoute}
                 onSelect={(entry) => {
                   const route = environmentRouteOf(entry)
+                  pickPlaceOverContainer()
                   if (environmentOnThisComputer(entry)) {
                     // Any folder runs on the machine picked (owner ruling
                     // 2026-10-03): This PC opens a folder inside a

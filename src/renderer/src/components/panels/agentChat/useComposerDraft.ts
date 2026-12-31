@@ -8,7 +8,7 @@ import {
   type PendingComposerSend,
   type QueuedComposerTurn,
 } from './draftStore'
-import { restoreRefusedText } from './composerQueue'
+import { restoreRefusedText, type QueuedTurn } from './composerQueue'
 import { clipKeepingQuotes } from '../../../../../shared/chat-quotes'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
 import { copy } from '../../../../../shared/copy'
@@ -34,6 +34,10 @@ export type DraftSendInput = {
 // The sends this page has out, by command id: a chat view mounted again while
 // one is out finds its record, and leaves it to the send.
 const sendsOut = new Set<string>()
+
+// Who takes a message that goes back to a chat's queue: the view that has the
+// chat open now, by the draft's key.
+const openQueues = new Map<string, (turn: QueuedTurn) => void>()
 
 // The pictures that fit beside the drafts in storage, and how many did not.
 export function keptPictures(pictures: readonly ConversationImageAttachment[], room = MAX_PENDING_PICTURE_CHARS) {
@@ -298,13 +302,7 @@ export function useComposerDraft(address: string | null, agentId: string, prefil
    * or a quit would take it with the view.
    */
   const keepQueued = useCallback(
-    (
-      turns: ReadonlyArray<{
-        text: string
-        attachments: ConversationImageAttachment[]
-        metadata: ComposerDraftMetadata
-      }>,
-    ) => {
+    (turns: ReadonlyArray<Omit<QueuedTurn, 'id'>>) => {
       // One allowance for the pictures of them all: they share storage with every draft.
       let left = MAX_PENDING_PICTURE_CHARS
       store.getState().putQueued(
@@ -325,8 +323,40 @@ export function useComposerDraft(address: string | null, agentId: string, prefil
     if (found.length) store.getState().putQueued(chat, agentId, [])
     return found
   }, [store, chat, agentId])
+  /** Take what goes back to this chat's queue (`putBackInQueue`) while a view has it open. Answers how to stop. */
+  const takeIntoQueue = useCallback(
+    (take: (turn: QueuedTurn) => void) => {
+      openQueues.set(key, take)
+      return () => {
+        if (openQueues.get(key) === take) openQueues.delete(key)
+      }
+    },
+    [key],
+  )
+  /**
+   * Put a message that its server refused back in this chat's queue. The view
+   * that sent it may have closed since: the one that has the chat open now
+   * takes it, and with none it is kept in storage for the next one.
+   */
+  const putBackInQueue = useCallback(
+    (turn: QueuedTurn) => {
+      const open = openQueues.get(key)
+      if (open) return open(turn)
+      const waiting = store.getState().readQueued(chat, agentId)
+      const used = waiting
+        .flatMap((kept) => kept.attachments)
+        .reduce((sum, picture) => sum + picture.dataBase64.length, 0)
+      const kept = keptPictures(turn.attachments, MAX_PENDING_PICTURE_CHARS - used)
+      store
+        .getState()
+        .putQueued(chat, agentId, [...waiting, { text: turn.text, ...turn.metadata, ...kept, at: Date.now() }])
+    },
+    [store, key, chat, agentId],
+  )
   return {
     keepQueued,
+    takeIntoQueue,
+    putBackInQueue,
     takeQueued,
     draft: current.text,
     setDraft,

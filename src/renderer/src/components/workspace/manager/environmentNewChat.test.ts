@@ -9,8 +9,11 @@ import type { RemoteNewChatLaunch } from '../agentComposer/NewAgentPanel'
 import {
   clearNewChatDraft,
   listNewChatDrafts,
+  clearSentNewChatDraft,
+  currentNewChatDraftId,
   readNewChatDraft,
   resetNewChatDraftsForTests,
+  startAnotherNewChatDraft,
   writeNewChatDraft,
 } from '../agentComposer/newChatDraft'
 import {
@@ -98,6 +101,14 @@ function harness(sent: RemoteNewChatLaunch = launch) {
       newChatOpen = false
       calls.push('close New chat')
     },
+    // As the window does: only the draft that was sent goes, and only the door that shows it closes.
+    closeSentNewChat: (sent) => {
+      const shown = newChatOpen && currentNewChatDraftId(WINDOW) === sent.id
+      if (!clearSentNewChatDraft(sent)) return false
+      if (shown) newChatOpen = false
+      return shown
+    },
+    newChatShows: (draftId) => newChatOpen && currentNewChatDraftId(WINDOW) === draftId,
     showStarting: (starting) => {
       inFront = starting
       calls.push('show starting')
@@ -138,6 +149,7 @@ function harness(sent: RemoteNewChatLaunch = launch) {
     newChatOpen: () => newChatOpen,
     moveOn: () => (inFront = null),
     openDoor: () => (doorOpen = true),
+    parkNewChat: () => (newChatOpen = false),
     tick: (ms: number) => (clock += ms),
   }
 }
@@ -371,6 +383,70 @@ test('New chat reopened on a refused folder or no project keeps that place, not 
   assert.equal(answered(null)?.workspaceId, 'ws-app', 'with nothing asked, the one project is picked')
   assert.ok(isRemoteTypedFolder(answered({ route: ROUTE, workspaceId: '', folder: '/srv/new-app' })))
   assert.ok(isRemoteNoProject(answered({ route: ROUTE, workspaceId: '', noProject: true })))
+})
+
+const inContainer: RemoteNewChatLaunch = { ...launch, container: { place: { kind: 'local' } } }
+const draftWords = () => listNewChatDrafts().map((entry) => entry.draft.prompt)
+
+test("a fresh container's chat takes the place of New chat, and the draft it was sent from goes", async () => {
+  const chat = harness(inContainer)
+  assert.equal(chat.newChatOpen(), true, 'New chat stays on the setup')
+  chat.answer(startedChat)
+  await answered()
+  assert.equal(chat.newChatOpen(), false)
+  assert.deepEqual(draftWords(), [])
+  assert.equal(chat.opened.length, 1)
+})
+
+test('a draft begun while a fresh container is set up is kept, and New chat stays on it', async () => {
+  const chat = harness(inContainer)
+  startAnotherNewChatDraft(WINDOW)
+  writeNewChatDraft(WINDOW, { prompt: 'Write the release notes' })
+  chat.answer(startedChat)
+  await answered()
+  assert.deepEqual(draftWords(), ['Write the release notes'], 'only the draft that was sent goes')
+  assert.equal(chat.newChatOpen(), true)
+  assert.deepEqual(chat.opened, [], 'the person is left where they are')
+  assert.equal(chat.toasts[0]?.tone, 'good', 'and is told that the chat started')
+})
+
+test('words typed on in New chat while a fresh container is set up stay in the box', async () => {
+  const chat = harness(inContainer)
+  writeNewChatDraft(WINDOW, { prompt: 'Fix the login redirect, and its test' })
+  chat.answer(startedChat)
+  await answered()
+  assert.equal(readNewChatDraft(WINDOW)?.prompt, 'Fix the login redirect, and its test')
+  assert.equal(chat.newChatOpen(), true)
+})
+
+test("a person who left New chat for another chat stays there when the container's chat is ready", async () => {
+  const chat = harness(inContainer)
+  chat.parkNewChat()
+  chat.answer(startedChat)
+  await answered()
+  assert.deepEqual(draftWords(), [], 'the draft was sent, so it is not offered again')
+  assert.deepEqual(chat.opened, [])
+  assert.equal(chat.toasts[0]?.tone, 'good')
+})
+
+test('a container that fails says so in New chat, and as a toast to a person who has left it', async () => {
+  const told: Array<string | undefined> = []
+  const failing = { ...inContainer, onContainerSetup: (setup: { failed?: string }) => void told.push(setup.failed) }
+  const refusal: EnvironmentChatCreated = { ok: false, code: 'container_failed', message: 'Docker stopped.' }
+  const staying = harness(failing)
+  staying.answer(refusal)
+  await answered()
+  assert.deepEqual(told, ['Docker stopped.'])
+  assert.deepEqual(staying.toasts, [], 'the steps on screen say it')
+
+  const left = harness(failing)
+  left.parkNewChat()
+  left.answer(refusal)
+  await answered()
+  assert.equal(left.toasts.length, 1)
+  assert.equal(left.toasts[0]?.tone, 'error')
+  assert.match(left.toasts[0]?.description ?? '', /Docker stopped\. Your message is in Drafts\./u)
+  assert.deepEqual(draftWords(), ['Fix the login redirect'])
 })
 
 test('a folder that a WSL or fresh-container chat started in is kept as a project; another machine keeps its own', async () => {

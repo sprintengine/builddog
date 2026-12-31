@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
+import { extensionRefusalWords } from '../../../../../shared/policy/extension-refusal'
+import { policyAllows } from '../../../../../shared/policy/policy-limits'
 import { plainError } from '../../../utils/plainError'
 import { plainReason } from '../../../utils/reportFailure'
 import { LoadingLine } from '../../ui'
 import { refreshThirdPartyRendererModules } from '../../../modules'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { extensionCatalogueApi } from '../../../studio/extensionCatalogue'
+import { useManagedPolicy } from '../../../studio/managedPolicy'
 import { windowCatalogueLifecycle } from '../../../studio/moduleLifecycle'
 import { useExtensionCatalogues } from '../../settings/useExtensionCatalogues'
 import { CardButton } from '../../ui/CardButton'
@@ -55,14 +58,15 @@ async function installChoice(choice: SetupExtensionChoice): Promise<string | nul
 
 function ExtensionsBody() {
   const catalogues = useExtensionCatalogues()
-  const choices = useMemo(() => setupExtensionChoices(catalogues.catalogues), [catalogues.catalogues])
+  const managed = useManagedPolicy()
+  const choices = useMemo(() => setupExtensionChoices(catalogues.catalogues, managed), [catalogues.catalogues, managed])
   const [ticked, setTicked] = useSetupState<string[]>('extensions.ticked', [])
   const [failures, setFailures] = useState<string[]>([])
   // The one being installed, so that its card says so while Done waits.
   const [installing, setInstalling] = useState<string | null>(null)
 
   useSetupContinue(async () => {
-    const wanted = choices.filter((choice) => !choice.installed && ticked.includes(choice.id))
+    const wanted = choices.filter((choice) => !choice.installed && !choice.refused && ticked.includes(choice.id))
     if (wanted.length === 0) return true
     const failed: string[] = []
     setFailures([])
@@ -80,6 +84,9 @@ function ExtensionsBody() {
 
   const toggle = (id: string): void =>
     setTicked((previous) => (previous.includes(id) ? previous.filter((other) => other !== id) : [...previous, id]))
+
+  if (managed && !policyAllows(managed.policy, 'extensions'))
+    return <SetupNote>{extensionRefusalWords('extensions-off', managed.organization)}</SetupNote>
 
   // On a first run the last copies are all unread and empty while the real
   // read runs, so the step says it is reading rather than that there is none.
@@ -115,22 +122,22 @@ function ExtensionsBody() {
               role="checkbox"
               aria-checked={on}
               aria-pressed={undefined}
-              disabled={choice.installed || installing !== null}
+              disabled={choice.installed || choice.refused !== undefined || installing !== null}
               className="setup-option flex-row items-start gap-3 disabled:opacity-100"
               onClick={() => toggle(choice.id)}
             >
               <ExtensionIcon name={choice.name} size={32} />
               <span className="setup-row-text">
                 <span className="setup-row-title">{choice.name}</span>
-                {choice.sentence ? (
-                  <span className="setup-row-description whitespace-normal">{choice.sentence}</span>
+                {(choice.refused ?? choice.sentence) ? (
+                  <span className="setup-row-description whitespace-normal">{choice.refused ?? choice.sentence}</span>
                 ) : null}
               </span>
               {choice.installed ? (
                 <SetupOk>{words.installed}</SetupOk>
               ) : installing === choice.id ? (
                 <SetupProgressBar value={null} label={words.installing(choice.name)} />
-              ) : (
+              ) : choice.refused ? null : (
                 <SetupTick checked={on} />
               )}
             </CardButton>

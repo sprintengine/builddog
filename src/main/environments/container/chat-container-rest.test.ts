@@ -236,3 +236,67 @@ test('a chat that its own server no longer lists leaves its container with no ow
   assert.deepEqual(stopped, ['a000000000000000'])
   rest.stop()
 })
+
+test('a container that Docker did not stop is tried again, though nothing is connected to it, until its chat is used', async () => {
+  let now = 100 * MINUTE
+  const machine = {
+    id: 'a000000000000000',
+    label: 'Container on this Mac',
+    destination: 'builddog-a000000000000000',
+    addedAt: 0,
+    container: {
+      host: { kind: 'local' },
+      name: 'builddog-a000000000000000',
+      image: 'builddog-agent:0123456789ab',
+      createdAt: 0,
+      chat: { workspaceId: 'chat-1' },
+    },
+  } as unknown as SavedSshEnvironment
+  const owner = {
+    request: async (method: string) =>
+      method === 'workspaces.list'
+        ? { workspaces: [{ id: 'chat-1', settledAt: 10 * MINUTE }] }
+        : method === 'environment.work'
+          ? NO_WORK
+          : { conversations: [] },
+  }
+  let connection: object | null = { owner }
+  let connected: ((connection: { id: string }) => void) | null = null
+  let asked = 0
+  const rest = startChatContainerRest({
+    list: () => [machine],
+    connection: () => connection as never,
+    onConnected: (listener) => (connected = listener),
+    // Stopping lets the connection go, whether or not Docker then stops the container.
+    stop: async () => {
+      asked += 1
+      connection = null
+      return { ok: false }
+    },
+    disown: () => assert.fail('no chat is gone'),
+    now: () => now,
+    timing: { checkEveryMs: MINUTE },
+  })
+  await rest.check()
+  now += 3 * MINUTE
+  await rest.check()
+  assert.equal(asked, 1)
+  await rest.check()
+  assert.equal(asked, 1, 'not before a while has passed')
+  now += MINUTE
+  await rest.check()
+  assert.equal(asked, 2)
+  now += MINUTE
+  await rest.check()
+  assert.equal(asked, 2, 'each wait is longer than the last')
+  now += MINUTE
+  await rest.check()
+  assert.equal(asked, 3)
+  // Its chat is used again: it is left to run, and rests by the rules.
+  connection = { owner }
+  connected!({ id: machine.id })
+  now += 1.5 * MINUTE
+  await rest.check()
+  assert.equal(asked, 3)
+  rest.stop()
+})

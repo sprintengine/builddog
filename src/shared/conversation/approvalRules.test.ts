@@ -330,6 +330,101 @@ test.each([
   expect(approvalRuleCandidate({ action: 'Bash', input: { command } }, '/w')).toBeNull()
 })
 
+test.each([
+  'rg --hostname-bin=./tool value',
+  'rg --hostname-bin ./tool value',
+  'file -C -m magic',
+  'file --compile -m magic',
+  'file --comp -m magic',
+  'tree -R -L 2',
+  'eslint --plugin local src',
+  'eslint --parser=./parser.js src',
+  'eslint -f ./formatter.js src',
+  'eslint -c other.config.js src',
+  'eslint --cache-location=notes.txt src',
+  'vitest --outputFile=notes.txt',
+  'vitest --outputFile.json=notes.txt',
+  'vitest --execArgv=--inspect',
+  'vitest --exec-argv=--inspect',
+  'vitest --typecheck.checker=./tool',
+  'vitest -c other.config.ts',
+  'jest --outputFile=notes.txt --json',
+  'jest --testRunner=./runner.js',
+  'jest --reporters=./reporter.js',
+  'mocha -r ./setup.js',
+  'mocha --reporter ./reporter.js',
+  'pytest -p plugin',
+  'pytest --basetemp=src',
+  'pytest --junitxml=notes.txt',
+  'pytest --debug=notes.txt',
+  'prettier --plugin=./plugin.js src',
+  'oxlint --init',
+  'tsc --outDir notes',
+  'tsc -outDir notes',
+  'tsc --runExternalCode',
+  'tsc --init',
+])('a remembered program does not cover an option that runs code or writes a file: %s', (command) => {
+  expect(approvalRuleCandidate({ action: 'Bash', input: { command } }, '/w')).toBeNull()
+})
+
+test.each([
+  'rg --hidden -h value src',
+  'file --mime-type notes.txt',
+  'tree -L 2 src',
+  'eslint --fix --max-warnings=0 src',
+  'vitest run --coverage --reporter=dot src/a.test.ts',
+  'jest -o --coverage',
+  'mocha --grep value',
+  'pytest -x -vv tests',
+  'prettier -c src',
+  'oxlint src',
+  'tsc --noEmit -p tsconfig.json',
+])('a remembered program still covers its everyday options: %s', (command) => {
+  expect(approvalRuleCandidate({ action: 'Bash', input: { command } }, '/w')).not.toBeNull()
+})
+
+test.each([
+  'rg -L value',
+  'rg --follow value',
+  'rg -nL value src',
+  'rg -0L value',
+  'grep -R value src',
+  'grep -2R value src',
+  'grep -rS value src',
+  'grep --dereference-recursive value src',
+  'grep --deref value src',
+  'egrep -R value src',
+  'fgrep -R value src',
+  'tree -l',
+  'ls -LR',
+  'ls -1LR src',
+  'ls --dereference -R',
+  'du -aL',
+  'du --dereference src',
+  'diff -r src lib',
+  'diff --recursive src lib',
+  'diff --rec src lib',
+  'diff -N src lib',
+  'diff --new-file src lib',
+  'diff -P src lib',
+  'diff --unidirectional-new-file src lib',
+])('a remembered program does not cover an option that follows links inside a folder: %s', (command) => {
+  expect(approvalRuleCandidate({ action: 'Bash', input: { command } }, '/w')).toBeNull()
+})
+
+test.each([
+  'rg -l value src',
+  'rg --no-follow value',
+  'grep -rn value src',
+  'grep --recursive --line-number value src',
+  'ls -la src',
+  'ls -R src',
+  'du -sh src',
+  'diff -u src/a.ts src/b.ts',
+])('a remembered program still covers a search, a listing or a comparison: %s', (command) => {
+  expect(approvalRuleCandidate({ action: 'Bash', input: { command } }, '/w')).not.toBeNull()
+})
+
 test('a remembered read stays inside the workspace', () => {
   const rule = {
     ...approvalRuleCandidate({ action: 'Bash', input: { command: 'cat README.md' } }, '/Users/dev/app')!,

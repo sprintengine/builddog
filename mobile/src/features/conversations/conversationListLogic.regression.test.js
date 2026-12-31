@@ -808,3 +808,23 @@ test("a read that fails still lets the next one start", async (t) => {
   assert.equal(started, 2);
   follow.stop();
 });
+
+test("a desktop on another version is named with the side to update, and never as out of reach", async () => {
+  const { closeDesktopStudios, desktopStudio } = require("../../../.mobile-test-build/mobile/src/api/desktopStudio.js");
+  const { fakeDesktopStudio } = require("../../../.mobile-test-build/mobile/src/__verify__/fakeDesktopStudio.js");
+  const said = {};
+  for (const [name, version] of [["older", 1], ["newer", 99]]) {
+    const fake = fakeDesktopStudio({ answer: () => ({}), window: { protocolVersion: version, minProtocolVersion: version } });
+    const target = { baseUrl: `http://${name}:4100`, deviceToken: "mctn_example" };
+    const refusal = await desktopStudio(target, { fetchImpl: fake.fetchImpl, WebSocket: fake.WebSocket }).then(() => null, (error) => error);
+    said[name] = chatListFailureKind(refusal);
+  }
+  closeDesktopStudios();
+  assert.deepEqual(said, { older: "update-desktop", newer: "update-phone" });
+
+  const words = (kind, since = null) => chatListStaleWords({ deviceId: "d", desktopName: "mac-mini", kind, since }, 1_800_000_000_000);
+  assert.equal(words("update-desktop"), "mac-mini has an older version of BuildDog than this phone. Update BuildDog on that computer.");
+  assert.equal(words("update-phone"), "mac-mini has a newer version of BuildDog than this phone. Update the app on this phone.");
+  assert.equal(words("update-either"), "mac-mini and this phone have versions of BuildDog that don’t work together. Update the older one.");
+  assert.match(words("update-desktop", 1_800_000_000_000 - 7_200_000), /Its chats here are from /u);
+});

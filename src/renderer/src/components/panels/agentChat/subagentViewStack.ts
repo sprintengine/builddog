@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 
 import { showChatCard } from '../../workspace/pane/panel/chatCardStore'
 import { readProjectSide, showWork } from '../../workspace/pane/projectSide'
-import { useConversationLinkContext } from './conversationLinks'
+import { useConversationLinkContext } from './conversationLinkContext'
 
 // The subagents a chat's tab shows with the chat: a stack of the ones the
 // person went into, the newest on top, keyed by the workspace and the chat the

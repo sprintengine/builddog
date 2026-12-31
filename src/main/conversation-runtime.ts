@@ -192,6 +192,7 @@ import {
   looksLikePermissionSettingRefusal,
   permissionFallbackNotice,
   permissionModeAllows,
+  permissionModePaths,
   permissionModeApprovalLabel,
   type PermissionModeRequest,
 } from '../shared/conversation/permissionModes'
@@ -248,6 +249,7 @@ import {
 import { machinePolicy } from '../server/policy/machine-policy'
 import { policyPermissionCap } from '../shared/policy/policy-limits'
 import { isBeyondLimit, type CallerLimit } from '../shared/permission-ceiling'
+import { reallyInWorkspace } from './workspace-links'
 import { workspaceStorePath } from './workspace-store'
 import { ConversationSecretStream } from './conversation-secret-stream'
 import type { SecretMask } from '../server/agent-secrets/secret-mask'
@@ -2977,25 +2979,55 @@ export class ConversationRuntime {
   // the person. One already answered (a click an instant before the switch,
   // "Allow and switch") is left to that answer. Nothing is ever denied here.
   private answerWaitingApprovalsByMode(session: RuntimeSession): void {
-    const mode = session.permissionPreset
     for (const requestId of Array.from(session.pendingApprovalRequestIds)) {
       if (session.answeredApprovals.has(requestId) || session.unpublishedApprovals.has(requestId)) continue
       const request = session.approvalRequests.get(requestId)
-      if (!request || !permissionModeAllows(mode, request, session.workspaceRoot)) continue
-      const label = permissionModeApprovalLabel(mode!)
-      session.automaticApprovals.set(requestId, label)
-      // An answer that did not go through leaves no label behind to be pinned
-      // on whatever answers the request next.
-      const unlabel = () => {
-        if (session.automaticApprovals.get(requestId) === label) session.automaticApprovals.delete(requestId)
-      }
-      void this.respondNow({ sessionId: session.sessionId, requestId, approved: true, decision: 'once' }).then(
-        (answered) => {
-          if (!answered.ok) unlabel()
-        },
-        unlabel,
-      )
+      if (request) void this.answerWaitingApprovalByMode(session, requestId, request)
     }
+  }
+
+  private async answerWaitingApprovalByMode(
+    session: RuntimeSession,
+    requestId: string,
+    request: PermissionModeRequest,
+  ): Promise<void> {
+    const mode = session.permissionPreset
+    if (!(await this.modeAnswers(mode, request, session.workspaceRoot))) return
+    // Looking at the disk took a moment. The person may have answered, stopped
+    // the chat or chosen another mode in it.
+    if (
+      session.permissionPreset !== mode ||
+      session.status === 'stopped' ||
+      session.approvalRequests.get(requestId) !== request ||
+      session.answeredApprovals.has(requestId) ||
+      session.automaticApprovals.has(requestId)
+    )
+      return
+    const label = permissionModeApprovalLabel(mode!)
+    session.automaticApprovals.set(requestId, label)
+    // An answer that did not go through leaves no label behind to be pinned
+    // on whatever answers the request next.
+    const unlabel = () => {
+      if (session.automaticApprovals.get(requestId) === label) session.automaticApprovals.delete(requestId)
+    }
+    void this.respondNow({ sessionId: session.sessionId, requestId, approved: true, decision: 'once' }).then(
+      (answered) => {
+        if (!answered.ok) unlabel()
+      },
+      unlabel,
+    )
+  }
+
+  /** Whether the chat's mode answers a request: by what it says, and by where its files really are. */
+  private async modeAnswers(
+    mode: ConversationPermissionPreset | undefined,
+    request: PermissionModeRequest,
+    workspaceRoot: string,
+  ): Promise<boolean> {
+    return (
+      permissionModeAllows(mode, request, workspaceRoot) &&
+      (await reallyInWorkspace(permissionModePaths(mode, request, workspaceRoot), workspaceRoot))
+    )
   }
 
   /** Reconnect, switch or sign in to one of a live chat's MCP servers, through its provider. */
@@ -4186,13 +4218,18 @@ export class ConversationRuntime {
         rulesAnswer
           ? this.approvalRules.match(session.workspaceRoot, session.sessionId, request)
           : Promise.resolve(null)
-      )
-        .catch(() => null)
-        .finally(() => session.unpublishedApprovals.delete(requestId))
-      const mode = session.permissionPreset
-      const label =
-        (rule && this.masked(rule.label)) ??
-        (permissionModeAllows(mode, request, session.workspaceRoot) ? permissionModeApprovalLabel(mode!) : null)
+      ).catch(() => null)
+      let label = rule && this.masked(rule.label)
+      while (label === null) {
+        const mode = session.permissionPreset
+        const answers = await this.modeAnswers(mode, request, session.workspaceRoot)
+        // A mode chosen while the disk was looked at has not been asked yet,
+        // and the switch to it passed this request over.
+        if (session.permissionPreset !== mode) continue
+        if (answers) label = permissionModeApprovalLabel(mode!)
+        break
+      }
+      session.unpublishedApprovals.delete(requestId)
       if (
         label &&
         session.approvalRequests.has(requestId) &&
@@ -5994,6 +6031,34 @@ export class ConversationRuntime {
     const asked: Pick<RuntimeSession, 'openQuestions'> = { openQuestions: new Map() }
     for (const event of events) this.trackOpenQuestions(asked, event)
     return asked.openQuestions.size > 0
+  }
+
+  // What `awaitsAnswer` found, by transcript, for as long as the chat has nothing new.
+  private readonly awaitedAnswers = new Map<string, { lastSeq: number; awaits: boolean }>()
+
+  /**
+   * Whether a chat with no session still waits for the person to answer a
+   * question that its agent did not wait for. A session knows that itself, and
+   * is gone once the server restarts, so this is read off the transcript, once
+   * for each `lastSeq` that the chat list has for the chat.
+   */
+  async awaitsAnswer(key: ConversationKey, lastSeq: number): Promise<boolean> {
+    const path = transcriptPath(key)
+    const known = this.awaitedAnswers.get(path)
+    if (known?.lastSeq === lastSeq) return known.awaits
+    try {
+      let awaits = false
+      // Few chats have ever asked one, and only those are read.
+      if (await this.history.hasOpenQuestions(path)) {
+        const stored = await this.transcripts.tail(key.workspaceRoot, path, { compact: true })
+        // A turn that a stop cut short takes its question with it, as the chat's cards do.
+        awaits = this.asksOpenQuestion([...stored, ...syntheticTurnClosures(stored, lastSeq)])
+      }
+      this.awaitedAnswers.set(path, { lastSeq, awaits })
+      return awaits
+    } catch {
+      return false
+    }
   }
 
   /** Write an event of the runtime's own into a chat, after whatever is on its way there. */

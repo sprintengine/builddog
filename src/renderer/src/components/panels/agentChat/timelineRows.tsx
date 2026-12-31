@@ -85,7 +85,8 @@ import { EditFromHereAction, type EditFromHereDraft } from './editFromHere'
 import { ForkMessageAction, ForkReplyAction, type ForkFromHereTarget } from './forkFromHere'
 import { settledRequestParts, settledRequestText } from './pendingDock'
 import { ResolvedPlanCard } from './planCard'
-import { SubagentLaneResult, subagentRunsOn } from './subagentResult'
+import { subagentRunsOn } from './subagentFacts'
+import { SubagentLaneResult } from './subagentResult'
 import { SubagentStartRow } from './subagentStartRow'
 import {
   AgentCardContent,

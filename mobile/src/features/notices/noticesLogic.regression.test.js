@@ -197,3 +197,34 @@ test("a notice from a chat in a container or on a desktop's own machine says whe
   const notices = buildNotices({ chats, openedAt: {}, now: NOW, machines });
   assert.deepEqual(notices.map((notice) => notice.machine).sort(), ["Container on Mac mini", "Ubuntu"]);
 });
+
+test("a question from a project's thread is one notice, wherever the thread runs, and goes once it is answered", () => {
+  const project = (state, more = {}) => ({
+    id: "p1", deviceId: "dev_1", machineName: "Mac mini", name: "Shop front", chatId: "shop", agentId: "lead",
+    updatedAt: minutesAgo(30), work: { state, working: 0 }, ...more,
+  });
+  const lead = (phase) => chat({ workspaceId: "shop", agentId: "lead", phase, updatedAt: minutesAgo(3) });
+  const build = (chats, projects) => buildNotices({ chats, projects, openedAt: {}, now: NOW });
+
+  // A thread on the project's own machine is in no chat list: only the project says that it waits.
+  const home = build([lead("idle")], [project("question")]);
+  assert.deepEqual(home.map(({ title, lane, at, target }) => ({ title, lane, at, target })), [
+    { title: "Shop front asked a question", lane: "needs-you", at: minutesAgo(3), target: { deviceId: "dev_1", projectId: "p1" } },
+  ]);
+  assert.equal(build([lead("idle")], [project("approval")])[0].title, "Shop front needs approval");
+
+  // Answered, on this phone or anywhere else; or its machine is away and the reading is old.
+  assert.deepEqual(build([lead("idle")], [project("working")]), []);
+  assert.deepEqual(build([lead("idle")], [project("question", { lastKnown: true })]), []);
+
+  // The project's own agent asks, or a thread on another machine that this phone lists: that chat's notice says it.
+  assert.deepEqual(build([lead("waiting_for_input")], [project("question")]).map(({ id }) => id), ["chat-waiting:dev_1:lead"]);
+  const threadOf = { agentId: "lead", name: "Shop front", main: true, at: { deviceId: "dev_1", workspaceId: "shop" } };
+  const away = chat({ agentId: "far", phase: "waiting_for_input" }, { deviceId: "dev_2", threadOf });
+  assert.deepEqual(build([lead("idle"), away], [project("question")]).map(({ id }) => id), ["chat-waiting:dev_2:far"]);
+
+  // The thread's own machine is not one that this phone lists chats from.
+  assert.equal(build([lead("idle")], [project("question")]).length, 1);
+  // Another project's question is its own.
+  assert.equal(build([lead("idle"), away], [project("question"), project("question", { id: "p2", chatId: "other" })]).length, 2);
+});

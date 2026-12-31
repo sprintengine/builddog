@@ -271,6 +271,7 @@ function indexed(agentId: string): IndexedThread {
 function hostOf(sessions: ConversationSessionSummary[], records: Record<string, ConversationListWorkspace> = {}) {
   const runtime = {
     listSessions: () => ({ ok: true, sessions }),
+    awaitsAnswer: async () => false,
     listThreads: async () => ({ ok: true, threads: [indexed('agent-1')] }),
     getProviderCapabilities: () => undefined,
   } as unknown as ConversationBackend

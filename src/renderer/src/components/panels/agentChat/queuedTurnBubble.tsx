@@ -7,7 +7,8 @@
 
 import React, { useState } from 'react'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
-import { attachmentCountLabel, AttachmentThumbnail } from '../ComposerAttachmentStrip'
+import { attachmentCountLabel } from '../attachmentCountLabel'
+import { AttachmentThumbnail } from '../ComposerAttachmentStrip'
 import { CloseIconButton, GhostButton, LinkButton, Tooltip, TruncatedText } from '../../ui'
 import { MotionList } from '../../ui/MotionList'
 import { ComposerTrayRow } from './composerTray'

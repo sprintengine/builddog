@@ -104,6 +104,78 @@ function isNeverLongFlag(word: string): boolean {
   return name.length > 0 && NEVER_LONG_FLAGS.some((flag) => flag.startsWith(name))
 }
 
+type ProgramFlags = { short?: string; long?: string }
+// not-copy: these are option names that the approval check compares arguments against.
+const GREP_FLAGS: ProgramFlags = { short: 'RS', long: 'dereferencerecursive' }
+
+/**
+ * The same, for one program each: the options of a program in
+ * `ARGUMENT_PROGRAMS` that its own help or manual says run a program, load
+ * code or write a file that the caller chooses. Here `short` letters are
+ * refused anywhere in a cluster. Long names are in lower case with no dashes
+ * inside them, because several of these programs accept a name in both
+ * spellings (`--outputFile` and `--output-file`). An option that fixes the
+ * checked files in place is not listed: that is what the program is for.
+ *
+ * An option that follows the links it meets inside a folder is listed too,
+ * because a rule covers this workspace and only the paths that the command
+ * names are checked for links. `diff` follows them whenever it compares whole
+ * folders, and `grep -S` is how the macOS one is told to.
+ */
+// not-copy-block: these are option names that the approval check compares arguments against.
+const PROGRAM_FLAGS: Record<string, ProgramFlags> = {
+  rg: { short: 'L', long: 'hostnamebin follow' },
+  grep: GREP_FLAGS,
+  egrep: GREP_FLAGS,
+  fgrep: GREP_FLAGS,
+  ls: { short: 'L', long: 'dereference' },
+  du: { short: 'L', long: 'dereference' },
+  diff: { short: 'rNP', long: 'recursive newfile unidirectionalnewfile' },
+  file: { short: 'C', long: 'compile' },
+  tree: { short: 'oRl' },
+  eslint: {
+    short: 'ocf',
+    long: 'parser plugin format cachefile cachelocation suppressall suppressrule suppressionslocation prunesuppressions init',
+  },
+  oxlint: { short: 'c', long: 'init' },
+  prettier: { long: 'plugin cachelocation' },
+  tsc: {
+    long: 'outdir outfile declarationdir tsbuildinfofile generatetrace generatecpuprofile pprofdir runexternalcode init',
+  },
+  vitest: {
+    short: 'c',
+    long:
+      'outputfile execargv diff api.allowexec api.allowwrite typecheck.checker coverage.customprovidermodule ' +
+      'coverage.reportsdirectory fsmodulecachepath attachmentsdir experimental.vcsprovider',
+  },
+  jest: {
+    short: 'c',
+    long: 'outputfile coveragedirectory env filter reporters setupfilesafterenv testrunner testsequencer',
+  },
+  mocha: { short: 'rRn', long: 'reporter nodeoption' },
+  pytest: { short: 'pco', long: 'basetemp debug junitxml logfile overrideini pdbcls' },
+}
+
+// Built on getopt_long, so each takes any unambiguous prefix of a long name.
+const TAKES_FLAG_PREFIXES = new Set(['file', 'grep', 'egrep', 'fgrep', 'ls', 'du', 'diff'])
+
+function isProgramFlag(program: string, word: string): boolean {
+  const flags = PROGRAM_FLAGS[program]
+  if (!flags || !word.startsWith('-')) return false
+  // The whole cluster is read, because a digit can be an option as well (`rg -0L`, `grep -2R`).
+  if (!word.startsWith('--') && [...word.slice(1)].some((letter) => flags.short?.includes(letter))) return true
+  // `tsc` takes a long option after one dash too.
+  const name = word.split('=')[0].replace(/-/gu, '').toLowerCase()
+  if (!name) return false
+  return (flags.long?.split(' ') ?? []).some(
+    (flag) =>
+      name === flag ||
+      // `--outputFile.json=` is `--outputFile` for one reporter.
+      name.startsWith(`${flag}.`) ||
+      (TAKES_FLAG_PREFIXES.has(program) && word.startsWith('--') && flag.startsWith(name)),
+  )
+}
+
 type Scope = { program: string; subcommand?: string }
 
 /**
@@ -144,10 +216,6 @@ function commandWords(command: string): string[] | null {
 function touchesGitDirectory(word: string): boolean {
   // Case-insensitive because the default macOS and Windows file systems are.
   return word.split(/[/=:,]/u).some((part) => /^\.git[.\s]*$/iu.test(part))
-}
-
-function shortFlags(word: string): string {
-  return /^-(?!-)([A-Za-z]+)/u.exec(word)?.[1] ?? ''
 }
 
 /**
@@ -517,8 +585,7 @@ function commandScope(command: string, root?: string): Scope | null {
   if (program === 'git') return gitScope(args)
   if (PACKAGE_MANAGERS.has(program)) return packageScope(program, args)
   if (ARGUMENT_PROGRAMS.has(program)) {
-    if (program === 'tree' && args.some((arg) => shortFlags(arg).includes('o'))) return null
-    if (program === 'eslint' && args.some((arg) => arg === '-o')) return null
+    if (args.some((arg) => isProgramFlag(program, arg))) return null
     if (!TEXT_PROGRAMS.has(program) && !staysInWorkspace(args, root)) return null
     return { program }
   }
@@ -603,6 +670,52 @@ export function approvalFilePath(request: ApprovalRuleRequest, workspaceRoot: st
   const path = typeof raw === 'string' && raw ? placedPath(raw, workspaceRoot) : null
   return path && normalizedPath(path)
 }
+/**
+ * The absolute path of a file as its request spells it, with any `..` left in:
+ * where that leads depends on the links before it, which only the machine that
+ * holds the files can follow.
+ */
+export function pathAsWritten(raw: string, root: string): string {
+  return /^(?:\/|[A-Za-z]:[\\/])/u.test(raw) ? raw : `${root}/${raw}`
+}
+
+/**
+ * Every file that a request which a rule may cover names, for the machine that
+ * holds the files to follow the links on the way to each; null for a request
+ * that no rule covers. This module only reads text, so it cannot follow them.
+ */
+export function approvalRulePaths(request: ApprovalRuleRequest, workspaceRoot: string): string[] | null {
+  const candidate = approvalRuleCandidate(request, workspaceRoot)
+  if (!candidate) return null
+  const input = approvalInput(request.input)
+  if (candidate.matcher.type === 'path') {
+    const raw = namedPath(input)
+    return raw ? [pathAsWritten(raw, workspaceRoot)] : null
+  }
+  if (candidate.matcher.type !== 'command') return []
+  const { program } = candidate.matcher
+  if (!ARGUMENT_PROGRAMS.has(program) || TEXT_PROGRAMS.has(program)) return []
+  // Nothing says which words are files, so each one is taken as if it were. A
+  // word that names nothing on the disk resolves to a place in the workspace.
+  const words = commandWords(String(input.command ?? input.cmd ?? '')) ?? []
+  return words.slice(1).flatMap((word) => possibleFiles(word).map((file) => pathAsWritten(file, workspaceRoot)))
+}
+
+/**
+ * The file names that one word of a command may hold: the word itself, and what
+ * follows an option in it. A word that starts with a dash is a name as well,
+ * after a bare `--` (`cat -- -x`) or as the value of an option (`grep -f -x`).
+ */
+function possibleFiles(word: string): string[] {
+  if (!word) return []
+  if (!word.startsWith('-')) return [word]
+  const equals = word.indexOf('=')
+  if (equals !== -1) return equals + 1 < word.length ? [word, word.slice(equals + 1)] : [word]
+  if (word.startsWith('--')) return [word]
+  // `-nfnotes.txt`: only the program knows where its letters end.
+  return [word, ...Array.from(word.slice(2), (_, index) => word.slice(index + 2))]
+}
+
 export function isPathWithinApprovalRoot(path: string, root: string): boolean {
   const normalized = normalizedPath(root)
   return Boolean(normalized && (path === normalized || path.startsWith(`${normalized.replace(/\/$/u, '')}/`)))

@@ -12,7 +12,7 @@ import {
 import { appearanceKey, subscribeAppearance } from '../../../lib/diagram/mermaidDiagram'
 import { cachedVisual, drawVisual, readVisualTheme, type VisualResult } from '../../../lib/visual/visualDocument'
 import { buildScriptedVisualDocument, hasVisualScript } from '../../../../../shared/sealed-visual-document'
-import type { VisualPickerRef } from '../../../lib/visual/visualPicker'
+import type { VisualPicker, VisualPickerRef } from '../../../lib/visual/visualPicker'
 import type { CodeBlockNoteAction } from '../../ui/CodeBlock'
 import { SealedVisualFrame } from '../../ui/SealedVisualFrame'
 import { VisualFrame } from '../../ui/VisualFrame'
@@ -119,11 +119,16 @@ export function useDrawnVisual(code: string, visual: boolean, streaming?: boolea
 }
 
 /**
- * What hears a right-click in the frame of a ```visual block, at a point of the
- * window: an open document, which can be commented on
- * (`artifacts/ArtifactBody.tsx`). A block anywhere else leaves right-clicks alone.
+ * The open document that a ```visual block is part of, which can be commented
+ * on (`artifacts/ArtifactBody.tsx`). A block anywhere else has none.
  */
-export const VisualBlockRightClick = createContext<VisualFrameProps['onRightClick']>(undefined)
+export type VisualsInDocument = {
+  /** Hears a right-click in a block's frame, at a point of the window. */
+  onRightClick: VisualFrameProps['onRightClick']
+  /** What says which part of a block is at a point of its frame, by the element that the frame is in. */
+  pickers: WeakMap<Element, VisualPickerRef>
+}
+export const VisualsInDocumentContext = createContext<VisualsInDocument | null>(null)
 
 /**
  * What a reply's ```visual block draws in place of its source — a chart, a
@@ -150,11 +155,15 @@ export function useVisualDrawing(
   noteAction?: CodeBlockNoteAction
 } {
   const drawn = useDrawnVisual(code, isVisualLanguage(language), streaming)
-  const onBlockRightClick = useContext(VisualBlockRightClick)
+  const inDocument = useContext(VisualsInDocumentContext)
+  const pickerRef = useRef<VisualPicker | null>(null)
   // The visual as it sits in the chat, measured when the viewer opens so that
   // the viewer lays it out at the same width.
   const hostRef = useRef<HTMLDivElement | null>(null)
   const measureWidth = useCallback(() => hostRef.current?.clientWidth ?? null, [])
+  useEffect(() => {
+    if (hostRef.current) inDocument?.pickers.set(hostRef.current, pickerRef)
+  })
   if (drawn.state === 'none') return {}
   if (drawn.state === 'pending') return { pending: true }
   const words = copy.panels.agentChat.conversationVisual
@@ -165,8 +174,8 @@ export function useVisualDrawing(
     }
   return {
     drawing: (
-      <div ref={hostRef} className="w-full min-w-0">
-        {drawn.frame({ onRightClick: onBlockRightClick })}
+      <div ref={hostRef} className="w-full min-w-0" data-visual-block="">
+        {drawn.frame(inDocument ? { onRightClick: inDocument.onRightClick, pickerRef } : {})}
       </div>
     ),
     actions: (

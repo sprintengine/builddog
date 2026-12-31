@@ -152,6 +152,7 @@
     "src/features/conversations/composerTrayLogic.ts",
     "src/features/conversations/contextUsage.ts",
     "src/features/conversations/photoLaunch.ts",
+    "src/features/conversations/unsentChats.ts",
     "src/features/conversations/recentRead.ts",
     "src/features/conversations/unreadDivider.ts",
     "src/features/conversations/jumpToLatest.ts",

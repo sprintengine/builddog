@@ -17,6 +17,8 @@ import { useToast } from "../../components/Toast";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
+import { useChats } from "../conversations/ChatsContext";
+import { chatListUpdateLine } from "../conversations/conversationListLogic";
 import {
   listedResidents,
   newResidentPlace,
@@ -60,7 +62,8 @@ export function ResidentsScreen({
   const desktops = useDesktopsAgents(sessions);
   const place = newResidentPlace(desktops, session?.deviceId ?? null);
   const listed = listedResidents(desktops, place);
-  const why = place ? noNewResidentLine(place) : null;
+  const { stale } = useChats();
+  const why = place ? noNewResidentLine(place, stale) : null;
   const [picked, setPicked] = useState<Picked | null>(null);
   // Kept while its question slides away, so the question does not lose its name.
   const [deleting, setDeleting] = useState<Picked | null>(null);
@@ -74,8 +77,9 @@ export function ResidentsScreen({
   const reading = listed.length === 0 && !why && reaches.includes("asking");
   const away =
     listed.length === 0 && !why && !reading && reaches.length > 0 && reaches.every((reach) => reach === "away")
-      ? desktops.map(({ session: desktop }) => desktop.desktopName)
+      ? desktops.map(({ session: desktop }) => ({ name: desktop.desktopName, update: chatListUpdateLine(stale, desktop.deviceId) }))
       : null;
+  const unreachable = away?.filter(({ update }) => !update).map(({ name }) => name) ?? [];
 
   const ready = place?.state === "ready" ? place.session : null;
   const make = () => {
@@ -123,7 +127,16 @@ export function ResidentsScreen({
         {reading ? (
           <SkeletonRows label={words.reading} />
         ) : away ? (
-          <CantReach names={away} />
+          <>
+            {away.map(({ update }) =>
+              update ? (
+                <Text key={update} style={styles.why}>
+                  {update}
+                </Text>
+              ) : null,
+            )}
+            {unreachable.length > 0 ? <CantReach names={unreachable} /> : null}
+          </>
         ) : listed.length === 0 && (ready || why) ? (
           <StateBlock
             action={ready ? { label: words.newDogBot, onPress: make } : null}

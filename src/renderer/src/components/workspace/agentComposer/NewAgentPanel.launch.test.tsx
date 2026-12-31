@@ -537,6 +537,54 @@ test('NewAgentPanel launch paths', async () => {
       view.unmount()
     })
 
+    await check('a schedule names the draft that it was saved from, whatever New chat holds by then', async () => {
+      seedStore()
+      const drafts = await import('./newChatDraft')
+      drafts.resetNewChatDraftsForTests()
+      const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+      let answer = (): void => undefined
+      api.createScheduledAgent = (draft: Record<string, unknown>) =>
+        new Promise((resolve) => {
+          answer = () => resolve({ ok: true, agent: { ...draft, id: 'sa-1', nextRunAt: null } })
+        })
+      const words = () => drafts.listNewChatDrafts().map((entry) => entry.draft.prompt)
+      const props = scheduleProps({
+        draftKey: 'window-a',
+        onScheduled: (_agent: unknown, sent: Parameters<typeof drafts.clearSentNewChatDraft>[0]) =>
+          drafts.clearSentNewChatDraft(sent),
+      })
+      const saveOne = async () => {
+        const view = await render(props)
+        const menu = await openOptions(view)
+        await click(menu!.querySelector('[data-composer-schedule="true"]')!)
+        await click(menu!.querySelector('[data-schedule-custom="true"]')!)
+        await click(menu!.querySelector('[data-schedule-commit="true"]')!)
+        await typePrompt(view, 'Triage the new issues.')
+        await click(sendOf(view)!)
+        return view
+      }
+      // New chat pressed while the machine answers: the draft begun since is not the one that goes.
+      const first = await saveOne()
+      first.unmount()
+      drafts.startAnotherNewChatDraft('window-a')
+      drafts.writeNewChatDraft('window-a', { prompt: 'Write the release notes' })
+      await act(async () => answer())
+      assert.deepEqual(words(), ['Write the release notes'])
+      // Typed on in the same box: the words stay.
+      drafts.resetNewChatDraftsForTests()
+      const second = await saveOne()
+      await typePrompt(second, 'Triage the new issues. And the old ones.')
+      await act(async () => answer())
+      assert.deepEqual(words(), ['Triage the new issues. And the old ones.'])
+      second.unmount()
+      // Left as it was sent: it goes.
+      drafts.resetNewChatDraftsForTests()
+      const third = await saveOne()
+      await act(async () => answer())
+      assert.deepEqual(words(), [])
+      third.unmount()
+    })
+
     await check('picking /schedule keeps the paragraphs around it', async () => {
       seedStore()
       const { EditorView } = await import('@codemirror/view')
@@ -1077,6 +1125,42 @@ test('NewAgentPanel launch paths', async () => {
       view.unmount()
     })
 
+    await check(
+      'one that started nothing after the next was begun, or after New chat was left, goes to Drafts',
+      async () => {
+        seedStore()
+        const drafts = await import('./newChatDraft')
+        drafts.resetNewChatDraftsForTests()
+        let answer: (started: boolean) => void = () => undefined
+        const props = {
+          initialSelection: { kind: 'conversation' },
+          launchesInBackground: true,
+          draftKey: 'window-a',
+          folderPath: '/proj',
+          onLaunch: () => new Promise<boolean>((resolve) => (answer = resolve)),
+        }
+        const kept = () => drafts.listNewChatDrafts().map(({ draft }) => [draft.prompt, draft.folderPath])
+        try {
+          const view = await render(props)
+          await typePrompt(view, 'Cut a worktree for this.')
+          await pressEnter(view, { metaKey: true })
+          await typePrompt(view, 'The next task.')
+          await act(async () => answer(false))
+          assert.equal(composerText(composerField(view.container)), 'The next task.', 'what is being typed stays')
+          assert.deepEqual(kept()[0], ['Cut a worktree for this.', '/proj'])
+          assert.equal(kept().length, 2)
+
+          await typePrompt(view, 'And another.')
+          await pressEnter(view, { metaKey: true })
+          view.unmount()
+          await act(async () => answer(false))
+          assert.deepEqual(kept()[0], ['And another.', '/proj'])
+        } finally {
+          drafts.resetNewChatDraftsForTests()
+        }
+      },
+    )
+
     const nameWorktree = async (view: Harness, name: string): Promise<HTMLInputElement> => {
       const field = view.container.querySelector<HTMLInputElement>('input[aria-label^="Worktree name"]')
       assert.ok(field, 'the door offers the worktree name')
@@ -1464,6 +1548,228 @@ test('NewAgentPanel launch paths', async () => {
           delete api.containersEnabled
           delete api.sshEnvironmentsList
           delete api.containerDockerStatus
+          resetRememberedMachineForTests()
+        }
+      },
+    )
+
+    await check(
+      'New chat left while its container is set up comes back to the setup, and starts nothing twice',
+      async () => {
+        seedStore()
+        const drafts = await import('./newChatDraft')
+        drafts.resetNewChatDraftsForTests()
+        const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+        api.containersEnabled = true
+        api.sshEnvironmentsList = async () => []
+        api.containerDockerStatus = async () => ({ state: 'ready', words: '', imageReady: true, canStart: null })
+        forgetPlaceAnswer(api, { kind: 'local' })
+        const sent: Array<{
+          container?: unknown
+          onContainerSetup: (setup: { steps: string[]; failed?: string }) => void
+          done: () => void
+        }> = []
+        const props = scheduleProps({
+          draftKey: 'window-a',
+          onLaunchRemote: (launch: (typeof sent)[number]) =>
+            new Promise<void>((resolve) => sent.push({ ...launch, done: resolve })),
+        })
+        const ready = (view: Harness) => !(sendOf(view) as HTMLButtonElement).disabled
+        try {
+          const first = await render(props)
+          await settle()
+          await click((await openOptions(first))!.querySelector('[data-composer-container="true"]')!)
+          await settle()
+          await click(dom.window.document.querySelector('[data-container-fresh="local"]')!)
+          await settle()
+          await typePrompt(first, 'Upgrade the bundler.')
+          await click(sendOf(first)!)
+          assert.deepEqual(sent[0]?.container, { place: { kind: 'local' } })
+          first.unmount()
+          sent[0]!.onContainerSetup({ steps: ['Cloning the project…'] })
+
+          const back = await render(props)
+          await settle()
+          assert.match(back.text(), /Cloning the project…/u, 'the setup is shown where it has got to')
+          assert.equal(ready(back), false, 'and the message cannot be sent again')
+          await pressEnter(back)
+          assert.equal(sent.length, 1)
+          assert.equal(back.launches.length, 0, 'nor started on this computer')
+          back.unmount()
+
+          // It fails while the person is away: the next look says so, and Try again asks for a container.
+          sent[0]!.onContainerSetup({ steps: [], failed: 'Docker stopped.' })
+          sent[0]!.done()
+          await settle()
+          const failed = await render(props)
+          await settle()
+          assert.match(failed.text(), /Docker stopped\./u)
+          assert.ok(ready(failed))
+          await click(sendOf(failed)!)
+          assert.equal(sent.length, 2)
+          assert.deepEqual(sent[1]?.container, { place: { kind: 'local' } }, 'still in a container')
+          assert.equal(failed.launches.length, 0)
+          sent[1]!.done()
+          await settle()
+          assert.doesNotMatch(failed.text(), /Setting up a fresh container/u, 'a chat that started leaves no setup')
+          failed.unmount()
+
+          // Docker no longer answers: the chat is refused, never started on this computer.
+          api.containerDockerStatus = async () => ({ state: 'stopped', words: '', imageReady: false, canStart: null })
+          forgetPlaceAnswer(api, { kind: 'local' })
+          const stopped = await render(props)
+          await settle()
+          await click(sendOf(stopped)!)
+          assert.equal(stopped.launches.length, 0)
+          assert.equal(sent.length, 2)
+          stopped.unmount()
+        } finally {
+          delete api.containersEnabled
+          delete api.sshEnvironmentsList
+          delete api.containerDockerStatus
+          drafts.resetNewChatDraftsForTests()
+          resetRememberedMachineForTests()
+        }
+      },
+    )
+
+    await check(
+      'a place picked by hand replaces a container that cannot be made, and a remembered machine does not',
+      async () => {
+        const drafts = await import('./newChatDraft')
+        const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+        api.containersEnabled = true
+        api.sshEnvironmentsList = async () => [
+          {
+            id: 'ssh-1',
+            label: 'build-box',
+            destination: 'build-box',
+            resolved: null,
+            environmentId: null,
+            settings: {},
+            addedAt: 0,
+            state: 'connected',
+            stateText: 'Connected',
+            working: false,
+            action: null,
+            server: null,
+            notes: [],
+          },
+        ]
+        const docker = (state: 'ready' | 'stopped') => {
+          api.containerDockerStatus = async () => ({ state, words: '', imageReady: state === 'ready', canStart: null })
+          forgetPlaceAnswer(api, { kind: 'local' })
+        }
+        const props = scheduleProps({ draftKey: 'window-a' })
+        const heldContainer = () => drafts.readNewChatDraft('window-a')?.container
+        // New chat opened again on a draft whose container can no longer be made.
+        const reopened = async (door = props, meanwhile?: () => Promise<void>): Promise<Harness> => {
+          seedStore()
+          drafts.resetNewChatDraftsForTests()
+          docker('ready')
+          const first = await render(door)
+          await settle()
+          await click((await openOptions(first))!.querySelector('[data-composer-container="true"]')!)
+          await settle()
+          await click(dom.window.document.querySelector('[data-container-fresh="local"]')!)
+          await settle()
+          await typePrompt(first, 'Upgrade the bundler.')
+          first.unmount()
+          docker('stopped')
+          await meanwhile?.()
+          const back = await render(door)
+          await settle()
+          assert.deepEqual(heldContainer(), { kind: 'local' }, 'the draft still holds its container')
+          return back
+        }
+        try {
+          resetRememberedMachineForTests()
+          const here = await reopened()
+          await click(sendOf(here)!)
+          assert.equal(here.launches.length, 0, 'refused until the person picks a place')
+          await click(here.container.querySelector('[data-machine-trigger="true"]')!)
+          await click(dom.window.document.querySelector('[data-machine-route="local"]')!)
+          await settle()
+          assert.equal(heldContainer(), null, 'the draft lets the container go')
+          await click(sendOf(here)!)
+          await settle()
+          assert.equal(here.launches.length, 1, 'This device, picked by hand, starts the chat here')
+          here.unmount()
+
+          const sentBefore = remoteLaunches.length
+          const away = await reopened()
+          await pickMachineFolder(away, 'ssh:ssh-1', '/home/dev/app')
+          assert.equal(heldContainer(), null)
+          await click(sendOf(away)!)
+          await settle()
+          assert.equal(remoteLaunches.length, sentBefore + 1, 'the machine picked gets the chat')
+          assert.equal(away.launches.length, 0)
+          away.unmount()
+
+          // Another New chat picks the machine, so this one opens on it by itself.
+          const remembered = await reopened(props, async () => {
+            const other = await render(scheduleProps({ draftKey: 'window-b' }))
+            await settle()
+            await pickMachineFolder(other, 'ssh:ssh-1', '/home/dev/app')
+            other.unmount()
+          })
+          assert.match(
+            remembered.container.querySelector('[data-machine-trigger="true"]')?.textContent ?? '',
+            /build-box/u,
+          )
+          await click(sendOf(remembered)!)
+          await settle()
+          assert.equal(remoteLaunches.length, sentBefore + 1, 'which is no choice of the person, so it is refused')
+          assert.equal(remembered.launches.length, 0)
+          assert.deepEqual(heldContainer(), { kind: 'local' })
+          // A folder on it, picked in the project chip, is one.
+          await typeFolderOnChip(remembered, '/home/dev/site')
+          assert.equal(heldContainer(), null)
+          await click(sendOf(remembered)!)
+          await settle()
+          assert.equal(remoteLaunches.length, sentBefore + 2, 'the chat starts in the folder picked')
+          assert.equal(remembered.launches.length, 0)
+          remembered.unmount()
+
+          // The hint about a slow folder moves the chat to the faster machine.
+          resetRememberedMachineForTests()
+          hostsAnswer = {
+            hosts: [
+              { id: 'local', kind: 'windows', label: 'This PC (Windows)', pathStyle: 'windows', state: 'ready' },
+              { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', pathStyle: 'wsl', state: 'ready', enabled: true },
+            ],
+            wsl: { available: true },
+          }
+          const onDrive = scheduleProps({ draftKey: 'window-a', folderPath: 'C:\\Users\\dev\\repo' })
+          seedStore()
+          drafts.resetNewChatDraftsForTests()
+          const inUbuntu = await render(onDrive)
+          await settle()
+          await click(inUbuntu.container.querySelector('[data-machine-trigger="true"]')!)
+          await click(dom.window.document.querySelector('[data-machine-route="wsl:Ubuntu"]')!)
+          await settle()
+          inUbuntu.unmount()
+          const slow = await reopened(onDrive)
+          await click(sendOf(slow)!)
+          assert.equal(slow.launches.length, 0, 'refused before the hint is used')
+          const faster = [...slow.container.querySelectorAll('button')].find((button) =>
+            /Run on This PC/u.test(button.textContent ?? ''),
+          )
+          assert.ok(faster, 'the hint offers the faster machine')
+          await click(faster!)
+          await settle()
+          assert.equal(heldContainer(), null)
+          await click(sendOf(slow)!)
+          await settle()
+          assert.equal(slow.launches.length, 1, 'the chat starts on the faster machine')
+          assert.equal(slow.launches[0]?.hostId ?? 'local', 'local') // chat-locality-allow: the launch's machine
+          slow.unmount()
+        } finally {
+          hostsAnswer = { hosts: [], wsl: null }
+          delete api.containersEnabled
+          delete api.sshEnvironmentsList
+          delete api.containerDockerStatus
+          drafts.resetNewChatDraftsForTests()
           resetRememberedMachineForTests()
         }
       },

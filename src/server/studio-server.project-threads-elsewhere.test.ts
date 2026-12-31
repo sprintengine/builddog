@@ -9,6 +9,7 @@ import { afterAll, beforeAll, test as anywhere, vi } from 'vitest'
 import { connect, type StudioClient } from '../../packages/client-runtime/src/public'
 import { socketTransport } from '../../packages/agent-sdk/src/node'
 import type { ConversationSubagent } from '../../packages/conversation-protocol/src/public'
+import { SUBAGENT_MAX_RUNNING_IN_PROJECT } from '../main/automation/subagent-tools'
 import { pairingUrl } from '../main/automation/tailnet/tailnet-service'
 import { writeTailnetSettings } from '../main/automation/tailnet/tailnet-settings'
 import { readProjectThreadTask } from '../shared/project-thread'
@@ -29,7 +30,9 @@ const test = anywhere.skipIf(process.platform === 'win32')
 //
 // One thing stands in for the desktop around a server: its shell keeps the
 // list of the machines that the computer knows (environment-registry.ts), and
-// here that list is the server's own pairings.
+// here that list is the server's own pairings. The shell makes the containers
+// too, and here it only counts what it is asked for.
+const askedForContainer = vi.hoisted(() => [] as string[])
 vi.mock('./core/studio-gateway', async (original) => {
   const real = await original<typeof import('./core/studio-gateway')>()
   return {
@@ -50,6 +53,16 @@ vi.mock('./core/studio-gateway', async (original) => {
           )
       const gateway: ReturnType<typeof real.createStudioGateway> = real.createStudioGateway(core, {
         ...options,
+        chatContainers: {
+          create: async ({ request }) => {
+            askedForContainer.push(String(request.name))
+            return { ok: false, code: 'unavailable', message: 'There are no containers here.' }
+          },
+          places: async () => [],
+          entryOf: () => null,
+          start: async () => ({ ok: true }),
+          chats: () => [],
+        },
         environmentList: async () => known(),
         environmentRoutes: async (id) =>
           known().flatMap((entry) =>
@@ -316,11 +329,31 @@ test('a thread on another machine asks, is answered and reports back, across a r
   assert.equal(reports.length, 1, 'its agent hears of the end alone, and not of the stop before it')
   assert.match(reports[0]!, /finished/u)
 
+  // As many threads as may run at once are at work, and two more wait: one for the other machine, one for a container.
+  const atWork = Array.from({ length: SUBAGENT_MAX_RUNNING_IN_PROJECT }, (_, index) => `Long job ${index + 1}`)
+  const queued = [`Waits for there %${THERE}`, 'Waits for a container %container']
+  const handedOut = [...atWork, ...queued].map((title) => `${title} :: !work 300`)
+  await say(here.owner, key, `!thread ${handedOut.join(' ;; ')}`)
+  await until(
+    'the last two wait for their turn',
+    () =>
+      atWork.every((title) => row(title)?.status === 'working') &&
+      row('Waits for there')?.status === 'queued' &&
+      row('Waits for a container')?.status === 'queued',
+    90_000,
+  )
+  const branchesThere = () =>
+    execFileSync('git', ['-C', theirs, 'branch', '--format=%(refname:short)'], { encoding: 'utf8' })
+  const before = branchesThere()
+
   // Deleting the project deletes its chats there, and leaves the machine's own.
   await here.owner.request('projects.delete', { commandId: 'gone', id: project.id } as never)
   await until('its chats there are gone', async () => {
     const { workspaces } = await there.owner.request('workspaces.list', {})
     return workspaces.length === 1
   })
+  // The places that the stopped ones left went to neither of the two that waited.
+  assert.equal(branchesThere(), before)
+  assert.deepEqual(askedForContainer, [])
   assert.ok(readFileSync(join(theirs, 'README.md')))
 }, 300_000)

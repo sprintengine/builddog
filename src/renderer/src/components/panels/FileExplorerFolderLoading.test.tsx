@@ -151,6 +151,9 @@ test('a chat on an SSH machine has its folder read on that machine, and offers n
   await settle()
 
   expect(host.textContent).toContain('provision.sh')
+  // The folder is named as its own machine spells it, without this computer's address for that machine.
+  expect(host.textContent).toContain('/home/dev/proj')
+  expect(host.textContent).not.toContain('ssh://')
   expect(host.textContent).not.toContain("can't be browsed from here")
   expect(host.textContent).not.toContain('No folder open')
   const buttons = Array.from(host.querySelectorAll('button')).map((button) => button.textContent?.trim())

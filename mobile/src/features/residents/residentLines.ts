@@ -1,6 +1,7 @@
 import type { ComputerView, Resident, ResidentComputer } from "../../../../packages/studio-protocol/src/public";
 import type { ConversationRow } from "../../../../packages/conversation-timeline/src/public";
 import type { DesktopAgents } from "../../api/residents";
+import { chatListUpdateLine, type ChatListStale } from "../conversations/conversationListLogic";
 import { copy } from "../../../../src/shared/copy";
 
 // What the Dog bots screens say, and which of the dog's moves a face makes for each
@@ -114,7 +115,10 @@ export function makerDesktop<S extends Desktop>(
 }
 
 /** Why a new one can't be made, or null where one can. */
-export function noNewResidentLine({ state, name }: Pick<NewResidentPlace<unknown>, "state" | "name">): string | null {
+export function noNewResidentLine(
+  { state, name, session }: Pick<NewResidentPlace<{ deviceId: string }>, "state" | "name" | "session">,
+  stale: readonly ChatListStale[],
+): string | null {
   switch (state) {
     case "ready":
       return null;
@@ -123,7 +127,7 @@ export function noNewResidentLine({ state, name }: Pick<NewResidentPlace<unknown
     case "policy":
       return words.list.notAllowed(name);
     case "away":
-      return words.list.homeAway(name);
+      return (session && chatListUpdateLine(stale, session.deviceId)) ?? words.list.homeAway(name);
     case "refused":
       return words.list.refused(name);
   }

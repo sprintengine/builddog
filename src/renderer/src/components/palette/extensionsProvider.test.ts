@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
-// The catalogue behind "search everywhere": every source's cached scan and the
-// first-party registry, turned into palette rows.
+// The catalogue behind "search everywhere": every source's cached scan,
+// turned into palette rows.
 //
 // What is worth asserting here is not that the rows exist but that they carry
 // the four facts a cross-source list cannot be useful without: which source a
@@ -113,7 +113,7 @@ test('extensionsProvider', async () => {
 
   // ── One warm ─────────────────────────────────────────────────────────────────
 
-  run("one warm reads every source's cached scan and the registry", async () => {
+  run("one warm reads every source's cached scan", async () => {
     const asked: string[] = []
     const api: ExtensionsCatalogueApi = {
       skillsListSources: async () => ({
@@ -132,36 +132,11 @@ test('extensionsProvider', async () => {
           scan: scan({ skills: [skill(`skills/${sourceId}-one`)] }),
         }
       },
-      readMarketplaceRegistry: async () => ({
-        ok: true,
-        state: 'ok',
-        registryUrl: 'https://example.test/registry.json',
-        source: 'cache',
-        stale: false,
-        fetchedAt: '2026-09-10T00:00:00.000Z',
-        marketplace: {
-          schemaVersion: 1,
-          plugins: [
-            {
-              id: 'studio-notes',
-              name: 'Notes',
-              publisher: { name: 'BuildDog', verified: true },
-              summary: 'Keep notes',
-              category: 'productivity',
-              icon: 'icons/notes.svg',
-              latest: 1,
-              provides: [],
-            },
-          ],
-        },
-      }),
     } as unknown as ExtensionsCatalogueApi
 
     const catalogue = await loadExtensionsCatalogue(api)
     assert.deepEqual(asked.sort(), ['acme', 'local'], 'every configured source is scanned, once')
     assert.equal(catalogue.sources.length, 2)
-    assert.equal(catalogue.registry.length, 1)
-    assert.equal(catalogue.registryUrl, 'https://example.test/registry.json')
   })
 
   run('a source whose scan will not read drops out rather than emptying the list', async () => {
@@ -175,10 +150,6 @@ test('extensionsProvider', async () => {
         sourceId === 'good'
           ? { ok: true, source: source({ id: 'good', name: 'Good' }), scan: scan() }
           : { ok: false, message: 'offline' },
-      // The registry throwing must not take the sources with it either.
-      readMarketplaceRegistry: async () => {
-        throw new Error('no network')
-      },
     } as unknown as ExtensionsCatalogueApi
 
     const catalogue = await loadExtensionsCatalogue(api)
@@ -186,7 +157,6 @@ test('extensionsProvider', async () => {
       catalogue.sources.map((entry) => entry.source.id),
       ['good'],
     )
-    assert.deepEqual(catalogue.registry, [])
   })
 
   // `skillsGetScan` on a source with no cached scan READS THE REPOSITORY right
@@ -205,7 +175,6 @@ test('extensionsProvider', async () => {
         asked.push(sourceId)
         return { ok: true, source: source({ id: sourceId, name: sourceId }), scan: scan() }
       },
-      readMarketplaceRegistry: async () => ({ ok: false, message: 'offline' }),
     } as unknown as ExtensionsCatalogueApi
 
     const catalogue = await loadExtensionsCatalogue(api)
@@ -221,120 +190,6 @@ test('extensionsProvider', async () => {
     assert.equal(row?.sourceId, 'fresh')
     assert.equal(rowBadge(row as ExtensionSourceRow), SOURCE_NOT_READ_BADGE)
     assert.match(row?.description ?? '', /Open this in Extensions once to see its skills and plugins here\./)
-  })
-
-  // The registry leg is a conditional GET with a fifteen-second timeout; the
-  // source legs are IPC. The sources must not wait on the network.
-  run('the sources are handed over the moment they land, before the registry answers', async () => {
-    let releaseRegistry: () => void = () => {}
-    const registryGate = new Promise<void>((resolve) => {
-      releaseRegistry = resolve
-    })
-    const api: ExtensionsCatalogueApi = {
-      skillsListSources: async () => ({ ok: true, transport: 'git', sources: [source({ id: 'acme', name: 'Acme' })] }),
-      skillsGetScan: async () => ({
-        ok: true,
-        source: source({ id: 'acme', name: 'Acme' }),
-        scan: scan({ skills: [skill('skills/review')] }),
-      }),
-      readMarketplaceRegistry: async () => {
-        await registryGate
-        return {
-          ok: true,
-          state: 'ok',
-          registryUrl: 'https://example.test/registry.json',
-          source: 'cache',
-          stale: false,
-          fetchedAt: '2026-09-10T00:00:00.000Z',
-          marketplace: {
-            schemaVersion: 1,
-            plugins: [
-              {
-                id: 'studio-notes',
-                name: 'Notes',
-                publisher: { name: 'BuildDog', verified: true },
-                summary: 'Keep notes',
-                category: 'productivity',
-                latest: 1,
-                provides: [],
-              },
-            ],
-          },
-        }
-      },
-    } as unknown as ExtensionsCatalogueApi
-
-    const partials: ExtensionsCatalogue[] = []
-    const whole = loadExtensionsCatalogue(api, (partial) => partials.push(partial))
-    // Let the source legs settle while the registry is still held.
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    assert.equal(partials.length, 1, 'the sources arrived on their own')
-    assert.equal(partials[0].sources.length, 1)
-    assert.deepEqual(partials[0].registry, [], 'without the registry, which is still out')
-
-    releaseRegistry()
-    const catalogue = await whole
-    assert.equal(catalogue.sources.length, 1)
-    assert.equal(catalogue.registry.length, 1, 'and the whole answer has both')
-  })
-
-  run('the provider shows the source rows first and adds the registry when it lands', async () => {
-    let releaseRegistry: () => void = () => {}
-    const registryGate = new Promise<void>((resolve) => {
-      releaseRegistry = resolve
-    })
-    const api = {
-      skillsListSources: async () => ({ ok: true, transport: 'git', sources: [source({ id: 'acme', name: 'Acme' })] }),
-      skillsGetScan: async () => ({
-        ok: true,
-        source: source({ id: 'acme', name: 'Acme' }),
-        scan: scan({ skills: [skill('skills/review')] }),
-      }),
-      readMarketplaceRegistry: async () => {
-        await registryGate
-        return {
-          ok: true,
-          state: 'ok',
-          registryUrl: null,
-          source: 'cache',
-          stale: false,
-          fetchedAt: '',
-          marketplace: {
-            schemaVersion: 1,
-            plugins: [
-              {
-                id: 'studio-notes',
-                name: 'Notes',
-                publisher: { name: 'S', verified: true },
-                summary: '',
-                category: '',
-                latest: 1,
-                provides: [],
-              },
-            ],
-          },
-        }
-      },
-    } as unknown as ExtensionsCatalogueApi
-    const provider = createExtensionsProvider({ api, getInstalledDirNames: () => new Set(), ...handlers })
-
-    let refreshes = 0
-    const warming = provider.warm?.({} as never, () => {
-      refreshes += 1
-    })
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    assert.equal(refreshes, 1, 'the provider asked to be re-run when the sources landed')
-    const early = (await provider.load('', {} as never)) as { label: string }[]
-    assert.deepEqual(
-      early.map((row) => row.label),
-      ['review'],
-      'the source rows, with no registry yet',
-    )
-
-    releaseRegistry()
-    await warming
-    const late = (await provider.load('', {} as never)) as { label: string }[]
-    assert.deepEqual(late.map((row) => row.label).sort(), ['Notes', 'review'], 'the registry joined the same list')
   })
 
   // ── Rows ─────────────────────────────────────────────────────────────────────
@@ -368,8 +223,6 @@ test('extensionsProvider', async () => {
       },
     ],
     unread: [],
-    registry: [],
-    registryUrl: null,
   }
 
   run("a source's skills and plugins land in their own groups", () => {
@@ -443,8 +296,6 @@ test('extensionsProvider', async () => {
       {
         sources: [{ source: acme, scan: scan({ plugins: [hooked, linked, served] }) }],
         unread: [],
-        registry: [],
-        registryUrl: null,
       },
       new Set(),
     ) as ExtensionPluginRow[]
@@ -454,37 +305,6 @@ test('extensionsProvider', async () => {
     assert.deepEqual(byId.get('watcher')?.skillDirNames, ['watch'])
     assert.equal(byId.get('unread')?.componentsKnown, false)
     assert.equal(byId.get('served')?.mcp, true, 'an MCP server is a command the CLI would launch; the row says so')
-  })
-
-  run('a registry entry is a plugin row that knows it is one', () => {
-    const rows = buildExtensionRows(
-      {
-        sources: [],
-        unread: [],
-        registryUrl: 'https://example.test/registry.json',
-        registry: [
-          {
-            id: 'studio-notes',
-            name: 'Notes',
-            publisher: { name: 'BuildDog', verified: true },
-            summary: 'Keep notes',
-            category: 'productivity',
-            icon: 'icons/notes.svg',
-            latest: 1,
-            provides: [],
-          },
-        ],
-      },
-      new Set(),
-    ) as ExtensionPluginRow[]
-    assert.equal(rows.length, 1)
-    assert.equal(rows[0].registry, true)
-    assert.equal(rows[0].sourceId, '', 'a registry entry belongs to no skill source')
-    assert.equal(
-      rows[0].icon.icon,
-      'https://example.test/icons/notes.svg',
-      'a relative icon resolves against the registry',
-    )
   })
 
   // ── Filtering, ranking, capping ──────────────────────────────────────────────
@@ -498,7 +318,7 @@ test('extensionsProvider', async () => {
       tags: ['community-managed'],
     })
     const rows = buildExtensionRows(
-      { sources: [{ source: acme, scan: scan({ plugins: [tagged] }) }], unread: [], registry: [], registryUrl: null },
+      { sources: [{ source: acme, scan: scan({ plugins: [tagged] }) }], unread: [] },
       new Set(),
     )
     for (const query of ['observability', 'grafana', 'metrics', 'community-managed', 'Acme']) {
@@ -518,8 +338,6 @@ test('extensionsProvider', async () => {
       {
         sources: [{ source: acme, scan: scan({ skills: many, plugins: manyPlugins }) }],
         unread: [],
-        registry: [],
-        registryUrl: null,
       },
       new Set(),
     )
@@ -560,7 +378,6 @@ test('extensionsProvider', async () => {
         scans += 1
         return { ok: true, source: acme, scan: scan({ skills: [skill('skills/review'), skill('skills/send')] }) }
       },
-      readMarketplaceRegistry: async () => ({ ok: false, message: 'offline' }),
     } as unknown as ExtensionsCatalogueApi
 
     let installed: ReadonlySet<string> = new Set()

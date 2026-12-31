@@ -115,6 +115,13 @@ desktop's sidebar, and its name is in the row's spoken label; in the project
 view, where the row has no project line, the mark keeps its name beside it. Rows are filed by what the desktop's list says on each read,
 so a project renamed there regroups on the next one.
 
+A desktop that does not answer leaves the list after about two minutes, without
+a word. One that refused this phone keeps its chats as they were last listed,
+and a line above them says why: it no longer accepts the phone, or the two
+speak different versions of the protocol, and then which side to update. A
+version refusal is never drawn as a desktop out of reach (`chatListFailureKind`),
+in the list or on Scheduled and Dog bots (`chatListUpdateLine`).
+
 The phone has no Working section and no By status view, so the desktop's
 rules for those have nothing to change here. A failed chat says Failed on its
 row and nothing on the bell, as before.
@@ -165,6 +172,14 @@ The composer is the open chat's own, in the same place at the foot of the page,
 so nothing jumps when the chat starts, and the screen of a chat that is
 starting stands on the same painting. The keyboard opens when the box is
 tapped, not on arrival.
+
+A start or a schedule can fail after the person has gone back, most often a
+fresh container that took minutes. A notice then says so, and the next New
+opens with the words, the attachments, the schedule and a picked fresh container
+(`unsentChats.ts`). They are held in memory, and a chat that did start does not
+come back. A chat that was to run in a fresh container never runs on the desktop
+instead by itself. Where one can't be made any more, New says so and sends
+nothing until the person chooses to run it there or picks another place.
 
 Over the box, a row of raised pills says where the chat runs: the project,
 Worktree, and the branch (`ComposerStrip.tsx`). The project's pill leads with
@@ -235,12 +250,14 @@ A chat's "+" has **Schedule** too, where the desktop advertises
 `conversation-scheduled-sends`, as the desktop's chat composer does: the send
 time is a tag beside the "+" with the one-time picker behind it, and Send hands
 the words to the desktop (`scheduleSend`), which sends them into the chat at
-that time whether or not the phone is awake. Words alone, as a held message is.
+that time whether or not the phone is awake. Words alone, as a held message is:
+with a picture or a file in the box, Schedule says so and sends nothing.
 The chat's scheduled messages are listed in the composer tray from the
 desktop's `scheduled` frames (asked for with `watchScheduled` after every
 fence): "Sends Today 3:00 PM", "Sending…", "Sends when this turn ends" or why
 the chat refused it, each with Send now (Retry), Edit (back into the composer,
-still set for its time) and Delete.
+beside the words and pictures that are there, still set for its time) and
+Delete.
 
 Worktree is on when New opens, as on the desktop: the chat starts in a
 worktree of its own, cut from the desktop's worktree pool on the project's

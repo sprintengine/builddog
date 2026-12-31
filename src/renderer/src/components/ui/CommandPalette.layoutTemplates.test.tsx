@@ -20,7 +20,6 @@ const fixtures = vi.hoisted(() => ({
     focusedAgentByWorkspaceId: {} as Record<string, string>,
     pluginCatalogEntries: [],
     appSettings: { keybindings: {}, modules: {}, appearance: { usageLimits: false } },
-    setActiveWorkspaceForWindow: () => {},
     setActiveFile: () => {},
     openExtensionsSurface: () => {},
   },
@@ -91,6 +90,7 @@ async function render(activeWorkspaceId: WorkspaceId | null) {
         onRunCommand={() => false}
         onStartChatWith={onStartChatWith}
         onOpenRemoteConnections={() => {}}
+        onSelectWorkspace={() => {}}
         workspaceWindowId={'window-1' as WorkspaceWindowId}
         workspaces={[]}
         activeWorkspaceId={activeWorkspaceId}

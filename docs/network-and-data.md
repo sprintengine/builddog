@@ -51,7 +51,7 @@ answer "not changed".
 | Recommended skill sources | `raw.githubusercontent.com/sprintengine/studio-releases/main/sources.json`                                                                                                                                                                          | A GET with an ETag                                                                                        | 15 seconds after the window opens, then hourly                                                                                                                                                                                                    | `limits.feeds.skillSources` (off or a mirror). The variable `BUILDDOG_SOURCES_FEED_URL` is ignored under a policy.                                                                                                                                                                           |
 | Skill source updates      | `github.com` for the repositories of the skill sources that are always listed (`sprintengine/studio-releases` and `anthropics/claude-plugins-official`), read with `git ls-remote` and `git fetch`, or through `api.github.com` when git is missing | The repository's address. If the person saved a GitHub token, git sends it to github.com.                 | At most hourly, on the same timer as the feed above                                                                                                                                                                                               | `limits.feeds.skillSources.enabled: false` stops this check too.                                                                                                                                                                                                                             |
 | Agent model list          | `raw.githubusercontent.com/sprintengine/builddog/main/src/shared/cli-model-manifest.json`                                                                                                                                                           | A plain GET                                                                                               | With each model discovery: 10 seconds after start, and when the person re-checks or installs a CLI. At most hourly.                                                                                                                               | `limits.feeds.modelManifest` (off or a mirror). Off, the app uses the list that it shipped with.                                                                                                                                                                                             |
-| Plugin marketplace        | `raw.githubusercontent.com/sprintengine/studio-releases/main/marketplace.json`                                                                                                                                                                      | A GET with an ETag                                                                                        | When a person opens the connectors, the skills and MCP picker or the installed extensions, and when an agent uses the marketplace tool                                                                                                            | `limits.feeds.marketplace` (off or a mirror). Off, the copy that ships with the app is used. The variable `BUILDDOG_MARKETPLACE_REGISTRY_URL` is ignored under a policy.                                                                                                                     |
+| Plugin marketplace        | `raw.githubusercontent.com/sprintengine/studio-releases/main/marketplace.json`                                                                                                                                                                      | A GET with an ETag                                                                                        | When a person opens the connectors or the installed extensions, and when an agent uses the marketplace tool                                                                                                                                       | `limits.feeds.marketplace` (off or a mirror). Off, the copy that ships with the app is used. The variable `BUILDDOG_MARKETPLACE_REGISTRY_URL` is ignored under a policy.                                                                                                                     |
 | Extension catalogue       | `raw.githubusercontent.com/sprintengine/extensions/main`: the catalogues, the publishers, the release lock and the list of withdrawn extensions                                                                                                     | A plain GET, with credentials left out and redirects refused                                              | When a person browses or installs. Once an extension from a catalogue is installed, the list of withdrawn extensions is read 5 seconds after start and then every 6 hours, and updates are checked 60 seconds after start and then every 6 hours. | `limits.feeds.extensionCatalogue` (off or a mirror), which also stops the withdrawn list and the updates. `limits.extensions.autoUpdate: false` stops only the updates. The variables `BUILDDOG_EXTENSION_CATALOGUE_BASE` and `BUILDDOG_EXTENSION_GIT_FILE_URLS` are ignored under a policy. |
 | Public agent registry     | `cdn.agentclientprotocol.com/registry/v1/latest/registry.json`, which the Agent Client Protocol's project publishes                                                                                                                                 | A plain GET, with credentials left out and redirects refused                                              | When a person opens the list of agents that they can add, and when they install or update one from it. Never in the background.                                                                                                                   | `limits.feeds.agentRegistry` (off or a mirror), and `limits.agents.allowCustom: false`, which turns off every agent that a person adds.                                                                                                                                                      |
 
@@ -164,7 +164,10 @@ for them. Each goes only where the person pointed it.
   release and downloads it from `github.com`, and checks it against the
   checksums that GitHub publishes.
 - **Git.** Fetch, pull and push run on the remotes of the person's own
-  repositories, when the person or an agent asks.
+  repositories, when the person or an agent asks. BuildDog also fetches by
+  itself, so that work starts from current code: when a new chat starts in a
+  project's main checkout, when it makes a worktree, and when a chat moves to
+  another machine. No policy key turns this off.
 - **A project's knowledge base on GitHub.** When the person chooses a repository
   as a project's knowledge base, BuildDog clones it from `github.com` with the
   person's own `gh` or git credentials, and pulls it before a chat in that
@@ -197,8 +200,13 @@ for them. Each goes only where the person pointed it.
   `limits.homeMachine.enabled: false` stops it in both directions on the managed
   machine.
 - **Moving a chat to another machine.** When the person moves a chat to another
-  of their paired machines, its transcript, its pictures and its git work go to
-  that machine.
+  machine that this one reaches, which is a paired machine, an SSH machine or a
+  WSL distribution, its transcript, its pictures and its git work go to
+  that machine. So do the files that were attached to its messages (up to 25 MB
+  each and 100 MB in all), its artifacts, the forms and other cards that its
+  agent showed, and the list of its pull requests. The keys that switch those
+  machines off stop this too: `limits.remoteControl.enabled: false` for paired
+  machines and `limits.sshMachines.enabled: false` for SSH machines.
 - **A project's threads on another machine.** A project's chat can start threads
   on the other machines that this one reaches. The first message of such a
   thread carries the task, and up to 8,000 characters of what the person wrote
@@ -214,7 +222,7 @@ for them. Each goes only where the person pointed it.
 ## 4. The phone app
 
 The phone app talks to the BuildDog of each paired machine over the tailnet.
-Two more things leave the phone:
+Three more things leave the phone:
 
 - **Updates on Android.** The app reads its update manifest from the releases of
   `github.com/sprintengine/builddog` when it opens, and at most every 15 minutes
@@ -228,6 +236,9 @@ Two more things leave the phone:
   app asks for recognition on the phone wherever the phone supports it. Where it
   does not, the audio goes to the speech service that the phone uses, which is
   Apple's or Google's. The app says which it is.
+- **Pictures from the web.** When a reply names a picture by its web address, the
+  app shows where the picture is. It loads the picture straight from that site
+  only after the person taps it.
 
 The managed policy is read on computers, and no key turns off the update check
 on Android or the phone's own recogniser. The keys under `limits.extensions`
@@ -254,6 +265,11 @@ decide whether a computer may run an extension that turns speech into text.
   extensions, the secret values of MCP servers and of agents that the person
   added, the tokens for paired machines, and the keys that a person gave a dog
   bot are encrypted before they are written to the data folder.
+- **What an agent in a chat asked for.** A secret that BuildDog uses in web
+  requests for the agent is sealed by the operating system on the desktop. On a
+  BuildDog server elsewhere it stays in memory and is never written. A secret
+  that the agent's own commands read is a plain file in the data folder, which
+  only its owner can read.
 - **What they are sealed with.** The desktop app uses the operating system: the
   keychain on macOS, the data protection API on Windows, and the secret service
   on Linux. A BuildDog server that the desktop starts elsewhere is handed a key

@@ -1,6 +1,6 @@
 import { testChatDatabase } from '../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
@@ -112,12 +112,17 @@ function askingProvider() {
 
 async function setup(
   permissionPreset: ConversationPermissionPreset,
-  options: { hostId?: 'wsl:Ubuntu'; secrets?: string[] } = {},
+  options: { hostId?: 'wsl:Ubuntu'; secrets?: string[]; linkedRoot?: boolean } = {},
 ) {
   const secretMask = createSecretMask()
   for (const secret of options.secrets ?? []) secretMask.add(secret)
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-modes-'))
-  roots.add(workspaceRoot)
+  const folder = await mkdtemp(join(tmpdir(), 'builddog-conversation-modes-'))
+  roots.add(folder)
+  const workspaceRoot = options.linkedRoot ? join(folder, 'linked') : folder
+  if (options.linkedRoot) {
+    await mkdir(join(folder, 'real'))
+    await symlink(join(folder, 'real'), workspaceRoot)
+  }
   const provider = askingProvider()
   const runtime = new ConversationRuntime({
     database: testChatDatabase(),
@@ -228,6 +233,103 @@ test('switching mode mid-turn answers the waiting requests the new mode covers, 
     'each request is answered exactly once',
   )
   assert.deepEqual(chat.provider.presets, ['auto', 'bypass'])
+  await chat.done()
+})
+
+/** Links in the workspace that lead out of it, into its git directory, nowhere, and to itself. */
+async function linkOut(workspaceRoot: string): Promise<void> {
+  const outside = await mkdtemp(join(tmpdir(), 'builddog-conversation-modes-outside-'))
+  roots.add(outside)
+  await mkdir(join(outside, 'deep'))
+  await writeFile(join(outside, 'secret.txt'), 'secret')
+  await mkdir(join(workspaceRoot, '.git', 'hooks'), { recursive: true })
+  await mkdir(join(workspaceRoot, 'src'))
+  await symlink(join(outside, 'secret.txt'), join(workspaceRoot, 'notes.txt'))
+  await symlink(join(outside, 'deep'), join(workspaceRoot, 'docs'))
+  await symlink(join(outside, 'gone.txt'), join(workspaceRoot, 'dangling.txt'))
+  await symlink(join(workspaceRoot, '.git', 'hooks'), join(workspaceRoot, 'tools'))
+  await symlink(join(workspaceRoot, 'loop'), join(workspaceRoot, 'loop'))
+  await symlink(join(workspaceRoot, 'src'), join(workspaceRoot, 'source'))
+}
+
+const linkedRequests = (root: string): Record<string, Record<string, unknown>> => ({
+  'edit through a link': { action: 'Edit', toolKind: 'file_edit', input: { file_path: `${root}/notes.txt` } },
+  'read through a link': { action: 'Read', toolKind: 'file_read', input: { file_path: `${root}/notes.txt` } },
+  'new file under a link': { action: 'Write', toolKind: 'file_write', input: { file_path: `${root}/docs/a/new.txt` } },
+  'file beside the target of a link': {
+    action: 'Edit',
+    toolKind: 'file_edit',
+    input: { file_path: `${root}/docs/../secret.txt` },
+  },
+  'write through a dangling link': {
+    action: 'Write',
+    toolKind: 'file_write',
+    input: { file_path: `${root}/dangling.txt` },
+  },
+  'link to itself': { action: 'Read', toolKind: 'file_read', input: { file_path: `${root}/loop` } },
+  'link into the git directory': {
+    action: 'Write',
+    toolKind: 'file_write',
+    input: { file_path: `${root}/tools/pre-commit` },
+  },
+  'one edit of several': {
+    action: 'Edit',
+    toolKind: 'file_edit',
+    input: { edits: [{ path: 'src/a.ts' }, { path: 'notes.txt' }] },
+  },
+  'move through a link': {
+    action: 'Edit',
+    toolKind: 'file_edit',
+    input: { edits: [{ path: 'src/a.ts', movePath: 'docs/a.ts' }] },
+  },
+  'search in a linked folder': { action: 'Grep', toolKind: 'search', input: { pattern: 'key', path: 'docs' } },
+  'listed location': {
+    action: 'Read',
+    toolKind: 'file_read',
+    input: { locations: [{ path: `${root}/notes.txt` }] },
+  },
+})
+
+test('Auto asks about a file that a link takes out of the workspace', async () => {
+  const chat = await setup('auto')
+  await linkOut(chat.workspaceRoot)
+  const requests = linkedRequests(chat.workspaceRoot)
+  for (const [requestId, request] of Object.entries(requests)) {
+    await chat.ask(requestId, request)
+    assert.equal(chat.requested(requestId)?.payload?.autoApproved, undefined, requestId)
+  }
+  // What is really in the workspace needs no question, a new file and a link that stays inside included.
+  for (const file of ['src/new/a.ts', 'source/a.ts']) {
+    await chat.ask(file, { action: 'Write', toolKind: 'file_write', input: { file_path: file } })
+    assert.equal(chat.requested(file)?.payload?.autoApproved, true, file)
+    await until(() => Boolean(chat.resolved(file)), `${file} to be answered`)
+  }
+  assert.equal(chat.provider.answers.length, 2)
+  for (const requestId of Object.keys(requests))
+    await chat.runtime.respondToRequest({ sessionId: chat.sessionId, requestId, approved: false })
+  await chat.done()
+})
+
+test('a switch to Auto leaves a file that a link takes out of the workspace to the person', async () => {
+  const chat = await setup('manual')
+  await linkOut(chat.workspaceRoot)
+  const requests = linkedRequests(chat.workspaceRoot)
+  for (const [requestId, request] of Object.entries(requests)) await chat.ask(requestId, request)
+  await chat.ask('inside', editIn(chat.workspaceRoot))
+  assert.ok((await chat.runtime.setPermission({ sessionId: chat.sessionId, permissionPreset: 'auto' })).ok)
+  await until(() => Boolean(chat.resolved('inside')), 'the edit inside to be answered')
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  assert.deepEqual(chat.provider.answers, [{ requestId: 'inside', approved: true }])
+  for (const requestId of Object.keys(requests))
+    await chat.runtime.respondToRequest({ sessionId: chat.sessionId, requestId, approved: false })
+  await chat.done()
+})
+
+test('Auto works in a workspace that is itself reached through a link', async () => {
+  const chat = await setup('auto', { linkedRoot: true })
+  await chat.ask('edit', editIn(chat.workspaceRoot))
+  assert.equal(chat.requested('edit')?.payload?.autoApproved, true)
+  await until(() => Boolean(chat.resolved('edit')), 'the edit to be answered')
   await chat.done()
 })
 

@@ -49,6 +49,7 @@ test('ExtensionIcon', async () => {
     const { act } = React
     const { createRoot } = await import('react-dom/client')
     const { ExtensionIcon } = await import('./ExtensionIcon')
+    const { loadMcpBrandIcons } = await import('./mcpBrandIconsLoader')
 
     const document = dom.window.document
     // Pictures as the window draws them: a `data:` URL, which is what a web
@@ -85,6 +86,23 @@ test('ExtensionIcon', async () => {
           container.remove()
         },
       }
+    }
+
+    // The brand marks arrive after the window has painted. A slot drawn before
+    // that shows its chip alone, at its full size, and never a monogram that
+    // the mark then replaces.
+    {
+      const early = mount(<ExtensionIcon slug="github" name="GitHub" size={36} />)
+      const chip = early.root
+      const before = { empty: chip.childNodes.length === 0, style: chip.getAttribute('style') }
+      await act(() => loadMcpBrandIcons())
+      run('a slot drawn before the brand marks arrive holds its place and flashes no monogram', () => {
+        assert.deepEqual(before, { empty: true, style: 'width: 36px; height: 36px;' })
+        assert.equal(early.root, chip, 'the same chip, so that nothing around it moves')
+        assert.equal(chip.getAttribute('style'), before.style)
+        assert.ok(chip.querySelector('svg path')?.getAttribute('d'))
+      })
+      early.unmount()
     }
 
     run('a glyph is drawn in the chip, and replaces the monogram rather than joining it', () => {
