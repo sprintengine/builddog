@@ -97,6 +97,10 @@ manifest). A level a caller names runs the CLI's own mode for it.
 | **Bypass permissions** (Codex: **YOLO**) | Never asks: the CLI's own skip-every-prompt setting.                                                                                                                                                                                                                                                                                                                                                                                         |
 | **Own settings**                         | Passes no permission setting at all, so the CLI runs on its own configured default. That can mean asking, or not.                                                                                                                                                                                                                                                                                                                            |
 
+Inside the workspace means where a file really is. In a chat, the machine that
+holds the files follows every link before Auto answers an edit or a lookup, and
+a path that leads out of the workspace, or that cannot be resolved, asks.
+
 Auto is what an agent starts on when nobody chose (owner request 2026-10-01;
 Bypass before then): it neither asks about everything nor skips every check. A
 CLI with no auto mode (Kimi Code, whose only flag runs it fully autonomous)

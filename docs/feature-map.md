@@ -1226,7 +1226,9 @@ raise their own. Their "always allow" rules are listed and revoked in Settings â
 `tests/cross-client/wsl.ts`.
 The rules are kept and matched in `src/main/conversation-approval-rules.ts` with
 `src/shared/conversation/approvalRules.ts`, and `src/main/workspace-links.ts` follows links before a rule answers.
-Test: `src/main/conversation-approval-rules.test.ts`.
+Test: `src/main/conversation-approval-rules.test.ts`. What a permission mode answers is in
+`src/shared/conversation/permissionModes.ts`, and `src/main/conversation-runtime.ts` follows links the same way before
+Auto answers. Test: `src/main/conversation-runtime-permission-modes.test.ts`.
 
 **The menu bar icon and its count** (macOS: the icon is there while the app runs, with the number of chats and
 long-lived agents that are working beside it; Windows and Linux: the icon shows only while the app runs with no window

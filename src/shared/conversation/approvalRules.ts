@@ -675,7 +675,7 @@ export function approvalFilePath(request: ApprovalRuleRequest, workspaceRoot: st
  * where that leads depends on the links before it, which only the machine that
  * holds the files can follow.
  */
-function pathAsWritten(raw: string, root: string): string {
+export function pathAsWritten(raw: string, root: string): string {
   return /^(?:\/|[A-Za-z]:[\\/])/u.test(raw) ? raw : `${root}/${raw}`
 }
 

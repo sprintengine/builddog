@@ -24,6 +24,7 @@ import {
   isPathWithinApprovalRoot,
   mcpCallOf,
   namedPath,
+  pathAsWritten,
   type ApprovalRuleRequest,
 } from './approvalRules'
 import { copy } from '../copy'
@@ -56,6 +57,9 @@ const AUTO_EDIT_KINDS = new Set(['file_edit', 'file_write'])
  *   put it under. (An edit's content is text for the file, not a place, so an
  *   edit is placed by the files it names.)
  * - `manual` and `none` answer nothing: the person decides.
+ *
+ * This reads paths as text, so a yes also needs the machine that holds the
+ * files to follow the links on the way to each of `permissionModePaths`.
  */
 export function permissionModeAllows(
   mode: ConversationPermissionPreset | undefined,
@@ -80,20 +84,44 @@ export function permissionModeAllows(
     const call = mcpCallOf(request.action)
     return call !== null && !isAlwaysAskGatewayTool(call.server, call.tool)
   }
-  const paths = LOOKUP_TOOL_KINDS.has(kind)
-    ? mentionsOutside(request.input, workspaceRoot)
-      ? null
-      : lookedUpPaths(request, workspaceRoot)
-    : AUTO_EDIT_KINDS.has(kind)
-      ? editedPaths(request, workspaceRoot)
-      : null
+  if (LOOKUP_TOOL_KINDS.has(kind) && mentionsOutside(request.input, workspaceRoot)) return false
+  const paths = touchedPaths(kind, request, workspaceRoot)
   return (
     paths !== null &&
     paths.length > 0 &&
     paths.every(
-      (path) => isPathWithinApprovalRoot(path, workspaceRoot) && !isApprovalPathInGitDirectory(path, workspaceRoot),
+      ({ path }) => isPathWithinApprovalRoot(path, workspaceRoot) && !isApprovalPathInGitDirectory(path, workspaceRoot),
     )
   )
+}
+
+/**
+ * The absolute paths that a yes from `permissionModeAllows` rests on, as the
+ * request spells them. There are none where the mode does not ask where a file
+ * is: Bypass, the to-do list and MCP tools.
+ */
+export function permissionModePaths(
+  mode: ConversationPermissionPreset | undefined,
+  request: PermissionModeRequest,
+  workspaceRoot: string,
+): string[] {
+  if (mode !== 'auto') return []
+  const kind = request.toolKind ?? inferConversationToolKind(request.action)
+  return (touchedPaths(kind, request, workspaceRoot) ?? []).map(({ written }) => written)
+}
+
+/** A file that a request touches: the path that is compared, and the path as the request spells it. */
+type TouchedPath = { path: string; written: string }
+
+function touchedPath(input: unknown, workspaceRoot: string): TouchedPath | null {
+  const raw = namedPath(approvalInput(input))
+  const path = approvalFilePath({ action: '', input }, workspaceRoot)
+  return raw && path ? { path, written: pathAsWritten(raw, workspaceRoot) } : null
+}
+
+function touchedPaths(kind: string, request: PermissionModeRequest, workspaceRoot: string): TouchedPath[] | null {
+  if (LOOKUP_TOOL_KINDS.has(kind)) return lookedUpPaths(request, workspaceRoot)
+  return AUTO_EDIT_KINDS.has(kind) ? editedPaths(request, workspaceRoot) : null
 }
 
 const PERMISSION_MODE_NAMES: Record<ConversationPermissionPreset, string> = {
@@ -181,23 +209,23 @@ function mentionsOutside(value: unknown, workspaceRoot: string): boolean {
 // file it names, and the locations its runtime listed beside the input (an ACP
 // agent's `toolCall.locations`). A search that names neither runs where the
 // agent does, the workspace; any other lookup that names neither is not placed.
-function lookedUpPaths(request: PermissionModeRequest, workspaceRoot: string): string[] | null {
+function lookedUpPaths(request: PermissionModeRequest, workspaceRoot: string): TouchedPath[] | null {
   const input = approvalInput(request.input)
-  const paths: string[] = []
+  const paths: TouchedPath[] = []
   if (namedPath(input)) {
-    const path = approvalFilePath(request, workspaceRoot)
+    const path = touchedPath(input, workspaceRoot)
     if (!path) return null
     paths.push(path)
   }
   if (Array.isArray(input.locations)) {
     for (const location of input.locations) {
-      const path = approvalFilePath({ action: request.action, input: location }, workspaceRoot)
+      const path = touchedPath(location, workspaceRoot)
       if (!path) return null
       paths.push(path)
     }
   }
   if (paths.length === 0 && (hasText(input.pattern) || hasText(input.query))) {
-    const root = approvalFilePath({ action: request.action, input: { path: workspaceRoot } }, workspaceRoot)
+    const root = touchedPath({ path: workspaceRoot }, workspaceRoot)
     return root ? [root] : null
   }
   return paths
@@ -212,9 +240,9 @@ function hasText(value: unknown): boolean {
 // (`edits[].path`, a patch across files), or both; an edit that names none is
 // an edit of the top-level file. An edit that moves its file (`movePath`)
 // touches the destination too.
-function editedPaths(request: PermissionModeRequest, workspaceRoot: string): string[] | null {
+function editedPaths(request: PermissionModeRequest, workspaceRoot: string): TouchedPath[] | null {
   const input = approvalInput(request.input)
-  const top = namedPath(input) ? approvalFilePath(request, workspaceRoot) : undefined
+  const top = namedPath(input) ? touchedPath(input, workspaceRoot) : undefined
   if (top === null) return null
   if (!Array.isArray(input.edits)) return top ? [top] : null
   const paths = top ? [top] : []
@@ -224,14 +252,12 @@ function editedPaths(request: PermissionModeRequest, workspaceRoot: string): str
       if (!top) return null
       continue
     }
-    const path = approvalFilePath({ action: request.action, input: entry }, workspaceRoot)
+    const path = touchedPath(entry, workspaceRoot)
     if (!path) return null
     paths.push(path)
     if (entry.movePath !== undefined) {
       const destination =
-        typeof entry.movePath === 'string'
-          ? approvalFilePath({ action: request.action, input: { path: entry.movePath } }, workspaceRoot)
-          : null
+        typeof entry.movePath === 'string' ? touchedPath({ path: entry.movePath }, workspaceRoot) : null
       if (!destination) return null
       paths.push(destination)
     }
