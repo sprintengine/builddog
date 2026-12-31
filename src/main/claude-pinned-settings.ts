@@ -41,9 +41,14 @@ export function withPinnedVariables(
  * running never finds its file changed.
  */
 export function privateSettingsFile(document: string): string {
+  return privateLaunchFile(settingsFileName(document), document)
+}
+
+/** Writes a file that only this user can read, for a start whose variables must not be on a command line. */
+export function privateLaunchFile(name: string, document: string): string {
   const folder = join(installedStudioPlatform()?.paths.dataDir() ?? tmpdir(), FOLDER)
   mkdirSync(folder, { recursive: true, mode: 0o700 })
-  const path = join(folder, settingsFileName(document))
+  const path = join(folder, name)
   const next = `${path}.${process.pid}.tmp`
   writeFileSync(next, document, { encoding: 'utf8', mode: 0o600 })
   renameSync(next, path)
