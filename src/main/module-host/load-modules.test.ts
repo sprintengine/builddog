@@ -106,7 +106,6 @@ test('load-modules', async () => {
 
     assert.equal(registered, false, 'disabled module must not register')
     assert.deepEqual(report.loaded, [])
-    assert.deepEqual(report.manifestOnly, [])
     assert.deepEqual(report.disabled, ['off'])
   }
 

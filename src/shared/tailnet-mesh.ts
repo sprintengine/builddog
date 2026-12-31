@@ -298,18 +298,13 @@ export type MeshRevokeApprovalRuleResult = { ok: true; ruleId: string } | { ok: 
 /**
  * A paired machine's scheduled agents (`schedule.list`, `workspace:read`),
  * each as that machine's own Scheduled section reads it, and whether every one
- * of them is paused. `canCreate` is whether that machine takes a New chat's
- * schedule from here (`scheduled-agents`); one that does not is still listed
- * and controlled.
+ * of them is paused.
  */
 export type MeshScheduledAgentsResult =
   | {
       ok: true
       agents: ScheduledAgentView[]
       pausedAll: ScheduledAgentsPause | null
-      canCreate: boolean
-      /** Whether that machine takes an edit to one of them from here (`scheduled-agents-edit`). */
-      canEdit: boolean
     }
   | { ok: false; code: string; message: string }
 

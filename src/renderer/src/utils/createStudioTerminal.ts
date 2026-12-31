@@ -140,8 +140,6 @@ export type StudioTerminal = {
    * once, after `term.open()`; the subscription ends in `dispose`.
    */
   followCodeFont: (onApplied: () => void) => void
-  /** Which renderer is painting this pane. `'webgl'` only while WebGL holds. */
-  webglRendererState: () => WebglRendererState
   /**
    * Tears down everything the factory created, terminal included. Call it last
    * in a pane's cleanup — anything reading `terminal` must run before it.
@@ -213,14 +211,12 @@ export function createStudioTerminal({
   let webglRenderer: WebglRendererHandle | null = null
   let webglLease: WebglBudgetLease | null = null
   let unwatchPresence: (() => void) | null = null
-  let webglState: WebglRendererState = 'not-loaded'
   let releasingForBudget = false
   // Which renderer a pane ended up on decides how to read every terminal
   // timing number, so it is recorded rather than silently absorbed — a
   // machine that always falls back is a machine whose profiles mean
   // something different.
   const recordRendererState = (state: WebglRendererState, error?: unknown): void => {
-    webglState = state
     logPerfEvent('terminal', 'terminal-renderer', {
       surface: surface.kind,
       state,
@@ -309,7 +305,6 @@ export function createStudioTerminal({
     loadSearch,
     followCodeFont: followCodeFontHere,
     loadWebglRenderer,
-    webglRendererState: () => webglState,
     dispose: () => {
       unwatchPresence?.()
       unwatchPresence = null

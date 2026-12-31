@@ -30,7 +30,6 @@ export type MainModuleLoadError = {
 
 export type MainModuleLoadReport = {
   loaded: string[]
-  manifestOnly: string[]
   disabled: string[]
   errors: MainModuleLoadError[]
 }
@@ -310,9 +309,6 @@ export function loadMainModules(options: LoadMainModulesOptions): LoadMainModule
       // Read live: an async registerMain can fail after this returns, and a module can be switched since.
       get loaded() {
         return [...activeMainModules]
-      },
-      get manifestOnly() {
-        return [...activeManifestOnlyModules]
       },
       disabled: resolution.disabled,
       errors,

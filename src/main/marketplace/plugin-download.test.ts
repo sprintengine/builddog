@@ -91,7 +91,6 @@ test('plugin-download', async () => {
       if (!download.ok) return
       try {
         assert.deepEqual(download.skillDirs, ['alpha', 'beta'])
-        assert.equal(download.claudeName, 'skills')
         // Bundled content identity, not a git commit: catalogue updates change
         // it, sending the user back through the trust prompt.
         assert.match(download.resolvedRef, /^bundled:[a-f0-9]{16}$/)
