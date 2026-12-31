@@ -714,7 +714,7 @@ card in `mobile/src/features/conversations/ShownStepCards.tsx`. Wire: `fileViews
 `mobile/src/features/conversations/shownSteps.regression.test.js`.
 
 **Surfaces that a chat's agent draws** (`surface.show`, `surface.ask` and the rest): tools, the record
-of each surface and the check in `src/server/agent-surfaces/`; the card in
+of each surface, the check, and what a press on a masked one means (`agent-surface-press.ts`) in `src/server/agent-surfaces/`; the card in
 `src/renderer/src/components/panels/agentChat/agentSurface/AgentSurfaceCard.tsx`, drawn from
 `src/renderer/src/components/panels/agentChat/transcriptCards.tsx`. Wire: `agentSurfaces.*` (capability
 `agent-surfaces`, `packages/studio-protocol/src/agent-surfaces.ts`). Doc: `docs/design/extension-surfaces.md`

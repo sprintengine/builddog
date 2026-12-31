@@ -16111,6 +16111,12 @@ export const en = {
       alreadyAnswered: 'This question has already been answered.',
       closed: 'The agent closed this, so you can’t answer it any more.',
       unreadablePress: 'BuildDog couldn’t read that answer. Try again.',
+      hiddenValue:
+        'This can’t be answered here, because it holds a saved value that BuildDog hides. Write your answer instead.',
+      valueNotKept:
+        'The answer holds a saved value, which is hidden here. An agent that reads this line should ask the person again.',
+      answerNotKept:
+        'The person answered, but the answer held a saved value, which BuildDog does not keep. Ask again with a new surface.',
       notSent: (reason: string) => `Your answer didn’t reach the agent. ${reason}`,
       pressed: (label: string, id: string) => `Pressed “${label}” on the surface “${id}”.`,
       answered: (label: string, id: string) => `Answered the surface “${id}” with “${label}”.`,

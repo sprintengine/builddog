@@ -523,6 +523,28 @@ test('one turned away busy keeps its place, and one the chat refuses holds back 
   assert.deepEqual(texts(h), ['First.'], 'the refused one waits on the person')
 })
 
+test('a held message goes with the words that are neither kept nor listed, and after a restart with what was kept', async () => {
+  const storage = memoryStorage()
+  const h = harness({ storage })
+  await h.scheduled.start()
+  h.working()
+  const listed: string[] = []
+  h.scheduled.onChanged((state) => listed.push(JSON.stringify(state)))
+  assert.ok(h.scheduled.hold(CHAT, 'Pressed “…”', 'press-1', undefined, true, undefined, 'Pressed “eu-west-1”').ok)
+  await h.scheduled.flush()
+  assert.ok(listed.length > 0 && !(storage.body + listed.join()).includes('eu-west-1'))
+  const restarted = harness({ storage: { ...memoryStorage(), read: async () => storage.body } })
+  await restarted.scheduled.start()
+  for (const each of [h, restarted]) {
+    each.sessions.splice(0)
+    await each.advance(5 * MINUTE)
+  }
+  assert.deepEqual(
+    [h, restarted].map((each) => each.sent.map(({ text }) => text)),
+    [['Pressed “eu-west-1”'], ['Pressed “…”']],
+  )
+})
+
 test('a held message moves in the order, and the order outlives a restart', async () => {
   const storage = memoryStorage()
   const h = harness({ storage })

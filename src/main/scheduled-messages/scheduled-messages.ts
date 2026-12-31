@@ -174,6 +174,8 @@ type Pending = ScheduledMessage & {
    * as it was joined, since its lines no longer say where each one began.
    */
   sources?: string[]
+  /** What goes in place of `text`, which it must not be kept or listed with; not in the file, so a restart sends `text`. */
+  whole?: string
   /** A held message of an agent's: the limit that it is held to when it goes. Kept in the file. */
   held?: CallerLimit
 }
@@ -251,6 +253,7 @@ export type ScheduledMessages = {
    * to this disk. A message from the person lets go what their Stop holds back;
    * one that is not (`byPerson` false) goes ahead of it and leaves it held.
    * `held` is the limit of whoever wrote it, which it is held to when it goes.
+   * `whole` is what is sent, where that may not be kept or listed as `text` is.
    */
   hold(
     chat: ScheduledMessageChat,
@@ -259,6 +262,7 @@ export type ScheduledMessages = {
     carried?: ScheduledMessageCarried,
     byPerson?: boolean,
     held?: CallerLimit,
+    whole?: string,
   ): ScheduledMessageHoldResult
   /**
    * Send a held message ahead of the others its chat waits on: into the turn
@@ -355,7 +359,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     if (unreadable) return
     // One on its way is kept as it was before it left: should the app stop
     // mid-send, it is sent again rather than lost.
-    const kept = messages.map(({ retryAt: _retryAt, sending: _sending, ...entry }) => entry)
+    const kept = messages.map(({ retryAt: _retryAt, sending: _sending, whole: _whole, ...entry }) => entry)
     const body = JSON.stringify({
       version: FORMAT_VERSION,
       messages: kept,
@@ -373,7 +377,15 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     const off = refusal()
     return {
       messages: messages.map(
-        ({ retryAt: _retryAt, attempt: _attempt, sources: _sources, held: _held, carried, ...entry }) => {
+        ({
+          retryAt: _retryAt,
+          attempt: _attempt,
+          sources: _sources,
+          held: _held,
+          whole: _whole,
+          carried,
+          ...entry
+        }) => {
           const carries = carriesOf(carried)
           return {
             ...entry,
@@ -542,7 +554,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     try {
       result = await deps.send(
         { workspaceId: entry.workspaceId, agentId: entry.agentId },
-        entry.text,
+        entry.whole ?? entry.text,
         // A retry is a new command: the first one's receipt answers its own id
         // with its refusal.
         `${SEND_COMMAND_PREFIX}${entry.id}${entry.attempt ? `:${entry.attempt}` : ''}`,
@@ -695,6 +707,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     carrying?: ScheduledMessageCarried,
     byPerson = true,
     held: CallerLimit = {},
+    whole?: string,
   ): ScheduledMessageHoldResult {
     const text = trimMessageText(input)
     const carried = carrying && carriesOf(carrying) ? carrying : undefined
@@ -731,6 +744,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
       sources: [source],
       ...(carried ? { carried } : {}),
       ...(held.limit ? { held } : {}),
+      ...(whole !== undefined && whole !== input ? { whole: trimMessageText(whole) } : {}),
     }
     // A new message after a Stop goes ahead of what the Stop held back, which
     // follows it when the person wrote it.

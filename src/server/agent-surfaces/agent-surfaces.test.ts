@@ -33,13 +33,13 @@ const COMPONENTS = [
 ]
 
 function fixture(dataDir = mkdtempSync(join(tmpdir(), 'agent-surfaces-')), mask?: SecretMask) {
-  const delivered: Array<{ text: string; source: string }> = []
+  const delivered: Array<{ text: string; source: string; shown?: string }> = []
   const withdrawn: Array<{ id: string; text: string }> = []
   let running = false
   const surfaces = createAgentSurfaces({
     database: testDatabaseAt(dataDir),
-    deliver: (_chat, text, source) => {
-      delivered.push({ text, source })
+    deliver: (_chat, text, source, shown) => {
+      delivered.push({ text, source, ...(shown === undefined ? {} : { shown }) })
       return { ok: true, id: `held-${delivered.length}` }
     },
     withdraw: (id, text) => withdrawn.push({ id, text }),
@@ -463,10 +463,10 @@ test('an answer with a secret that was held for the agent is not taken back once
   assert.ok(!(await keptIn(f.dataDir)).includes(SECRET))
 
   const restarted = fixture(f.dataDir, mask)
-  for (const surfaceId of ['secret', 'plain']) {
-    const waited = await restarted.surfaces.wait(CHAT, surfaceId, 0)
-    assert.ok('kind' in waited && waited.kind === 'answered')
-  }
+  const lost = await restarted.surfaces.wait(CHAT, 'secret', 0)
+  assert.ok('ok' in lost && lost.code === 'answer_not_kept')
+  const plain = await restarted.surfaces.wait(CHAT, 'plain', 0)
+  assert.ok('kind' in plain && plain.kind === 'answered')
   assert.deepEqual(
     restarted.withdrawn.map(({ id }) => id),
     ['held-2'],
@@ -525,4 +525,125 @@ test('a fork has its chat’s surfaces as they were by then, closed, with what w
   assert.equal(f.delivered.length, sent, 'no press in the fork reaches an agent')
   // The chat that was forked goes on with its own.
   assert.equal((await f.surfaces.pack(CHAT)).packed.find((each) => each.surfaceId === 'later')?.state, 'open')
+})
+
+// Many of the values that a person saves for a server are plain settings, and are masked all the same.
+const REGIONS = ['eu-west-1', 'us-east-1']
+const regionButtons = {
+  surfaceId: 'region',
+  components: [
+    { id: 'root', component: 'Stack', children: ['a', 'b', 'c', 'd', 'stop'] },
+    ...REGIONS.map((region, index) => ({
+      id: 'ab'[index],
+      component: 'Button',
+      text: region,
+      onPress: { event: { name: 'use', context: { region, at: index } } },
+    })),
+    {
+      id: 'c',
+      component: 'Button',
+      text: 'Last',
+      onPress: { event: { name: 'use', context: { region: { '@path': '/last' } } } },
+    },
+    { id: 'd', component: 'Button', text: 'Named', onPress: { event: { name: 'eu-west-1' } } },
+    { id: 'stop', component: 'Button', text: 'Not now', onPress: { event: { name: 'cancel' } } },
+  ],
+  data: { last: 'use eu-west-1 again' },
+}
+const HIDDEN = '[redacted]'
+const [EU, US] = REGIONS
+
+test.each([
+  ['a', 'use', { region: HIDDEN, at: 0 }, 'use', { region: EU, at: 0 }],
+  ['b', 'use', { region: HIDDEN, at: 1 }, 'use', { region: US, at: 1 }],
+  ['c', 'use', { region: `use ${HIDDEN} again` }, 'use', { region: `use ${EU} again` }],
+  ['d', HIDDEN, {}, EU, {}],
+  ['stop', 'cancel', {}, 'cancel', {}],
+])('a press on button %s gives the agent the value that it wrote there', async (id, name, sent, action, context) => {
+  const mask = createSecretMask()
+  for (const region of REGIONS) mask.add(region)
+  const f = fixture(undefined, mask)
+  const asking = f.call('surface.ask', regionButtons)
+  const viewer = follow(f, 'region')
+  await until(() => viewer.state())
+  await tick()
+  viewer.press(id, name, sent)
+  const answered = await asking
+  assert.deepEqual([answered.action, answered.context], [action, context])
+  await f.surfaces.settled()
+  const seen = JSON.stringify(viewer.pushed) + (await keptIn(f.dataDir))
+  for (const region of REGIONS) assert.ok(!seen.includes(region))
+})
+
+test('a press that waits for its agent is kept and listed without the saved value in it', async () => {
+  const mask = createSecretMask()
+  mask.add(EU!)
+  const f = fixture(undefined, mask)
+  await f.surfaces.show(CHAT, { ...regionButtons, mode: 'show' })
+  const viewer = follow(f, 'region')
+  await until(() => viewer.state())
+  viewer.press('a', 'use', { region: HIDDEN, at: 0 })
+  viewer.press('stop', 'cancel')
+  await f.surfaces.settled()
+  assert.match(f.delivered[0]!.text, /"region":"eu-west-1"/u)
+  assert.ok(f.delivered[0]!.shown && !f.delivered[0]!.shown.includes(EU!) && !f.delivered[0]!.shown.includes('{'))
+  assert.equal(f.delivered[1]!.shown, undefined)
+})
+
+test('after a restart a press that needs a masked value is refused, and any other still answers', async () => {
+  const mask = createSecretMask()
+  mask.add(EU!)
+  const before = fixture(undefined, mask)
+  await before.surfaces.show(CHAT, { ...regionButtons, mode: 'ask' })
+  // On another machine nothing is masked, and the masked copy is all that came.
+  const elsewhere = fixture()
+  await elsewhere.surfaces.unpack(
+    CHAT,
+    parseMovedSurfaces(JSON.parse(JSON.stringify((await before.surfaces.pack(CHAT)).packed))),
+  )
+  for (const f of [fixture(before.dataDir, mask), elsewhere]) {
+    const viewer = follow(f, 'region')
+    await until(() => viewer.state())
+    viewer.press('a', 'use', { region: HIDDEN, at: 0 })
+    viewer.press('d', HIDDEN)
+    await f.surfaces.settled()
+    assert.equal(viewer.refusals().length, 2)
+    assert.equal(f.delivered.length, 0)
+    viewer.press('b', 'use', { region: US, at: 1 })
+    await f.surfaces.settled()
+    assert.match(f.delivered[0]!.text, /"region":"us-east-1"/u)
+  }
+})
+
+test('two values that look the same once masked are told apart by the button, or not answered at all', async () => {
+  const mask = createSecretMask()
+  for (const region of REGIONS) mask.add(region)
+  const f = fixture(undefined, mask)
+  const chosen = { region: { '@path': '/chosen' } }
+  const send = { id: 'go', component: 'Button', text: 'Go', onPress: { event: { name: 'use', context: chosen } } }
+  const root = { id: 'root', component: 'Stack', children: ['go'] }
+  await f.surfaces.show(CHAT, {
+    surfaceId: 'pick',
+    components: [root, send],
+    data: { chosen: EU!, other: US! },
+    mode: 'ask',
+  })
+  const viewer = follow(f, 'pick')
+  await until(() => viewer.state())
+  viewer.press('go', 'use', { region: HIDDEN })
+  await f.surfaces.settled()
+  assert.equal(viewer.refusals().length, 1)
+  assert.deepEqual(f.delivered, [])
+})
+
+test('words that look like the mask are left alone in a surface that has nothing masked', async () => {
+  const mask = createSecretMask()
+  mask.add(SECRET)
+  const f = fixture(undefined, mask)
+  await f.surfaces.show(CHAT, { surfaceId: 'plain', components: COMPONENTS, data: {}, mode: 'show' })
+  const viewer = follow(f, 'plain')
+  await until(() => viewer.state())
+  viewer.press('go', 'deploy', { env: HIDDEN })
+  await f.surfaces.settled()
+  assert.match(f.delivered[0]!.text, /"env":"\[redacted\]"/u)
 })

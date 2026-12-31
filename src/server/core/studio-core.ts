@@ -2297,8 +2297,14 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // the person's next message, held until its turn ends, as a paired machine's
   // queued message is, and is taken back when a call of the agent's reads it first.
   const agentAnswers = {
-    deliver: (chat: { workspaceId: string; agentId: string }, text: string, source: string, byPerson = true) => {
-      const held = scheduledMessages.hold(chat, text, source, undefined, byPerson)
+    deliver: (
+      chat: { workspaceId: string; agentId: string },
+      text: string,
+      source: string,
+      byPerson = true,
+      shown?: string,
+    ) => {
+      const held = scheduledMessages.hold(chat, shown ?? text, source, undefined, byPerson, undefined, text)
       return held.ok ? { ok: true as const, id: held.id } : { ok: false as const, reason: held.reason }
     },
     withdraw: (id: string, text: string) => {
@@ -2316,6 +2322,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     database,
     mask: secretMask,
     ...agentAnswers,
+    deliver: (chat, text, source, shown) => agentAnswers.deliver(chat, text, source, true, shown),
     turnRunning: ({ workspaceId, agentId }) => {
       const listed = conversations.listSessions({ workspaceId, agentId })
       return (listed.ok ? listed.sessions : []).some((session) => conversationTurnOpen(session))
