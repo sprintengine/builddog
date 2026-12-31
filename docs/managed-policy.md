@@ -651,3 +651,19 @@ bots, SSH machines and agents that a person adds do not.
   that the policy sets. Codex reads a `.env` file in its own folder, so when
   that file sets a name that the policy sets for `codex`, Codex does not start,
   and BuildDog names the file.
+- These gaps between the policy and an agent CLI's own files are known and still
+  open. Where one matters to you, leave the CLI out of `limits.agents.allow`:
+  - **Allow rules in Grok and Codex.** A person's own allow rules, in Grok's
+    configuration, in their Claude Code settings or in Codex's rules, still let
+    what they match run without a question at `manual` and `auto`.
+  - **Repositories that a person told Grok to trust.** Such a repository's own
+    rules can let commands run without a question. Grok ignores them in a
+    folder that nobody trusted.
+  - **A key for Grok or Kimi Code.** A key that the person wrote in that CLI's
+    `config.toml` is used in place of one that the policy sets as a variable.
+  - **Cursor's project file.** Cursor joins the permissions in a project's
+    `.cursor/cli.json` with the person's own. This was read in its program and
+    not tried, because Cursor does not run without a sign-in.
+  - **What was not tried.** Grok was tried in chats and not in its terminal
+    screen. The parts for Windows and WSL are covered by tests of the commands
+    that BuildDog builds, and were not run on those systems.
