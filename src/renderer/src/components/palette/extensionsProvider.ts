@@ -3,8 +3,7 @@
 // The Extensions door searches one tab of one source at a time, four clicks in.
 // This is the other half of the same catalogue, read from the SAME cached scans
 // the door reads, and put behind one query box: the skills a source holds
-// whether or not you have installed them, the plugins its marketplace lists,
-// and the first-party registry's entries.
+// whether or not you have installed them, and the plugins its marketplace lists.
 //
 // What it deliberately does NOT do is search GitHub. `skillsSearch` is a code
 // search against a 10-request-per-minute budget; a keystroke-driven palette
@@ -16,7 +15,6 @@
 // pure functions over data, and only `createExtensionsProvider` knows it is
 // wired to a palette.
 
-import type { MarketplacePluginEntry } from '../../../../shared/marketplace/manifest'
 import type { ScanResult, ScannedPlugin, ScannedSkill, SkillSource } from '../../../../shared/skills'
 import { scanPlugins, skillDirName } from '../../../../shared/skills'
 import {
@@ -26,11 +24,9 @@ import {
   sourceArtwork,
 } from '../workspace/globalSurface/extensions/catalogue/pluginArtwork'
 import { skillPluginFinder } from '../../../../shared/skill-plugin-artwork'
-import { resolveIconUrl } from '../settings/BrowseStorefront'
 import { commandMatchesQuery, orderPaletteCommands, type PaletteCommandGroup } from '../commandPaletteSearch'
 import type { PaletteCommand, PaletteResultProvider, PaletteRowIcon } from './paletteProvider'
 import { agentSkillsApi, type AgentSkillsApi } from '../../studio/agentSkills'
-import { extensionsApi, type ExtensionsApi } from '../../studio/extensions'
 import { copy } from '../../../../shared/copy'
 
 /** The slot size the palette draws a row's mark at (an avatar asks for 2×). */
@@ -60,16 +56,6 @@ export type ExtensionsCatalogue = {
    * row that says so and opens the door on that source.
    */
   unread: SkillSource[]
-  /** The first-party registry's entries, and the URL its relative icons resolve against. */
-  registry: MarketplacePluginEntry[]
-  registryUrl: string | null
-}
-
-export const EMPTY_EXTENSIONS_CATALOGUE: ExtensionsCatalogue = {
-  sources: [],
-  unread: [],
-  registry: [],
-  registryUrl: null,
 }
 
 /** A source is read once something has read it. '' is the store's "never". */
@@ -77,40 +63,18 @@ export function sourceHasBeenRead(source: Pick<SkillSource, 'scannedAt'>): boole
   return source.scannedAt !== ''
 }
 
-/** Only the calls this module makes, so a test can hand it four functions. */
-export type ExtensionsCatalogueApi = Pick<AgentSkillsApi, 'skillsListSources' | 'skillsGetScan'> &
-  Pick<ExtensionsApi, 'readMarketplaceRegistry'>
+/** Only the calls this module makes, so a test can hand it two functions. */
+export type ExtensionsCatalogueApi = Pick<AgentSkillsApi, 'skillsListSources' | 'skillsGetScan'>
 
 /**
  * One round of reads, run when the palette opens.
  *
- * Every leg is best-effort and independent: a source whose scan will not read
- * drops out of the list rather than emptying it, and a registry that is not
- * there leaves the source rows standing. The palette is a search box, and a
- * search box that refuses to search because one of five sources is unreachable
- * is worse than one that searches the other four.
- *
- * The two legs are not the same speed. The sources are cached scans — an IPC
- * round trip each. The registry is a conditional GET with a fifteen-second
- * timeout (src/main/marketplace/registry-client.ts), which offline or on a
- * captive network is fifteen seconds of an empty Skills group. So `onSources`
- * hands the source rows over the moment they land, and the returned promise
- * is the whole answer.
+ * Each source is best-effort: one whose scan will not read drops out of the
+ * list rather than emptying it. The palette is a search box, and a search box
+ * that refuses to search because one of five sources is unreachable is worse
+ * than one that searches the other four.
  */
-export async function loadExtensionsCatalogue(
-  api: ExtensionsCatalogueApi,
-  onSources?: (partial: ExtensionsCatalogue) => void,
-): Promise<ExtensionsCatalogue> {
-  const sourcesLeg = loadSourceScans(api)
-  const registryLeg = loadRegistry(api)
-  if (onSources) {
-    void sourcesLeg.then((sources) => onSources({ ...EMPTY_EXTENSIONS_CATALOGUE, ...sources }))
-  }
-  const [sources, registry] = await Promise.all([sourcesLeg, registryLeg])
-  return { ...sources, ...registry }
-}
-
-async function loadSourceScans(api: ExtensionsCatalogueApi): Promise<Pick<ExtensionsCatalogue, 'sources' | 'unread'>> {
+export async function loadExtensionsCatalogue(api: ExtensionsCatalogueApi): Promise<ExtensionsCatalogue> {
   let listed: Awaited<ReturnType<ExtensionsCatalogueApi['skillsListSources']>>
   try {
     listed = await api.skillsListSources()
@@ -137,18 +101,6 @@ async function loadSourceScans(api: ExtensionsCatalogueApi): Promise<Pick<Extens
   return { sources: scans.filter((entry): entry is ExtensionsSourceScan => entry !== null), unread }
 }
 
-async function loadRegistry(
-  api: ExtensionsCatalogueApi,
-): Promise<Pick<ExtensionsCatalogue, 'registry' | 'registryUrl'>> {
-  try {
-    const result = await api.readMarketplaceRegistry()
-    if (!result.ok) return { registry: [], registryUrl: null }
-    return { registry: result.marketplace.plugins ?? [], registryUrl: result.registryUrl ?? null }
-  } catch {
-    return { registry: [], registryUrl: null }
-  }
-}
-
 // ── What one row is ──────────────────────────────────────────────────────────
 
 /** A skill a source holds, and everything selecting it needs to know. */
@@ -169,11 +121,10 @@ export type ExtensionSkillRow = {
   installed: boolean
 }
 
-/** A plugin a source's marketplace lists, or the first-party registry holds. */
+/** A plugin a source's marketplace lists. */
 export type ExtensionPluginRow = {
   kind: 'plugin'
   id: string
-  /** '' for a registry entry, which belongs to no skill source. */
   sourceId: string
   sourceName: string
   pluginId: string
@@ -181,11 +132,6 @@ export type ExtensionPluginRow = {
   description: string
   keywords: string
   icon: PaletteRowIcon
-  /**
-   * A registry entry installs through the storefront's own flow, not
-   * `skillsInstallPlugin`, so selecting one is a deep link and never an install.
-   */
-  registry: boolean
   /** Declares hooks — shell commands, which must never be installed silently. */
   hooks: boolean
   /**
@@ -252,9 +198,6 @@ export function buildExtensionRows(
       rows.push(pluginRow(plugin, source))
     }
   }
-  for (const entry of catalogue.registry) {
-    rows.push(registryRow(entry, catalogue.registryUrl))
-  }
   for (const source of catalogue.unread) {
     rows.push(unreadSourceRow(source))
   }
@@ -316,40 +259,10 @@ function pluginRow(plugin: ScannedPlugin, source: SkillSource): ExtensionPluginR
       plugin.tags.join(' '),
     ]),
     icon: extensionIconProps(pluginArtwork(plugin, source, PALETTE_ROW_ICON_SIZE)),
-    registry: false,
     hooks: plugin.components.hooks.length > 0,
     mcp: plugin.components.mcpServers.length > 0,
     componentsKnown: plugin.componentsKnown,
     skillDirNames: plugin.components.skills.map((skill) => skillDirName(skill.id)),
-  }
-}
-
-function registryRow(entry: MarketplacePluginEntry, registryUrl: string | null): ExtensionPluginRow {
-  const icon = resolveIconUrl(registryUrl, entry.icon)
-  return {
-    kind: 'plugin',
-    id: `ext-registry-${entry.id}`,
-    sourceId: '',
-    sourceName: copy.palette.extensionsProvider.marketplace,
-    pluginId: entry.id,
-    name: entry.name,
-    description: entry.summary,
-    keywords: matchText([
-      entry.category,
-      entry.publisher.name,
-      (entry.categories ?? []).join(' '),
-      (entry.tags ?? []).join(' '),
-    ]),
-    icon: icon ? { icon } : {},
-    registry: true,
-    // A registry entry never installs from here, so its hooks and components
-    // are the storefront's business, not this row's.
-    hooks: false,
-    mcp: false,
-    componentsKnown: true,
-    skillDirNames: (entry.skills ?? []).map((skill: { path?: string; name: string }) =>
-      skillDirName(skill.path ?? skill.name),
-    ),
   }
 }
 
@@ -449,25 +362,18 @@ export function createExtensionsProvider(deps: ExtensionsProviderDeps): PaletteR
   const api: ExtensionsCatalogueApi = deps.api ?? {
     skillsListSources: () => agentSkillsApi.skillsListSources(),
     skillsGetScan: (input) => agentSkillsApi.skillsGetScan(input),
-    readMarketplaceRegistry: (input) => extensionsApi.readMarketplaceRegistry(input),
   }
   let catalogue: ExtensionsCatalogue | null = null
   // Rows are rebuilt only when what they are built FROM changes — the catalogue
-  // (twice per warm at most: sources, then sources and registry) and the
-  // inventory (once, when `workspaceSkillsList` lands) — not on every keystroke.
+  // (once per warm) and the inventory (once, when `workspaceSkillsList` lands) — not on every keystroke.
   let builtFrom: { catalogue: ExtensionsCatalogue; installed: ReadonlySet<string> } | null = null
   let rows: ExtensionRow[] = []
 
   return {
     id: 'extensions',
     respondsToEmptyQuery: true,
-    warm: async (_context, refresh) => {
-      // The sources land first and are shown first; the registry, which may be
-      // waiting on a network that is not there, joins when it arrives.
-      catalogue = await loadExtensionsCatalogue(api, (partial) => {
-        catalogue = partial
-        refresh()
-      })
+    warm: async () => {
+      catalogue = await loadExtensionsCatalogue(api)
     },
     load: (query) => {
       // Still warming: no rows rather than a stale list. The runner asks again

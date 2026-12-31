@@ -6,8 +6,8 @@ import assert from 'node:assert/strict'
 // The safety assertion is `planPluginRow`: a plugin's hooks are shell commands
 // that run on the agent's tool calls, and a search box that installed them on
 // Enter would be the worst affordance in the app. Everything a scan cannot
-// vouch for — hooks, an unread linked repository, a choice of skills, a
-// first-party registry entry — must come back as a deep link, never an install.
+// vouch for — hooks, an unread linked repository, a choice of skills —
+// must come back as a deep link, never an install.
 
 import type { AgentSkillTarget, TerminalSessionSnapshot, WorkspaceSkill } from '../../../../shared/electron-api'
 import { decidePaletteTarget, installPluginRow, planPluginRow, type ExtensionsActionApi } from './extensionsActions'
@@ -115,7 +115,6 @@ test('extensionsActions', async () => {
     description: '',
     keywords: '',
     icon: {},
-    registry: false,
     hooks: false,
     mcp: false,
     componentsKnown: true,
@@ -141,15 +140,13 @@ test('extensionsActions', async () => {
     assert.equal(planPluginRow(pluginRow({ componentsKnown: false })).kind, 'deep-link')
     assert.equal(planPluginRow(pluginRow({ skillDirNames: ['a', 'b'] })).kind, 'deep-link')
     assert.equal(planPluginRow(pluginRow({ skillDirNames: [] })).kind, 'deep-link')
-    assert.equal(planPluginRow(pluginRow({ registry: true })).kind, 'deep-link')
     assert.deepEqual(
       [
         planPluginRow(pluginRow({ componentsKnown: false })),
         planPluginRow(pluginRow({ skillDirNames: ['a', 'b'] })),
         planPluginRow(pluginRow({ skillDirNames: [] })),
-        planPluginRow(pluginRow({ registry: true })),
       ].map((plan) => (plan.kind === 'deep-link' ? plan.reason : null)),
-      ['unread', 'choice', 'nothing-to-run', 'registry'],
+      ['unread', 'choice', 'nothing-to-run'],
     )
   })
 

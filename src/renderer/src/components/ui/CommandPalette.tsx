@@ -137,8 +137,7 @@ const NO_PROJECTS: readonly WindowProject[] = []
 type CommandGroup = PaletteCommandGroup
 
 // The extensions group holds everything a source offers that is not a bare
-// skill: the plugins its marketplace lists, and the first-party registry's
-// entries.
+// skill: the plugins its marketplace lists.
 const PALETTE_GROUP_LABELS: Record<CommandGroup, string> = appCopy.ui.commandPalette.groupLabels
 
 /**
@@ -1116,7 +1115,7 @@ export default function CommandPalette({
     dispatchExtensionsSurfaceTarget({
       view: 'plugins',
       pluginId: row.pluginId,
-      ...(row.sourceId ? { sourceId: row.sourceId } : {}),
+      sourceId: row.sourceId,
     })
     onClose()
   }
@@ -1131,8 +1130,8 @@ export default function CommandPalette({
   }
 
   // A plugin: one press only when the answer is unambiguous AND safe. Hooks,
-  // MCP servers, an unread linked repository, several skills or a first-party
-  // registry entry all mean a page — see `planPluginRow`, which owns that ruling.
+  // MCP servers, an unread linked repository or several skills all mean a page
+  // — see `planPluginRow`, which owns that ruling.
   const onSelectPlugin = (row: ExtensionPluginRow) => {
     const plan = planPluginRow(row)
     if (plan.kind === 'deep-link') {
@@ -1313,7 +1312,7 @@ export default function CommandPalette({
   }, [builtinSkills, installedSkills])
 
   // Every skill and plugin every configured source holds, from the cached scans
-  // the Extensions door reads — plus the first-party registry. This is the one
+  // the Extensions door reads. This is the one
   // that makes the palette a search for things you have NOT installed.
   const installedDirNames = useMemo(() => new Set(installedSkills.map((skill) => skill.id)), [installedSkills])
   // Constructed once, deliberately: it warms by reading every source's cached

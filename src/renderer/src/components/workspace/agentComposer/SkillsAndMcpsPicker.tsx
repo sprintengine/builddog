@@ -14,7 +14,6 @@ import { SearchGlyph } from '../../ui/CommonGlyphs'
 import BuildDogMark from '../../brand/BuildDogMark'
 import { EXTENSIONS_BROWSE_DEEPLINK } from '../../settings/extensionsRoute'
 import { CATALOGUE_VIEWS } from '../globalSurface/extensions/extensionsSurfaceTarget'
-import type { MarketplacePluginEntry } from '../../../../../shared/marketplace/manifest'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
 import { SkillMark } from '../../ui/SkillMark'
 import { mcpIconSlug } from '../../ui/mcpIconSlug'
@@ -40,7 +39,6 @@ import type { AgentComposerConnector } from './useAgentComposer'
 import { isImeKey } from '../../../utils/imeKey'
 import { agentSetupApi } from '../../../studio/agentSetup'
 import { agentSkillsApi } from '../../../studio/agentSkills'
-import { extensionsApi } from '../../../studio/extensions'
 import { copy } from '../../../../../shared/copy'
 import { errorMessage } from '../../../../../shared/errors'
 
@@ -93,7 +91,7 @@ export type McpRow = {
 
 export type PickerRow = SkillRow | McpRow
 
-type PickerTab = 'skills' | 'mcp' | 'browse'
+type PickerTab = 'skills' | 'mcp'
 /** The picker's tabs, for a host that opens it at one. */
 export type SkillsAndMcpsPickerTab = PickerTab
 
@@ -360,11 +358,9 @@ export function SkillsAndMcpsPicker({
   const removeMcpServer = useWorkspaceStore((s) => s.removeMcpServer)
   const openSettingsOverlay = useWorkspaceStore((s) => s.openSettingsOverlay)
   const openExtensionsSurface = useWorkspaceStore((s) => s.openExtensionsSurface)
-  // Browse installs to this machine, so a chat on another one is not offered it.
   const tabItems: Array<{ value: PickerTab; label: string }> = [
     { value: 'skills', label: words.skills },
     ...(includeMcps ? [{ value: 'mcp' as const, label: words.mCPServers }] : []),
-    ...(remote ? [] : [{ value: 'browse' as const, label: words.browse }]),
   ]
 
   const rows = useMemo<PickerRow[]>(() => {
@@ -378,16 +374,14 @@ export function SkillsAndMcpsPicker({
       }
     })
     const ordered =
-      tab === 'browse'
-        ? []
-        : tab === 'mcp' && includeMcps
-          ? // The app's own MCP settings are this machine's; a remote chat's
-            // servers are the ones that machine reports.
-            buildMcpRows(remote ? {} : (installedServers ?? {}), reportedServers)
-          : [
-              ...skillRows.filter((row) => row.group === 'installed'),
-              ...skillRows.filter((row) => row.group === 'available'),
-            ]
+      tab === 'mcp' && includeMcps
+        ? // The app's own MCP settings are this machine's; a remote chat's
+          // servers are the ones that machine reports.
+          buildMcpRows(remote ? {} : (installedServers ?? {}), reportedServers)
+        : [
+            ...skillRows.filter((row) => row.group === 'installed'),
+            ...skillRows.filter((row) => row.group === 'available'),
+          ]
     const normalized = query.trim().toLowerCase()
     return ordered.filter((row) => rowMatches(row, normalized))
   }, [includeMcps, installedHere, installedServers, query, reportedServers, skillInventory.skills, tab])
@@ -608,20 +602,8 @@ export function SkillsAndMcpsPicker({
               setHighlight(0)
             }}
             onKeyDown={onKeyDown}
-            placeholder={
-              tab === 'browse'
-                ? words.searchTheMarketplace
-                : tab === 'mcp'
-                  ? words.searchMCPServers
-                  : words.searchSkills
-            }
-            aria-label={
-              tab === 'browse'
-                ? words.searchTheMarketplace2
-                : tab === 'mcp'
-                  ? words.searchMCPServers2
-                  : words.searchSkills2
-            }
+            placeholder={tab === 'mcp' ? words.searchMCPServers : words.searchSkills}
+            aria-label={tab === 'mcp' ? words.searchMCPServers2 : words.searchSkills2}
             className="min-w-0 flex-1 px-1 py-1 text-body"
           />
         </div>
@@ -639,27 +621,22 @@ export function SkillsAndMcpsPicker({
           {tab === 'skills' && skillInventory.error ? (
             <MenuNotice onRetry={skillInventory.retry}>{skillInventory.error}</MenuNotice>
           ) : null}
-          {tab === 'browse' ? (
-            <MarketplaceList
-              query={query}
-              onOpen={() => {
-                setOpen(false)
-                openExtensionsSurface({ view: CATALOGUE_VIEWS.plugins })
-              }}
-            />
-          ) : null}
-          {tab !== 'browse' &&
-          rows.length === 0 &&
-          (tab === 'mcp' || (!skillInventory.loading && !skillInventory.error)) ? (
+          {rows.length === 0 && (tab === 'mcp' || (!skillInventory.loading && !skillInventory.error)) ? (
             <div className="px-2.5 py-3 text-meta text-[color:var(--text-muted)]" role="status">
               {query.trim()
                 ? words.nothingMatches(query.trim())
                 : tab === 'mcp'
                   ? words.noMCPServersYet
                   : words.noSkillsYet}
-              {/* The next step is a tab away; another machine's chat has no such tab. */}
+              {/* Extensions installs to this machine, so a chat on another one is not sent there. */}
               {tab === 'skills' && !remote && !query.trim() ? (
-                <LinkButton className="ml-1.5" onClick={() => setTab('browse')}>
+                <LinkButton
+                  className="ml-1.5"
+                  onClick={() => {
+                    setOpen(false)
+                    openExtensionsSurface({ view: CATALOGUE_VIEWS.skills })
+                  }}
+                >
                   {words.browseSkills}
                 </LinkButton>
               ) : null}
@@ -964,103 +941,4 @@ export function useRemoteExtensions(
     }
   }, [active, cli, route, workspaceId, folder, agentId, machineName, read, attempt])
   return useMemo(() => ({ ...state, retry }), [state, retry])
-}
-
-/**
- * The marketplace, searched in place: each plugin with its own icon and
- * publisher, and whether it is installed. Installing one goes through its
- * trust review in Extensions, which is where a plugin's code is looked at
- * before it runs, so a row opens it there rather than installing from here.
- */
-function MarketplaceList({ query, onOpen }: { query: string; onOpen: () => void }) {
-  const [state, setState] = useState<{
-    plugins: MarketplacePluginEntry[]
-    installed: ReadonlySet<string>
-    loading: boolean
-    error: string | null
-  }>({ plugins: [], installed: new Set(), loading: true, error: null })
-  const [attempt, setAttempt] = useState(0)
-  useEffect(() => {
-    let cancelled = false
-    setState((current) => ({ ...current, loading: true, error: null }))
-    Promise.all([
-      extensionsApi.readMarketplaceRegistry(),
-      extensionsApi.readMarketplacePluginUpdateStates().catch(() => null),
-    ])
-      .then(([registry, states]) => {
-        if (cancelled) return
-        setState({
-          plugins: registry.ok ? registry.marketplace.plugins : [],
-          installed: new Set(states?.ok ? states.entries.map((entry) => entry.id) : []),
-          loading: false,
-          error: registry.ok ? null : registry.message,
-        })
-      })
-      .catch((error: unknown) => {
-        if (!cancelled)
-          setState({
-            plugins: [],
-            installed: new Set(),
-            loading: false,
-            error: errorMessage(error, words.theMarketplaceCouldNotBe),
-          })
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [attempt])
-  const normalized = query.trim().toLowerCase()
-  const shown = state.plugins.filter(
-    (plugin) =>
-      !normalized ||
-      [plugin.id, plugin.name, plugin.summary, plugin.publisher.name, ...(plugin.tags ?? [])].some((text) =>
-        text.toLowerCase().includes(normalized),
-      ),
-  )
-  if (state.loading) return <LoadingLine place="menu" label={words.loading} />
-  if (state.error) return <MenuNotice onRetry={() => setAttempt((count) => count + 1)}>{state.error}</MenuNotice>
-  if (shown.length === 0)
-    return (
-      <div className="px-2.5 py-3 text-meta text-[color:var(--text-muted)]" role="status">
-        {normalized ? words.nothingMatches(query.trim()) : words.theMarketplaceIsEmpty}
-      </div>
-    )
-  return (
-    <div role="list" aria-label={words.marketplace}>
-      {shown.map((plugin) => {
-        const installed = state.installed.has(plugin.id)
-        return (
-          <div
-            key={plugin.id}
-            role="listitem"
-            className={`${MENU_ITEM_STACKED_CLASS} text-[color:var(--text-default)]`}
-          >
-            <span className="mt-0.5 flex shrink-0 items-center justify-center">
-              <ExtensionIcon name={plugin.name} icon={plugin.icon} size={ROW_ICON_SIZE} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="flex min-w-0 items-baseline gap-1.5">
-                <span className="truncate text-body font-medium text-[color:var(--text-strong)]">{plugin.name}</span>
-                <span className="shrink-0 truncate text-micro text-[color:var(--text-subtle)]">
-                  {plugin.publisher.name}
-                </span>
-              </span>
-              {plugin.summary ? (
-                <span className="block truncate text-meta text-[color:var(--text-muted)]">{plugin.summary}</span>
-              ) : null}
-            </span>
-            <span className="mt-0.5 shrink-0">
-              {installed ? (
-                <span className="text-micro text-[color:var(--text-subtle)]">{words.installed}</span>
-              ) : (
-                <OutlineButton size="xs" onClick={onOpen}>
-                  {words.install}
-                </OutlineButton>
-              )}
-            </span>
-          </div>
-        )
-      })}
-    </div>
-  )
 }

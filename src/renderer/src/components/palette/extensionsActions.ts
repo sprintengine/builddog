@@ -9,8 +9,8 @@
 //   • a plugin with no hooks, no MCP servers and exactly one skill → the same,
 //     in one press;
 //   • anything else about a plugin — hooks, MCP servers, an unread linked
-//     repository, more than one skill, a first-party registry entry — → open
-//     its page in the Extensions door and let the person decide there.
+//     repository, more than one skill — → open its page in the Extensions
+//     door and let the person decide there.
 //
 // The hooks clause is the one that matters. A plugin's hooks are shell commands
 // that run on the agent's tool calls, and `skillsInstallPlugin` refuses to
@@ -109,8 +109,6 @@ export async function handSkillToAgent(input: {
 
 /** Why a plugin row cannot be resolved to one skill in one press. */
 export type PluginDeepLinkReason =
-  /** A first-party entry: it installs through the storefront, not from here. */
-  | 'registry'
   /** It declares hooks — shell commands, and an acknowledgement to read. */
   | 'hooks'
   /** It declares MCP servers — commands the CLI would launch, unshown here. */
@@ -133,7 +131,6 @@ export type PluginRowPlan =
  * servers, and that ships exactly one skill. Every other shape is a page.
  */
 export function planPluginRow(row: ExtensionPluginRow): PluginRowPlan {
-  if (row.registry) return { kind: 'deep-link', reason: 'registry' }
   if (row.hooks) return { kind: 'deep-link', reason: 'hooks' }
   if (row.mcp) return { kind: 'deep-link', reason: 'mcp' }
   if (!row.componentsKnown) return { kind: 'deep-link', reason: 'unread' }
