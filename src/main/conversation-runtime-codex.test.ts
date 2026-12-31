@@ -587,7 +587,8 @@ test('words that decline a command are steered into the turn, right after the re
     ...childAsks(1, 'exec-ask', 'git push'),
     params: { ...childAsks(1, 'exec-ask', 'git push').params, threadId: 'native-thread', turnId: 'native-turn' },
   })
-  await until(() => chat.status() === 'awaiting_approval')
+  // The chat waits a moment before its card is out, while the saved rules are read.
+  await until(() => chat.events.some((event) => event.type === 'approval_requested'))
   const card = chat.events.find((event) => event.type === 'approval_requested')!
   const reply = chat.runtime.sendTurn({
     sessionId: chat.sessionId,
