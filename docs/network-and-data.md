@@ -164,7 +164,10 @@ for them. Each goes only where the person pointed it.
   release and downloads it from `github.com`, and checks it against the
   checksums that GitHub publishes.
 - **Git.** Fetch, pull and push run on the remotes of the person's own
-  repositories, when the person or an agent asks.
+  repositories, when the person or an agent asks. BuildDog also fetches by
+  itself, so that work starts from current code: when a new chat starts in a
+  project's main checkout, when it makes a worktree, and when a chat moves to
+  another machine. No policy key turns this off.
 - **A project's knowledge base on GitHub.** When the person chooses a repository
   as a project's knowledge base, BuildDog clones it from `github.com` with the
   person's own `gh` or git credentials, and pulls it before a chat in that
@@ -197,8 +200,13 @@ for them. Each goes only where the person pointed it.
   `limits.homeMachine.enabled: false` stops it in both directions on the managed
   machine.
 - **Moving a chat to another machine.** When the person moves a chat to another
-  of their paired machines, its transcript, its pictures and its git work go to
-  that machine.
+  machine that this one reaches, which is a paired machine, an SSH machine or a
+  WSL distribution, its transcript, its pictures and its git work go to
+  that machine. So do the files that were attached to its messages (up to 25 MB
+  each and 100 MB in all), its artifacts, the forms and other cards that its
+  agent showed, and the list of its pull requests. The keys that switch those
+  machines off stop this too: `limits.remoteControl.enabled: false` for paired
+  machines and `limits.sshMachines.enabled: false` for SSH machines.
 - **A project's threads on another machine.** A project's chat can start threads
   on the other machines that this one reaches. The first message of such a
   thread carries the task, and up to 8,000 characters of what the person wrote
@@ -214,7 +222,7 @@ for them. Each goes only where the person pointed it.
 ## 4. The phone app
 
 The phone app talks to the BuildDog of each paired machine over the tailnet.
-Two more things leave the phone:
+Three more things leave the phone:
 
 - **Updates on Android.** The app reads its update manifest from the releases of
   `github.com/sprintengine/builddog` when it opens, and at most every 15 minutes
@@ -228,6 +236,9 @@ Two more things leave the phone:
   app asks for recognition on the phone wherever the phone supports it. Where it
   does not, the audio goes to the speech service that the phone uses, which is
   Apple's or Google's. The app says which it is.
+- **Pictures from the web.** When a reply names a picture by its web address, the
+  app shows where the picture is. It loads the picture straight from that site
+  only after the person taps it.
 
 The managed policy is read on computers, and no key turns off the update check
 on Android or the phone's own recogniser. The keys under `limits.extensions`
@@ -254,6 +265,11 @@ decide whether a computer may run an extension that turns speech into text.
   extensions, the secret values of MCP servers and of agents that the person
   added, the tokens for paired machines, and the keys that a person gave a dog
   bot are encrypted before they are written to the data folder.
+- **What an agent in a chat asked for.** A secret that BuildDog uses in web
+  requests for the agent is sealed by the operating system on the desktop. On a
+  BuildDog server elsewhere it stays in memory and is never written. A secret
+  that the agent's own commands read is a plain file in the data folder, which
+  only its owner can read.
 - **What they are sealed with.** The desktop app uses the operating system: the
   keychain on macOS, the data protection API on Windows, and the secret service
   on Linux. A BuildDog server that the desktop starts elsewhere is handed a key
