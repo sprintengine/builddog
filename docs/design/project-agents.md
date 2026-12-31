@@ -123,13 +123,14 @@ person can still read the whole history.
 ## 7. Where a thread opens
 
 In the Work tab, at the right of the project's chat (section 8). The owner's rule is that the middle is only ever the
-project's chat. The thread takes the place of the tab's home page, with a Back button, so the list and what it lists are
+project's chat. Every place that makes a tab for an agent asks first whether the agent is a sub-agent
+(`agentTabReveal.ts`), and a saved layout that has such a tab opens without it. The thread takes the place of the tab's home page, with a Back button, so the list and what it lists are
 never on the screen twice. `openSubagentView` (`subagentViewStack.ts`) is the one way in, for a row, a card, a name in the
 transcript and a link, and each brings the right side back where the person had hidden it. A workflow's board opens there
 too. A link from another chat opens the project first (`openLinkedSubagent`).
 
-An ordinary chat has no Work tab. Its sub-agents open beside it, or over it where the tab is narrow, as before. So do
-those of a second agent that the person added to a project's chat, because its work is not the project's.
+An ordinary chat's sub-agents open in its Work tab in the same way (owner ruling 2026-12-31). Only a workflow's board
+keeps the whole tab of an ordinary chat, because it is too wide for the side.
 
 At the top of a thread stand Back and its name. The way that it runs (its CLI, its model, how long it has been at it) is
 the project's agent's to choose, and where it works is not the person's to know, so the thread has no line for the one
@@ -169,23 +170,31 @@ project's machine is back. Otherwise nobody could find or answer it.
 
 ## 8. The Work tab and the counts
 
-A project's chat has a right side: a strip of tabs beside the chat, one of which is **Work**. The others are the tools
+Every chat has the same right side (owner ruling 2026-12-31), and a project's was the first. It is a strip of tabs beside the chat, one of which is **Work**. The others are the tools
 that any chat has, and they open there, beside it. They are the tabs of the chat's own layout (`paneDock.ts`), so they are dragged,
 closed and reopened like any tab. The row of tabs has no ground and no line of its own: it stands on the tab that is in
-front, whose content starts below the row and scrolls there. Work is there the first time that a project's chat is drawn. A person who closes it
+front, whose content starts below the row and scrolls there. Work is there the first time that a project's chat is drawn, and an
+ordinary chat gets it when it is first asked for. A person who closes it
 gets it back from the "+", from the button at the top right, or by opening a thread.
 
-The home page of the Work tab (`WorkHome.tsx`, `ProjectDetails.tsx`) shows the project and its threads, in the groups
+In an ordinary chat the tab's home page (`ChatDetails.tsx`) says what the agent is, and lists its sub-agents, what they
+made, what changed and where, and the tokens. A project's (`WorkHome.tsx`, `ProjectDetails.tsx`) shows the project and its threads, in the groups
 that a person acts on: Waiting on you, Working, Ready to review, and Done, which is folded. A thread that an error
 stopped waits on the person too, because it goes no further by itself. Under the threads stand the artifacts and the
 routines. What the project's agent may do without asking is in the message box's model menu, as in any chat, and not
-here. A thread's one line is made from
+here. Each thread is one line: its logo, its name, and at the right end a small picture of the newest thing that it made
+and the glyph of its pull request. One that works or waits says so in a line under its name, and one that is done has
+nothing there (`WorkAgentRow.tsx`). That line is made from
 its question, its task list and its pull request (`src/shared/conversation/projectThreads.ts`). No model writes it, so
 it costs nothing and is never out of date. The desktop and the phone share these rules.
 
 A thread on another machine says which one in its line, and one whose machine is away says that it can't be reached and
-what was last seen of it. Its artifacts are read from the machine that it runs on, and open in the same dialog with the
-thread beside it.
+what was last seen of it. Its artifacts are read from the machine that it runs on, and open as tabs in the same side.
+
+An artifact and a page that an agent works in are tabs of the side too (`ArtifactTab.tsx`, `browser/agentPage.ts`). An
+agent's page comes forward once, the first time that the agent uses it, and only where the side is on the screen beside
+the chat. It never opens a side that the person closed and never covers the chat. The page loads and the agent can work
+in it all the same. A page that the person opens comes forward and brings the side with it.
 
 A thread is ready to review while it has an open pull request, or an artifact that is newer than the last thing the
 person wrote in the project's chat. An artifact has no state of its own that could say "seen", and a person who goes on

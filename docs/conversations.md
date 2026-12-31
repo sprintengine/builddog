@@ -295,13 +295,22 @@ ordinary step. The phone draws a read-only card of each file, read with
 
 ### Quotes
 
-Select words in one of the agent's replies and press **Quote** in the small
-toolbar that appears beside the selection, or ⌘⇧. (Ctrl+Shift+.). The passage
-goes into the composer at the caret as a chip, and a small comment editor
-opens under the words you selected. The comment is optional: Enter saves it,
-⌘Enter (Ctrl+Enter) saves it and sends the message, Shift+Enter starts a new
-line, and Escape closes the editor — on a quote you have just made, Escape
-takes the chip back out too. Clicking anywhere else keeps what you typed.
+Select words in one of the agent's replies, and a small comment box opens under
+them. It takes neither the keyboard nor the selection, so ⌘C, ⌘A, extending the
+selection and a right-click still act on the words. Start typing and the first
+character goes into the box, or click in it. Enter puts the passage into the
+composer at the caret, as a chip with the comment. ⌘Enter (Ctrl+Enter) does that
+and sends the message, and Shift+Enter starts a new line. The comment is
+optional: Enter in the empty box quotes the passage alone, and so does ⌘⇧.
+(Ctrl+Shift+.).
+
+Nothing is in the draft until then. An empty box closes on a click elsewhere, a
+scroll, Escape or a new selection, and leaves the draft and its caret as they
+were. Once something is typed, a click elsewhere or Escape keeps the quote,
+because there is no way to get lost words back. Space does not start a comment,
+since it scrolls the chat. With an input method, the first key arrives as the
+letter it is, and the next ones are composed. The system's dictation types into
+the field that has the keyboard, so click in the box before you speak.
 
 The chip reads as part of the sentence: the quote's number, the quote mark,
 and the comment (or, with none, the start of the passage). Its pencil opens
@@ -322,9 +331,14 @@ without the pencil, and copying it gives each quote as a blockquote with the
 comment under it.
 
 Selecting anything else — your own message, a run across several messages, a
-step's output — has no single reply to point at, so Quote puts it in the
-composer as a markdown blockquote instead. A quote holds up to 8,000
-characters.
+step's output — has no single reply to point at, so the box puts it in the
+composer as a markdown blockquote instead, with the comment under it. A quote
+holds up to 8,000 characters. A longer selection gets no box, and the shortcut
+says why.
+
+A diff has a comment field of its own in the bar over its lines, and a button
+that adds the lines to the chat. Typing while lines are selected goes into that
+field.
 
 The agent reads each quote as `[quote N]` where the chip stood, and the
 passages after your words, once each:
@@ -353,13 +367,19 @@ carries it as this machine reads it, relative to the chat's folder.
 #### Quoting a web page
 
 The browser pane quotes into the chat it sits beside, in the same way. Select
-words on a page and the same **Quote** button appears beside them. Or press the
+words on a page and the same comment box opens under them. Or press the
 element picker in the pane's toolbar and click an element on the page. Either
 way the quote goes into the composer as a chip with the next number, so quotes
-from the page and from the chat build up together, and the comment editor
-opens under the words or the element. The comment is a plain text field, so
+from the page and from the chat build up together. The comment on an element is
+written in the editor that opens under it. The comment is a plain text field, so
 the system's dictation types into it as it does into the composer. Enter saves
-the comment and ⌘Enter sends the message with all of its quotes.
+the comment and ⌘Enter sends the message with all of its quotes. From a browser
+tab in a window of its own, ⌘Enter adds the quote without sending, because the
+chat is in the other window.
+
+The page keeps the keyboard while the box is open and empty. The keys that would
+start a comment go to the box and not to the page, but only while words are
+selected, and never while an agent works in the page.
 
 A quote of a page tells the agent which page it is: its title and address.
 For a picked element it also gives the element's tag, a short selector, its
@@ -399,7 +419,13 @@ and the words go into the composer as a blockquote instead.
 
 #### Commenting on a mock-up, a diagram or a picture
 
-Open a visual that an agent drew (a mock-up, a chart), a diagram or a picture
+A double-click on a picture, a diagram or a visual without a script of its own
+puts a pin at that point and opens the comment editor. When nothing is typed, a
+click elsewhere takes the pin and the comment away again. In a document or a page
+a double-click selects a word, as it does anywhere else, and in a visual with a
+script it is the script's.
+
+To make several, open a visual that an agent drew (a mock-up, a chart), a diagram or a picture
 at its larger size and press **Comment**, the speech bubble in the viewer's
 header. The part under the pointer is outlined, and a click on it opens the
 same comment editor as a quote's. A numbered pin stays where the comment was
@@ -491,25 +517,24 @@ or leaves for one. A picture's bytes are not looked at.
 
 In the chat a save is a card with the name, the version and a preview. An older
 save keeps its line and loses its preview once a newer version is there. The
-agent's card beside the chat lists what the agent in view has saved. A link that
+chat's Work tab shows what its agents have saved. A link that
 the agent writes (`builddog://artifact/…`, which `artifact.save` answers with)
 has the artifact's glyph and its current name, and opens it. The link names the
 chat, the agent, and the agents over a sub-agent (`?under=`), so it can be
 followed from another chat. Resting the pointer on it says its version, when it
 was saved and whose chat it is ("Links to a chat, a sub-agent or an artifact").
 
-An open artifact always has the chat that owns it beside it (owner ruling
-2026-12-29), wherever it was opened from, so nobody has to look for who made
-it. That is the live chat, message box included. A chat is drawn once in a
-window, so its own place stands empty behind the dialog until the artifact is
-closed. What the view holds that the draft on disk does not (pictures, the
-queue) goes along each way (`handOver`). The dialog closes when the window goes
-elsewhere: to another chat or page, a fork, or a tab that comes forward in the
-chat. The keyboard then goes back to the chat's message box if nothing else
-has it. In a window too narrow for both, one shows at a time and the header
-names the other. The dialog has one close button, at its top right over the
-chat, or on the side that shows when only one does. The version picker goes to
-any version that is kept.
+An artifact opens as a tab in the right side of the chat that owns it (owner
+ruling 2026-12-31, in place of the dialog of 2026-12-29). The live chat stays
+where it is, so an open artifact still has its owner beside it and nobody has to
+look for who made it. An artifact of a sub-agent or a thread opens beside the
+chat that it works for, and the tab names it: a press on the name goes to it. A
+link to another chat's artifact opens that chat, with the artifact in its side.
+Opening one that is open already brings its own tab forward, on the version that
+was asked for. The tab is kept with the chat's layout, so a restart finds it. In
+a window too narrow for both, the side takes the chat's place, as for any tab
+(`docs/design/project-agents.md`, section 8). The version menu goes to any
+version that is kept. An artifact's tab cannot be moved into a window of its own.
 
 Comment works as it does on a visual, above, and the comments go to the owning
 chat. The quote names the artifact and its version, such as "Checkout, version
@@ -2020,10 +2045,10 @@ conversation-files`, on `conversation:read`), the picker ranks the matches
   reading is older than five minutes, with no turn run. Opening the list later
   shows what that machine said last.
 - **Its sub-agents are the other machine's** (2026-11-07). Where the machine
-  advertises `conversation-subagents`, the agent's card lists a
-  chat's sub-agents as that machine's own card does, each with its harness's logo and how it stands, live (the `conversation.subagents` topic).
+  advertises `conversation-subagents`, the chat's Work tab lists its
+  sub-agents as that machine's own window does, each with its harness's logo and how it stands, live (the `conversation.subagents` topic).
   The row in the transcript opens the same one. Opened, a sub-agent is followed
-  as a chat of its own, on the window's same connection, in the main pane, so its steps,
+  as a chat of its own, on the window's same connection, in the Work tab, so its steps,
   its report and what it asks are read from it and answered there, and a message
   in its box goes straight to it, resuming it if it is at rest. What it asks is
   also answered above its parent's box. A pairing that may only follow sees a
@@ -2116,7 +2141,7 @@ being looked at, and neither is a container. A machine that does not answer, and
 a chat that is gone, each say so in the preview.
 
 **A press opens it.** A chat opens as any chat does, on whichever machine it
-runs, and an artifact in its dialog. A sub-agent opens where sub-agents open,
+runs, and an artifact in a tab beside the chat that owns it. A sub-agent opens where sub-agents open,
 through one function (`openLinkedSubagent` in `subagentViewStack.ts`), from its
 own chat or from another.
 
@@ -2147,11 +2172,11 @@ Decided on 2026-12-29, when references reached every machine's chats:
 
 ## Subagents as full chats
 
-Clicking a subagent opens it as a full chat at the right of the chat that
-started it, which stays where it is. In a tab narrower than 860 pixels there is
-no room for two, so it covers its chat, with the way back up in a band over it,
-until it is closed. A workflow's board takes the whole tab at any width. A
-project's threads open in its Work tab instead: `docs/design/project-agents.md`. What a tab is showing is a
+Clicking a subagent opens it as a full chat in the Work tab, at the right of the
+chat that started it, which stays where it is. That holds for every chat, a
+project's or not: `docs/design/project-agents.md`, sections 7 and 8. A workflow's
+board takes the whole tab of an ordinary chat at any width, and a project's opens
+in its Work tab. What a tab is showing is a
 session-only stack keyed by the workspace and the chat the tab holds
 (`subagentViewStack.ts`), never a layout tab, which would be a sidebar line. The
 chat beneath stays mounted and hidden, since a queued message lives in its view.

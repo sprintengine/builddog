@@ -130,13 +130,22 @@ to end, with the stand-in agent in `tests/docker/bin/opencode`), `src/server/pro
 `src/renderer/src/components/panels/agentChat/projectRoutineRow.test.tsx`,
 `mobile/src/features/projects/phoneProjects.regression.test.js`.
 
-**A project's right side and its Work tab** (the tabs beside a project's chat, one of which holds the project's threads):
+**A chat's right side and its Work tab** (the tabs beside a chat, one of which holds its sub-agents or its project's threads):
 the side is `src/renderer/src/components/workspace/pane/chatSide.ts` (shown, hidden, or in the chat's place in a
 narrow window) with `src/renderer/src/components/workspace/pane/useChatSideLayout.ts`, which follows the layout and
 gives a project its Work tab once (`seedWorkTab` in `src/renderer/src/store/slices/workspacePaneSlice.ts`). The tab is
 `src/renderer/src/components/workspace/pane/WorkTab.tsx`, a pane kind (`work` in
 `src/renderer/src/components/workspace/pane/paneKinds.tsx`), and its home page is
-`src/renderer/src/components/workspace/pane/panel/WorkHome.tsx`. An open thread is drawn by the chat that owns it
+`src/renderer/src/components/workspace/pane/panel/WorkHome.tsx`: a project's is `ProjectDetails.tsx` beside it, and an
+ordinary chat's is `src/renderer/src/components/workspace/pane/panel/ChatDetails.tsx` (what the agent is, the way up to its
+parent, its sub-agents, what they made, what changed, its branch, pull request, local servers and tokens). One agent's
+row in either is `src/renderer/src/components/workspace/pane/panel/WorkAgentRow.tsx`, and the artifacts are
+`src/renderer/src/components/workspace/pane/panel/ArtifactTiles.tsx` with `ArtifactPicture.tsx` and
+`useFamilyArtifacts.ts` beside it. `pane.toggle`, the button at the band's far right and a press on the chat's pill hide
+and show the side, and `panel.subagents.show` opens the Work tab. A sub-agent never gets a tab in the middle: what
+opens an agent's tab asks first (`src/renderer/src/utils/agentTabReveal.ts`). The side used to be a card, and before that a tab of the layout: a
+layout that was saved then opens without that tab (`layoutWithoutAgentCard` in `paneDock.ts`), and a template that was
+saved with it is read without it (`parseStudioChatLayout`). An open thread is drawn by the chat that owns it
 (`src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx`) into the place that the tab lends it
 (`src/renderer/src/components/panels/agentChat/workTabViews.ts`, which also moves the keyboard). The threads that were
 left last stay drawn out of sight (`KEPT_THREADS` in
@@ -146,6 +155,10 @@ view that is shown again takes in what came meanwhile before it is painted
 the side is `src/renderer/src/components/workspace/BandPanelToggle.tsx`. Doc: `docs/design/project-agents.md`, sections 7
 and 8. Tests: `src/renderer/src/components/workspace/pane/chatSide.test.tsx`,
 `src/renderer/src/components/workspace/pane/panel/WorkHome.test.tsx`,
+`src/renderer/src/components/workspace/pane/panel/ChatDetails.test.tsx`,
+`src/renderer/src/components/workspace/pane/panel/ChatPanelFamily.test.tsx`,
+`src/renderer/src/utils/agentTabReveal.test.ts`,
+`src/renderer/src/components/workspace/WorkspaceLayout.layoutSwap.test.tsx`,
 `src/renderer/src/components/panels/agentChat/useShownAgain.test.tsx`,
 `src/renderer/src/components/panels/agentChat/subagentBeside.test.tsx`,
 `src/renderer/src/components/panels/agentChat/threadElsewhere.test.tsx`.
@@ -745,8 +758,7 @@ Tests: `src/server/agent-secrets/agent-secrets.test.ts`, `src/main/conversation-
 
 **Sub-agents** (a chat's agents as chats of their own): `src/main/subagent-lifecycle.ts`,
 `src/main/automation/subagent-tools.ts`; in the view `src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx`
-and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. One opens beside its chat, or over it where the tab is
-narrow, and a project's in its Work tab, always through `openSubagentView` in
+and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. One opens in its chat's Work tab, always through `openSubagentView` in
 `src/renderer/src/components/panels/agentChat/subagentViewStack.ts` (tests: `subagentBeside.test.tsx` there). With `worktree: true` it works in a worktree of
 its own, cut by `src/main/conversation-launch-service.ts` and brought back by
 `src/main/worktree-pool/chat-folder-guard.ts`. A finished one is given another
@@ -1474,25 +1486,6 @@ the same way, through `setEditorGroupPlacer` in `src/renderer/src/utils/modelReg
 `src/renderer/src/components/workspace/pane/paneDock.test.ts`, `src/renderer/src/components/workspace/pane/PaneLayoutTabs.test.tsx`,
 `src/renderer/src/components/workspace/pane/WorkspacePaneBody.test.tsx` and `src/renderer/src/store/slices/workspacePaneSlice.test.ts`.
 
-**The agent's card** (what the agent in view is, the way up to its parent, its subagents, what it changed, its branch or
-worktree, its pull request, its local servers, its permissions and its tokens): the button at the band's far right, a
-press on the chat's pill and `pane.toggle` open and close it, and `panel.subagents.show` opens it at its subagents. Its
-contents are `src/renderer/src/components/workspace/pane/panel/ChatPanel.tsx`. Where the chat is at least 820 pixels
-wide, `src/renderer/src/components/workspace/pane/panel/ChatCardHost.tsx` floats it over the chat's top right corner,
-and the text column shifts left only as far as it has to (`--chat-card-reserve` and `.chat-column-gutter` in
-`src/renderer/src/assets/index.css`). It stays open until the person closes it, and `paneState.open` keeps that with the
-chat's view for as long as the window has it. A project's chat has no card: it has a right side
-with the Work tab, and the same button hides and shows that. Where the chat is narrower, or has no text column (a terminal, or a workflow's board), the same card opens
-from the button as a popover (`src/renderer/src/components/workspace/BandPanelToggle.tsx`), which a press elsewhere or
-Escape closes and nothing remembers. `src/renderer/src/components/workspace/pane/panel/chatCardStore.ts` decides which
-chat the card is about and which of the two it is. The card used to be a tab of the layout: a layout that was saved then
-opens without that tab (`layoutWithoutAgentCard` in `paneDock.ts`), and a template that was saved with it is read
-without it (`parseStudioChatLayout`). Tests: `src/renderer/src/components/workspace/pane/panel/chatCard.test.tsx`,
-`src/renderer/src/components/workspace/pane/panel/ChatPanel.test.tsx`,
-`src/renderer/src/components/workspace/pane/panel/ChatPanelFamily.test.tsx`,
-`src/renderer/src/components/workspace/BandPanelToggle.test.tsx` and
-`src/renderer/src/components/workspace/WorkspaceLayout.layoutSwap.test.tsx`.
-
 **A tab dragged out of its window** (an open file, a tool or a chat, let go over another window of the app or over the
 desktop): the layout hears the drag's end (`handleTabDragEndCapture` in
 `src/renderer/src/components/workspace/WorkspaceLayout.tsx`) and asks main which window is under the pointer
@@ -1518,7 +1511,7 @@ template (`src/renderer/src/components/palette/layoutTemplateCommands.ts`). Appl
 its whole layout: a tool of a kind that the template has is kept and moved to its place, so a terminal keeps its
 shell; a tool that the template lacks is opened; any other tool is closed, a terminal with its shell, as closing its
 tab does. A Document stays. A tool popped out into a window of its own stays out, unless the template has its kind,
-when it comes back into its place. The agent's card stays as it is. Open files move to the strip that the
+when it comes back into its place. The Work tab stays as it is. Open files move to the strip that the
 template marks as their place (`editor`). The templates that have Files put it beside the chat, and a template saved
 from a chat marks the strip where its open files were. A template with no such place, such as Conversation only,
 closes them, as closing their tabs does. Before that, each one with unsaved edits is saved, as popping a file out saves
@@ -1572,8 +1565,11 @@ Tests: `src/renderer/src/components/workspace/pane/layoutTemplates.test.ts`,
 
 **Browser pane**: `src/main/browser/`, agents' tools in `src/main/automation/browser-tools.ts`.
 Doc: `docs/design/browser-recording.md`.
+A page that an agent opens is a tab in the side of its chat, and when it may come forward is decided in
+`src/renderer/src/components/workspace/pane/browser/agentPage.ts` (tests: `agentPage.test.tsx` beside it, and
+`src/renderer/src/store/slices/workspacePaneSlice.oldFloat.test.ts` for a layout saved when it floated).
 Quoting a page into the chat beside it (selected words, or an element picked with the element picker): the guest's
-preload `src/preload/browser-guest.ts`, the pane's `src/renderer/src/components/workspace/pane/browser/BrowserTab.tsx`
+preload `src/preload/browser-guest.ts`, which hands on the keys that start a comment (`src/shared/quote-key.ts`), the pane's `src/renderer/src/components/workspace/pane/browser/BrowserTab.tsx`
 and `browserPick.ts`, handed to the composer by
 `src/renderer/src/components/panels/agentChat/composerHandoff.ts` (`deliverPageQuoteToWorkspaceChat`); the quote is
 the chat's own (`src/shared/chat-quotes.ts`, `page`). Doc: `docs/conversations.md` ("Quoting a web page"). Tests:
@@ -1984,7 +1980,8 @@ file's line and column, are checked in `src/renderer/src/modules/extension-frame
 
 **Comments on a mock-up, a diagram or a picture in a chat**: the button, the outline and the pins in
 `src/renderer/src/components/panels/agentChat/visualComments.tsx`, the comments of an open viewer in
-`visualCommentStore.ts` beside it; what is at a point, in `src/renderer/src/lib/visual/visualPicker.ts` (a frame that the
+`visualCommentStore.ts` beside it; a double-click on a drawing or a picture starts one too;
+what is at a point, in `src/renderer/src/lib/visual/visualPicker.ts` (a frame that the
 app can read, and a visual inside an open document) and `src/shared/visual-pick.ts` (one it cannot, asked by message); a right-click in a page's frame, in
 `src/renderer/src/lib/visual/visualRightClick.ts` and `src/shared/sealed-visual-document.ts`; the page that a visual with a script
 runs in, `src/shared/sealed-visual-host.ts`, served by the shell and by `src/server/web/visual-host-route.ts`; an
@@ -2003,6 +2000,14 @@ Doc: `docs/conversations.md` ("Commenting on a mock-up, a diagram or a picture")
 `mobile/src/features/conversations/comments.regression.test.js`,
 `mobile/src/features/conversations/commentBox.regression.test.js`.
 
+**Quoting selected words of a chat**: the box that opens under a selection, in
+`src/renderer/src/components/panels/agentChat/quoteBox.tsx`, which keys start a comment, in `src/shared/quote-key.ts`;
+what a selection quotes, in `src/renderer/src/components/panels/agentChat/quoteSelection.tsx`; the quotes of a draft and
+their editor, in `src/renderer/src/components/panels/agentChat/useChatQuotes.tsx` and `chatQuotes.tsx` beside it. The diff's own
+field is in `src/renderer/src/components/auxWindows/DiffChatToolbar.tsx`. Doc: `docs/conversations.md` ("Quotes"). Tests:
+`src/renderer/src/components/panels/agentChat/quoteBox.test.tsx`,
+`src/renderer/src/components/panels/agentChat/quoteSelection.test.tsx`, `src/shared/quote-key.test.ts`.
+
 **Links to a chat, a sub-agent or an artifact** (the mark before the words, the preview while the pointer rests on one,
 and what a press opens): the grammar, in `packages/studio-protocol/src/chat-link.ts`; the links that the tools answer
 with, in `src/main/automation/subagent-tools.ts`, `src/main/automation/conversation-tools.ts`,
@@ -2020,17 +2025,18 @@ preview says of a chat, in `src/server/core/chat-glance.ts`; the window, in
 `src/renderer/src/components/panels/agentChat/LinkPreview.test.tsx`,
 `mobile/src/features/conversations/chatGlance.regression.test.js`.
 
-**Artifacts** (what an agent made and named: a card where it was saved, a link, a list in the agent's card, and a dialog
-with its versions and Comment, and the chat that owns it beside it): the tools and what is kept, in
+**Artifacts** (what an agent made and named: a card where it was saved, a link, a list in the Work tab, and a tab
+in the side of the chat that owns it, with its versions and Comment): the tools and what is kept, in
 `src/server/artifacts/artifact-tools.ts`, `src/server/artifacts/artifacts.ts` and, for forks and moved chats,
 `src/server/artifacts/artifact-links.ts`; the wire, in
 `packages/studio-protocol/src/artifacts.ts` and `packages/studio-protocol/src/chat-link.ts`; the window, in
-`src/renderer/src/components/panels/agentChat/artifacts/` and
-`src/renderer/src/components/workspace/pane/panel/ChatPanelArtifacts.tsx`; what the agent is told, in
+`src/renderer/src/components/panels/agentChat/artifacts/` and the tab,
+`src/renderer/src/components/workspace/pane/ArtifactTab.tsx`; what the agent is told, in
 `src/main/providers/visuals-guidance.ts`. Doc: `docs/conversations.md` ("Artifacts"). Tests:
 `src/server/artifacts/artifacts.test.ts`, `packages/studio-protocol/test/artifacts.test.ts`,
 `src/renderer/src/components/panels/agentChat/artifacts/artifacts.test.tsx`,
-`src/renderer/src/components/workspace/pane/panel/ChatPanelArtifacts.test.tsx`.
+`src/renderer/src/components/panels/agentChat/artifacts/chatArtifacts.test.tsx`,
+`src/renderer/src/store/slices/workspacePaneSlice.artifact.test.ts`.
 
 **Artifacts on the phone** (what an agent made and named, as a card, a link, a row on the chat's page and a full view
 with its versions and Comment): the list and the reads, through the chat's own server, in `mobile/src/api/artifacts.ts`;
