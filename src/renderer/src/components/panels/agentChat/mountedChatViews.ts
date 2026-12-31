@@ -7,7 +7,7 @@ import {
   type SelectionCitation,
   type WrittenComment,
 } from './quoteSelection'
-import { standsBeside } from './subagentViewStack'
+import { drawnForArtifactOnly, standsBeside } from './subagentViewStack'
 import type { ChatExportAction } from '../../../../../shared/chat-export'
 
 // Which mounted chat view answers a whole-window model-picker shortcut (see
@@ -128,9 +128,12 @@ const focusedView = () => mountedChatViews.find((view) => view.isFocused())
 /** The chat in the middle comes before a subagent at its right, which was drawn after it. */
 const inMiddle = (view: MountedChatView) => !view.agentId || !standsBeside(view.workspaceId, view.agentId)
 
+/** A subagent that is drawn out of sight for its artifact is no chat that a person has open. */
+const isOpen = (view: MountedChatView) => !view.agentId || !drawnForArtifactOnly(view.workspaceId, view.agentId)
+
 function activeWorkspaceView(): MountedChatView | undefined {
   const activeWorkspaceId = selectActiveWorkspaceId(useWorkspaceStore.getState())
-  const views = mountedChatViews.filter((view) => view.workspaceId === activeWorkspaceId)
+  const views = mountedChatViews.filter((view) => view.workspaceId === activeWorkspaceId && isOpen(view))
   return views.findLast(inMiddle) ?? views.at(-1)
 }
 
@@ -247,7 +250,9 @@ export function registerNewChatComposer(entry: MountedNewChatComposer): () => vo
 
 /** The view of a workspace's chat that has a composer: the most recently mounted, the chat before a subagent beside it. */
 export function openChatView(workspaceId: string): MountedChatView | undefined {
-  const views = mountedChatViews.filter((entry) => entry.workspaceId === workspaceId && entry.focusComposer)
+  const views = mountedChatViews.filter(
+    (entry) => entry.workspaceId === workspaceId && entry.focusComposer && isOpen(entry),
+  )
   return views.findLast(inMiddle) ?? views.at(-1)
 }
 
