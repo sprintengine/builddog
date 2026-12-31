@@ -35,6 +35,7 @@ import { UnreadableRow, WaitingLine } from '../actions/StateRows'
 import { useRead } from '../actions/useRead'
 import { AgentRegistryList } from './AgentRegistryList'
 import { SettingCard, SettingsSectionTitle } from './SettingsAtoms'
+import { useInstallsRefusal } from '../../studio/installsPolicy'
 
 // Settings ▸ Agents ▸ Agents you add: programs that speak the Agent Client
 // Protocol, which BuildDog runs in chats. The person installs one from the
@@ -111,6 +112,7 @@ export function CustomAgentsSection({
   const { value: listed, error: unreadable, reading, retry: read } = useRead(readAgents)
   const agents = listed ?? undefined
   const managed = useManagedPolicy()
+  const installsRefused = useInstallsRefusal()
   const { confirm: askFirst } = useConfirmDialog()
   const dialogTitle = useId()
 
@@ -204,6 +206,8 @@ export function CustomAgentsSection({
         />
         <ModalBody className="space-y-3">
           {failed}
+          {/* With no list to install from, the dialog opens on a command of the person's own. */}
+          {installsRefused ? <InlineNotice tone="warn">{installsRefused}</InlineNotice> : null}
           {open === NEW ? (
             <CustomAgentForm onSave={save} onCancel={close} />
           ) : (

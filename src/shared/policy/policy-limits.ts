@@ -21,6 +21,7 @@ export type PolicyFeature =
   | 'longLivedAgents'
   | 'schedules'
   | 'browser'
+  | 'installs'
   | 'catalogueImages'
   | 'spellcheck'
   | 'agentTelemetry'

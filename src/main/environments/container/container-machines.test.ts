@@ -137,6 +137,23 @@ test('Install runs Homebrew only on this Mac, with Homebrew there and no Docker'
   }
 })
 
+test('where a managed policy lets BuildDog install no programs, Colima is not installed', async () => {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { installs: { enabled: false } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: 'test',
+  })
+  try {
+    const mac = installHost(() => '@@os Darwin\n@@brew yes\n@@docker missing\n', { out: '', code: 0 })
+    const after = await mac.containers.installDocker({ kind: 'local' })
+    expect(after).toMatchObject({ state: 'missing', words: copy.server.policy.installsOff('Acme') })
+    expect(mac.scripts.some((script) => script.includes('brew install'))).toBe(false)
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+})
+
 test('where a managed policy turns containers off, Docker is neither offered, installed nor started', async () => {
   setMachinePolicyForTests({
     state: 'managed',

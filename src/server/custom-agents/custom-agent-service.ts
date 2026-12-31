@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 
 import { agentPolicyRefusal } from '../../main/agent-policy'
+import { installsRefusal } from '../policy/installs-policy'
 import { recordCliDetection } from '../../main/cli-availability'
 import {
   detectCli,
@@ -269,7 +270,9 @@ export function createCustomAgentService(deps: CustomAgentServiceDeps): CustomAg
         taken().map((plugin) => plugin.manifest.id),
       )
     // Asked before the list is read, and once more with the id that the agent gets.
-    const refusedHere = policyAllowsCustomAgents(machinePolicy()) ? null : agentPolicyRefusal(customAgentIdFor(agentId))
+    const refusedHere =
+      (policyAllowsCustomAgents(machinePolicy()) ? null : agentPolicyRefusal(customAgentIdFor(agentId))) ??
+      installsRefusal()
     if (refusedHere) return refused(refusedHere)
     const entry = (await deps.registry.read())?.find((each) => each.id === agentId)
     if (!entry) return refused(words.install.notListed)
@@ -315,14 +318,18 @@ export function createCustomAgentService(deps: CustomAgentServiceDeps): CustomAg
         .map((agent) => {
           const newest = agent.source.kind === 'registry' ? known.get(agent.source.agentId) : undefined
           const update =
-            newest?.build && agent.source.kind === 'registry' && newest.version !== agent.source.version
+            newest?.build &&
+            !installsRefusal() &&
+            agent.source.kind === 'registry' &&
+            newest.version !== agent.source.version
               ? { update: newest.version }
               : {}
           return { ...agent, runningChats: runningChats(agent), ...update }
         })
     },
     registry: async () => {
-      if (!policyAllowsCustomAgents(machinePolicy())) return { agents: null }
+      // The list is there to install from, and the person can still add a command of their own.
+      if (!policyAllowsCustomAgents(machinePolicy()) || installsRefusal()) return { agents: null }
       try {
         const entries = await deps.registry.read()
         return { agents: entries && entries.map(({ build, ...entry }) => ({ ...entry, installs: build !== null })) }

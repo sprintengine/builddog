@@ -59,7 +59,7 @@ answer "not changed".
 
 | What                    | Host                                                                                                                                               | What is sent                                                                                                                                  | When                                                                                                                                                                       | What stops it                                                                                                      |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Agent CLI version check | `registry.npmjs.org/<package>/latest`, for the CLIs that are published on npm (Claude Code, Codex, Grok and OpenCode)                              | The package name only. The installed version is compared on the machine and never sent.                                                       | 15 seconds after start and then hourly, one request for each installed CLI, cached for an hour. Also when the person presses Check again or Update.                        | The setting Check for CLI updates, and the policy's `settings.checkCliVersions`. Locked off, nothing is requested. |
+| Agent CLI version check | `registry.npmjs.org/<package>/latest`, for the CLIs that are published on npm (Claude Code, Codex, Grok and OpenCode)                              | The package name only. The installed version is compared on the machine and never sent.                                                       | 15 seconds after start and then hourly, one request for each installed CLI, cached for an hour. Also when the person presses Check again or Update.                        | The setting Check for CLI updates, and the policy's `settings.checkCliVersions`. Locked off, nothing is requested. The same goes for `limits.installs.enabled: false`. |
 | Catalogue pictures      | Whatever https host a catalogue or marketplace entry names for its logo, and `avatars.githubusercontent.com` for the account behind a skill source | A GET with no credentials. Addresses that are bare IP addresses or local names are refused, and the answer must be an image under a size cap. | When a window shows a catalogue, a plugin or a skill source. Each picture is read once and kept in memory. The window itself never contacts these hosts.                   | `limits.catalogueImages.enabled: false`. Each entry then wears its initials.                                       |
 | Spelling dictionaries   | Chromium's dictionary server, run by Google                                                                                                        | A request for the dictionary of the window's language                                                                                         | On Windows and Linux, the first time that a window or a page in the browser pane needs a dictionary. On macOS the system's spellchecker is used and nothing is downloaded. | `limits.spellcheck.enabled: false`, or `limits.spellcheck.dictionaryUrl` for an internal copy.                     |
 
@@ -75,7 +75,8 @@ for them. Each goes only where the person pointed it.
   one, BuildDog downloads its program from the https address in the registry's
   entry, or runs `npm install` for its package, which asks the npm registry that
   the person's npm is set to. Nothing about the person or the project is sent.
-  The agent's own traffic is then its own, as for any agent CLI.
+  The agent's own traffic is then its own, as for any agent CLI. Policy:
+  `limits.installs.enabled: false`.
 - **The agent CLIs.** Each CLI talks to its own vendor, with the person's own
   sign-in or key, under the organisation's agreement with that vendor. Some CLI
   profiles point Claude Code at another provider's compatible endpoint, such as
@@ -101,7 +102,8 @@ for them. Each goes only where the person pointed it.
 - **Tools that an agent offers to install.** An agent can offer the person one
   of a few command-line tools, such as `gh`. The command comes from a list that
   ships with BuildDog, and it runs in a terminal that the person can see, after
-  they press the button.
+  they press the button. Policy:
+  `limits.installs.enabled: false`.
 - **MCP servers.** BuildDog writes the MCP servers that the person chose into
   each CLI's configuration, and the CLI connects to them. BuildDog itself does
   not connect to them.
@@ -109,11 +111,13 @@ for them. Each goes only where the person pointed it.
   runs the CLI's own installer or `npm install -g`, or `brew`. Several vendors
   publish an installer script, which is downloaded and run, as the vendor
   documents. BuildDog installs, updates and starts only the CLIs that
-  the policy's `limits.agents.allow` lists.
+  the policy's `limits.agents.allow` lists. With `limits.installs.enabled: false`
+  it installs and updates none.
 - **Container chats.** The container image comes from
   `ghcr.io/sprintengine/builddog-container`, or is built on this machine from a
   Node image pinned by digest. On a Mac that has Homebrew and no Docker,
-  BuildDog runs `brew install colima docker` when the person presses Install.
+  BuildDog runs `brew install colima docker` when the person presses Install,
+  unless the policy sets `limits.installs.enabled: false`.
   The image's build downloads packages from Debian, and
   GitHub's CLI from its releases on `github.com`, whose SHA-256 is checked.
   Inside the container, the agents are installed from npm at pinned
@@ -162,7 +166,7 @@ for them. Each goes only where the person pointed it.
   it in setup, BuildDog installs `gh`, `glab` or `tea` with Homebrew. Without
   Homebrew, it installs only `gh`: it asks `api.github.com` for the latest
   release and downloads it from `github.com`, and checks it against the
-  checksums that GitHub publishes.
+  checksums that GitHub publishes. Policy: `limits.installs.enabled: false`.
 - **Git.** Fetch, pull and push run on the remotes of the person's own
   repositories, when the person or an agent asks. BuildDog also fetches by
   itself, so that work starts from current code: when a new chat starts in a

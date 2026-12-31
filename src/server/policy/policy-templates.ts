@@ -69,6 +69,7 @@ const EXAMPLE_VALUES: Readonly<Record<string, unknown>> = {
   'limits.longLivedAgents.workWithChats': false,
   'limits.schedules.enabled': false,
   'limits.browser.enabled': true,
+  'limits.installs.enabled': false,
   'limits.spellcheck.enabled': true,
   'limits.spellcheck.dictionaryUrl': 'https://mirror.example.com/builddog/dictionaries/',
   'limits.agents.allow': ['claude-code', 'codex'],

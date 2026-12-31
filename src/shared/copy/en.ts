@@ -14587,6 +14587,10 @@ export const en = {
           'Whether agents may start work at a set time. When it is false, what is saved already is kept and does not run, and nothing new can be scheduled.',
         browser: 'The browser pane and the browser tools that agents use.',
         browserEnabled: 'Whether the browser pane and the agents’ browser tools may be used.',
+        installs:
+          'Other programs that BuildDog installs and updates: agent CLIs, the tools of GitHub, GitLab and Gitea, tools that an agent offers, and Colima.',
+        installsEnabled:
+          'Whether BuildDog may install and update other programs. BuildDog’s own updates have a key of their own.',
         catalogueImages:
           'The pictures that catalogues name on the web, such as a plugin’s logo or the GitHub avatar of the account behind a skill source.',
         catalogueImagesEnabled:
@@ -15924,6 +15928,8 @@ export const en = {
       // Drawn after other words too, where the first letter is made small, so the name does not come first.
       schedulesOff: (organization: string) =>
         `On this machine, ${organization} doesn’t let agents start work at a set time.`,
+      installsOff: (organization: string) =>
+        `${organization} doesn’t let BuildDog install or update programs on this machine.`,
       homeMachineOff: (organization: string) =>
         `${organization} has turned off sharing settings with your other computers on this machine.`,
       homeMachineOffThere: (organization: string, machine: string) =>

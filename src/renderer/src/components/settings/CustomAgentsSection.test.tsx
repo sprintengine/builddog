@@ -209,6 +209,16 @@ test('under a policy that refuses such agents, nothing can be added, and one tha
   expect(host.textContent).toBe('')
 })
 
+test('where the policy lets BuildDog install nothing, Add an agent says so and opens on a command', async () => {
+  managed.policy = { limits: { installs: { enabled: false } } } satisfies Partial<ManagedPolicy>
+  agentSettingsDouble.customAgentsRegistry = async () => ({ agents: null })
+  await render()
+  await press('Add an agent')
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+    'Acme doesn’t let BuildDog install or update programs on this machine.',
+  )
+})
+
 const goose: RegistryAgent = {
   id: 'goose',
   name: 'goose',

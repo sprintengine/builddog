@@ -45,6 +45,7 @@ import {
   type ClonedProject,
   type ForgeRow,
 } from '../cloneRepositories'
+import { useInstallsRefusal } from '../../../studio/installsPolicy'
 
 // The clone sub-step, opened from the projects step. A row for each forge
 // walks from "its tool is missing" through installing and signing in to
@@ -93,6 +94,14 @@ function ProviderRow({ forge, row, server, onServer, onInstall, onSignIn, onChec
       trailing = (
         <SetupSmallButton quiet onClick={onInstall}>
           {words.setUp}
+        </SetupSmallButton>
+      )
+      break
+    case 'refused':
+      description = row.message
+      trailing = (
+        <SetupSmallButton quiet onClick={onCheck}>
+          {words.checkAgain}
         </SetupSmallButton>
       )
       break
@@ -259,9 +268,10 @@ function CloneBody() {
   const [query, setQuery] = useState('')
   const [clones, setClones] = useState<Record<string, CloneState>>({})
 
+  const installsRefused = useInstallsRefusal()
   const rows = CLONE_FORGES.map((forge) => ({
     forge,
-    row: forgeRow(forge, tools.probes, tools.status, tools.actions[forge], platform()),
+    row: forgeRow(forge, tools.probes, tools.status, tools.actions[forge], platform(), installsRefused),
   }))
   const signedInKey = rows
     .filter(({ row }) => row.kind === 'signed-in')

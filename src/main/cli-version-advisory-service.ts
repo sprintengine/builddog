@@ -20,6 +20,7 @@
 // process that it starts is a fresh `--version` for a CLI on this machine that
 // looks behind, since a CLI that updates itself may already be current.
 import { machinePolicy } from '../server/policy/machine-policy'
+import { installsRefusal } from '../server/policy/installs-policy'
 import { policyAllowsAgent, policySetting } from '../shared/policy/policy-limits'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -227,9 +228,11 @@ async function takeNewlyOutdated(advisories: CliVersionHostAdvisories): Promise<
 /**
  * The value that the managed policy locks the switch to, or null when it does
  * not lock it. A locked value holds before any window has said anything, and
- * whatever a window, a paired desktop or the phone sends afterwards.
+ * whatever a window, a paired desktop or the phone sends afterwards. Where
+ * the policy lets BuildDog install no updates, there is nothing to look for.
  */
 function lockedByPolicy(): boolean | null {
+  if (installsRefusal()) return false
   const setting = policySetting(machinePolicy(), 'checkCliVersions')
   return setting?.locked ? setting.value : null
 }

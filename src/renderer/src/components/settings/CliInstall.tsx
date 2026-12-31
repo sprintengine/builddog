@@ -24,6 +24,7 @@ import {
   type CliInstallRun,
   type CliInstallWhy,
 } from './cliInstalls'
+import { useInstallsRefusal } from '../../studio/installsPolicy'
 
 // An agent CLI's install, as every list of agents draws it: Settings ▸ Agents,
 // the first-run card and first-run setup's agents step. The list keeps its own
@@ -72,7 +73,10 @@ export function CliInstallButton({
   lead?: boolean
 }) {
   const installs = useCliInstalls()
+  const refused = useInstallsRefusal()
   const run = installs.get(cli, hostId)
+  // The page that lists the agents says why, once for all of them.
+  if (refused) return null
   if (run?.status === 'installing') {
     return (
       <GhostButton
@@ -353,6 +357,7 @@ export function CliInstallOptions({
   const [looked, setLooked] = useState<{ methods: CliInstallMethodInfo[] } | { error: string } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const { methods: look } = installs
+  const refused = useInstallsRefusal()
   useEffect(() => {
     let alive = true
     setLooked(null)
@@ -365,6 +370,7 @@ export function CliInstallOptions({
     }
   }, [look, cli, hostId, attempt])
 
+  if (refused) return <p className="text-meta text-[color:var(--text-muted)]">{refused}</p>
   if (!looked) return <p className="text-meta text-[color:var(--text-muted)]">{words.looking}</p>
   if ('error' in looked) {
     return (

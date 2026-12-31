@@ -2668,7 +2668,9 @@ updates in `src/main/update-service.ts`; the spellchecker in `src/main/spellchec
 `src/main/window-factory.ts` and `src/main/automation/browser-tools.ts`; containers in
 `src/main/environments/container/container-policy.ts`; SSH machines in `src/main/environments/ssh/ssh-policy.ts`; agent launches, their environment and their permission cap
 in `src/main/agent-policy.ts`, `src/main/terminal-launch.ts`, `src/main/conversation-runtime.ts` and
-`src/server/core/studio-cli-runtimes.ts`; installing and updating an agent CLI in `src/main/cli-runtime-install.ts`; the hosted feeds in `src/server/policy/feed-policy.ts`; extensions in
+`src/server/core/studio-cli-runtimes.ts`; installing and updating other programs in `src/server/policy/installs-policy.ts`, which `src/main/cli-runtime-install.ts`,
+`src/main/forge-cli-install.ts`, `src/main/automation/cli-tool-offer.ts`, `src/server/custom-agents/custom-agent-service.ts`
+and the containers ask, with what a window leaves out in `src/renderer/src/studio/installsPolicy.ts`; the hosted feeds in `src/server/policy/feed-policy.ts`; extensions in
 `src/server/extensions/extension-policy.ts` and `src/server/extensions/extension-plan.ts` (the `policy_blocked`
 reason), with what a window leaves out in `src/renderer/src/studio/extensionsPolicy.ts` and the words that both use in
 `src/shared/policy/extension-refusal.ts`; remote control in `src/server/policy/remote-control-policy.ts` and

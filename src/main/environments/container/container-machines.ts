@@ -24,6 +24,7 @@ import {
 import { agentRecipe, containerAgentOfCli, type AgentRecipe } from './container-agents'
 import { mirrorName } from './container-repos'
 import { containerPolicyRefusal } from './container-policy'
+import { installsRefusal } from '../../../server/policy/installs-policy'
 import { sshMachinesRefusal } from '../ssh/ssh-policy'
 import { agentPolicyRefusal } from '../../agent-policy'
 import { cloneAddress, cloneFolderName, parseDockerStatus } from './container-scripts'
@@ -530,6 +531,8 @@ export class ContainerMachines {
   async installDocker(host: ContainerHost): Promise<DockerStatus> {
     const before = await this.status(host)
     if (host.kind !== 'local' || before.state !== 'missing' || before.os !== 'Darwin' || !before.homebrew) return before
+    const refused = installsRefusal()
+    if (refused) return { ...before, words: refused }
     const result = await (await this.docker(host)).installDocker({ timeoutMs: this.timing.installMs })
     if (result.ok) return this.status(host)
     const said = result.said

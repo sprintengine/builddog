@@ -6,6 +6,7 @@ import { buildAgentCliCatalog, installableCliSummary } from './newWorkspace/cliR
 import { copy } from '../../../../shared/copy'
 import { policyAllowsAgent } from '../../../../shared/policy/policy-limits'
 import { useManagedPolicy } from '../../studio/managedPolicy'
+import { useInstallsRefusal } from '../../studio/installsPolicy'
 
 // The app's one CLI install surface: Settings → Agents, the same ProviderRow
 // install rows the first-run card shows. Every "there is no agent CLI here"
@@ -72,6 +73,8 @@ function CliInstallIcon({ className }: { className?: string }) {
 export function CliInstallCta() {
   const openInstall = useOpenCliInstall()
   const summary = useInstallableCliSummary()
+  const refused = useInstallsRefusal()
+  if (refused) return <p className="mt-5 text-body text-[color:var(--text-muted)]">{refused}</p>
   return (
     // The kit's row: a full-width, left-aligned control whose CHILDREN are the
     // layout — a glyph, two lines and a trailing chevron. `row` is the inset

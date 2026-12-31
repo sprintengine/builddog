@@ -213,6 +213,7 @@ BuildDog server cannot check where they came from.
 | `limits.longLivedAgents.workWithChats` | true or false | true                         | Whether dog bots may read, start and write to the person's other chats, on every machine that this one reaches. When it is allowed, it is still off until the person turns it on.                                                                                                                                                                                                                                                         |
 | `limits.schedules.enabled`             | true or false | true                         | Whether agents may start work at a set time: scheduled agents, the routines of projects and dog bots, and messages that a person schedules for later. When it is false, what is saved already is kept and does not run, and nothing new can be scheduled.                                                                                                                                                                                 |
 | `limits.browser.enabled`               | true or false | true                         | Whether the browser pane and the browser tools that agents use may be used.                                                                                                                                                                                                                                                                                                                                                               |
+| `limits.installs.enabled`              | true or false | true                         | Whether BuildDog may install and update other programs on this machine: agent CLIs, agents from the public registry, the command-line tools of GitHub, GitLab and Gitea, tools that an agent offers, and Colima.                                                                                                                                                                                                                          |
 | `limits.catalogueImages.enabled`       | true or false | true                         | Whether BuildDog downloads the pictures that catalogues name on the web, such as a plugin's logo or the GitHub avatar of the account behind a skill source. When it is off, each entry wears its initials.                                                                                                                                                                                                                                |
 | `limits.spellcheck.enabled`            | true or false | true                         | Whether the windows, and the pages in the browser pane, check spelling as people type.                                                                                                                                                                                                                                                                                                                                                    |
 | `limits.spellcheck.dictionaryUrl`      | https link    | Electron's dictionary server | An internal copy of the spelling dictionaries to download them from.                                                                                                                                                                                                                                                                                                                                                                      |
@@ -240,6 +241,28 @@ request that it watches has news. The key also does not cover the timers that an
 agent CLI keeps inside a running chat, such as Claude Code's own. A BuildDog
 that is older than this key refuses a policy that has it, so update BuildDog
 first.
+
+When `limits.installs.enabled` is false, the machine refuses each of those
+installs and updates, whoever asks: a window, a browser tab, a paired desktop or
+an agent. BuildDog also stops looking for newer versions of the agent CLIs,
+because it could not install them. Programs that are installed already keep
+working. A person can still add an agent by its command, which
+`limits.agents.allowCustom` governs.
+
+The key does not cover these:
+
+- What BuildDog needs for itself. Its own updates have `limits.updates`. Its
+  server, and the Node that the server runs on, still go to a WSL distribution
+  and to an SSH machine. It still puts agents in the containers that it makes,
+  which `limits.containers.enabled` governs.
+- An agent CLI that updates itself. For the CLIs that have a switch for this,
+  `limits.agentTelemetry.enabled: false` sets it, and you can set it yourself in
+  `limits.agents.env`.
+- A person or an agent that runs an installer in a terminal. Use the tool that
+  controls which programs may run on the machine.
+
+A BuildDog that is older than this key refuses a policy that has it, so update
+BuildDog first.
 
 A BuildDog server that you start with `studio-server serve --web` follows
 `limits.remoteControl.enabled` too. When the key is false, the server does not

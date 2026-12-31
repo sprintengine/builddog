@@ -24,6 +24,7 @@ import {
   type VersionControlProviderSpec,
   type VersionControlRowView,
 } from './versionControlProviders'
+import { useInstallsRefusal } from '../../studio/installsPolicy'
 
 /** The provider's own mark, on the light plate that every shipped brand mark wears. */
 function VersionControlMark({ spec }: { spec: VersionControlProviderSpec }) {
@@ -97,6 +98,7 @@ function VersionControlStateLine({ view }: { view: VersionControlRowView }) {
 // and the state line carry health; nothing here pretends to carry enablement.
 export function VersionControlSections({ githubToken }: { githubToken: React.ReactNode }) {
   const tools = useForgeTools()
+  const installsRefused = useInstallsRefusal()
   const { status: probeStatus, checking } = tools
   const [expandedId, setExpandedId] = useState<VersionControlProviderId | null>(null)
   // not-copy: Codeberg's host, the server that tea signs in to unless another is typed.
@@ -160,7 +162,9 @@ export function VersionControlSections({ githubToken }: { githubToken: React.Rea
               {section.providers.map((spec) => {
                 const view = resolveVersionControlRow(spec, probeOf(spec.id), probeStatus, platform)
                 const forge = spec.id === 'git' ? null : spec.id
-                const row = forge ? forgeRow(forge, tools.probes, probeStatus, tools.actions[forge], platform) : null
+                const row = forge
+                  ? forgeRow(forge, tools.probes, probeStatus, tools.actions[forge], platform, installsRefused)
+                  : null
                 // Only GitHub has per-instance configuration to reveal (the app's own
                 // access token). ProviderRow draws no chevron for a row with nothing
                 // behind it, so git renders as a plain row rather than an empty

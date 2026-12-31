@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import type { VersionControlForgeId, VersionControlInstallResult } from '../../packages/studio-protocol/src/public'
+import { installsRefusal } from '../server/policy/installs-policy'
 import { copy } from '../shared/copy'
 import { resolveWindowsProgramOnPath } from './command-on-path'
 import { forgetSharedGhLocation } from './github/gh'
@@ -52,6 +53,8 @@ export async function installForgeCli(
   forge: VersionControlForgeId,
   deps: ForgeInstallDeps,
 ): Promise<VersionControlInstallResult> {
+  const refused = installsRefusal()
+  if (refused) return { ok: false, reason: 'failed', message: refused }
   const brew = await deps.findBrew()
   const result = brew
     ? await installWithHomebrew(brew, forge, deps)
