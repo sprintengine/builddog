@@ -17,7 +17,6 @@ import type {
   McpServerConfig,
   McpSettings,
   McpSyncInput,
-  McpSyncPreview,
   McpSyncResult,
   McpSyncTarget,
   McpValidationIssue,
@@ -61,7 +60,6 @@ export type PluginLookup = (id: string) => { manifest: PluginManifest } | undefi
  * the workspace for nothing.
  */
 export type McpConfigService = {
-  previewSync(input: McpSyncInput): Promise<McpSyncPreview>
   sync(input: McpSyncInput): Promise<McpSyncResult>
 }
 
@@ -76,7 +74,6 @@ export function createMcpConfigService(options: McpConfigServiceOptions = {}): M
   const homeDir = options.homeDir ?? (() => homedir())
   const userDataDir = options.userDataDir ?? (() => defaultUserDataDir(homeDir))
   return {
-    previewSync: (input) => syncMcpConfig({ ...input, write: false }, { lookupPlugin, homeDir, userDataDir }),
     sync: (input) => syncMcpConfig({ ...input, write: true }, { lookupPlugin, homeDir, userDataDir }),
   }
 }

@@ -18,11 +18,7 @@ import type { CliPermissionPreset } from './cli-permission-preset'
 import type { ScheduledAgentLayoutTemplate, ScheduledAgentView, ScheduledAgentsPause } from './scheduled-agents'
 import type { SettledChatWorktreePlan } from './ipc/settled-chats'
 import type { TailnetScope } from './tailnet'
-import {
-  type MeshConnection,
-  type MeshPairRequestView,
-  type MeshEvent,
-} from '../../packages/studio-protocol/src/tailnet-types'
+import type { MeshEvent } from '../../packages/studio-protocol/src/tailnet-types'
 // The wire shapes, defined once in the protocol package.
 export type {
   MeshConnection,
@@ -396,18 +392,6 @@ export type MeshConversationDeletePlanResult =
 /** That machine took the change, or why not. `row_menu_unsupported` is a machine without the tool. */
 export type MeshChangeConversationResult =
   { ok: true; workspaceId: string } | { ok: false; code: string; message: string }
-
-/**
- * The answer to one poll. `unreachable` is deliberately NOT an outcome here —
- * it comes back as `ok: false` so the panel keeps waiting rather than tearing
- * the request down: a machine that went to sleep mid-wait has not refused.
- */
-export type MeshCollectPairingResult =
-  | { ok: true; status: 'pending'; request: MeshPairRequestView }
-  | { ok: true; status: 'approved'; connection: MeshConnection }
-  | { ok: true; status: 'denied' }
-  | { ok: true; status: 'expired' }
-  | { ok: false; code: string; message: string }
 
 /**
  * Whether an event changes the list of paired desktops as `listConnections`

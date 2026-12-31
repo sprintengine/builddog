@@ -384,8 +384,6 @@ export type PullRequestRecord = {
   refreshWorkspace(workspaceId: string): boolean
   /** Every stale open pull request on the record, re-read: what a window coming back to the front asks. */
   refreshOutstanding(): void
-  /** The conversations that noted a checkout or opened a pull request at or after `since`, most recent first. */
-  conversationsActiveSince(since: number): PullRequestConversationKey[]
   /** Resolves once what was stored has been read: a list asked for before then would be empty. */
   whenLoaded(): Promise<void>
   /**
@@ -1667,15 +1665,6 @@ export function createPullRequestRecord(options: PullRequestRecordOptions): Pull
       void whenLoaded().then(() => {
         if (!disposed) refreshStale([...entries.values()].filter(isWatchable))
       })
-    },
-    conversationsActiveSince(since) {
-      const latest = new Map<string, number>()
-      for (const [id, home] of homes) latest.set(id, home.at)
-      for (const [id, at] of openedAt) latest.set(id, Math.max(at, latest.get(id) ?? 0))
-      return [...latest.entries()]
-        .filter(([, at]) => at >= since)
-        .sort((a, b) => b[1] - a[1])
-        .map(([id]) => keyOfId(id))
     },
     whenLoaded,
     pack,

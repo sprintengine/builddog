@@ -69,11 +69,6 @@ class ConfinedFileTooLarge extends Error {
   }
 }
 
-/** Whether `error` is a confined read or write refused for its size. */
-export function isConfinedFileTooLarge(error: unknown): boolean {
-  return error instanceof ConfinedFileTooLarge
-}
-
 function describeBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} bytes`
   if (bytes < 1024 * 1024) return `${Math.ceil(bytes / 1024)} KB`

@@ -481,10 +481,8 @@ test('agent-launch-service', async () => {
 
   run('the launch carries an execution identity, or the run could never finalize', async () => {
     // Without `agentSession` the runtime fires NO agent-session exit for this
-    // terminal (the listener is gated on `agentSession?.executionId`) and
-    // `resolveAgentExecutionId` never matches it — an agent
-    // would start and have no way to end, and its teardown could not find the
-    // terminal to kill. This is the field that makes both work.
+    // terminal (the listener is gated on `agentSession?.executionId`), so an
+    // agent would start and never be reported as done.
     const app = harness({
       workspaces: [workspace({ folderPath: '/repo/a' })],
       settings: settings({ lastSelectedCli: 'codex' }),

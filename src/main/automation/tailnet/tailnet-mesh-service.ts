@@ -19,7 +19,6 @@ import {
   type MeshMachineReachability,
   type MeshPairRequestPhase,
   type MeshPairResult,
-  type MeshCollectPairingResult,
   type MeshPairRequestView,
   type MeshRequestPairingResult,
   type MeshForgetMachineResult,
@@ -138,12 +137,6 @@ export type TailnetMeshService = {
     scopes?: unknown
     reverseScopes?: unknown
   }): Promise<MeshRequestPairingResult>
-  /**
-   * Poll one request we made, now, and report. The timer polls on its own;
-   * this is the one-off a surface may ask for. Lands the connection when
-   * the request has been approved.
-   */
-  collectPairing(requestId: unknown): Promise<MeshCollectPairingResult>
   /** Forget a request we made. The far end's copy lapses on its own; a reverse device minted for it is revoked. */
   cancelPairing(requestId: unknown): void
   /**
@@ -413,11 +406,6 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
     polling: Promise<void> | null
   }
   const outboundRequests = new Map<string, OutboundRequest>()
-  // How each request this session ended, so a surface that asks late (a
-  // panel that was closed while the answer landed) hears the answer rather
-  // than "expired". Bounded: a session makes a handful of requests, ever.
-  const settledRequests = new Map<string, MeshCollectPairingResult>()
-
   function announceRequest(
     request: OutboundRequest,
     phase: MeshPairRequestPhase,
@@ -427,11 +415,10 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
   }
 
   /** End a request here: stop its timer, take back its reverse device, and drop it. */
-  function endRequest(request: OutboundRequest, keepReverse: boolean, settled?: MeshCollectPairingResult): void {
+  function endRequest(request: OutboundRequest, keepReverse: boolean): void {
     if (request.timer) clearTimeout(request.timer)
     request.timer = null
     outboundRequests.delete(request.view.requestId)
-    if (settled) settledRequests.set(request.view.requestId, settled)
     if (request.reverse && !keepReverse) {
       // The device was minted for a pairing that did not complete; leaving it
       // would leave a live grant on this machine that nothing names.
@@ -470,7 +457,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         // waiting until its own expiry has clearly passed, then call it.
         const expiresAtMs = Date.parse(request.view.expiresAt)
         if (Number.isFinite(expiresAtMs) && Date.now() > expiresAtMs + PAIR_WAIT_GRACE_MS) {
-          endRequest(request, false, { ok: true, status: 'expired' })
+          endRequest(request, false)
           announceRequest(request, 'expired', { detail: collected.message })
           return
         }
@@ -486,7 +473,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         return
       }
       if (outcome.status !== 'approved') {
-        endRequest(request, false, { ok: true, status: outcome.status })
+        endRequest(request, false)
         announceRequest(request, outcome.status, {
           detail:
             outcome.status === 'denied'
@@ -512,11 +499,11 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         // reverse device stays, though — the other machine now holds its token
         // and will list it, so it must be revocable by name here.
         const detail = copy.server.tailnetMesh.approvedTheRequestButThe(request.view.machineName, errorMessage(error))
-        endRequest(request, true, { ok: false, code: 'pairing_not_saved', message: detail })
+        endRequest(request, true)
         announceRequest(request, 'failed', { detail })
         return
       }
-      endRequest(request, true, { ok: true, status: 'approved', connection })
+      endRequest(request, true)
       broadcast({ kind: 'machine-paired', connection })
       syncReachabilityTimer()
       announceRequest(request, 'approved', { connection })
@@ -632,31 +619,10 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
     return { ok: true, request: view }
   }
 
-  async function collectPairing(requestId: unknown): Promise<MeshCollectPairingResult> {
-    const id = typeof requestId === 'string' ? requestId : ''
-    const pending = outboundRequests.get(id)
-    if (!pending) {
-      // Already ended here: say how. Nothing at all under that id — a
-      // restart, or an id from another window — reads as expired, which is
-      // what it is to this process.
-      return settledRequests.get(id) ?? { ok: true, status: 'expired' }
-    }
-    // Poll now rather than waiting for the timer, then report what the poll
-    // applied — the same path the timer takes, so a surface asking cannot
-    // race the broadcast to a different answer.
-    if (pending.timer) {
-      clearTimeout(pending.timer)
-      pending.timer = null
-    }
-    await pollRequest(pending)
-    if (outboundRequests.has(id)) return { ok: true, status: 'pending', request: { ...pending.view } }
-    return settledRequests.get(id) ?? { ok: true, status: 'expired' }
-  }
-
   function cancelPairing(requestId: unknown): void {
     const pending = outboundRequests.get(typeof requestId === 'string' ? requestId : '')
     if (!pending) return
-    endRequest(pending, false, { ok: true, status: 'expired' })
+    endRequest(pending, false)
     announceRequest(pending, 'cancelled')
   }
 
@@ -1075,7 +1041,6 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
     listConnections: () => store.list(),
     pair,
     requestPairing,
-    collectPairing,
     cancelPairing,
     adoptReverseGrant,
     adoptIntroduction,

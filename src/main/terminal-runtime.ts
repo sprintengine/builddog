@@ -13,12 +13,7 @@ import type {
   TerminalVisibilityOptions,
   TerminalReapEvent,
 } from '../shared/electron-api'
-import type {
-  AgentPhaseEvent,
-  AgentPhaseListener,
-  AgentSessionExitListener,
-  LiveAgentExecution,
-} from '../shared/agent-runtime'
+import type { AgentPhaseEvent, AgentPhaseListener, AgentSessionExitListener } from '../shared/agent-runtime'
 import { appendLivePeekPrompt, type ConversationPeekSessionState } from './conversation-peek/service'
 import type { AgentPromptStore } from './agent-prompt-store'
 import { raiseChildOomScore } from './agent-oom-score'
@@ -384,8 +379,6 @@ export type TerminalRuntime = {
   // runtime and unit-tested without one.
   readConversationPeekSessionState(sessionId: string): Promise<ConversationPeekSessionState | null>
   shutdown(): Promise<void>
-  getLiveAgentExecutionIds(): LiveAgentExecution[]
-  resolveAgentExecutionId(input: { workspaceId: string; agentId: string }): string | undefined
   registerAgentSessionExitListener(listener: AgentSessionExitListener): () => void
   // Fires on every accepted agent-state phase transition (see ingestAgentStateFrame):
   // frames for a dead pty and stale frames never reach a listener.
@@ -490,8 +483,6 @@ export function createTerminalRuntime(options: TerminalRuntimeOptions): Terminal
   return {
     readConversationPeekSessionState,
     shutdown: shutdownTerminalRuntime,
-    getLiveAgentExecutionIds,
-    resolveAgentExecutionId,
     registerAgentSessionExitListener,
     registerAgentPhaseListener,
     ingestAgentStateFrame,
@@ -2021,33 +2012,6 @@ async function disposeAllTerminals(): Promise<void> {
     }
   }
   broadcastTerminalSessionsChanged(null)
-}
-
-function getLiveAgentExecutionIds(): LiveAgentExecution[] {
-  return [...terminals.values()]
-    .filter((session) => isTerminalProcessAlive(session) && Boolean(session.agentSession?.executionId))
-    .map((session) => ({
-      system: session.agentSession!.system,
-      executionId: session.agentSession!.executionId,
-    }))
-}
-
-// Resolve the executionId of the live agent session matching a (workspaceId,
-// agentId) pair. Used at automation launch-confirm time to record the run's
-// correlation key. Returns undefined when no live session matches — the caller
-// must treat a miss as best-effort and not fail the launch.
-function resolveAgentExecutionId(input: { workspaceId: string; agentId: string }): string | undefined {
-  for (const session of terminals.values()) {
-    if (
-      isTerminalProcessAlive(session) &&
-      session.agentId === input.agentId &&
-      session.agentSession?.workspaceId === input.workspaceId &&
-      session.agentSession.executionId
-    ) {
-      return session.agentSession.executionId
-    }
-  }
-  return undefined
 }
 
 function registerAgentSessionExitListener(listener: AgentSessionExitListener): () => void {

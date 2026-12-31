@@ -50,16 +50,13 @@ export function agentBrowserToolsEnabledOnDisk(userDataDir: string): boolean {
 
 /**
  * The switch as the gateway applies it: the shell toolsets an agent's first
- * list waits for, without the browser while it is off, and the gateway tools
- * left out of a list, the browser's while it is off. Both are asked when they
- * are needed, never kept, so a change applies without a restart.
+ * list waits for, without the browser while it is off. It is asked when it is
+ * needed, never kept, so a change applies without a restart.
  */
 export function agentBrowserToolGate(isEnabled: () => boolean): {
   expectedToolsets: (toolsets: readonly string[]) => () => readonly string[]
-  hidesTool: (name: string) => boolean
 } {
   return {
     expectedToolsets: (toolsets) => () => toolsets.filter((name) => name !== 'browser' || isEnabled()),
-    hidesTool: (name) => name.startsWith('browser.') && !isEnabled(),
   }
 }

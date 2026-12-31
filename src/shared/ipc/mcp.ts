@@ -9,7 +9,6 @@ export type {
   McpSettings,
   McpValidationIssue,
   McpSyncTarget,
-  McpSyncPreview,
   McpSyncResult,
   McpSyncInput,
 } from '../../../packages/studio-protocol/src/public'

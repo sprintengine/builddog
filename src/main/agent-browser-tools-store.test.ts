@@ -33,17 +33,14 @@ test('an unreadable file leaves the browser on', () => {
   assert.equal(createAgentBrowserToolsStore({ resolveUserDataDir: () => dir }).isEnabled(), true)
 })
 
-test('the gate leaves the browser out of the toolsets waited for, and its tools out of a list, only while it is off', async () => {
+test('the gate leaves the browser out of the toolsets waited for only while it is off', async () => {
   const { agentBrowserToolGate } = await import('./agent-browser-tools-store')
   let enabled = true
   const gate = agentBrowserToolGate(() => enabled)
   const expected = gate.expectedToolsets(['browser', 'tour', 'editor'])
   assert.deepEqual(expected(), ['browser', 'tour', 'editor'])
-  assert.equal(gate.hidesTool('browser.open'), false)
   enabled = false
   assert.deepEqual(expected(), ['tour', 'editor'], 'read when asked, not when made')
-  assert.equal(gate.hidesTool('browser.open'), true)
-  assert.equal(gate.hidesTool('tour.create'), false)
 })
 
 test('the server in its own process reads the switch from the profile afresh each time', async () => {
