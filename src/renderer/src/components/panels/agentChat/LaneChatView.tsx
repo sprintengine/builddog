@@ -37,7 +37,7 @@ import {
 import { ConversationTransportProvider, useConversationTransport } from './conversationTransport'
 import { useChatViewActive } from './chatViewActivity'
 import { mountedChatViewFor } from './mountedChatViews'
-import { subagentRunsOn } from './subagentResult'
+import { subagentRunsOn } from './subagentFacts'
 import { harnessName } from './subagentIcon'
 import { LaneStatus, laneName, SubagentStopProvider, SubagentTypesProvider } from './subagentStatus'
 import { laneDelivery, laneSentOutcomes, type LaneSentOutcome, type SubagentDelivery } from './subagentDelivery'

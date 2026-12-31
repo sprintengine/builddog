@@ -7,6 +7,7 @@
 import { memo, useState } from 'react'
 
 import type { ConversationImageAttachment } from '../../../../shared/conversation-runtime'
+import { attachmentCountLabel } from './attachmentCountLabel'
 import { PictureMenu, systemViewer, ViewablePicture } from './agentChat/pictureViewer'
 import { ComposerFileChip } from './agentChat/ComposerFileChip'
 import { ComposerRemoveBadge } from './agentChat/ComposerRemoveBadge'
@@ -30,10 +31,6 @@ export function attachmentPreviewUrl(attachment: ConversationImageAttachment): s
     previewUrls.set(attachment, url)
   }
   return url
-}
-
-export function attachmentCountLabel(count: number): string {
-  return copy.panels.composerAttachmentStrip.images(count)
 }
 
 function attachmentImageLabel(attachment: ConversationImageAttachment): string {

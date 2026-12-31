@@ -12,7 +12,7 @@ import { ConversationTransportProvider, useConversationTransport } from './conve
 import { useChatProject } from '../../projects/projectsModel'
 import { usePaneChat } from './paneChat'
 import { chatOfPlace, placedTransport } from './threadPlaces'
-import { subagentRunsOn } from './subagentResult'
+import { subagentRunsOn } from './subagentFacts'
 import { laneAgentState, laneName, laneOutcomeWords } from './subagentStatus'
 import {
   popSubagentView,

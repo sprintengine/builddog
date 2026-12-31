@@ -22,7 +22,7 @@
 import { showCodexFollowupLabels } from '../../../utils/markdownCodexFollowups'
 import { chatFindSegmentKey } from './chatFindSegment'
 import type { ConversationTimelineRow } from './conversationTimeline'
-import { planBody, planTitle } from './planCard'
+import { planBody, planTitle } from './planText'
 import { quotesToLabels } from '../../../../../shared/chat-quotes'
 import { copy } from '../../../../../shared/copy'
 import { readProjectThreadTask } from '../../../../../shared/project-thread'

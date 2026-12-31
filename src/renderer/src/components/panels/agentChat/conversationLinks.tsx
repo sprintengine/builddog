@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { classifyLinkToken, type LinkTokenContext } from '../../../../../shared/links/classifyLinkToken'
 import { ChipButton, LinkButton, Tooltip } from '../../ui'
 import { FileTypeGlyph } from '../../ui/FileTypeGlyph'
@@ -9,6 +9,11 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { availableFolderOpenTargets, resolveFolderOpenPrimary } from '../../workspace/openInEditorTargets'
 import { resolveTerminalFileReferencePath, withoutRepeatedWorkspacePrefix } from '../../../utils/terminalFileLinks'
 import { showToast } from '../../../store/toastStore'
+import {
+  ConversationLinkReactContext,
+  useConversationLinkContext,
+  type ConversationLinkContext,
+} from './conversationLinkContext'
 import { StreamingMarkdown } from './StreamingMarkdown'
 import { useReplyStreaming } from '../../../utils/replyStreaming'
 import { ConversationCodeBlock, ConversationReplyCodeBlock } from './ConversationCodeBlock'
@@ -32,17 +37,10 @@ import { plainFilePath } from '../../../../../shared/paths'
 import { StudioError } from '../../../../../../packages/client-runtime/src/public'
 import { copy } from '../../../../../shared/copy'
 
-export type ConversationLinkContext = {
-  workspaceId: string
-  cwd: string
-  workspaceRoot: string
-  agentId?: string
-  /** What the view's memory (its open rows, where it was left) is filed under: the chat's `chatMemoryKey`. */
-  viewKey: string
-  /** The chat's provider, as its binding has it: a chat on a paired machine has no record here to read it from. */
-  providerId?: string
-}
-const LinkContext = createContext<ConversationLinkContext | null>(null)
+// Kept in a file of its own, which the window loads when it starts and this one
+// only with a chat. Code that draws a transcript may take it from here.
+export { useConversationLinkContext, type ConversationLinkContext }
+
 export function ConversationLinkProvider({
   children,
   ...value
@@ -54,12 +52,8 @@ export function ConversationLinkProvider({
   )
   // The sessions of the surfaces that the view drew end with the view.
   useEffect(() => () => closeAgentSurfaces(viewKey), [viewKey])
-  return <LinkContext.Provider value={stable}>{children}</LinkContext.Provider>
+  return <ConversationLinkReactContext.Provider value={stable}>{children}</ConversationLinkReactContext.Provider>
 }
-export function useConversationLinkContext() {
-  return useContext(LinkContext)
-}
-
 /**
  * The folders a relative path in the transcript is read from, as the chat's
  * own machine spells them: an SSH machine's `ssh://<id>/…` is joined and
@@ -187,7 +181,7 @@ export const ConversationFileLink = React.memo(function ConversationFileLink({
    */
   ink?: 'accent' | 'quiet'
 }) {
-  const context = useContext(LinkContext)
+  const context = useConversationLinkContext()
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   // A path names a file on the chat's own machine: that machine is asked about
   // it, and it opens by the spelling this window's file pane asks the machine
@@ -460,7 +454,7 @@ const renderUserLink = (href: string, label: React.ReactNode) =>
 // app's own file surface, which shows pictures — so the image and a link to the
 // same path beside it do the same thing.
 function ConversationMarkdownImage({ src, alt, inLink }: { src: string; alt: string; inLink: boolean }) {
-  const context = useContext(LinkContext)
+  const context = useConversationLinkContext()
   const reach = useShellReach()
   const { route } = useConversationTransport().environment
   const onOpenFile = (path: string): boolean => {

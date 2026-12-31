@@ -19,32 +19,15 @@ import { CHAT_FIND_SEGMENT_ATTRIBUTE } from './chatFindSegment'
 import { ConversationMarkdown, useConversationLinkContext } from './conversationLinks'
 import type { ChatServices } from './chatServices'
 import { useConversationTransport } from './conversationTransport'
+import { planBody, planTitle } from './planText'
 import { useShellReach } from './shellReach'
 import { errorMessage } from '../../../../../shared/errors'
 import { copy } from '../../../../../shared/copy'
-
-const HEADING = /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/u
 
 // Past this a plan rests as a preview: about a screenful of prose, or a list
 // long enough that the answer under it would be pushed out of view.
 const PLAN_PREVIEW_MAX_LINES = 20
 const PLAN_PREVIEW_MAX_CHARS = 900
-
-/** The plan's own name: its first heading, when it has one. */
-export function planTitle(plan: string): string | null {
-  for (const line of plan.split(/\r?\n/u)) {
-    const match = HEADING.exec(line)
-    if (match?.[1]) return match[1]
-  }
-  return null
-}
-
-/** The plan as the card shows it: a leading heading is already the card's title. */
-export function planBody(plan: string): string {
-  const lines = plan.trim().split(/\r?\n/u)
-  if (lines[0] && HEADING.test(lines[0])) lines.shift()
-  return lines.join('\n').trim()
-}
 
 export function planIsLong(plan: string): boolean {
   return plan.length > PLAN_PREVIEW_MAX_CHARS || plan.split(/\r?\n/u).length > PLAN_PREVIEW_MAX_LINES

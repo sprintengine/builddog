@@ -1,5 +1,5 @@
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
-import { attachmentCountLabel } from '../ComposerAttachmentStrip'
+import { attachmentCountLabel } from '../attachmentCountLabel'
 import { MAX_ATTACHMENTS_PER_TURN } from './imageAttachments'
 import type { ComposerDraftMetadata } from './useComposerDraft'
 import { copy } from '../../../../../shared/copy'

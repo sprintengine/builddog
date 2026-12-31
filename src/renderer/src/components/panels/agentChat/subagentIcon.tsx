@@ -5,7 +5,7 @@ import type { AgentCli } from '../../../../../shared/workspace'
 import { isCustomAgentCli } from '../../../../../shared/custom-agents'
 import { customAgentName } from '../../../utils/customAgentNames'
 import CliIcon from '../../CliIcon'
-import { useConversationLinkContext } from './conversationLinks'
+import { useConversationLinkContext } from './conversationLinkContext'
 
 // not-copy: A table of product names for each harness, which are names rather than words.
 const CLI_NAMES: Readonly<Record<string, string>> = {
