@@ -50,6 +50,7 @@ import { AGENT_IDENTITY_ENV_KEYS, MCP_CHANNEL_TOKEN_ENV, studioEnvEntry, without
 import { withoutInheritedSessionEnv } from './inherited-session-env'
 import { mergeJsonEnvValue } from './json-env-value'
 import { codexCapArgs, codexEnvFileRefusal, codexPinnedArgs, codexProjectNote } from './codex-cap'
+import { grokCapRefusal } from './grok-cap'
 import { localOpencodeSetup, opencodeUnderCap } from './opencode-cap'
 import {
   lastKnownLoginShellPath,
@@ -1625,13 +1626,14 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
   // the folder is the distribution's own, so the startup script works it out
   // there (`agentConfigShellLines`).
   const agentSetup = input.agentSetup ?? machineAgentSetup()
-  if (cli === 'codex') {
+  if (cli === 'codex' || cli === 'grok') {
     const wslHome = launchHost.kind === 'wsl' ? launchHost.integration?.home : undefined
     const context =
       launchHost.kind === 'wsl'
         ? wslHome && { home: wslHome.native, env: wslHome.env ?? {}, platform: process.platform, setup: agentSetup }
         : localAgentConfigContext(homedir(), process.env, agentSetup)
-    const refused = context && codexEnvFileRefusal(agentConfigDir('codex', context))
+    const refused =
+      context && (cli === 'codex' ? codexEnvFileRefusal(agentConfigDir('codex', context)) : grokCapRefusal(context))
     if (refused) throw new Error(refused)
   }
 

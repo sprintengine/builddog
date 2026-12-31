@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { agentPolicyRefusal, policyAsksFirst, withPolicyAgentEnv } from '../agent-policy'
+import { grokChatRefusal } from '../grok-cap'
 import { localOpencodeSetup, opencodeUnderCap } from '../opencode-cap'
 import { randomUUID } from 'node:crypto'
 import { Readable, Writable } from 'node:stream'
@@ -2272,6 +2273,8 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       if ('refused' in held) throw new Error(held.refused)
       mergeEnv(env, held.env)
     } else mergeEnv(env, preset)
+    const grokRefused = profile.cli === 'grok' ? grokChatRefusal(env, state.setup) : null
+    if (grokRefused) throw new Error(grokRefused)
     // The person's config.toml can switch off the question that Kimi asks before
     // a dangerous command. The variable outranks the file (measured on 2.1.1).
     if (profile.cli === 'kimi-code' && policyAsksFirst()) env.KIMI_CODE_DANGEROUS_COMMAND_GUARD = 'true'

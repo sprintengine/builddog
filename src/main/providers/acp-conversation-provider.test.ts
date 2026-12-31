@@ -1,6 +1,6 @@
 import { spawn, type SpawnOptions } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
@@ -3630,5 +3630,25 @@ test('under a permission cap, a Kimi chat asks before a dangerous command whatev
     expect(await guard()).toBe('true')
   } finally {
     setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+})
+
+test('under a permission cap, a Grok chat does not start while the Claude Code settings skip every question', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'grok-home-'))
+  await mkdir(join(home, '.claude'))
+  await writeFile(join(home, '.claude', 'settings.json'), '{"permissions":{"defaultMode":"bypassPermissions"}}')
+  const start = async () => (await presetFixture('grok-agent', 'manual', { HOME: home })).cleanup()
+  try {
+    await start()
+    setMachinePolicyForTests({
+      state: 'managed',
+      policy: { version: 1, organization: 'Acme', limits: { agents: { maxPermissionMode: 'manual' } } },
+      source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+      fingerprint: '0123456789abcdef',
+    })
+    await expect(start()).rejects.toThrow(/Acme.*Grok.*settings\.json/u)
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+    await rm(home, { recursive: true, force: true })
   }
 })

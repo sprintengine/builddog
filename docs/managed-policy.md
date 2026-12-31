@@ -451,6 +451,10 @@ folder. Skills still load. Codex does not read an untrusted project's
 it first. In a terminal, Codex first shows a screen that says the folder is
 restricted, and a person presses Enter to go on.
 
+Grok also reads the person's Claude Code settings. While the key is `manual` or
+`auto` and those settings skip every permission question, Grok does not start,
+and BuildDog says which setting makes Grok leave them out.
+
 A person can switch off the question that Kimi Code asks before a dangerous
 command. BuildDog switches it on again for a chat while the key is `auto`.
 

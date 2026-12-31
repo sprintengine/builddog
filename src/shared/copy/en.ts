@@ -5222,6 +5222,8 @@ export const en = {
         `${organization} manages BuildDog on this computer and limits what agents may do without asking. Your OpenCode agent “${agent}” has permission rules of its own, which would replace that limit, so OpenCode didn’t start. Remove the permission and tools settings from that agent, then try again.`,
       codexEnvFileSetsPinned: (organization: string, names: string[], file: string) =>
         `${organization} manages BuildDog on this computer and sets ${names.join(' and ')} for Codex. Your file ${file} sets ${names.length === 1 ? 'it' : 'them'} too and would replace that, so Codex didn’t start. Remove ${names.length === 1 ? 'that line' : 'those lines'} from the file, then try again.`,
+      grokReadsClaudeBypass: (organization: string, file: string, config: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. Grok also reads your Claude Code settings, and ${file} skips every permission question, so Grok didn’t start. To make Grok leave those settings out, add a [claude_compat] section with imported = true to ${config}, then try again.`,
       opencodeSetupNotReadable: (organization: string, file: string | null) =>
         `${organization} manages BuildDog on this computer and limits what agents may do without asking. BuildDog couldn’t read ${file ?? 'your OpenCode configuration'} to check that it keeps to that limit, so OpenCode didn’t start.`,
     },

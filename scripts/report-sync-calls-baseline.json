@@ -139,6 +139,9 @@
   "src/main/gpu-cache.ts": {
     "fs": 4
   },
+  "src/main/grok-cap.ts": {
+    "fs": 1
+  },
   "src/main/hosted-feed/hosted-feeds.ts": {
     "fs": 1
   },

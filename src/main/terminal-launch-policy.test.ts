@@ -151,3 +151,18 @@ test('a terminal agent on Codex keeps the variables that the policy pins', () =>
   assert.throws(launch, /Acme.*PINNED_KEY.*\.env/u)
   rmSync(join(folder, '.env'))
 })
+
+test('a terminal agent on Grok does not start under a cap while the Claude Code settings skip every question', () => {
+  const launch = () =>
+    cleanupTerminalStartupScript(
+      getShellLaunchConfig({ cwd: tmpdir(), sessionId: 'session-1', cli: 'grok' }).startupScriptPath,
+    )
+  const folder = join(process.env.HOME!, '.claude')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, 'settings.json'), '{"permissions":{"defaultMode":"bypassPermissions"}}')
+  assert.doesNotThrow(launch)
+  manage({ maxPermissionMode: 'manual' })
+  assert.throws(launch, /Acme.*Grok.*settings\.json/u)
+  rmSync(folder, { recursive: true })
+  assert.doesNotThrow(launch)
+})
