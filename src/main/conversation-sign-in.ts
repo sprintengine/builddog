@@ -8,7 +8,9 @@ import { errorMessage } from '../shared/errors'
 import { isCustomAgentCli } from '../shared/custom-agents'
 import { customAgentStore } from '../server/custom-agents/custom-agent-store'
 import { customAgentSignIn } from './providers/custom-agent-profile'
+import { agentConfigDir, localAgentConfigContext } from '../server/platform/agent-config-dirs'
 import { agentPolicyRefusal, withPolicyAgentEnv } from './agent-policy'
+import { codexEnvFileRefusal } from './codex-cap'
 import { privateLaunchFile, privateSettingsFile, settingsFileName, withPinnedVariables } from './claude-pinned-settings'
 import { customSignInCommandLine, signInCommandLine, signInScript, signInScriptLine } from './sign-in-command-line'
 
@@ -41,7 +43,11 @@ export async function resolveConversationSignIn(
   const signIn = agent && terminal ? { name: agent.name, args: terminal.args } : conversationSignIn(cli)
   if (!cli || !signIn) return { ok: false, message: copy.main.conversationSignIn.thisProviderHasNoSign }
   // The sign-in is a start of the agent's CLI, so the managed policy holds for it as for any other.
-  const refused = agentPolicyRefusal(cli)
+  const refused =
+    agentPolicyRefusal(cli) ??
+    (cli === 'codex' && !isWslHostId(input.cliRuntimes?.[cli]?.hostId)
+      ? codexEnvFileRefusal(agentConfigDir('codex', localAgentConfigContext()))
+      : null)
   if (refused) return { ok: false, message: refused }
   const pinned = withPolicyAgentEnv(cli, {})
   const isPinned = Object.keys(pinned).length > 0

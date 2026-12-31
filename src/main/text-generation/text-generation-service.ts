@@ -49,6 +49,7 @@ import {
   buildPullRequestTextPrompt,
   readPullRequestTextOutput,
 } from '../../shared/text-generation/pull-request-text'
+import { codexEnvFileRefusal, codexFolder } from '../codex-cap'
 import { agentPolicyRefusal, withPolicyAgentEnv } from '../agent-policy'
 import { privateSettingsFile, withPinnedVariables } from '../claude-pinned-settings'
 import { detectAgentCliAvailability } from '../cli-availability'
@@ -266,6 +267,8 @@ async function runHeadless<T>(
     let outcome: Awaited<ReturnType<RunCommand>>
     let value: T | null = null
     if (cli === 'codex') {
+      const refused = codexEnvFileRefusal(codexFolder(env))
+      if (refused) return failed('unavailable', refused)
       const outputPath = path.join(scratch, 'last-message.txt')
       const schemaPath = schemaJson && path.join(scratch, 'schema.json')
       if (schemaPath) await writeFile(schemaPath, schemaJson, 'utf8')

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, test } from 'vitest'
 
 import { setMachinePolicyForTests } from '../server/policy/machine-policy'
-import { codexCapArgs, codexProjectNote } from './codex-cap'
+import { codexCapArgs, codexEnvFileRefusal, codexPinnedArgs, codexProjectNote } from './codex-cap'
 
 let root = ''
 beforeEach(() => {
@@ -55,4 +55,28 @@ test('under a cap, the agent is told where the instructions of the project are',
   assert.ok(codexProjectNote(join(root, 'app'))!.includes(join(root, 'AGENTS.md')))
   setMachinePolicyForTests({ state: 'unmanaged' })
   assert.equal(codexProjectNote(join(root, 'app')), null, 'Codex reads them itself')
+})
+
+test('a variable that the policy pins and the .env file of Codex sets stops the launch, and its value is not shown', () => {
+  const file = join(root, '.env')
+  writeFileSync(file, '# OPENAI_REGION=no\nOTHER=1\n  export PINNED_KEY = "my-own-secret"\n')
+  cap('manual')
+  assert.equal(codexEnvFileRefusal(root), null, 'a policy that pins nothing for Codex')
+  assert.deepEqual(codexPinnedArgs(), [])
+  const pin = (env: Record<string, string>) =>
+    setMachinePolicyForTests({
+      state: 'managed',
+      policy: { version: 1, organization: 'Acme', limits: { agents: { env: { codex: env } } } },
+      source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+      fingerprint: '0123456789abcdef',
+    })
+  pin({ OPENAI_REGION: 'eu' })
+  assert.equal(codexEnvFileRefusal(root), null, 'a comment sets nothing')
+  assert.deepEqual(codexPinnedArgs(), ['--no-daemon'])
+  pin({ PINNED_KEY: 'the-policy-secret' })
+  const refused = codexEnvFileRefusal(root)!
+  assert.ok(refused.includes('PINNED_KEY') && refused.includes(file))
+  assert.doesNotMatch(refused, /secret/u)
+  rmSync(file)
+  assert.equal(codexEnvFileRefusal(root), null)
 })

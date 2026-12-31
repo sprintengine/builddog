@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, test, vi } from 'vitest'
@@ -133,4 +133,21 @@ test('a terminal agent on Codex does not trust the project under a cap', () => {
   assert.match(launch(), /projects=\{.*untrusted/u)
   assert.match(launch(), /AGENTS\.md/u)
   assert.match(launch(true), /projects=\{.*untrusted.* resume /u)
+})
+
+test('a terminal agent on Codex keeps the variables that the policy pins', () => {
+  const launch = () => {
+    const config = getShellLaunchConfig({ cwd: tmpdir(), sessionId: 'session-1', cli: 'codex' })
+    const script = readFileSync(config.startupScriptPath!, 'utf8')
+    cleanupTerminalStartupScript(config.startupScriptPath)
+    return script
+  }
+  assert.doesNotMatch(launch(), /--no-daemon/u)
+  manage({ env: { codex: { PINNED_KEY: 'policy' } } })
+  assert.match(launch(), /--no-daemon/u)
+  const folder = join(process.env.HOME!, '.builddog', 'agents', 'codex')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, '.env'), 'PINNED_KEY=mine\n')
+  assert.throws(launch, /Acme.*PINNED_KEY.*\.env/u)
+  rmSync(join(folder, '.env'))
 })

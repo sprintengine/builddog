@@ -34,6 +34,7 @@ import { quotePosix, usableLocalLauncherRef } from './integrations/launcher'
 import { resolveAgentStateSocketPath } from './agent-state-service'
 import { installedStudioPlatform, studioPlatform } from '../server/platform/platform'
 import {
+  agentConfigDir,
   agentConfigShellLines,
   builddogAgentConfigDir,
   globalAgentConfigDir,
@@ -48,7 +49,7 @@ import { ensureManagedRuntimeShims, withManagedRuntimePath } from './managed-run
 import { AGENT_IDENTITY_ENV_KEYS, MCP_CHANNEL_TOKEN_ENV, studioEnvEntry, withoutStudioEnv } from '../shared/studio-env'
 import { withoutInheritedSessionEnv } from './inherited-session-env'
 import { mergeJsonEnvValue } from './json-env-value'
-import { codexCapArgs, codexProjectNote } from './codex-cap'
+import { codexCapArgs, codexEnvFileRefusal, codexPinnedArgs, codexProjectNote } from './codex-cap'
 import { localOpencodeSetup, opencodeUnderCap } from './opencode-cap'
 import {
   lastKnownLoginShellPath,
@@ -1594,7 +1595,10 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
       cwd,
       knowledgeRootPath,
     ]),
-    integrationArgs: [...(integration?.args ?? []), ...(cli === 'codex' ? codexCapArgs(cwd, toHost) : [])],
+    integrationArgs: [
+      ...(integration?.args ?? []),
+      ...(cli === 'codex' ? [...codexCapArgs(cwd, toHost), ...codexPinnedArgs()] : []),
+    ],
   }
   const planOptions = launchPlanOptions(launchHost, sessionId, cwd, onHost)
 
@@ -1621,6 +1625,15 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
   // the folder is the distribution's own, so the startup script works it out
   // there (`agentConfigShellLines`).
   const agentSetup = input.agentSetup ?? machineAgentSetup()
+  if (cli === 'codex') {
+    const wslHome = launchHost.kind === 'wsl' ? launchHost.integration?.home : undefined
+    const context =
+      launchHost.kind === 'wsl'
+        ? wslHome && { home: wslHome.native, env: wslHome.env ?? {}, platform: process.platform, setup: agentSetup }
+        : localAgentConfigContext(homedir(), process.env, agentSetup)
+    const refused = context && codexEnvFileRefusal(agentConfigDir('codex', context))
+    if (refused) throw new Error(refused)
+  }
 
   if (launchHost.kind === 'wsl') {
     let delivery: AgentPromptDelivery | undefined

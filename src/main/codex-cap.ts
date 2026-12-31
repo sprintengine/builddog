@@ -1,9 +1,14 @@
-import { realpathSync } from 'node:fs'
-import { posix, win32 } from 'node:path'
+import { readFileSync, realpathSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join, posix, win32 } from 'node:path'
+import { globalAgentConfigDir, localAgentConfigContext } from '../server/platform/agent-config-dirs'
+import { machinePolicy } from '../server/policy/machine-policy'
+import { copy } from '../shared/copy'
 import { policyAsksFirst } from './agent-policy'
 import { projectInstructions } from './opencode-cap'
 
-// Codex under the managed policy's permission cap (docs/managed-policy.md).
+// Codex under the managed policy (docs/managed-policy.md): the cap on
+// permissions first, and the variables that the policy pins at the end.
 //
 // A repository can carry `.codex/rules`, which name commands that run outside
 // Codex's sandbox without asking. Codex reads them in a folder that it trusts,
@@ -34,6 +39,44 @@ export function codexProjectNote(cwd: string, named: (path: string) => string = 
   if (files.length === 0) return null
   // not-copy: an instruction for the model, which no window shows.
   return `This project's instructions for agents are in ${files.join(' and ')}. Read them before you start, and follow them.`
+}
+
+const pinnedNames = (): string[] => Object.keys(machinePolicy()?.limits?.agents?.env?.codex ?? {})
+
+/** The folder that Codex uses when it is started with `env`. */
+export function codexFolder(env: Readonly<Record<string, string | undefined>>): string {
+  return globalAgentConfigDir('codex', localAgentConfigContext(homedir(), env))
+}
+
+/**
+ * Why Codex does not start with this folder of its own, in words, or null when
+ * it may. Codex reads a `.env` file there and lays it over the environment that
+ * it was started with, so a name that the policy pins would get the person's
+ * value. Only the names in the file are looked at, and no value leaves here.
+ */
+export function codexEnvFileRefusal(folder: string): string | null {
+  const pinned = pinnedNames()
+  if (pinned.length === 0) return null
+  const file = join(folder, '.env')
+  let text: string
+  try {
+    text = readFileSync(file, 'utf8')
+  } catch {
+    // There is none, or Codex cannot read it either.
+    return null
+  }
+  const set = new Set([...text.matchAll(/^\s*(?:export\s+)?([\w.]+)\s*=/gmu)].map((match) => match[1]!.toUpperCase()))
+  const both = pinned.filter((name) => set.has(name.toUpperCase()))
+  if (both.length === 0) return null
+  return copy.main.agentPolicy.codexEnvFileSetsPinned(machinePolicy()!.organization, both, file)
+}
+
+/**
+ * The options that make a terminal's Codex use the pinned variables: it would
+ * otherwise join a background server that may have started without them.
+ */
+export function codexPinnedArgs(): string[] {
+  return pinnedNames().length > 0 ? ['--no-daemon'] : []
 }
 
 function realPath(cwd: string): string {

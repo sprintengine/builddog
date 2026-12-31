@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -3363,12 +3363,12 @@ test('a turn at no picked effort puts the thread back on its own, since Codex ke
 
 test('a question to Codex asks the managed policy first, and carries its variables', async () => {
   const environments: NodeJS.ProcessEnv[] = []
-  const ask = () =>
+  const ask = (folder?: string) =>
     askCodex(
       { cwd: '/workspace/probe' },
       {
         resolveExecutable: async () => '/usr/bin/codex',
-        buildEnv: async () => ({ ACME_PINNED: 'no' }),
+        buildEnv: async () => ({ ACME_PINNED: 'no', ...(folder ? { CODEX_HOME: folder } : {}) }),
         createTransport: ({ env }) => {
           environments.push(env ?? {})
           return {
@@ -3394,6 +3394,10 @@ test('a question to Codex asks the managed policy first, and carries its variabl
     manage({ allow: ['codex'], env: { codex: { ACME_PINNED: 'yes' } } })
     expect(await ask()).toBe('answered')
     expect(environments.map((env) => env.ACME_PINNED)).toEqual(['yes'])
+    const folder = await mkdtemp(join(tmpdir(), 'codex-env-file-'))
+    await writeFile(join(folder, '.env'), 'ACME_PINNED=mine')
+    await expect(ask(folder)).rejects.toThrow(/Acme.*ACME_PINNED.*\.env/u)
+    await rm(folder, { recursive: true, force: true })
     manage({ allow: ['claude-code'] })
     await expect(ask()).rejects.toThrow(/Acme manages BuildDog on this computer/u)
     expect(environments).toHaveLength(1)

@@ -641,6 +641,6 @@ bots, SSH machines and agents that a person adds do not.
 - The policy governs BuildDog. It does not manage the configuration files of
   the agent CLIs, so what a person sets there still applies, except where this
   page says otherwise. In Claude Code, those files cannot replace a variable
-  that the policy sets. Another CLI may let its own files win. Codex, for
-  example, reads a `.env` file in its own folder, and a variable in that file
-  replaces the one from the policy.
+  that the policy sets. Codex reads a `.env` file in its own folder, so when
+  that file sets a name that the policy sets for `codex`, Codex does not start,
+  and BuildDog names the file.
