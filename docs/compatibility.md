@@ -148,8 +148,8 @@ agent another machine calls for over its owner connection), which it holds the
 call to beside the connection's own ceiling, and checks again as the command
 runs. One that also serves `strict-caller-limit` (2026-12-24) never starts such
 a chat on its CLI's own configuration, holds a queued message to its limit when
-it goes, and takes `strictLimit`, with which a chat on `none` is refused too. A
-desktop sends a dog bot's calls to no older BuildDog. An agent on a desktop drives a chat on a paired desktop the same way
+it goes, and takes `strictLimit`, with which a chat on `none` is refused too.
+An agent on a desktop drives a chat on a paired desktop the same way
 (2026-12-11): the same methods, with the same `limit`, on the connection the
 desktop's pairing already opens (`/tailnet/v1/studio`), so nothing was added to
 the wire and no capability gates it beyond those each method already has. The
@@ -230,12 +230,9 @@ A password, a key or another secret that a chat's agent asks the person for
 `agentSecrets.asks` and answered with `agentSecrets.save` or
 `agentSecrets.dismiss` (capability `agent-secrets`, 2026-12-22; following is
 `conversation:read`, and answering is `conversation:operate`). A value goes up
-and never comes down. A client that does not know the capability shows the
-call as a step of the work, and one that follows a chat on an older BuildDog
-does too, so nobody types into a box that cannot be sent. What a person types
+and never comes down. What a person types
 in the SecretField of an extension's panel goes up with `surfaces.saveSecret`
-(capability `surface-secrets`, 2026-12-22, `extensions:operate`). A client of a
-BuildDog without it draws no box, and says that BuildDog there needs an update.
+(capability `surface-secrets`, 2026-12-22, `extensions:operate`).
 
 The programs a BuildDog's agents started on its machine and left running (a dev
 server, a headless browser, a script's helper) are read with `processes.list`
@@ -337,25 +334,17 @@ back by itself only when the other machine is known not to have it. A person
 can still keep it with "Keep it here" while the other machine cannot be asked.
 The chat may then go on in both places, and the client says so. `begin` answers `again` for a move that was begun before, and
 the client then asks `check` first. The transcript says it with `chat_transferred` (`moving`,
-`moved` or `stayed`), which a client that does not know it leaves out.
+`moved` or `stayed`).
 
-The home machine replaced three older ways of keeping settings the same, and
-nothing stands in for them with a BuildDog from before it: agent sync (the
-capabilities `agent-sync`, `agent-sync-setups`, `agent-sync-taken` and
-`agent-sync-settle`), the machine marks (`machine-marks-sync`) and the layout
-templates (`layout-templates-sync`). An older BuildDog finds none of those
-capabilities here, so it skips this machine. A desktop whose home machine is
-older than `home-machine` syncs nothing and says that the home machine needs an
-update (`needs_update`). The files that the older ways kept in the data folder
-are left there and are not read.
+The home machine replaced three earlier ways of keeping settings the same: agent
+sync, the machine marks and the layout templates. The files that they kept in
+the data folder are left there and are not read.
 
 A server keeps the titles setting, the writing style and Settled chats, and a
 window follows them (capability `held-settings`, 2026-12-23).
 `personSettings.held` answers them, with null for what the server was never
 told, and the push `personSettings.changed` carries them on each change. A
-window writes its own copy only for one that is null. A server from before the
-capability does not say what it holds, and a window sends it only what changes
-in the window.
+window writes its own copy only for one that is null.
 
 A machine's first-run setup can bring the person's existing agent setup into
 BuildDog's own folders, once (capability `agent-setup-import`, 2026-12-14).
@@ -1041,7 +1030,7 @@ compacted, answered with the path of the file its messages were saved to.
 `conversation-agent-switch` (2026-12-23) lets `conversation.setModel` name `cli`,
 another of the BuildDog's agents, which the chat then moves to. A BuildDog without
 it drops the member and would read a change of model, so a client sends it only
-where it is advertised. A client from before it draws the move as a handoff.
+where it is advertised.
 `files-write`, the owner-only `files.*` by root that the built-in Canvas used
 over a BuildDog's boards, was removed with it on 2026-12-17. `pull-requests` adds the owner-only `pullRequests.*`
 methods and stream, and `pull-request-tool-calls` the one method a client that
@@ -1105,12 +1094,7 @@ when it opens with a slash command. The file that keeps the queue
 that they go in, and entries that an older version joined go as they were joined.
 `conversation.resumeQueued` (`key`, `commandId`) (2026-12-22, `conversation:operate`)
 lets go of what a person's Stop held back: those messages have `onHold: true` in the
-`conversation.queued` frame and in the file. A client from before it shows them as
-waiting and has no Resume; its next message, sent or queued, releases them and goes
-first. An older client's Stop and send on a message that the server holds is a plain
-`interrupt`, so there the message is held as well, until the person sends one. A server from before it
-never says `onHold`, so nothing offers Resume. A version that goes back to before it
-ignores the field and sends the messages when the chat is free.
+`conversation.queued` frame and in the file.
 What a follower of one chat reads and does beside its stream, by the chat's key,
 as the tailnet lane served it (2026-11-12, `followed.ts`): the per-chat push
 topics `conversation.queued`, `.scheduled`, `.usageLimits`, `.subagents` and
@@ -1174,8 +1158,7 @@ session's `lastPrompt` or its launch record's MCP settings. `agent-runtimes` and
 `.cancelInstall` (which stops a running install), `.update` and `.updateAll` with the streams `cliRuntimes.output` (one CLI on one
 machine) and `cliRuntimes.updateAllProgress`, and `cliVersions.advisories` and
 `.setEnabled` with `cliVersions.changed`. It is also the catalogue that a
-window's pickers list (`cliPlugins.list`, `.availability`, `.launchPreview`),
-which a server from before 2026-12-23 answers only where it has `extensions`. Every BuildDog advertises it: the
+window's pickers list (`cliPlugins.list`, `.availability`, `.launchPreview`). Every BuildDog advertises it: the
 desktop in process or in a process of its own, and a server on a WSL or SSH
 machine, about the CLIs on that machine. `agent-settings` is
 `cliModels.discover` with `cliModels.changed`, `launchSettings.get`, `.update`
@@ -1193,15 +1176,11 @@ needs no capability of its own (`docs/launch-settings-ownership.md`).
 client sees such an agent in `cliRuntimes.list`, with the id `acp-<name>`.
 `workspaceSync.setShownChats`, under `workspace-sync`, is how that desktop
 also tells each of those servers which of its chats the desktop's windows have
-in front, for the rest sweep there. A server from before it refuses the method,
-and its chats do not settle by themselves, as before. Installing or updating a CLI is `environment:maintain`; reading what
+in front, for the rest sweep there. Installing or updating a CLI is `environment:maintain`; reading what
 can run is `providers:read`; a title or a commit message is
 `conversation:operate`. A client that is not an owner never names a CLI's
 `command` (in `cliRuntimes` or `runtime`), and names a commit message's checkout
-only inside the folders the BuildDog knows. An older BuildDog may
-still mark a chat with `dog` in `workspaces.list` and advertise `dog` and
-`dog-mark`. Nothing reads them since 2026-12-24, when the orchestrator that they
-stood for was removed. An install's answer that failed carries a
+only inside the folders the BuildDog knows. An install's answer that failed carries a
 `problem` from a closed list (`CLI_INSTALL_PROBLEMS`), and one that a person
 stopped says `cancelled`. An update's answer (`cliRuntimes.update`)
 carries optional members since 2026-11-29: `outcome` (`updated`, `up_to_date`,
@@ -1414,10 +1393,9 @@ the file's text as the client last read it: the BuildDog that holds the file
 checks it just before writing and answers `conflict`, leaving the file as it
 is, when the text there is not that. `files.saveDroppedImage` takes
 `folderPath` and `name` (2026-12-23), for a picture taken in the browser pane:
-it is kept with that project's other captures. An older BuildDog ignores both
-and keeps it in its own picture folder. A picture too large for one frame is sent
+it is kept with that project's other captures. A picture too large for one frame is sent
 up first (`uploads.*`, `purpose: 'attachment'`) and named by `uploadId`, only
-where the BuildDog lists `capture-uploads`; an older one is told to be updated. A window asks a paired desktop for its
+where the BuildDog lists `capture-uploads`. A window asks a paired desktop for its
 files and git with these same methods, under the pairing's own grant, so only a
 pairing that holds `machine:operate` reaches them, as only it reaches the
 desktop's terminals. `git` (2026-11-13) is git on a BuildDog's machine, by the repository's

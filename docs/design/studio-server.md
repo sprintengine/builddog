@@ -1,6 +1,6 @@
 # BuildDog server — design and phased plan
 
-Status: proposed, 2026-10-01. Phases 1 (the Electron seams), 2 (the BuildDog
+Status: built, proposed on 2026-10-01. Phases 1 (the Electron seams), 2 (the BuildDog
 RPC), 3 (the Electron-free core and the `studio-server` entry) and 4 (the chat
 view over the protocol, at first behind the `BUILDDOG_CHAT_TRANSPORT=studio`
 environment variable) have landed (section 13, "As

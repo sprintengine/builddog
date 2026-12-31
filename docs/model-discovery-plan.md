@@ -1,7 +1,7 @@
 # Model discovery from the installed CLIs
 
-Implementation plan, 2026-09-22. Status: done. The work packages below are
-history; the rules are how it works now. "Model lists" in
+Implementation plan, 2026-09-22. Status: done. The rules
+below are how it works now. "Model lists" in
 `docs/feature-map.md` says where the code is.
 
 ## Decision
@@ -84,25 +84,6 @@ What each CLI offers, verified on 2026-09-22:
 8. **Probes are declared in main-process code** keyed by plugin id, not in the
    plugin manifests. Adding a manifest field means an SDK change and a drift
    guard update; that is a follow-up once the shape has settled.
-
-## Work packages
-
-- **A. Discovery service (main, preload, renderer boot).** `src/main/model-discovery/`:
-  probe registry, the Codex JSON parser, the line parsers for Cursor, Grok and
-  OpenCode, the Agent SDK probe, freshness and version gating, a main-side cache
-  under userData so the renderer's persisted copy and the gating agree. Served
-  as the BuildDog protocol's `cliModels.discover` and `cliModels.changed`
-  (`packages/studio-protocol/src/agent-settings.ts`). A renderer boot module
-  that loads the persisted catalogs into the discovery request and applies the
-  answer through `setCliModelCatalog`. Normalizer accepts `firstSeenAt`.
-- **B. Retire the hosted model list and apply the rules.** Remove the model
-  feed client, service, IPC, preload api, slice, seed, scripts, package entries
-  and env override, keeping the card and sources feeds. Rewrite the merge in
-  `cliRuntimeOptions.ts` to rules 1, 2, 4 and 5. Replace the Settings
-  GitHub line with a discovery line. Adapt the "new models" notice to probe
-  additions. Move `NEW_FOR_DAYS` to a shared constant. Update docs.
-- **C. Integration and review.** Wire the boot module where the hosted boot
-  was, run the gates, and review the combined change.
 
 ## Retirement of the public list
 
