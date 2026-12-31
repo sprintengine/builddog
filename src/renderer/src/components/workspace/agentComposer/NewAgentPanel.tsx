@@ -1099,7 +1099,7 @@ export default function NewAgentPanel({
       ? (editing.worktree?.name ?? null)
       : worktreeDoor && !startsWithoutWorktree
         ? draftKeepsWorktree
-          ? (draft?.worktreeName ?? '')
+          ? (draft?.worktreeName ?? null)
           : newChatWorktreeName(worktreeMemory.remembered ?? true)
         : null,
     // The engine a parked draft was made on, when whoever made it stored none —
