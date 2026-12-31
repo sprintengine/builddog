@@ -91,7 +91,7 @@ import { createKillListService, type KillListService } from './kill-list'
 import { copy } from '../../../shared/copy'
 import { managedFeedIsOff } from '../../policy/feed-policy'
 import { machinePolicy } from '../../policy/machine-policy'
-import { policyAllowsExtensionAutoUpdate } from '../../../shared/policy/policy-limits'
+import { policyAllows, policyAllowsExtensionAutoUpdate } from '../../../shared/policy/policy-limits'
 import { policyInstallRefusal } from '../extension-policy'
 
 const words = copy.server.extensions.catalogue.extensionCatalogue
@@ -1615,6 +1615,10 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     },
 
     async image(id, path, sha256) {
+      // The managed policy may switch the pictures of every catalogue off
+      // (docs/managed-policy.md), as remote-artwork.ts asks for the others.
+      if (!policyAllows(machinePolicy(), 'catalogueImages'))
+        return { ok: false, message: copy.server.extensions.catalogue.remoteArtwork.switchedOff }
       if (!isKnownCatalogue(id)) return { ok: false, message: words.thatCatalogueHasNotBeen }
       const mime = mimeOf(path)
       // No `%`: an escaped `..` would pass the segment check and climb once the URL is read.

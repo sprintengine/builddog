@@ -1205,6 +1205,20 @@ describe('parity', () => {
     expect(env.imageFetches).toHaveLength(1)
     const escaped = await env.lifecycle.catalogue.image('community', 'images/%2e%2e/notes.png', sha256)
     expect(!escaped.ok && escaped.message).toMatch(/A catalogue can’t use that image\./)
+    // A managed policy that switches the pictures off refuses them, one that was fetched before included.
+    setMachinePolicyForTests({
+      state: 'managed',
+      policy: { version: 1, organization: 'Acme', limits: { catalogueImages: { enabled: false } } },
+      source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+      fingerprint: '0123456789abcdef',
+    })
+    try {
+      const refused = await env.lifecycle.catalogue.image('community', 'images/notes.png', sha256)
+      expect(!refused.ok && refused.message).toMatch(/switched off pictures from catalogues/)
+    } finally {
+      setMachinePolicyForTests({ state: 'unmanaged' })
+    }
+    expect(env.imageFetches).toHaveLength(1)
   })
 })
 
