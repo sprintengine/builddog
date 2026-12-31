@@ -4,7 +4,7 @@
 // desktop's own `src/shared/cron.ts`.
 
 import { describeCronSchedule, nextCronRuns, parseCronSchedule } from "../../../../src/shared/cron";
-import { formatRunTimes, formatScheduleTime, parseScheduleTime, type ScheduleTime } from "./scheduleEditor";
+import { formatRunTimes, formatScheduleTime, parseScheduleTime, type ScheduleTime } from "../../../../src/shared/schedule-editor";
 import { sendTimeWords } from "./sendTime";
 import { copy } from "../../../../src/shared/copy";
 

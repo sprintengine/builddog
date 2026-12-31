@@ -8,7 +8,7 @@ import {
   formatScheduleTime,
   parseScheduleTime,
   switchTab,
-} from './scheduleEditor'
+} from './schedule-editor'
 
 test('a cron the tabs can say opens on its tab, with its days and times', () => {
   assert.deepEqual(editorStateFromCron('0 9,13 * * *'), {

@@ -9,7 +9,7 @@
 // the `snoozedUntil` the list carries back. Kept free of React Native so the
 // regression suite runs the same rules the list does.
 
-import { formatScheduleTime } from "../scheduled/scheduleEditor";
+import { formatScheduleTime } from "../../../../src/shared/schedule-editor";
 import { minutesOfDay, sendTimeWords } from "../scheduled/sendTime";
 import {
   type ConversationListedThread as ConversationThread,

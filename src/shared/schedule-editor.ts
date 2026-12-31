@@ -4,8 +4,8 @@
 // can say opens on its tab, with its days and times in the controls; anything
 // else opens on Cron, as written.
 
-import { parseCronSchedule, type CronLine } from '../../../../src/shared/cron'
-import { copy } from '../../../../src/shared/copy'
+import { parseCronSchedule, type CronLine } from './cron'
+import { copy } from './copy'
 
 const words = copy.workspace.agentComposer.schedule.scheduleEditor
 

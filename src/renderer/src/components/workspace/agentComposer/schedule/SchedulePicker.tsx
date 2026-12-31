@@ -15,7 +15,7 @@ import {
   type ScheduleEditorState,
   type ScheduleTab,
   type ScheduleTime,
-} from './scheduleEditor'
+} from '../../../../../../shared/schedule-editor'
 import { SendTimeEditor } from './SendTimeEditor'
 import { defaultSendAt, sendTimeWords } from './sendTime'
 import { TimeField } from './TimeField'

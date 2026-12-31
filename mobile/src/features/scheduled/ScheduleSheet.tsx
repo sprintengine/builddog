@@ -26,7 +26,7 @@ import {
   type ScheduleEditorState,
   type ScheduleTab,
   type ScheduleTime,
-} from "./scheduleEditor";
+} from "../../../../src/shared/schedule-editor";
 import { nextFreeTime, readPickedSchedule, readSchedule, typedTime, type PickedSchedule } from "./schedulePick";
 import {
   defaultSendAt,

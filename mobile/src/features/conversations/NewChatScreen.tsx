@@ -45,7 +45,7 @@ import { useSessionData } from "../../navigation/SessionDataProvider";
 import { canOperateSchedules, createScheduledAgentsApi } from "../../api/scheduledAgents";
 import { useToast } from "../../components/Toast";
 import { ScheduleSheet, ScheduleTag } from "../scheduled/ScheduleSheet";
-import { localTimeZone } from "../scheduled/scheduleEditor";
+import { localTimeZone } from "../../../../src/shared/schedule-editor";
 import { DEFAULT_SCHEDULE_CRON, readPickedSchedule, type PickedSchedule } from "../scheduled/schedulePick";
 import { defaultSendAt } from "../scheduled/sendTime";
 import type { PhoneScheduleMenu } from "../scheduled/schedulePage";

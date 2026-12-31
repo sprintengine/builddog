@@ -22,7 +22,7 @@ import {
   Textarea,
   useConfirmDialog,
 } from '../ui'
-import { localTimeZone } from '../workspace/agentComposer/schedule/scheduleEditor'
+import { localTimeZone } from '../../../../shared/schedule-editor'
 import { ScheduleEditor } from '../workspace/agentComposer/schedule/SchedulePicker'
 import { residentProblem } from './ResidentBrowser'
 import { RoutineNote, scheduleWords } from './RoutineWhen'

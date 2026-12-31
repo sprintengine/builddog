@@ -1,18 +1,15 @@
 /* global __dirname */
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
-// New chat's schedule is the desktop's picker. Its cron reader is the
-// desktop's own file, imported, and its tab model is the desktop's, mirrored;
-// these tests hold the mirror to its source and the ported pieces to what the
-// desktop's say.
+// New chat's schedule is the desktop's picker. Its cron reader and its tab model
+// are the desktop's own files, imported; these tests hold the ported pieces to
+// what the desktop's say.
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
-const repoRoot = path.resolve(__dirname, "../../../..");
 const { cronFromEditorState, editorStateFromCron, switchTab } = require(
-  path.join(buildRoot, "src/features/scheduled/scheduleEditor.js"),
+  path.join(buildRoot, "../src/shared/schedule-editor.js"),
 );
 const { DEFAULT_SCHEDULE_CRON, nextFreeTime, readPickedSchedule, readSchedule, typedTime } = require(
   path.join(buildRoot, "src/features/scheduled/schedulePick.js"),
@@ -26,19 +23,6 @@ const {
   sendTimeWords,
   withDayOffset,
 } = require(path.join(buildRoot, "src/features/scheduled/sendTime.js"));
-
-const read = (relative) => fs.readFileSync(path.join(repoRoot, relative), "utf8");
-
-test("the picker's tab model is the desktop's, but for where it finds the cron reader and the catalogue", () => {
-  const desktop = read("src/renderer/src/components/workspace/agentComposer/schedule/scheduleEditor.ts");
-  const phone = read("mobile/src/features/scheduled/scheduleEditor.ts");
-  assert.equal(
-    phone,
-    desktop
-      .replace("'../../../../../../shared/cron'", "'../../../../src/shared/cron'")
-      .replace("'../../../../../../shared/copy'", "'../../../../src/shared/copy'"),
-  );
-});
 
 test("the tabs write the everyday repeats, and read them back", () => {
   const weekdays = editorStateFromCron(DEFAULT_SCHEDULE_CRON);

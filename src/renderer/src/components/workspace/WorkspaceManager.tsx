@@ -250,7 +250,7 @@ import {
   useRemoteScheduledAgent,
   type ScheduledAgentRef,
 } from './sidebar/useRemoteScheduledAgents'
-import { formatRunTimes } from './agentComposer/schedule/scheduleEditor'
+import { formatRunTimes } from '../../../../shared/schedule-editor'
 import { scheduledAgentScheduleWords, type ScheduledAgentView } from '../../../../shared/scheduled-agents'
 import { scheduledAgentRuns } from '../../utils/scheduledAgentRuns'
 import {

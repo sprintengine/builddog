@@ -1,7 +1,7 @@
 import React from 'react'
 
 import { CloseIconButton, Input } from '../../../ui'
-import { formatScheduleTime, parseScheduleTime, type ScheduleTime } from './scheduleEditor'
+import { formatScheduleTime, parseScheduleTime, type ScheduleTime } from '../../../../../../shared/schedule-editor'
 import { isImeKey } from '../../../../utils/imeKey'
 import { copy } from '../../../../../../shared/copy'
 
