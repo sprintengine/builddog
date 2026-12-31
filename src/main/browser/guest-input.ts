@@ -7,8 +7,8 @@ import { copy } from '../../shared/copy'
 // Input.dispatchKeyEvent) to whichever frame has focus in the window, not to
 // the page whose debugger sent it. A `<webview>` guest shares the window's
 // focus with the app around it, and while the agent works the person is
-// usually in the chat composer (the floating preview is the live guest with
-// pointer events off): the agent's text lands in their draft, a `clear`
+// usually in the chat composer, with the page behind another tab or in a side
+// that is closed: the agent's text lands in their draft, a `clear`
 // Backspace eats it, and a `submit` Enter sends it.
 //
 // While the guest has focus the protocol already reaches the page, so the

@@ -68,18 +68,6 @@ test('a tab already in one window is not taken by another, and a malformed id ma
   assert.equal(pane().tabs.find((tab) => tab.id === 'b')?.poppedOut, undefined)
 })
 
-test('a floating player popped out stops floating, and a popped-out tab cannot float', () => {
-  const { slice, pane } = carrierWith({
-    open: false,
-    activeTabId: 'p',
-    tabs: [{ id: 'p', kind: 'browser', url: 'http://localhost:5173', floating: true }],
-  })
-  slice.popOutPaneTabs(WS, ['p'], 'pop-1')
-  assert.equal(pane().tabs[0].floating, undefined)
-  slice.setPaneTabFloating(WS, 'p', true)
-  assert.equal(pane().tabs[0].floating, undefined)
-})
-
 test('bringing one tab back docks only that tab and brings it forward; closing the window docks the rest', () => {
   const { slice, pane } = carrierWith(structuredClone(THREE_TABS))
   slice.popOutPaneTabs(WS, ['a', 'b', 'c'], 'pop-1')

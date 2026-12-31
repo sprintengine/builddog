@@ -3,7 +3,6 @@ import React, { useCallback, useMemo, useRef } from 'react'
 import { getRendererHost, selectModuleEnabled } from '../../../modules'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
-import { paneKindFloats } from '../../../store/slices/workspacePaneSlice'
 import type { WorkspacePaneTab } from '../../../../../shared/workspace'
 import { SuspenseFallback } from '../../ui/SuspenseFallback'
 import { resolveWorkspaceWorktree } from '../../../utils/workspaceWorktree'
@@ -13,7 +12,6 @@ import { useWorkspaceTerminalSessions } from '../../../hooks/useTerminalSessions
 import { defaultDiffChangelistId } from '../../../utils/diffChangelistDefault'
 import { paneKindRetainsPanel } from './paneKinds'
 import { PanelUnavailable } from './PanelUnavailable'
-import { FloatingPlayerChrome, useFloatRect } from './FloatingPlayer'
 import { clientSupports } from '../../../clientCapabilities'
 import { AgentEdge, EmptyState, OpenInWindowGlyph, OutlineButton, PrimaryButton } from '../../ui'
 import { bringBackPaneTab, showPanePopOut } from './popout/panePopOutHost'
@@ -59,6 +57,9 @@ const DocumentTab = React.lazy(() =>
 // A layer out of view keeps the size it last had on screen, so a terminal does
 // not refit on every tab switch. One never shown yet takes this size.
 const PARKED_SIZE = { width: 800, height: 600 }
+// A page that an agent opens while nobody looks is drawn as a desktop window
+// would draw it, and not in its layout for a narrow screen.
+const PARKED_PAGE_SIZE = { width: 1280, height: 800 }
 
 // An inactive layer is normally `invisible`; a browser layer is parked
 // offscreen instead. Electron blanks a `visibility:hidden` guest for good on
@@ -509,8 +510,6 @@ type WorkspacePaneBodyProps = {
 }
 
 export function WorkspacePaneBody({ workspaceId, tabs, visible, fill, onDiffCountChange }: WorkspacePaneBodyProps) {
-  const floatingTab = tabs.find((tab) => tab.floating && paneKindFloats(tab.kind)) ?? null
-  const floatRect = useFloatRect(floatingTab)
   const recordingTabIds = useRecordingTabIds()
   const agentPresentTabIds = useAgentPresentTabIds(workspaceId, tabs)
   // Each tab is drawn over its slot in the layout, where the layout has it
@@ -525,17 +524,16 @@ export function WorkspacePaneBody({ workspaceId, tabs, visible, fill, onDiffCoun
   // it in `tabs`, and rendering in that order would have React move layers in
   // the tree to match; a browser layer moved that way detaches its <webview>,
   // which reloads the page from its first URL as a WebContents main no longer
-  // knows. Only the selected or floating layer paints, so the tree's order
+  // knows. Only the selected layer paints, so the tree's order
   // shows nowhere.
   const layerTabs = useMemo(() => [...tabs].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)), [tabs])
   return (
     <>
       {layerTabs.map((tab) => {
-        const floating = tab.id === floatingTab?.id && floatRect !== null && visible
-        const slot = floating || fill ? undefined : slotRects.get(tab.id)
-        const selected = fill ? tab.id === fill.selectedTabId || floating : slot !== undefined || floating
-        const active = fill ? floating || (selected && tab.id === fill.activeTabId) : selected
-        const parkedSize = lastSizes.current.get(tab.id) ?? PARKED_SIZE
+        const slot = fill ? undefined : slotRects.get(tab.id)
+        const selected = fill ? tab.id === fill.selectedTabId : slot !== undefined
+        const active = fill ? selected && tab.id === fill.activeTabId : selected
+        const parkedSize = lastSizes.current.get(tab.id) ?? (tab.kind === 'browser' ? PARKED_PAGE_SIZE : PARKED_SIZE)
         // A tab in a window of its own keeps no layer here, retained kind or
         // not: its window holds the terminal or the page. Selected,
         // it is the placeholder.
@@ -553,38 +551,23 @@ export function WorkspacePaneBody({ workspaceId, tabs, visible, fill, onDiffCoun
             // No stacking tier: an unselected panel is offscreen or, while it
             // records, under everything (browser), or invisible (terminal), so
             // the selected one is the only paint.
-            // FLOATING is the one case that leaves the pane's box: the SAME
-            // element is restyled to `position: fixed`, never moved in the
-            // tree. Re-parenting a <webview> unmounts and remounts it, and the
-            // page reloads — losing exactly the state the float exists to keep
-            // in view. No ancestor between here and the viewport carries a
-            // transform, so `fixed` resolves against the viewport.
-            //
-            // Floating, it is an overlay and takes the overlay pair: the modal
-            // shadow and `--radius-lg`, the shell step. Docked it wears the
-            // pane's own card radius, which is a step above what the shape ramp
-            // allows anything casting an overlay shadow.
             className={
-              floating
-                ? 'fixed z-[var(--z-pane)] overflow-hidden rounded-[var(--radius-lg)] border border-[color:var(--border-default)] bg-[color:var(--bg-surface)] shadow-[var(--shadow-modal)]'
-                : fill
-                  ? `absolute inset-0 ${selected ? 'visible' : offscreen ? '' : 'invisible'}`
-                  : `absolute overflow-hidden bg-[color:var(--bg-surface)] ${selected ? 'visible' : offscreen ? '' : 'invisible'}`
+              fill
+                ? `absolute inset-0 ${selected ? 'visible' : offscreen ? '' : 'invisible'}`
+                : `absolute overflow-hidden bg-[color:var(--bg-surface)] ${selected ? 'visible' : offscreen ? '' : 'invisible'}`
             }
             style={
-              floating
-                ? { ...floatRect, pointerEvents: layoutDragging ? 'none' : 'auto' }
-                : offscreen
-                  ? fill
-                    ? hiddenBrowserLayerStyle(recordingTabIds.has(tab.id))
-                    : { ...hiddenBrowserLayerStyle(recordingTabIds.has(tab.id)), ...parkedSize, left: 0, top: 0 }
-                  : fill
-                    ? { pointerEvents: selected ? 'auto' : 'none' }
-                    : slot
-                      ? layoutDragging
-                        ? { ...slot, pointerEvents: 'none', opacity: DRAGGING_LAYER_OPACITY }
-                        : { ...slot, pointerEvents: 'auto' }
-                      : { ...parkedSize, left: 0, top: 0, pointerEvents: 'none' }
+              offscreen
+                ? fill
+                  ? hiddenBrowserLayerStyle(recordingTabIds.has(tab.id))
+                  : { ...hiddenBrowserLayerStyle(recordingTabIds.has(tab.id)), ...parkedSize, left: 0, top: 0 }
+                : fill
+                  ? { pointerEvents: selected ? 'auto' : 'none' }
+                  : slot
+                    ? layoutDragging
+                      ? { ...slot, pointerEvents: 'none', opacity: DRAGGING_LAYER_OPACITY }
+                      : { ...slot, pointerEvents: 'auto' }
+                    : { ...parkedSize, left: 0, top: 0, pointerEvents: 'none' }
             }
             // An offscreen layer is still in the DOM: `inert` keeps its address
             // field and buttons out of the tab order (the invisible ones are
@@ -599,10 +582,8 @@ export function WorkspacePaneBody({ workspaceId, tabs, visible, fill, onDiffCoun
             // the click, its input took focus and text, and keydown fired.
             inert={offscreen}
             // A layer whose tab is not on screen holds its animations still.
-            // The floating player is on screen wherever its tab is.
             {...(!selected ? { 'data-pane-collapsed': '' } : {})}
           >
-            {floating ? <FloatingPlayerChrome workspaceId={workspaceId} tab={tab} rect={floatRect} /> : null}
             {poppedOut ? (
               <PanePoppedOutPlaceholder workspaceId={workspaceId} tab={tab} />
             ) : (

@@ -334,8 +334,8 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
             return failure('no_tab', copy.main.automation.browserTools.theActiveBrowserTabCould)
           manager.noteAgentActivity(reusable.tabId)
           if (agentId) manager.assignTab(workspaceId, agentId, reusable.tabId)
-          // The person should see what the agent opened: a collapsed pane is
-          // revealed and the tab selected, in whichever window shows the workspace.
+          // The window that shows the chat brings the tab forward the first
+          // time, where its side is open, and never again after that.
           manager.requestOpen(workspaceId, null, reusable.tabId)
           return settle(reusable.tabId, workspaceId)
         }
@@ -790,7 +790,7 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
       name: 'browser.record_start',
       description:
         'Start recording the tab to a video (WebM) as the person sees it, with your cursor drawn in, until browser.record_stop or `maxSeconds`. ' +
-        'The person is shown that the tab is being recorded and can stop it. The pane is brought forward: a tab that is hidden records no new frames. ' +
+        'The person is shown that the tab is being recorded and can stop it. It records whether or not the tab is in view. ' +
         "The video is saved in BuildDog's store for the project, in the person's home folder (~/.builddog/workspaces/<project>/browser/recordings/), not in the project or your worktree; browser.record_stop answers its absolute path.",
       inputSchema: {
         type: 'object',
@@ -811,9 +811,8 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
           owner: recordingOwner(context),
           maxSeconds: num(args, 'maxSeconds'),
           cursor: args.cursor !== false,
-          // Before capture, so its first frame can come: a tab only paints
-          // while it is on screen. And the person should see what is being
-          // recorded. Not for a start that is refused.
+          // The person should see what is being recorded, where the side of
+          // the chat is open. Not for a start that is refused.
           beforeCapture: () => manager.requestOpen(resolved.workspaceId, null, resolved.tabId),
         })
         if (!started.ok) return failure(started.code, started.message)

@@ -193,7 +193,7 @@ export function normalizeSelectionPlace(input: unknown): BrowserSelectionPlace |
 /**
  * A box in the guest's viewport, in the host window's coordinates: the guest
  * is drawn into `frame` (its <webview>'s box on screen, after any device
- * frame's scale or the miniature's), and `viewport` is the guest's own size
+ * frame's scale), and `viewport` is the guest's own size
  * in its CSS px, so the ratio between the two covers every zoom at once.
  */
 export function guestBoxOnScreen(

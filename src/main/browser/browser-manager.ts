@@ -1047,10 +1047,9 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
     },
 
     /**
-     * Ask the windows hosting a workspace to show the agent's work: with a
-     * `tabId`, reveal the pane and select that tab; with a `url`, open a new
-     * tab on it; with neither, make sure a browser tab exists and the pane is
-     * open.
+     * Tell the windows that show a workspace about the agent's page: with a
+     * `tabId`, the tab that it goes on in; with a `url`, a new tab to open on
+     * it. The window decides whether the tab comes forward (`agentPage.ts`).
      */
     requestOpen(workspaceId: string, url: string | null, tabId: string | null = null): void {
       deps.broadcast('browser:open-request', { workspaceId, url, tabId })

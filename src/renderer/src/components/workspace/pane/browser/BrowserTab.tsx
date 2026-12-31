@@ -26,11 +26,7 @@ import {
 } from '../../../../../../shared/browser-devices'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
-import {
-  FLOAT_DEFAULT_HEIGHT,
-  FLOAT_DEFAULT_WIDTH,
-  FLOAT_PAGE_WIDTH,
-} from '../../../../store/slices/workspacePaneSlice'
+import {} from '../../../../store/slices/workspacePaneSlice'
 import type { WorkspacePaneTab } from '../../../../../../shared/workspace'
 import type { EmbeddedWebviewElement, WebviewIpcMessageEvent } from '../../../../types/webview'
 import { showToast } from '../../../../store/toastStore'
@@ -91,11 +87,6 @@ import { saveBrowserCapture, type SavedCapture } from './saveCapture'
 // focused agent terminal's prompt as before, and anything else is copied. The
 // picker's right-click menu still copies an element, as a pick once did.
 //
-// Floating, the tab is a miniature (FloatingPlayer): no toolbar, and the guest
-// laid out at `FLOAT_PAGE_WIDTH` and CSS-scaled down to the player's width, the
-// same transform the device frame uses. It is a picture of the page, so it
-// takes no pointer; the player's overlay owns every press.
-
 const NO_RECENT_URLS: readonly string[] = []
 const FILL: BrowserViewport = { mode: 'fill' }
 // Electron enables popups when the attribute is present at all. React 19 types it
@@ -219,7 +210,6 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
   const initialSrcRef = useRef(tab.url && tab.url !== 'about:blank' ? tab.url : 'about:blank')
   const registeredRef = useRef(false)
   const updatePaneTab = useWorkspaceStore((s) => s.updatePaneTab)
-  const setPaneTabFloating = useWorkspaceStore((s) => s.setPaneTabFloating)
   const paneHost = usePaneHost()
   const notePaneRecentUrl = useWorkspaceStore((s) => s.notePaneRecentUrl)
   // A stable empty list: a selector minting `[]` per call is a new snapshot
@@ -356,25 +346,22 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
     }
   }, [tab.id])
 
-  const miniature = tab.floating === true
-  // The canvas the framed viewport, or the miniature, fits into. The miniature
-  // fills it edge to edge; a device frame keeps an inset around it.
+  // The canvas the framed viewport fits into, with an inset around it.
   useLayoutEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || (viewport.mode === 'fill' && !miniature)) return
-    const inset = miniature ? 0 : CANVAS_INSET_PX
+    if (!canvas || viewport.mode === 'fill') return
     const measure = () => {
       const rect = canvas.getBoundingClientRect()
       setCanvasSize({
-        width: Math.max(0, rect.width - inset * 2),
-        height: Math.max(0, rect.height - inset * 2),
+        width: Math.max(0, rect.width - CANVAS_INSET_PX * 2),
+        height: Math.max(0, rect.height - CANVAS_INSET_PX * 2),
       })
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(canvas)
     return () => observer.disconnect()
-  }, [miniature, viewport.mode])
+  }, [viewport.mode])
 
   const navigate = useCallback(
     (url: string) => {
@@ -704,8 +691,7 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
   const showEmpty = state
     ? !state.error && (!state.url || state.url === 'about:blank')
     : initialSrcRef.current === 'about:blank'
-  // The device frame waits while the tab floats, and comes back when it docks.
-  const framed = !miniature && viewport.mode !== 'fill'
+  const framed = viewport.mode !== 'fill'
   // The Quote button beside words selected on the page, while they are in
   // view on a page the person can see, the page has the keyboard, and the
   // picker is not up.
@@ -713,7 +699,6 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
     pageSelection &&
     !pageBlurred &&
     active &&
-    !miniature &&
     !picking &&
     !state?.error &&
     pageSelection.rect.bottom >= 0 &&
@@ -721,13 +706,9 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
       ? onScreen(pageSelection.rect, pageSelection.viewport)
       : null
   // The guest's element is sized in this window's CSS px, which the window's
-  // zoom stretches, so the device's size and the miniature's page width are
-  // divided by it: the page is laid out at the size asked for at any zoom.
+  // zoom stretches, so the device's size is divided by it: the page is laid out at the size asked for at any zoom.
   const deviceSize = framed ? guestLayoutSize(viewport, windowZoom) : null
-  const miniaturePageWidth = guestLayoutSize({ width: FLOAT_PAGE_WIDTH, height: 0 }, windowZoom).width
-  // Before the first measure, the player's own width stands in for the canvas.
-  const miniatureScale = (canvasSize.width > 0 ? canvasSize.width : FLOAT_DEFAULT_WIDTH) / miniaturePageWidth
-  const scale = miniature ? miniatureScale : deviceSize ? fitViewportScale(deviceSize, canvasSize) : 1
+  const scale = deviceSize ? fitViewportScale(deviceSize, canvasSize) : 1
   // The guest sits in ONE frame element in both modes; only the frame's
   // geometry changes. Moving a <webview> to another parent detaches and
   // re-attaches the guest, which reloads it from its initial `src` and gives
@@ -740,32 +721,19 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
         top: CANVAS_INSET_PX + Math.max(0, (canvasSize.height - deviceSize.height * scale) / 2),
       }
     : { inset: 0 }
-  const guestStyle: React.CSSProperties = miniature
+  const guestStyle: React.CSSProperties = deviceSize
     ? {
         position: 'absolute',
         top: 0,
         left: 0,
-        width: miniaturePageWidth,
-        height: Math.round((canvasSize.height > 0 ? canvasSize.height : FLOAT_DEFAULT_HEIGHT) / miniatureScale),
-        transform: `scale(${miniatureScale})`,
+        width: deviceSize.width,
+        height: deviceSize.height,
+        transform: `scale(${scale})`,
         // not-copy: a CSS transform origin, which no person reads.
         transformOrigin: 'top left',
         display: 'flex',
-        pointerEvents: 'none',
       }
-    : deviceSize
-      ? {
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: deviceSize.width,
-          height: deviceSize.height,
-          transform: `scale(${scale})`,
-          // not-copy: a CSS transform origin, which no person reads.
-          transformOrigin: 'top left',
-          display: 'flex',
-        }
-      : { position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'flex' }
+    : { position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'flex' }
 
   return (
     <div
@@ -791,172 +759,162 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
         void window.api.browserZoomStep(tab.id, zoom)
       }}
     >
-      {miniature ? null : (
-        <BrowserToolbar
-          ref={toolbarRef}
-          state={state}
-          onNavigate={navigate}
-          onBack={() => void window.api.browserBack(tab.id)}
-          onForward={() => void window.api.browserForward(tab.id)}
-          onReload={() => void window.api.browserReload(tab.id)}
-          onStop={() => void window.api.browserStop(tab.id)}
-          onAfterSubmit={() => webviewRef.current?.focus()}
-          onOpenExternal={() => {
-            void window.api.browserOpenExternal(tab.id).then((result) => {
-              if (!result.ok) showToast({ tone: 'warn', title: result.message })
-            })
-          }}
-          trailing={
-            <>
-              {state?.controller === 'agent' ? (
-                // The agent violet, as on the tab and round the surface (ui/AgentPresence.tsx).
-                <span className="inline-flex shrink-0 whitespace-nowrap">
-                  <span className="sr-only">{appCopy.workspace.pane.browser.browserTab.anAgentIsDrivingThis}</span>
-                  <AgentPill />
-                </span>
-              ) : null}
-              {state?.recording ? (
-                <BrowserRecordingIndicator
-                  recording={state.recording}
-                  onStop={() => void window.api.browserStopRecording(tab.id)}
-                />
-              ) : null}
-              <Tooltip
-                content={
+      <BrowserToolbar
+        ref={toolbarRef}
+        state={state}
+        onNavigate={navigate}
+        onBack={() => void window.api.browserBack(tab.id)}
+        onForward={() => void window.api.browserForward(tab.id)}
+        onReload={() => void window.api.browserReload(tab.id)}
+        onStop={() => void window.api.browserStop(tab.id)}
+        onAfterSubmit={() => webviewRef.current?.focus()}
+        onOpenExternal={() => {
+          void window.api.browserOpenExternal(tab.id).then((result) => {
+            if (!result.ok) showToast({ tone: 'warn', title: result.message })
+          })
+        }}
+        trailing={
+          <>
+            {state?.controller === 'agent' ? (
+              // The agent violet, as on the tab and round the surface (ui/AgentPresence.tsx).
+              <span className="inline-flex shrink-0 whitespace-nowrap">
+                <span className="sr-only">{appCopy.workspace.pane.browser.browserTab.anAgentIsDrivingThis}</span>
+                <AgentPill />
+              </span>
+            ) : null}
+            {state?.recording ? (
+              <BrowserRecordingIndicator
+                recording={state.recording}
+                onStop={() => void window.api.browserStopRecording(tab.id)}
+              />
+            ) : null}
+            <Tooltip
+              content={
+                picking
+                  ? appCopy.workspace.pane.browser.browserTab.stopInspecting
+                  : canCapture
+                    ? appCopy.workspace.pane.browser.browserTab.inspectElement
+                    : appCopy.workspace.pane.browser.browserTab.openAPageFirst
+              }
+              placement="bottom"
+            >
+              <IconButton
+                onClick={() => (picking ? stopPicking() : startPicking())}
+                onContextMenu={(event) => {
+                  event.preventDefault()
+                  if (canCapture) setPickMenu({ x: event.clientX, y: event.clientY })
+                }}
+                aria-label={
                   picking
                     ? appCopy.workspace.pane.browser.browserTab.stopInspecting
-                    : canCapture
-                      ? appCopy.workspace.pane.browser.browserTab.inspectElement
-                      : appCopy.workspace.pane.browser.browserTab.openAPageFirst
+                    : appCopy.workspace.pane.browser.browserTab.inspectElement
                 }
-                placement="bottom"
+                pressed={picking}
+                disabled={!canCapture}
               >
-                <IconButton
-                  onClick={() => (picking ? stopPicking() : startPicking())}
-                  onContextMenu={(event) => {
-                    event.preventDefault()
-                    if (canCapture) setPickMenu({ x: event.clientX, y: event.clientY })
+                <InspectGlyph />
+              </IconButton>
+            </Tooltip>
+            {pickMenu ? (
+              <ContextMenu
+                x={pickMenu.x}
+                y={pickMenu.y}
+                ariaLabel={appCopy.workspace.pane.browser.browserTab.elementPicker}
+                onClose={() => setPickMenu(null)}
+              >
+                <MenuItem
+                  onClick={() => {
+                    setPickMenu(null)
+                    startPicking('copy')
                   }}
-                  aria-label={
-                    picking
-                      ? appCopy.workspace.pane.browser.browserTab.stopInspecting
-                      : appCopy.workspace.pane.browser.browserTab.inspectElement
-                  }
-                  pressed={picking}
-                  disabled={!canCapture}
                 >
-                  <InspectGlyph />
-                </IconButton>
-              </Tooltip>
-              {pickMenu ? (
-                <ContextMenu
-                  x={pickMenu.x}
-                  y={pickMenu.y}
-                  ariaLabel={appCopy.workspace.pane.browser.browserTab.elementPicker}
-                  onClose={() => setPickMenu(null)}
-                >
-                  <MenuItem
-                    onClick={() => {
-                      setPickMenu(null)
-                      startPicking('copy')
-                    }}
-                  >
-                    {appCopy.workspace.pane.browser.browserTab.pickAnElementToCopy}
-                  </MenuItem>
-                </ContextMenu>
-              ) : null}
-              {/* One menu whatever the page state, so a focused trigger is never
+                  {appCopy.workspace.pane.browser.browserTab.pickAnElementToCopy}
+                </MenuItem>
+              </ContextMenu>
+            ) : null}
+            {/* One menu whatever the page state, so a focused trigger is never
                 unmounted under the person. With no page there is nothing to
                 take a picture of, and the button says so. */}
-              <OverflowMenu
-                ariaLabel={appCopy.workspace.pane.browser.browserTab.screenshot}
-                renderTriggerControl={(props, opened) => (
-                  <Tooltip
-                    content={
-                      canCapture
-                        ? appCopy.workspace.pane.browser.browserTab.screenshot
-                        : appCopy.workspace.pane.browser.browserTab.openAPageFirst
-                    }
-                    placement="bottom"
-                  >
-                    <IconButton {...props} pressed={opened} disabled={!canCapture}>
-                      <CameraGlyph />
-                    </IconButton>
-                  </Tooltip>
-                )}
-                items={[
-                  {
-                    id: 'copy',
-                    label: appCopy.workspace.pane.browser.browserTab.copyScreenshot,
-                    onSelect: () => void capturePage('copy'),
-                    disabled: !canCapture,
-                  },
-                  {
-                    id: 'save',
-                    label: appCopy.workspace.pane.browser.browserTab.saveToWorkspace,
-                    onSelect: () => void capturePage('save'),
-                    disabled: !canCapture || !folderPath,
-                  },
-                  {
-                    id: 'send',
-                    label: appCopy.workspace.pane.browser.browserTab.sendToAgent,
-                    onSelect: () => void capturePage('send'),
-                    disabled: !canCapture || !folderPath,
-                  },
-                ]}
-              />
-              <BrowserViewMenu
-                state={state}
-                deviceToolbarOn={framed}
-                onHardReload={() => void window.api.browserReload(tab.id, true)}
-                onOpenDevTools={() => void window.api.browserOpenDevTools(tab.id)}
-                onOpenWindow={() => void window.api.browserOpenWindow(tab.id)}
-                onToggleDeviceToolbar={() =>
-                  setViewport(viewport.mode === 'fill' ? presetViewport(DEFAULT_BROWSER_DEVICE_PRESET_ID) : FILL)
-                }
-                floating={tab.floating === true}
-                // A pop-out window has no workspace beside it to float over; the
-                // window itself is already what floating was for.
-                onToggleFloating={
-                  paneHost === 'pop-out'
-                    ? undefined
-                    : () => setPaneTabFloating(workspaceId, tab.id, tab.floating !== true)
-                }
-                onColorScheme={(scheme) => void window.api.browserSetColorScheme(tab.id, scheme)}
-                onZoom={(direction) => void window.api.browserZoomStep(tab.id, direction)}
-                onClearCookies={() => {
-                  void window.api.browserClearCookies().then((result) => {
-                    if (!result.ok) {
-                      showToast({
-                        tone: 'error',
-                        title: appCopy.workspace.pane.browser.browserTab.cookiesWereNotCleared,
-                        description: result.message,
-                      })
-                      return
-                    }
-                    showToast({ tone: 'good', title: appCopy.workspace.pane.browser.browserTab.cookiesCleared })
-                    void window.api.browserReload(tab.id)
-                  })
-                }}
-                onClearCache={() => {
-                  void window.api.browserClearCache().then((result) => {
-                    if (!result.ok) {
-                      showToast({
-                        tone: 'error',
-                        title: appCopy.workspace.pane.browser.browserTab.theCacheWasNotCleared,
-                        description: result.message,
-                      })
-                      return
-                    }
-                    showToast({ tone: 'good', title: appCopy.workspace.pane.browser.browserTab.cacheCleared })
-                    void window.api.browserReload(tab.id, true)
-                  })
-                }}
-              />
-            </>
-          }
-        />
-      )}
+            <OverflowMenu
+              ariaLabel={appCopy.workspace.pane.browser.browserTab.screenshot}
+              renderTriggerControl={(props, opened) => (
+                <Tooltip
+                  content={
+                    canCapture
+                      ? appCopy.workspace.pane.browser.browserTab.screenshot
+                      : appCopy.workspace.pane.browser.browserTab.openAPageFirst
+                  }
+                  placement="bottom"
+                >
+                  <IconButton {...props} pressed={opened} disabled={!canCapture}>
+                    <CameraGlyph />
+                  </IconButton>
+                </Tooltip>
+              )}
+              items={[
+                {
+                  id: 'copy',
+                  label: appCopy.workspace.pane.browser.browserTab.copyScreenshot,
+                  onSelect: () => void capturePage('copy'),
+                  disabled: !canCapture,
+                },
+                {
+                  id: 'save',
+                  label: appCopy.workspace.pane.browser.browserTab.saveToWorkspace,
+                  onSelect: () => void capturePage('save'),
+                  disabled: !canCapture || !folderPath,
+                },
+                {
+                  id: 'send',
+                  label: appCopy.workspace.pane.browser.browserTab.sendToAgent,
+                  onSelect: () => void capturePage('send'),
+                  disabled: !canCapture || !folderPath,
+                },
+              ]}
+            />
+            <BrowserViewMenu
+              state={state}
+              deviceToolbarOn={framed}
+              onHardReload={() => void window.api.browserReload(tab.id, true)}
+              onOpenDevTools={() => void window.api.browserOpenDevTools(tab.id)}
+              onOpenWindow={() => void window.api.browserOpenWindow(tab.id)}
+              onToggleDeviceToolbar={() =>
+                setViewport(viewport.mode === 'fill' ? presetViewport(DEFAULT_BROWSER_DEVICE_PRESET_ID) : FILL)
+              }
+              onColorScheme={(scheme) => void window.api.browserSetColorScheme(tab.id, scheme)}
+              onZoom={(direction) => void window.api.browserZoomStep(tab.id, direction)}
+              onClearCookies={() => {
+                void window.api.browserClearCookies().then((result) => {
+                  if (!result.ok) {
+                    showToast({
+                      tone: 'error',
+                      title: appCopy.workspace.pane.browser.browserTab.cookiesWereNotCleared,
+                      description: result.message,
+                    })
+                    return
+                  }
+                  showToast({ tone: 'good', title: appCopy.workspace.pane.browser.browserTab.cookiesCleared })
+                  void window.api.browserReload(tab.id)
+                })
+              }}
+              onClearCache={() => {
+                void window.api.browserClearCache().then((result) => {
+                  if (!result.ok) {
+                    showToast({
+                      tone: 'error',
+                      title: appCopy.workspace.pane.browser.browserTab.theCacheWasNotCleared,
+                      description: result.message,
+                    })
+                    return
+                  }
+                  showToast({ tone: 'good', title: appCopy.workspace.pane.browser.browserTab.cacheCleared })
+                  void window.api.browserReload(tab.id, true)
+                })
+              }}
+            />
+          </>
+        }
+      />
       {framed ? (
         <BrowserDeviceToolbar viewport={viewport} onChange={setViewport} onClose={() => setViewport(FILL)} />
       ) : null}
@@ -982,7 +940,7 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
               aria-label={appCopy.workspace.pane.browser.browserTab.webPageFor(
                 tab.title ?? appCopy.workspace.pane.browser.browserTab.thisTab,
               )}
-              tabIndex={active && !miniature ? 0 : -1}
+              tabIndex={active ? 0 : -1}
             />
           ) : null}
           {/* The agent's hand, drawn over the guest in the frame's own space so
@@ -998,14 +956,12 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
             {viewport.width} × {viewport.height}
           </span>
         ) : null}
-        {/* Neither page is drawn in the miniature: each is laid out for a
-            pane, and at a thumbnail's size it would be a crop of its corner. */}
-        {showEmpty && !miniature ? (
+        {showEmpty ? (
           <div className="absolute inset-0">
             <BrowserStartPage workspaceId={workspaceId} active={active} recentUrls={recentUrls} onOpen={navigate} />
           </div>
         ) : null}
-        {state?.error && !miniature ? (
+        {state?.error ? (
           <div className="absolute inset-0">
             <BrowserErrorPage error={state.error} onReload={() => void window.api.browserReload(tab.id)} />
           </div>

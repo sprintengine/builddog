@@ -445,14 +445,6 @@ export type AppSettings = {
   /** How many quiet days settle a chat with Auto-settle on (Settings ▸ Settled chats), 1 to 90. */
   autoSettleAfterDays: number
   /**
-   * Float the pane's browser over the workspace when an agent opens or drives
-   * a page while the pane is closed, so the person sees what it is doing
-   * without giving up the chat's width. On by default. Off, an agent's
-   * `browser.open` opens the pane, as it did before the player existed, and
-   * driving a tab in a closed pane shows nothing.
-   */
-  browserAutoFloatAgentPreview: boolean
-  /**
    * Where each kind of tool tab was last docked in a chat's layout (Files on
    * the left, the terminal along the bottom, and so on), learnt from where the
    * person drags them. A tool opened in any chat goes to the same place. A
@@ -758,17 +750,6 @@ export type WorkspacePaneTab = {
   }
   // Browser only: the device toolbar's viewport; absent means fill.
   viewport?: BrowserViewport
-  // Browser only: where the floating player sits, in viewport pixels. Persisted
-  // — the rect is the thing worth remembering across a restart. Keyed on the
-  // TAB rather than the workspace so two agents floating previews do not fight
-  // over one rectangle: a floating player is keyed per thread, and a tab is this
-  // app's equivalent grain now that agents hold tabs of their own.
-  float?: { x: number; y: number; width: number; height: number }
-  // Browser only: whether the tab is floating right now. Session-only —
-  // partialize strips it, because a cold start showing a collapsed pane and a
-  // window floating over the workspace is a confusing first frame, and the
-  // spec only promises the RECT across restarts.
-  floating?: boolean
   // Shown in a window of its own: the id of the pop-out window holding it. The
   // pane keeps the tab in its strip and draws a placeholder where the body
   // would be; the pop-out window mounts the body instead. Session-only —

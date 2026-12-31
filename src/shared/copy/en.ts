@@ -12133,7 +12133,6 @@ export const en = {
       builtInBrowser: 'Built-in browser',
       letAgentsUseTheBuilt: 'Let agents use the built-in browser',
       agentsCanOpenReadAnd: 'Agents that are already running won’t see this until you restart them.',
-      showThePageWhileAn: 'Show the page while an agent uses it',
       closeUnusedTabs: 'Close tabs left unused',
       closeUnusedTabsAfter: 'Close browser tabs left unused after',
       afterHours: (hours: number) =>
@@ -21046,8 +21045,6 @@ export const en = {
           focusDevTools: 'Focus DevTools',
           openDevTools: 'Open DevTools',
           openSeparateWindow: 'Open separate window',
-          dockInPane: 'Dock in pane',
-          floatOverWorkspace: 'Float over workspace',
           hideDeviceToolbar: 'Hide device toolbar',
           showDeviceToolbar: 'Show device toolbar',
           appearance: 'Appearance',
@@ -21100,12 +21097,6 @@ export const en = {
           loadingDocument: 'Loading document…',
           couldnTOpenThisDocument: "Couldn't open this document.",
         },
-      },
-      // src/renderer/src/components/workspace/pane/FloatingPlayer.tsx
-      floatingPlayer: {
-        open: 'Open',
-        close: 'Close',
-        closeTheFloatingBrowser: 'Close the floating browser',
       },
       library: {
         // src/renderer/src/components/workspace/pane/library/LibraryTab.tsx

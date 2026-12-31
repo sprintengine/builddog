@@ -141,6 +141,21 @@ export function isSideStrip(model: Model, tabset: TabSetNode): boolean {
   return inSide
 }
 
+/**
+ * Whether a tab may come forward when an agent asks for it, and not the
+ * person. The side stays closed when it is closed, and the chat is never
+ * covered. `nodeId` is null for a tab that is still to open in the side.
+ */
+export function mayComeForward(workspaceId: WorkspaceId, nodeId: string | null): boolean {
+  const side = readChatSide(workspaceId)
+  if (!side) return false
+  const model = getModel(workspaceId)
+  const node = nodeId ? model?.getNodeById(nodeId) : undefined
+  const tabset = node instanceof TabNode ? node.getParent() : undefined
+  if (!model || !(tabset instanceof TabSetNode) || isSideStrip(model, tabset)) return side.shown
+  return !side.narrow && dockOfTabset(model, tabset) !== 'center'
+}
+
 export function showChatSide(workspaceId: WorkspaceId): void {
   const side = placed.get(workspaceId)
   if (!side) return

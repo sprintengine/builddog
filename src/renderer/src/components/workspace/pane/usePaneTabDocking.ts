@@ -39,6 +39,14 @@ export function openPaneTabInStrip(workspaceId: WorkspaceId, tabsetId: string, o
   }
 }
 
+// The tabs that go to the chat's right side, wherever the person docks others of their kind.
+const forSide = new Set<string>()
+
+/** Has a tab that was just opened docked in the right side of its chat. */
+export function dockTabInSide(paneTabId: string): void {
+  forSide.add(paneTabId)
+}
+
 /** The strip a "+" asked for, while it is still in this layout. */
 function askedStrip(model: Model, workspaceId: WorkspaceId): TabSetNode | null {
   const id = stripForNextTab.get(workspaceId)
@@ -59,12 +67,6 @@ function syncPaneTabs(model: Model, workspaceId: WorkspaceId): void {
   for (const tab of tabs) {
     const label = paneTabLabel(tab)
     const node = nodes.get(tab.id)
-    // A floating player is the page's place until it docks: its tab leaves
-    // the layout, and comes back then.
-    if (tab.floating) {
-      if (node) model.doAction(Actions.deleteTab(node.getId()))
-      continue
-    }
     if (node) {
       if (node.getName() !== label) model.doAction(Actions.renameTab(node.getId(), label))
       continue
@@ -72,11 +74,13 @@ function syncPaneTabs(model: Model, workspaceId: WorkspaceId): void {
     const strip = askedStrip(model, workspaceId)
     if (strip) model.doAction(Actions.addTab(paneTabJson(tab, label), strip.getId(), DockLocation.CENTER, -1, false))
     else {
-      const dock = docks[tab.kind] ?? (ofProject ? 'beside' : DEFAULT_PANE_DOCKS[tab.kind])
+      const usual = docks[tab.kind] ?? (ofProject ? 'beside' : DEFAULT_PANE_DOCKS[tab.kind])
+      const dock = forSide.has(tab.id) && usual !== 'right' ? 'beside' : usual
       // The Work tab is the first of the side. A project keeps the order that its tools were in.
       dockTab(model, paneTabJson(tab, label), dock, false, tab.kind === 'work' && !ofProject ? 0 : -1)
     }
   }
+  for (const tab of tabs) forSide.delete(tab.id)
   const open = new Set(tabs.map((tab) => tab.id))
   for (const [id, node] of nodes) if (!open.has(id)) model.doAction(Actions.deleteTab(node.getId()))
 }

@@ -96,27 +96,6 @@ const MAX_DOCUMENT_PATH_LENGTH = 4096
 // one main could have opened a window for.
 const POP_OUT_ID = /^[A-Za-z0-9_-]{1,64}$/
 
-// The floating player is a miniature of a fixed size (owner ruling 2026-10-10):
-// a 16:10 thumbnail, small enough to sit beside the transcript without taking
-// it over, of a page laid out at `FLOAT_PAGE_WIDTH` and scaled down to fit, so
-// what it shows is the page as a desktop window would draw it rather than the
-// page's narrow-screen layout. The floor and ceiling below only bound a stored
-// rect, which an older, resizable player wrote.
-export const FLOAT_DEFAULT_WIDTH = 320
-export const FLOAT_DEFAULT_HEIGHT = 200
-export const FLOAT_PAGE_WIDTH = 1280
-export const FLOAT_MIN_WIDTH = 240
-export const FLOAT_MIN_HEIGHT = 160
-export const FLOAT_MAX_WIDTH = 1200
-export const FLOAT_MAX_HEIGHT = 900
-
-/**
- * The kinds the floating player can show: a page. It keeps its panel mounted
- * while the pane is closed, which is what the player restyles.
- */
-export function paneKindFloats(kind: WorkspacePaneTabKind): boolean {
-  return kind === 'browser'
-}
 // A favicon data URL past this is not a favicon; the main process caps what it
 // sends at the same size.
 const MAX_FAVICON_LENGTH = 12_000
@@ -198,11 +177,6 @@ function normalizeTab(input: unknown): WorkspacePaneTab | null {
     ) {
       tab.faviconUrl = raw.faviconUrl
     }
-  }
-  if (paneKindFloats(tab.kind)) {
-    const float = normalizeFloatRect(raw.float)
-    if (float) tab.float = float
-    if (raw.floating === true) tab.floating = true
   }
   if (tab.kind === 'terminal') {
     if (typeof raw.terminalId !== 'string' || raw.terminalId.trim().length === 0) return null
@@ -370,27 +344,6 @@ export function normalizeWorkspacePaneState(input: unknown): WorkspacePaneState 
   }
 }
 
-/**
- * A stored float rect, or undefined.
- *
- * Sizes are clamped to the player's own bounds; the POSITION is not clamped
- * here because the window it must fit in is not known at this layer — a rect
- * saved on a wide monitor must survive being read on a laptop, and the pane
- * clamps it against the live card on render.
- */
-function normalizeFloatRect(input: unknown): { x: number; y: number; width: number; height: number } | undefined {
-  if (!input || typeof input !== 'object') return undefined
-  const raw = input as Partial<{ x: number; y: number; width: number; height: number }>
-  const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
-  if (!finite(raw.x) || !finite(raw.y) || !finite(raw.width) || !finite(raw.height)) return undefined
-  return {
-    x: Math.round(raw.x),
-    y: Math.round(raw.y),
-    width: Math.round(Math.min(Math.max(raw.width, FLOAT_MIN_WIDTH), FLOAT_MAX_WIDTH)),
-    height: Math.round(Math.min(Math.max(raw.height, FLOAT_MIN_HEIGHT), FLOAT_MAX_HEIGHT)),
-  }
-}
-
 function normalizeRecentUrls(input: unknown): string[] {
   if (!Array.isArray(input)) return []
   const out: string[] = []
@@ -405,7 +358,7 @@ function normalizeRecentUrls(input: unknown): string[] {
 
 /**
  * What is saved of the open tools. Left out is what belongs to this session:
- * the favicon, whether a tab floats or sits in a pop-out window, and in a diff
+ * the favicon, whether a tab sits in a pop-out window, and in a diff
  * what an agent pointed at, the step that was open and a tour. A terminal's
  * shell may have ended by the time that its tab is read back.
  */
@@ -414,7 +367,7 @@ export function partializeWorkspacePaneState(input: unknown): WorkspacePaneState
   if (!record) return undefined
   return {
     ...record,
-    tabs: record.tabs.map(({ faviconUrl: _favicon, floating: _floating, poppedOut: _poppedOut, ...tab }) => {
+    tabs: record.tabs.map(({ faviconUrl: _favicon, poppedOut: _poppedOut, ...tab }) => {
       if (tab.kind === 'terminal') return { ...tab, attachOnly: true }
       if (tab.artifact) {
         const { asked: _asked, ...artifact } = tab.artifact
@@ -480,22 +433,6 @@ export interface WorkspacePaneSliceActions {
   /** A browser tab finished loading `url`: remember it, newest first, deduped, capped. */
   notePaneRecentUrl: (id: WorkspaceId, url: string) => void
   /**
-   * Float a browser tab over the workspace, or dock it back.
-   *
-   * Floating takes the tab out of the layout until it docks again. Docking
-   * puts its tab back and brings it forward.
-   *
-   * The guest is never re-parented — the panel keeps its place in the tree and
-   * is restyled — so neither direction reloads the page.
-   */
-  setPaneTabFloating: (id: WorkspaceId, tabId: string, floating: boolean) => void
-  /**
-   * Put a floating player away without docking it: the tab stops floating and
-   * goes back into the layout without coming forward. The page keeps running
-   * in its layer, so an agent driving it carries on out of sight.
-   */
-  dismissPaneTabFloat: (id: WorkspaceId, tabId: string) => void
-  /**
    * Mark tabs as shown in the pop-out window `popOutId`. The tabs stay in the
    * strip; the window mounts their bodies and this pane draws a placeholder.
    *
@@ -542,48 +479,6 @@ function nextActiveAfterClose(tabs: WorkspacePaneTab[], closedIndex: number): st
 
 export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceActions {
   return {
-    setPaneTabFloating: (id, tabId, floating) => {
-      let revealed: string | null = null
-      set((state) => {
-        const ws = chatViewOfWorkspace(state, id)
-        if (!ws) return
-        const pane = paneOf(ws)
-        const tab = pane.tabs.find((candidate) => candidate.id === tabId)
-        // A tab in a pop-out window is already off the pane: it has no
-        // docked panel to restyle into a player.
-        if (!tab || !paneKindFloats(tab.kind) || tab.poppedOut) return
-        if (floating) {
-          tab.floating = true
-          // No rect is fabricated here: the window's size is not known at this
-          // layer, and an absent rect means "the default corner", which the
-          // player resolves against the live viewport.
-          // Only one tab floats at a time: a second player would be a second
-          // window with no way to tell them apart in the pane strip.
-          for (const other of pane.tabs) if (other.id !== tabId) delete other.floating
-        } else {
-          delete tab.floating
-          pane.activeTabId = tabId
-          revealed = tabId
-        }
-        ws.paneState = normalizeWorkspacePaneState(pane)
-      })
-      // Docked again, the tab comes forward in its place in the layout.
-      if (revealed) requestPaneReveal(id, revealed)
-    },
-
-    dismissPaneTabFloat: (id, tabId) =>
-      set((state) => {
-        const ws = chatViewOfWorkspace(state, id)
-        const pane = ws?.paneState
-        const tab = pane?.tabs.find((candidate) => candidate.id === tabId)
-        if (!ws || !pane || !tab?.floating) return
-        delete tab.floating
-        // Docked again, it is the tab the pane shows when it next opens: the
-        // one the person was last watching.
-        pane.activeTabId = tabId
-        ws.paneState = normalizeWorkspacePaneState(pane)
-      }),
-
     popOutPaneTabs: (id, tabIds, popOutId) =>
       set((state) => {
         if (!POP_OUT_ID.test(popOutId)) return
@@ -596,10 +491,6 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
           // A tab already in another window stays there: one tab, one window.
           if (!asked.has(tab.id) || tab.poppedOut) continue
           tab.poppedOut = popOutId
-          // A floating player popped out is no longer floating: the window
-          // is where it shows now, and a float left set would pin the pane
-          // shut the next time the tab docks.
-          delete tab.floating
           marked.add(tab.id)
         }
         if (marked.size === 0) return

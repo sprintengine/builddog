@@ -4,14 +4,11 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import type { WorkspaceId } from '../../../../../shared/workspace'
 import WorkspacePane from './WorkspacePane'
-import { openUrlInPane, rewriteUnroutableHost } from './browser/openInPane'
-import { agentBrowserTracker, shouldFloatAgentOpen } from './browser/agentBrowserFloat'
-import { useAgentBrowserAutoFloat } from './browser/useAgentBrowserAutoFloat'
+import { showAgentPage } from './browser/agentPage'
 import { hiddenBrowserLayerStyle } from './WorkspacePaneBody'
 import { useRecordingWorkspaceIds } from './browser/recordingTabs'
-import { revealPoppedOutTab, usePanePopOutHost } from './popout/panePopOutHost'
+import { usePanePopOutHost } from './popout/panePopOutHost'
 import { closePaneTabAndItsTerminal } from './paneTerminals'
-import { isPaneTabOnScreen } from './paneSlots'
 
 // The host of every retained workspace's pane: the bodies of its tool tabs,
 // each drawn over its tab's slot in the chat's layout (paneSlots.ts). It is a
@@ -36,55 +33,6 @@ type WorkspacePaneColumnProps = {
   suppressed?: boolean
 }
 
-/**
- * An agent's `browser.open` with the pane closed: its page comes up as the
- * floating player rather than opening the pane. Nothing is activated or opened
- * on the way, so the pane never opens under the player.
- *
- * The player is the person's once it is up. A page the person floated
- * themselves stays where it is — the agent's page opens behind it, in the
- * pane's strip — and a player the person closed stays closed while that agent
- * keeps working (agentBrowserFloat.AGENT_SESSION_QUIET_MS), whichever way the
- * agent names its page.
- */
-function floatAgentOpen(
-  workspaceId: WorkspaceId,
-  request: { url: string | null; tabId: string | null; floatingTabId: string | null },
-): void {
-  const store = useWorkspaceStore.getState()
-  const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
-  if (request.floatingTabId) {
-    if (!request.tabId && request.url)
-      store.openPaneTab(workspaceId, { kind: 'browser', url: rewriteUnroutableHost(request.url), activate: false })
-    return
-  }
-  let target: string | null
-  if (request.tabId) {
-    target = pane?.tabs.some((tab) => tab.id === request.tabId) ? request.tabId : null
-  } else if (request.url) {
-    // A new tab of its own: nobody has closed it yet.
-    target = store.openPaneTab(workspaceId, {
-      kind: 'browser',
-      url: rewriteUnroutableHost(request.url),
-      activate: false,
-    })
-  } else {
-    target =
-      activeBrowserTabId(workspaceId) ??
-      pane?.tabs.find((tab) => tab.kind === 'browser' && !tab.poppedOut)?.id ??
-      store.openPaneTab(workspaceId, { kind: 'browser', activate: false })
-  }
-  if (!target || agentBrowserTracker.isSuppressed(target, Date.now())) return
-  store.setPaneTabFloating(workspaceId, target, true)
-}
-
-/** The pane's front tab when it is a browser, else null. */
-function activeBrowserTabId(workspaceId: WorkspaceId): string | null {
-  const pane = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState
-  const active = pane?.tabs.find((tab) => tab.id === pane.activeTabId)
-  return active?.kind === 'browser' ? active.id : null
-}
-
 export function WorkspacePaneColumn({
   activeWorkspaceId,
   renderedWorkspaceIds,
@@ -94,9 +42,6 @@ export function WorkspacePaneColumn({
   // The owner side of every pane, or tab, this window pops out: one per window,
   // so it rides the column rather than each workspace's pane.
   usePanePopOutHost(windowWorkspaceIds)
-  // An agent taking a page that is not on screen brings the page up as the
-  // floating player.
-  useAgentBrowserAutoFloat(activeWorkspaceId, suppressed)
   // Ids with something to keep alive: a workspace with no tabs has nothing to
   // retain and mounts only while it is the active one.
   const mountedIds = useWorkspaceStore((s) =>
@@ -107,48 +52,14 @@ export function WorkspacePaneColumn({
   const ids = mountedIds ? mountedIds.split('\n') : []
   const recordingWorkspaceIds = useRecordingWorkspaceIds()
 
-  // browser.open from an agent: the window SHOWING that workspace answers —
-  // opens the tab, shows the pane — so the person sees what the agent is
-  // about to do. A window that merely retains the workspace off screen stays
-  // out of it, so no orphan tabs appear in a second window; with no window
-  // showing it, the tool reports that honestly.
-  //
-  // With no browser on screen the page comes up as the floating player instead
-  // (Settings → Agents, on by default), so the layout does not change under the
-  // person. With a browser on screen, the page opens in a tab there.
+  // browser.open from an agent: the window SHOWING that workspace answers. A
+  // window that merely retains the workspace off screen stays out of it, so no
+  // orphan tabs appear in a second window; with no window showing it, the tool
+  // reports that honestly.
   useEffect(
     () =>
       window.api.onBrowserOpenRequest(({ workspaceId, url, tabId }) => {
-        if (workspaceId !== activeWorkspaceId) return
-        const store = useWorkspaceStore.getState()
-        const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
-        // A floating tab is already in view. Re-opening the pane on top of it
-        // would put the same page on screen twice and take back the width the
-        // person floated it to reclaim.
-        const floatingTabId = pane?.tabs.find((tab) => tab.floating)?.id ?? null
-        if (tabId && tabId === floatingTabId) return
-        // Out in a window of its own: that window brings it forward, and the
-        // pane stays as it is rather than opening on a placeholder.
-        if (tabId && revealPoppedOutTab(workspaceId, tabId)) return
-        const browserOnScreen = pane?.tabs.some(
-          (tab) => tab.kind === 'browser' && isPaneTabOnScreen(workspaceId, tab.id),
-        )
-        if (shouldFloatAgentOpen(browserOnScreen ?? false, store.appSettings.browserAutoFloatAgentPreview)) {
-          floatAgentOpen(workspaceId, { url, tabId, floatingTabId })
-          return
-        }
-        if (tabId) {
-          // The agent navigated an existing tab: bring it to the front.
-          if (pane?.tabs.some((tab) => tab.id === tabId)) store.setActivePaneTab(workspaceId, tabId)
-        } else if (url) {
-          if (!openUrlInPane(workspaceId, url, { forceNewTab: true })) return
-        } else {
-          // The menu may be up over the browser tab: the agent's page comes
-          // forward, as `openPaneTab` brings a new one.
-          const browser = pane?.tabs.find((tab) => tab.kind === 'browser')
-          if (browser) store.setActivePaneTab(workspaceId, browser.id)
-          else store.openPaneTab(workspaceId, { kind: 'browser' })
-        }
+        if (workspaceId === activeWorkspaceId) showAgentPage(workspaceId, { url, tabId })
       }),
     [activeWorkspaceId],
   )

@@ -36,8 +36,7 @@ export function useLiveRowMotion(ref: RefObject<HTMLElement | null>, running: bo
 // Mounted but out of sight in a visible window, where the intersection
 // observer still reports "in view": a warm workspace layer (visibility:
 // hidden), a cold one (content-visibility: hidden), an inert region (an
-// inactive workspace's parked pane, a collapsed pane, the canvas under a door),
-// or a closed pane's docked tab kept interactive for its floating player.
+// inactive workspace's parked pane, a collapsed pane, the canvas under a door).
 // The same conditions the stylesheet's pause rule keys on.
 export const HIDDEN_REGION_SELECTOR =
   "[data-layer-state='warm'], [data-layer-state='cold'], [data-pane-collapsed], [inert]"

@@ -1279,12 +1279,8 @@ function WorkspaceLayoutBody({
         const node = modelRef.current?.getNodeById(action.data.tabNode)
         const paneTabId = node instanceof TabNode ? paneTabIdOfNode(node) : null
         if (paneTabId) {
-          // The tool the person brought forward is the one the agent tools act
-          // on. A page up in the floating player comes back into its tab.
-          const store = useWorkspaceStore.getState()
-          store.setActivePaneTab(workspaceId, paneTabId, { reveal: false })
-          const tab = selectChatViewOfWorkspace(store, workspaceId)?.paneState?.tabs.find((t) => t.id === paneTabId)
-          if (tab?.floating) store.setPaneTabFloating(workspaceId, paneTabId, false)
+          // The tool the person brought forward is the one the agent tools act on.
+          useWorkspaceStore.getState().setActivePaneTab(workspaceId, paneTabId, { reveal: false })
         }
         if (node instanceof TabNode && node.getComponent() === 'file-editor') {
           const config = node.getConfig() as { filePath?: string } | undefined

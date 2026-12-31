@@ -9,16 +9,14 @@ import { paneOpensHandedOff } from '../popout/panePopOutRedirect'
 // A link click must not mint a tab per click. Returns false when the pane
 // could not take it (no such workspace, tab cap reached) so the caller can
 // fall back to the system browser.
-export function openUrlInPane(workspaceId: string, rawUrl: string, options: { forceNewTab?: boolean } = {}): boolean {
+export function openUrlInPane(workspaceId: string, rawUrl: string): boolean {
   // A managed policy that turns the browser pane off sends links to the system browser.
   if (!windowPolicyAllows('browser')) return false
   const url = rewriteUnroutableHost(rawUrl)
   const store = useWorkspaceStore.getState()
   const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
   const browserTabs = pane?.tabs.filter((tab) => tab.kind === 'browser') ?? []
-  const target = options.forceNewTab
-    ? undefined
-    : (browserTabs.find((tab) => tab.id === pane?.activeTabId) ?? browserTabs[0])
+  const target = browserTabs.find((tab) => tab.id === pane?.activeTabId) ?? browserTabs[0]
   if (target) {
     // A tab out in a window of its own navigates there, and that window comes
     // forward: the person clicked to see the page.

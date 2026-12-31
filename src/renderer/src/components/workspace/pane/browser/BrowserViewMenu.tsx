@@ -18,10 +18,6 @@ type BrowserViewMenuProps = {
   onOpenDevTools: () => void
   onOpenWindow: () => void
   onToggleDeviceToolbar: () => void
-  /** Whether this tab is the floating player right now. */
-  floating: boolean
-  /** Absent where there is no workspace to float over (a pop-out window): the item is not offered. */
-  onToggleFloating?: () => void
   onColorScheme: (scheme: BrowserColorScheme) => void
   onZoom: (direction: 1 | -1 | 0) => void
   onClearCookies: () => void
@@ -41,8 +37,6 @@ export function BrowserViewMenu({
   onOpenDevTools,
   onOpenWindow,
   onToggleDeviceToolbar,
-  floating,
-  onToggleFloating,
   onColorScheme,
   onZoom,
   onClearCookies,
@@ -73,19 +67,6 @@ export function BrowserViewMenu({
       onSelect: onOpenWindow,
       disabled: !hasPage,
     },
-    ...(onToggleFloating
-      ? [
-          {
-            id: 'float',
-            // One item, two labels — the same control both ways, the way the
-            // device toolbar's show/hide reads.
-            label: floating
-              ? copy.workspace.pane.browser.browserViewMenu.dockInPane
-              : copy.workspace.pane.browser.browserViewMenu.floatOverWorkspace,
-            onSelect: onToggleFloating,
-          },
-        ]
-      : []),
     {
       id: 'device-toolbar',
       label: deviceToolbarOn
