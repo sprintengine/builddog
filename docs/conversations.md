@@ -535,6 +535,9 @@ was asked for. The tab is kept with the chat's layout, so a restart finds it. In
 a window too narrow for both, the side takes the chat's place, as for any tab
 (`docs/design/project-agents.md`, section 8). The version menu goes to any
 version that is kept. An artifact's tab cannot be moved into a window of its own.
+A chat's side holds 24 tabs. When it is full, the oldest artifact tab that is out
+of view closes to make room for the artifact that is opened, and no other kind of
+tab does.
 
 Comment works as it does on a visual, above, and the comments go to the owning
 chat. The quote names the artifact and its version, such as "Checkout, version

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { StudioArtifact } from '../../../../../../../packages/studio-protocol/src/public'
 
+import { useToastStore } from '../../../../store/toastStore'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { subscribeChatLinkOpenRequest } from '../../../workspace/otherMachines/environmentChatOpenRequest'
 import { ConversationLinkProvider, ConversationMarkdown } from '../conversationLinks'
@@ -197,6 +198,17 @@ test('an artifact that is open already comes forward in its own tab, on the vers
   // Another agent's of the same name is another artifact.
   openArtifact({ ...plan, agentId: 'agent-2' })
   expect(tabs().tabs).toHaveLength(3)
+})
+
+test('an artifact that the side has no room for says so', () => {
+  inWindow()
+  const tabs = Array.from({ length: 24 }, (_, index) => ({ id: `t${index}`, kind: 'browser', url: 'about:blank' }))
+  useToastStore.setState({ toasts: [] })
+  useWorkspaceStore.setState({
+    chatViews: [{ ...useWorkspaceStore.getState().chatViews[0]!, paneState: { open: true, activeTabId: 't0', tabs } }],
+  } as never)
+  openArtifact(plan)
+  expect(useToastStore.getState().toasts.map(({ title }) => title)).toEqual(['There are too many tabs open here'])
 })
 
 test('an open artifact goes to the version that it is opened on again', async () => {
