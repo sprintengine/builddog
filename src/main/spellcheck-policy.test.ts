@@ -25,10 +25,12 @@ function recordingSession() {
 
 afterEach(() => setMachinePolicyForTests({ state: 'unmanaged' }))
 
-test('an unmanaged machine keeps the spellchecker as Electron sets it', () => {
+// Electron keeps the choice in the profile on disk, so a policy that was
+// lifted would leave the spellchecker off if nothing turned it back on.
+test('without a policy the spellchecker is turned on, because an earlier policy may have left it off', () => {
   const session = recordingSession()
   applySpellcheckPolicy(session)
-  assert.deepEqual(session.calls, [])
+  assert.deepEqual(session.calls, ['enabled true'])
   assert.equal(spellcheckAllowed(), true)
 })
 
@@ -48,6 +50,6 @@ test('a policy can point the dictionary downloads at an internal copy', () => {
   })
   const session = recordingSession()
   applySpellcheckPolicy(session)
-  assert.deepEqual(session.calls, ['url https://mirror.example.com/dictionaries/'])
+  assert.deepEqual(session.calls, ['url https://mirror.example.com/dictionaries/', 'enabled true'])
   assert.equal(spellcheckAllowed(), true)
 })

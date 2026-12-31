@@ -52,7 +52,7 @@ test('a policy that turns the spellchecker off turns it off in the browser pane 
   expect(spellcheck).toEqual(['url https://dictionaries.example.com/hunspell/', 'enabled false'])
 })
 
-test('without a policy the pane keeps the spellchecker as Electron sets it', async () => {
+test('without a policy the pane turns the spellchecker on, because an earlier policy may have left it off', async () => {
   await openPane()
-  expect(spellcheck).toEqual([])
+  expect(spellcheck).toEqual(['enabled true'])
 })
