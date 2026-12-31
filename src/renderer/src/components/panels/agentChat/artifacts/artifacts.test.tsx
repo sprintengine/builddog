@@ -575,41 +575,76 @@ async function rightClickIn(frame: HTMLIFrameElement, scripted: boolean) {
   await act(async () => void frame.contentDocument!.body.dispatchEvent(new MouseEvent('contextmenu', at)))
 }
 
+/** The answer of the visual that a script runs in, to each question that it is asked about a point. */
+function answersWith(frame: HTMLIFrameElement, element: object | null) {
+  const asked: Array<[number, number]> = []
+  vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation((message: { type: string; id: number } & object) => {
+    if (message.type !== 'pick-at') return
+    const { x, y } = message as unknown as { x: number; y: number }
+    asked.push([x, y])
+    const data = { channel: 'builddog-visual', type: 'picked', id: message.id, element }
+    window.dispatchEvent(new MessageEvent('message', { data, source: frame.contentWindow }))
+  })
+  return asked
+}
+
+/** Turns Comment on and clicks on (50, 25), through the layer that covers the document. */
+async function commentWithButton() {
+  await act(async () => document.querySelector<HTMLElement>('[aria-label="Comment"]')!.click())
+  const over = document.querySelector('[data-visual-comments] button')!
+  const click = new MouseEvent('click', { bubbles: true, clientX: 50, clientY: 25, detail: 1 })
+  await act(async () => void over.dispatchEvent(click))
+}
+
+const TWO_VISUALS = (visual: string) =>
+  `The plan.\n\n\`\`\`visual\n<p>Costs</p><script></script>\n\`\`\`\n\n\`\`\`visual\n${visual}\n\`\`\`\n`
+
 test.each([
-  ['without a script', '<p>Sales</p>', false],
-  ['with a script', '<p>Sales</p><script></script>', true],
+  ['without a script', '<p id="sales">Sales</p>', false],
+  ['with a script', '<p id="sales">Sales</p><script></script>', true],
 ])(
-  'a right-click on a visual %s in an open document comments on that place in the document',
+  'a comment on a visual %s in an open document is on the part of it that was clicked',
   { timeout: 20_000 },
   async (_, visual, scripted) => {
-    const source = `The plan.\n\n\`\`\`visual\n${visual}\n\`\`\`\n`
-    const { comment, leave, done } = await openToComment(source, 'document')
-    const frame = document.querySelector<HTMLIFrameElement>('[data-artifact-open] iframe')!
+    const { comment, leave, done } = await openToComment(TWO_VISUALS(visual), 'document')
+    const frames = () => [...document.querySelectorAll<HTMLIFrameElement>('[data-artifact-open] iframe')]
+    for (let turn = 0; turn < 500 && frames().length < 2; turn++)
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 10)))
+    const frame = frames()[1]!
     document.elementsFromPoint = () => [frame]
+    if (scripted) {
+      const rect = { x: 0, y: 0, width: 9, height: 9 }
+      const part = { selector: '#sales', tagName: 'p', text: 'Sales', attributes: {}, outerHtml: '<p>', rect }
+      answersWith(frame, part)
+    } else {
+      const page = frame.contentDocument!
+      page.body.innerHTML = '<p id="sales">Sales</p>'
+      page.elementFromPoint = () => page.getElementById('sales')
+    }
     await rightClickIn(frame, scripted)
     expect(menuItems()).toEqual(['Leave a comment'])
     await leave()
-    // The frame itself, as the Comment button's layer finds it there.
-    expect(comment).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        visual: expect.objectContaining({
-          name: 'Launch plan, version 2',
-          spot: { x: 25, y: 25 },
-          element: expect.objectContaining({ tag: 'iframe' }),
-        }),
-      }),
-      expect.anything(),
-    )
+    expect(comment).toHaveBeenCalledExactlyOnceWith(onPart('Sales', 'visual:nth-of-type(2) #sales'), expect.anything())
     // The Comment button, and a click on the same place, make the same comment.
-    await act(async () => document.querySelector<HTMLElement>('[aria-label="Comment"]')!.click())
-    const over = document.querySelector('[data-visual-comments] button')!
-    const click = new MouseEvent('click', { bubbles: true, clientX: 50, clientY: 25, detail: 1 })
-    await act(async () => void over.dispatchEvent(click))
+    await commentWithButton()
     expect(comment).toHaveBeenCalledTimes(2)
     expect(comment.mock.calls[1]).toEqual(comment.mock.calls[0])
     done()
   },
 )
+
+test('a comment on a visual that says nothing of the point names the visual in the document', async () => {
+  const { comment, leave, done } = await openToComment(TWO_VISUALS('<p>Sales</p><script></script>'), 'document')
+  const frame = document.querySelectorAll<HTMLIFrameElement>('[data-artifact-open] iframe')[1]!
+  document.elementsFromPoint = () => [frame]
+  const asked = answersWith(frame, null)
+  await rightClickIn(frame, true)
+  await leave()
+  expect(asked).toContainEqual([50, 25])
+  const { element } = comment.mock.calls[0]![0].visual
+  expect(element).toMatchObject({ tag: 'visual', selector: 'visual:nth-of-type(2)', html: '' })
+  done()
+})
 
 test('a visual in a document’s preview card, or in a reply, leaves a right-click alone', async () => {
   const content = '```visual\n<p>Sales</p><script></script>\n```\n'

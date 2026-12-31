@@ -59,3 +59,37 @@ export function pickInDocument(page: Document | null | undefined, x: number, y: 
   if (!element || element === page?.documentElement || element === page?.body) return null
   return describeVisualElement(element)
 }
+
+/**
+ * What is at a point of the window in the `nth` visual of a document, which
+ * `frame` draws: the part that the visual says is there, or the visual itself
+ * where it says nothing. A visual's script can answer with anything, so the box
+ * that it gives is held to its own frame. `page` is the document's place in the
+ * window, which the box is measured from.
+ */
+export async function pickInFrame(
+  frame: Element,
+  nth: number,
+  picker: VisualPicker | null,
+  at: { x: number; y: number },
+  page: { left: number; top: number },
+): Promise<VisualPick> {
+  const box = frame.getBoundingClientRect()
+  // not-copy: this is a selector that tells the agent which visual it was, and no person reads it.
+  const selector = `visual:nth-of-type(${nth})`
+  const part = await picker?.(at.x - box.left, at.y - box.top)
+  const within = (value: number, most: number) => Math.min(most, Math.max(0, value))
+  const { x, y, width, height } = part?.rect ?? { x: 0, y: 0, width: box.width, height: box.height }
+  const left = within(x, box.width)
+  const top = within(y, box.height)
+  const rect = {
+    x: box.left - page.left + left,
+    y: box.top - page.top + top,
+    width: within(x + width, box.width) - left,
+    height: within(y + height, box.height) - top,
+  }
+  if (part) return { ...part, selector: `${selector} ${part.selector}`, rect }
+  // The frame's own HTML is the app's wrapping of the visual, which is not in the document's source.
+  const title = frame.getAttribute('title') ?? ''
+  return { selector, tagName: 'visual', text: '', attributes: title ? { title } : {}, outerHtml: '', rect }
+}

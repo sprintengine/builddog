@@ -418,8 +418,10 @@ its own menu, such as a file link in a document, or a mock-up whose script has
 a menu. In a page's frame, a right-click on selected words, a link, a picture
 or a field keeps the menu that it had, because the app is told the place of a
 right-click in a frame and nothing of what is there. A visual inside an open
-document is such a frame too, and a comment there is on the visual's place in
-the document. With the keyboard on the
+document is such a frame too. A comment there is on the part of the visual that
+was clicked, and its selector starts with which of the document's visuals it
+is, such as `visual:nth-of-type(2) #pay`. Where the visual does not say what is
+at the point, the comment names the visual alone. With the keyboard on the
 viewer, the menu key or Shift+F10 offers a comment on the whole. The phone has
 no such menu, since a long press there selects text.
 
