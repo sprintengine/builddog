@@ -11,7 +11,7 @@ import { draftKey } from "./composerDrafts";
 import { uploadMarkedPictures } from "./markedPictures";
 import type { LiveConversationKey } from "./liveConversation";
 import { messageForDesktop, quoteRefusalText } from "./quoteLogic";
-import { sendToClosedChat } from "./usePhoneConversation";
+import { sendToClosedChat, type SendAs } from "./usePhoneConversation";
 
 // Where a comment on something in a chat goes, whichever screen it was written
 // on: the chat's own, or an artifact's with the chat under it or not open at
@@ -19,7 +19,7 @@ import { sendToClosedChat } from "./usePhoneConversation";
 // is sending; one that is not is handed to what sends a closed chat's messages.
 
 /** A chat's screen while it is open: its way to send, and what the chat already says, whose quotes keep their numbers. */
-type OpenChat = { send: (message: string, uploadIds: string[]) => Promise<void>; said: () => readonly string[] };
+type OpenChat = { send: (message: string, uploadIds: string[], as?: SendAs) => Promise<void>; said: () => readonly string[] };
 const openChats = new Map<string, OpenChat[]>();
 
 export function holdOpenChat(chat: LiveConversationKey, screen: OpenChat): () => void {
@@ -30,6 +30,18 @@ export function holdOpenChat(chat: LiveConversationKey, screen: OpenChat): () =>
     if (left.length) openChats.set(key, left);
     else openChats.delete(key);
   };
+}
+
+/** Sends a message into a chat from outside its own box: through its screen while one is open, or by itself. */
+export function sendIntoChat(
+  chat: LiveConversationKey,
+  api: ConversationApi,
+  message: string,
+  uploadIds: string[],
+  as?: SendAs,
+): Promise<void> {
+  const screen = openChats.get(draftKey(chat))?.at(-1);
+  return screen ? screen.send(message, uploadIds, as) : sendToClosedChat(chat, api, message, uploadIds, as);
 }
 
 /** An artifact can be opened before any chat was, and nothing else has read the drafts by then. */
@@ -59,8 +71,8 @@ export function chatCommentBox(input: {
       const pictures = api && quoteTokens && (await takesPictures());
       const uploadIds = pictures ? await uploadMarkedPictures(message, api, chat, CONVERSATION_MAX_IMAGES) : [];
       const screen = open();
-      if (screen) await screen.send(message, uploadIds);
-      else if (api) await sendToClosedChat(chat, api, message, uploadIds);
+      if (api) await sendIntoChat(chat, api, message, uploadIds);
+      else if (screen) await screen.send(message, uploadIds);
       else return { ok: false, message: copy.panels.agentChat.artifacts.machineAway };
       return { ok: true };
     } catch (error) {

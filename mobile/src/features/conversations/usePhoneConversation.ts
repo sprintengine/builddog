@@ -133,21 +133,33 @@ const queuedSends = createQueuedSendCourier({
   watchForeground: (onForeground) => watchForeground(AppState, onForeground),
 });
 
+/** How a message goes into a chat that is at work: into the running turn, or in place of an answer to a request. */
+export type SendAs = { steer?: boolean; declines?: string };
+
 /**
  * Sends a message into a chat that no screen of this phone has open. It is
  * kept with the chat's unsent messages first, as one written in the chat is,
- * so one that does not get there is shown in the chat with why.
+ * so one that does not get there is shown in the chat with why. `as` keeps a
+ * steer, or the request that the words decline, of one whose chat was left as it went.
  */
 export async function sendToClosedChat(
   chat: { deviceId: string; workspaceId: string; agentId: string },
   api: ConversationApi,
   message: string,
   uploadIds: string[],
+  as: SendAs = {},
 ): Promise<void> {
   const { deviceId, workspaceId, agentId } = chat;
   const key = { workspaceId, agentId };
   const queuedAt = Date.now();
-  const command = { kind: "send" as const, message: plainLineBreaks(message), uploadIds, composedAt: queuedAt };
+  const command = {
+    kind: "send" as const,
+    message: plainLineBreaks(message),
+    uploadIds,
+    ...(as.steer || as.declines !== undefined ? { steer: true as const } : {}),
+    ...(as.declines === undefined ? {} : { declines: as.declines }),
+    composedAt: queuedAt,
+  };
   const commandId = Crypto.randomUUID();
   const problem = conversationSendProblem(commandId, command);
   if (problem) throw new Error(problem);

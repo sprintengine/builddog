@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  Alert,
   FlatList,
   Keyboard,
   Linking,
@@ -49,7 +50,7 @@ import { useReducedMotion } from "../../components/motion";
 import { useNow, useSecondsClock } from "../../components/useNow";
 import { ChatDesktopClock, useDesktopClock } from "./desktopClock";
 import { changeComposerDraft, flushComposerDrafts, holdComposerDraft, loadComposerDrafts, peekComposerDraft, saveComposerDraft } from "../../storage/composerDrafts";
-import { chatCommentBox, holdOpenChat } from "./commentBox";
+import { chatCommentBox, holdOpenChat, sendIntoChat } from "./commentBox";
 import { draftKey } from "./composerDrafts";
 import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -205,7 +206,7 @@ import { chatOpenedSince, unreadDividerRowId, unreadDividerTurn } from "./unread
 import { useChatVisits } from "./useChatVisits";
 import { replyCopyText } from "./copyText";
 import { connectionShown, jumpMark, jumpToLatest, keepsFollowing, newRepliesSince, transcriptScrollable, type JumpMark } from "./jumpToLatest";
-import { usePhoneConversation } from "./usePhoneConversation";
+import { usePhoneConversation, type SendAs } from "./usePhoneConversation";
 import { useHeldWhileInFront, usePhonePlaces } from "./usePhonePlaces";
 import { openedSubagent, sessionElsewhere, subagentDeviceId, type SubagentTarget } from "./threadPlaces";
 import { closeRequestDrafts, requestDraftRefused } from "./requestDrafts";
@@ -730,6 +731,8 @@ export function ConversationScreen({
     },
   });
   const mounted = useRef(true);
+  // Ends what a send waits for when the chat is left, so that the message goes then.
+  const onLeave = useRef<() => void>(() => undefined);
   // A revoked phone is recorded against its desktop; when that desktop is the
   // active one the session gate takes over and offers pairing again.
   useEffect(() => {
@@ -815,6 +818,7 @@ export function ConversationScreen({
     mounted.current = true;
     return () => {
       mounted.current = false;
+      onLeave.current();
     };
   }, []);
   useEffect(() => {
@@ -1067,23 +1071,29 @@ export function ConversationScreen({
       // A quote goes as its token where the desktop expands one, and as
       // words everywhere else.
       const words = messageForDesktop(message, chat.quoteTokens);
+      const address = { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId };
+      const api = chat.api;
+      const left = new Promise<void>((resolve) => (onLeave.current = resolve));
       const marked =
-        chat.api && chat.quoteTokens && activeThread.capabilities?.images
-          ? await uploadMarkedPictures(words, chat.api, { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId }, CONVERSATION_MAX_IMAGES - uploads.length)
+        api && chat.quoteTokens && activeThread.capabilities?.images
+          ? await uploadMarkedPictures(words, api, address, CONVERSATION_MAX_IMAGES - uploads.length, left)
           : [];
-      await queue(
-        words,
-        [...uploads.map((upload) => upload.id), ...marked],
-        action === "steer",
-        declines,
-      );
+      const uploadIds = [...uploads.map((upload) => upload.id), ...marked];
+      const steer = action === "steer";
+      // Left while its pictures were made: the screen's own link is closed, and the message goes without it.
+      if (!mounted.current && api) await sendIntoChat(address, api, words, uploadIds, { steer, declines });
+      else await queue(words, uploadIds, steer, declines);
       if (mounted.current) {
         setText((box) => withoutSentWords(box, message));
         setUploads((held) => held.filter((upload) => !uploads.includes(upload)));
-      }
+      } else void changeComposerDraft(draftId, (kept) => withoutSentWords(kept, message));
     } catch (error) {
-      if (mounted.current)
-        chat.setNotice(errorMessage(error, appCopy.phone.conversations.conversationScreen.couldNotQueueTheMessage));
+      const why = errorMessage(error, appCopy.phone.conversations.conversationScreen.couldNotQueueTheMessage);
+      if (mounted.current) chat.setNotice(why);
+      else {
+        const { leftNotSent, leftNotSentBody } = appCopy.phone.conversations.conversationScreen;
+        Alert.alert(leftNotSent, leftNotSentBody(why, uploads.length > 0));
+      }
     } finally {
       sendHeld.current = false;
       if (mounted.current) {
@@ -1925,8 +1935,9 @@ export function ConversationScreen({
     if (reply.trim()) setQuoting({ turn, reply: markdownPlain(reply) });
   }, []);
   // The chat's own way to send a comment that is written over something else, while this screen is open under it.
-  const sendComment = useRef<(message: string, uploadIds: string[]) => Promise<void>>(async () => undefined);
-  sendComment.current = async (message, uploadIds) => {
+  const sendComment = useRef<(message: string, uploadIds: string[], as?: SendAs) => Promise<void>>(async () => undefined);
+  sendComment.current = async (message, uploadIds, as) => {
+    if (as) return queue(message, uploadIds, as.steer, as.declines);
     const steers =
       followUpAction({
         turnBusy: chat.turnBusy,
@@ -1946,7 +1957,7 @@ export function ConversationScreen({
     () =>
       holdOpenChat(
         { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId },
-        { send: (message, uploadIds) => sendComment.current(message, uploadIds), said: () => saidNow.current() },
+        { send: (message, uploadIds, as) => sendComment.current(message, uploadIds, as), said: () => saidNow.current() },
       ),
     [deviceId, thread.workspaceId, thread.agentId],
   );

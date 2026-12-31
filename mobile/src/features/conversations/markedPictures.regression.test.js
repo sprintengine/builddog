@@ -66,6 +66,26 @@ test("the comments on one picture send one marked copy, under the name that the 
   assert.deepEqual([isMarkedUpload("upload-1"), isMarkedUpload("photo")], [true, false]);
 });
 
+test("a wait that is ended early answers what is ready, and gives back what comes after", async () => {
+  const [first, second] = ["file:///cache/a.png", "file:///cache/b.png"];
+  const slow = Promise.withResolvers();
+  let asked = 0;
+  const { uploadMarkedPictures, api } = marking({
+    drawn: { [first]: first, [second]: second },
+    upload: () => (asked++ ? slow.promise : Promise.resolve("ready")),
+  });
+  const discarded = [];
+  api.discardUploads = (ids) => void discarded.push(...ids);
+  const left = Promise.withResolvers();
+  const made = uploadMarkedPictures(`${on(first, 1, 10)} ${on(second, 2, 10)}`, api, chat, 16, left.promise);
+  while (asked < 2) await new Promise(setImmediate);
+  left.resolve();
+  assert.deepEqual([...(await made)], ["ready"]);
+  slow.resolve("late");
+  await new Promise(setImmediate);
+  assert.deepEqual(discarded, ["late"]);
+});
+
 test("a picture artifact is read from the chat that saved it", async () => {
   const artifacts = [{ id: "home", format: "picture", versions: [{ version: 1 }, { version: 2 }] }];
   const { uploadMarkedPictures, api } = marking({ artifacts });

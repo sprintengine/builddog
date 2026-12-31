@@ -10503,6 +10503,9 @@ export const en = {
         couldNotSendTheAction: 'Couldn’t send that.',
         thatTimeHasPassedPick: 'That time has passed. Pick a later one.',
         couldNotQueueTheMessage: 'Couldn’t queue the message.',
+        leftNotSent: 'Your message wasn’t sent',
+        leftNotSentBody: (reason: string, attached: boolean) =>
+          `${reason} Your words are still in the chat’s message box.${attached ? ' Attach your photos and files again.' : ''}`,
         desktopUnavailable: 'Can’t reach the desktop.',
         openSettings: 'Open Settings',
         fileUploadFailed: 'Couldn’t add the file.',

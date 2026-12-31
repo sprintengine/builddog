@@ -29,12 +29,14 @@ export const isMarkedUpload = (uploadId: string): boolean => sentPhotoUri(upload
 /**
  * Uploads the marked copies that `message` needs, at most `room`, and answers
  * their ids in order. One that cannot be read, drawn or sent up is left out.
+ * `stop` ends the wait early, with those that are ready by then.
  */
 export async function uploadMarkedPictures(
   message: string,
   api: ConversationApi,
   chat: LiveConversationKey,
   room: number,
+  stop?: Promise<void>,
 ): Promise<string[]> {
   const pictures = commentedPictures(message).slice(0, Math.max(0, room));
   if (!pictures.length) return [];
@@ -50,7 +52,8 @@ export async function uploadMarkedPictures(
       else uploaded.push(id);
     }
   })();
-  await Promise.race([work, new Promise<void>((resolve) => (timer = setTimeout(resolve, MARKING_MS)))]);
+  const limit = new Promise<void>((resolve) => (timer = setTimeout(resolve, MARKING_MS)));
+  await Promise.race([work, limit, ...(stop ? [stop] : [])]);
   clearTimeout(timer);
   late = true;
   return [...uploaded];
