@@ -7,6 +7,7 @@ import {
   type StudioEnvironmentWork,
 } from '../../../../packages/studio-protocol/src/public'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
+import { hasBackgroundWork } from '../../../server/core/background-work'
 import { isResidentsContainer, placeLine, type ContainerHost, type SavedContainer } from '../../../shared/containers'
 import { copy } from '../../../shared/copy'
 import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, type SavedSshEnvironment } from '../../../shared/ssh-environments'
@@ -357,12 +358,12 @@ export class ResidentsComputer {
     return { ok: true }
   }
 
-  /** Whether an agent works, a screen is watched, somebody has control, or something is kept to be sent. */
+  /** Whether an agent works, a screen is watched, somebody has control, or the server has work of its own to come. */
   private async working(id: string): Promise<boolean | null> {
     const connection = this.deps.machines.connection(id)
     if (!connection) return null
     const work: StudioEnvironmentWork = await connection.owner.request('environment.work', {})
-    return work.working || work.messages > 0 || work.resumes > 0 || work.terminals > 0
+    return work.working || hasBackgroundWork(work)
   }
 
   /** Stop it once nothing has happened in it for a while, and at once when agents were turned off. */

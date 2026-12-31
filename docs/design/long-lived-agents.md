@@ -129,8 +129,10 @@ app's main process. The desktop's server asks it through
   wake makes the container again on it.
 - **Rest.** Stopped after 30 minutes in which no agent worked, no client
   watched a screen and nobody held control. A window or a phone that has the
-  agents' chat open keeps it up too. Before it is stopped the server in
-  it is asked to close Chrome (`computer.close`), because Chrome writes new
+  agents' chat open keeps it up too, and so does work that the server in it has
+  still to do: a pull request that an agent watches, a scheduled run, a message
+  kept to be sent, or a compaction that is due. Before it is stopped its server
+  is asked to close Chrome (`computer.close`), because Chrome writes new
   cookies late: a login made moments before an abrupt stop was lost in the
   trial, and one before a clean close was kept.
 - **Update.** When it starts and this build's image is another one, the

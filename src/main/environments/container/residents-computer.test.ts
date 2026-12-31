@@ -3,6 +3,7 @@ import { expect, test, vi } from 'vitest'
 import type { DockerStatus, SavedContainer } from '../../../shared/containers'
 import { placeLine } from '../../../shared/containers'
 import { copy } from '../../../shared/copy'
+import type { BackgroundWork } from '../../../server/core/background-work'
 import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
 import type { DockerDriver } from './docker-driver'
 import { ResidentsComputer, type ResidentsMachines } from './residents-computer'
@@ -26,6 +27,7 @@ function setup() {
     agent: 'claude-code',
     browser: true,
     working: false,
+    work: { schedules: [], watches: [], messages: 0, resumes: 0, compactions: 0, terminals: 0 } as BackgroundWork,
     // What the stand-in Docker does next.
     inDocker: false,
     buildFails: null as string | null,
@@ -94,7 +96,7 @@ function setup() {
               supports: () => true,
               request: async (method: string) => {
                 if (method === 'computer.close') return void calls.push('close the browser')
-                return { working: world.working, messages: 0, resumes: 0, terminals: 0 }
+                return { working: world.working, ...world.work }
               },
             } as never,
           }
@@ -272,6 +274,27 @@ test('it rests after half an hour in which nothing happened, with its browser cl
   await later(1)
   expect(calls).toEqual(['close the browser', 'stop'])
   expect(computer.state().state).toBe('stopped')
+})
+
+test('it stays up while an agent waits for a pull request, for a scheduled run or for a compaction', async () => {
+  const waits: Partial<BackgroundWork>[] = [
+    { watches: [{ url: 'https://github.com/acme/app/pull/1', title: 'Fix the build' }] },
+    { schedules: [{ id: 'run-1', title: 'Look again', nextRunAt: 90_000_000 }] },
+    { compactions: 1 },
+  ]
+  for (const wait of waits) {
+    const { computer, world, calls } = setup()
+    await computer.ensure()
+    const nothing = world.work
+    world.work = { ...nothing, ...wait }
+    world.now += 31 * 60_000
+    await computer.check()
+    expect(calls, JSON.stringify(wait)).toEqual(MADE)
+    world.work = nothing
+    world.now += 31 * 60_000
+    await computer.check()
+    expect(calls).toEqual([...MADE, 'close the browser', 'stop'])
+  }
 })
 
 test('while agents are off it is not woken, and one that runs is stopped', async () => {
