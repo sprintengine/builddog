@@ -596,6 +596,7 @@ async function mountRemote({
         'conversation-queued-attachments': queuedAttachments,
         'conversation-permanent-approvals': permanentApprovals,
         'conversation-quote-tokens': quotes,
+        'conversation-browser-quotes': quotes,
         'conversation-steer-sends': steerSends,
         'conversation-decline-sends': declineSends,
         'conversation-stop-subagent': stopSubagents,
@@ -5004,3 +5005,30 @@ test('a workflow in a chat over there has its pill and its board, and Stop on th
     await chat.unmount()
   }
 })
+
+test.each([
+  ['a passage too long to carry', true, '', 'あ'.repeat(6000)],
+  ['a full message box', true, 'x'.repeat(119_950), 'Start your free trial'],
+  ['a full message box, on a machine that gets a blockquote', false, 'x'.repeat(119_950), 'Start your free trial'],
+] as const)(
+  'a comment on a web page is not taken with %s, and the draft is as it was',
+  async (_, quotes, draft, words) => {
+    const { mountedChatViewFor } = await import('./mountedChatViews')
+    const chat = await mountRemote({ access: 'operate', quotes })
+    try {
+      await chat.act(async () => chat.type(draft))
+      const page = { url: 'http://localhost:5173/pricing', title: 'Pricing' }
+      const citation = { turnId: 'browser', quote: words, exact: words, prefix: '', suffix: '', page }
+      let taken: boolean | undefined
+      await chat.act(async () => {
+        const view = mountedChatViewFor('local-workspace', key.agentId)!
+        taken = view.insertPageQuote!(citation, null, { comment: 'Too small', send: false })
+      })
+      expect(taken).toBe(false)
+      expect(chat.draft()).toBe(draft)
+    } finally {
+      await chat.act(async () => chat.type(''))
+      await chat.unmount()
+    }
+  },
+)

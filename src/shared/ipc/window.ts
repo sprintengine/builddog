@@ -125,8 +125,9 @@ export type DiffToChatPayload = DiffToChatInput & { requestId: string }
  * `accepted: false`: no open window holds a chat for that workspace. With
  * `refused`, main turned the hand-off away before it asked any window (it was
  * not text, or it was too long), so whether there is a chat was never asked.
+ * With `noRoom`, the chat is there and its message box has no room for it.
  */
-export type DiffToChatResult = { accepted: boolean; refused?: true }
+export type DiffToChatResult = { accepted: boolean; refused?: true; noRoom?: true }
 /** The longest quote the hand-off carries: the composer's own quote ceiling, a note, and the reference. */
 export const DIFF_TO_CHAT_MAX_CHARS = 12_000
 

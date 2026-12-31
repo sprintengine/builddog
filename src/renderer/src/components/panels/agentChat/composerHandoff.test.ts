@@ -260,7 +260,7 @@ test('a page quote goes to the chat drawn here as a citation, with where its edi
     agentId: 'agent',
     isFocused: () => false,
     toggleModelPicker: () => undefined,
-    insertPageQuote: (citation, anchor) => cited.push({ citation, anchor }),
+    insertPageQuote: (citation, anchor) => cited.push({ citation, anchor }) > 0,
   })
   try {
     const anchor = { left: 1, right: 2, top: 3, bottom: 4 }
@@ -296,7 +296,7 @@ test('a page quote from a browser tab in a window of its own arrives as its toke
     isFocused: () => false,
     toggleModelPicker: () => undefined,
     insertQuote: (text) => pasted.push(text),
-    insertPageQuote: (citation, anchor) => cited.push({ citation, anchor }),
+    insertPageQuote: (citation, anchor) => cited.push({ citation, anchor }) > 0,
   })
   try {
     expect(deliverQuoteToWorkspaceChat('ws', quoteToken({ ...PAGE_CITATION, n: 1, comment: '' }))).toBe('agent')
@@ -380,10 +380,31 @@ test('a page quote as words that would take a saved draft past its cap is refuse
     const nearlyFull = 'x'.repeat(199_900)
     fixtures.drafts.set('env-paired:far-workspace/full', { text: nearlyFull, skillIds: [], mentions: [], files: [] })
     useToastStore.setState({ toasts: [] })
-    expect(deliverPageQuoteToWorkspaceChat('ws', PAGE_CITATION, null)).toBe('full')
+    expect(deliverPageQuoteToWorkspaceChat('ws', PAGE_CITATION, null)).toBe(false)
     expect(fixtures.drafts.get('env-paired:far-workspace/full')!.text).toBe(nearlyFull)
     expect(useToastStore.getState().toasts.at(-1)?.title).toBe('Selection too long to quote')
   } finally {
     take()
+  }
+})
+
+test('a chat with no room for a page quote says so to the window that it came from, and is not brought forward', () => {
+  chat({ agent: { conversation: { providerId: 'claude', modelId: 'x' } } })
+  const unregister = registerMountedChatView({
+    workspaceId: 'ws',
+    agentId: 'agent',
+    isFocused: () => false,
+    toggleModelPicker: () => undefined,
+    insertPageQuote: () => false,
+  })
+  try {
+    const acks: unknown[] = []
+    const text = quoteToken({ ...PAGE_CITATION, n: 1, comment: 'Too small' })
+    expect(deliverQuoteToWorkspaceChat('ws', text)).toBe(false)
+    answerDiffToChat({ requestId: 'req-4', workspaceId: 'ws', text }, 'win', (...ack) => acks.push(ack))
+    expect(acks).toEqual([['req-4', true]])
+    expect(fixtures.state.active).toEqual([])
+  } finally {
+    unregister()
   }
 })

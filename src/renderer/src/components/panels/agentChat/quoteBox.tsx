@@ -52,8 +52,8 @@ export const QuoteBox = forwardRef<
   QuoteBoxHandle,
   {
     anchor: SelectionAnchor
-    /** Quotes the words. False when that could not be done, which has been said; the box then stays. */
-    onQuote: (comment: string, send: boolean) => boolean
+    /** Quotes the words. False when that could not be done, which has been said; the box then stays, with what is written in it. */
+    onQuote: (comment: string, send: boolean) => boolean | Promise<boolean>
     onClose: () => void
     /** Told as it takes the keyboard, which ends the selection of the words. */
     onEngaged: () => void
@@ -84,7 +84,10 @@ export const QuoteBox = forwardRef<
   const quote = (send = false) => {
     if (done.current) return
     done.current = true
-    if (!onQuote(valueRef.current.trim(), send)) done.current = false
+    const settle = (quoted: boolean) => void (done.current = quoted)
+    const quoted = onQuote(valueRef.current.trim(), send)
+    if (typeof quoted === 'boolean') settle(quoted)
+    else void quoted.then(settle, () => settle(false))
   }
   const leave = () => (valueRef.current.trim() ? quote() : close())
   const dismiss = () => void (valueRef.current.trim() || close())

@@ -52,9 +52,10 @@ export type MountedChatView = {
   /**
    * Cite a passage of a web page in the browser pane into the composer. With
    * nothing `written` on it yet, its comment editor opens under `anchor` (the
-   * element on screen), or over the composer when there is none.
+   * element on screen), or over the composer when there is none. False when it
+   * is too long, or there is no room, which has been said.
    */
-  insertPageQuote?: (citation: SelectionCitation, anchor: SelectionAnchor | null, written?: WrittenComment) => void
+  insertPageQuote?: (citation: SelectionCitation, anchor: SelectionAnchor | null, written?: WrittenComment) => boolean
   /**
    * Set an extension's text into the composer as a quote where its caret is,
    * and put the keyboard there. False when it is too long, or there is no room.

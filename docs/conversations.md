@@ -377,6 +377,10 @@ the comment and ⌘Enter sends the message with all of its quotes. From a browse
 tab in a window of its own, ⌘Enter adds the quote without sending, because the
 chat is in the other window.
 
+A quote can be too long, or the message box can have no room left for it. The
+comment box then stays open with what was written, here and in a window of its
+own.
+
 The page keeps the keyboard while the box is open and empty. The keys that would
 start a comment go to the box and not to the page, but only while words are
 selected, and never while an agent works in the page.
