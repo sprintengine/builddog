@@ -129,7 +129,9 @@ import {
   writeNewChatDraft,
   type NewChatDraft,
   type NewChatDraftImage,
+  type SentNewChatDraft,
   holdsWords,
+  sentNewChatDraft,
 } from './newChatDraft'
 import {
   heldTabDraft,
@@ -506,8 +508,11 @@ export type NewAgentPanelProps = {
     machineName: string
     pausedAll: ScheduledAgentsPause | null
   } | null
-  /** Told once a scheduled agent was created or saved, with the record main returned. */
-  onScheduled?: (agent: ScheduledAgentView) => void
+  /**
+   * Told once a scheduled agent was created or saved, with the record main
+   * returned and the draft that it was saved from.
+   */
+  onScheduled?: (agent: ScheduledAgentView, sent: SentNewChatDraft) => void
   /** The edited scheduled agent's recent runs, newest first: the chats its runs started. */
   scheduledRuns?: readonly ScheduledRunEntry[]
   /** Open one of those runs' chats. */
@@ -2334,6 +2339,8 @@ export default function NewAgentPanel({
     failed: string,
     save: () => Promise<{ ok: true; agent: ScheduledAgentView } | { ok: false; message: string }>,
   ) => {
+    // New chat may hold another draft, or more words, by the time that this is answered.
+    const sent = draftKey ? sentNewChatDraft(draftKey) : { id: null, draft: null }
     setScheduleBusy(true)
     try {
       const result = await save()
@@ -2343,7 +2350,7 @@ export default function NewAgentPanel({
       }
       remoteCommandRef.current = null
       if (once === null) rememberSchedule(cron)
-      onScheduled?.(result.agent)
+      onScheduled?.(result.agent, sent)
     } catch (error) {
       fail(failed, errorMessage(error))
     } finally {
@@ -2601,6 +2608,9 @@ export default function NewAgentPanel({
   const chatHasMessage = (text: string) => !isChatLaunch || holdsWords(text) || images.length > 0 || files.length > 0
   const launch = (text: string, options: { stay?: boolean } = {}) => {
     if (!canLaunch || !extensionReady) return
+    // The draft holds what is sent from here on: a start that waited for a
+    // picture or for dictated words runs before the write above has.
+    if (draftKey) writeNewChatDraft(draftKey, { prompt: text, images, files })
     // Staying applies to a chat or agent started now on this computer; a
     // scheduled agent, an extension and another machine's chat each close
     // the door as ⏎ does.

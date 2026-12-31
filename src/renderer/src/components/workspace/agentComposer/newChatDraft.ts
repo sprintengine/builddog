@@ -397,6 +397,31 @@ export function clearNewChatDraft(key: string): void {
   changed()
 }
 
+/** A draft as it was sent, for the answer that comes once New chat may hold another, or other words. */
+export type SentNewChatDraft = { id: string | null; draft: NewChatDraft | null }
+
+/** The window's draft as it is now, noted as it is sent. */
+export function sentNewChatDraft(key: string): SentNewChatDraft {
+  return { id: currentNewChatDraftId(key), draft: readNewChatDraft(key) }
+}
+
+/**
+ * Forget a draft whose chat started, or whose schedule was saved. One that the
+ * person has changed since holds words that were not sent, so it stays.
+ * Answers whether nothing of it is left.
+ */
+export function clearSentNewChatDraft({ id, draft }: SentNewChatDraft): boolean {
+  const now = id ? entries.get(id)?.draft : undefined
+  if (!id || !now) return true
+  if (!draft || contentKey(now) !== contentKey(draft)) return false
+  deleteNewChatDraft(id)
+  return true
+}
+
+/** What the person wrote and attached, as one string to compare. */
+const contentKey = ({ prompt, images, files }: NewChatDraft): string =>
+  JSON.stringify([prompt, images.map((image) => image.id), files])
+
 /**
  * Begin another draft in this window: the one it had is kept in the Drafts
  * list when it holds anything, and let go when it does not. The next write

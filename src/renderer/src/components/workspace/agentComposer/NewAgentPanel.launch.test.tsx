@@ -537,6 +537,54 @@ test('NewAgentPanel launch paths', async () => {
       view.unmount()
     })
 
+    await check('a schedule names the draft that it was saved from, whatever New chat holds by then', async () => {
+      seedStore()
+      const drafts = await import('./newChatDraft')
+      drafts.resetNewChatDraftsForTests()
+      const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+      let answer = (): void => undefined
+      api.createScheduledAgent = (draft: Record<string, unknown>) =>
+        new Promise((resolve) => {
+          answer = () => resolve({ ok: true, agent: { ...draft, id: 'sa-1', nextRunAt: null } })
+        })
+      const words = () => drafts.listNewChatDrafts().map((entry) => entry.draft.prompt)
+      const props = scheduleProps({
+        draftKey: 'window-a',
+        onScheduled: (_agent: unknown, sent: Parameters<typeof drafts.clearSentNewChatDraft>[0]) =>
+          drafts.clearSentNewChatDraft(sent),
+      })
+      const saveOne = async () => {
+        const view = await render(props)
+        const menu = await openOptions(view)
+        await click(menu!.querySelector('[data-composer-schedule="true"]')!)
+        await click(menu!.querySelector('[data-schedule-custom="true"]')!)
+        await click(menu!.querySelector('[data-schedule-commit="true"]')!)
+        await typePrompt(view, 'Triage the new issues.')
+        await click(sendOf(view)!)
+        return view
+      }
+      // New chat pressed while the machine answers: the draft begun since is not the one that goes.
+      const first = await saveOne()
+      first.unmount()
+      drafts.startAnotherNewChatDraft('window-a')
+      drafts.writeNewChatDraft('window-a', { prompt: 'Write the release notes' })
+      await act(async () => answer())
+      assert.deepEqual(words(), ['Write the release notes'])
+      // Typed on in the same box: the words stay.
+      drafts.resetNewChatDraftsForTests()
+      const second = await saveOne()
+      await typePrompt(second, 'Triage the new issues. And the old ones.')
+      await act(async () => answer())
+      assert.deepEqual(words(), ['Triage the new issues. And the old ones.'])
+      second.unmount()
+      // Left as it was sent: it goes.
+      drafts.resetNewChatDraftsForTests()
+      const third = await saveOne()
+      await act(async () => answer())
+      assert.deepEqual(words(), [])
+      third.unmount()
+    })
+
     await check('picking /schedule keeps the paragraphs around it', async () => {
       seedStore()
       const { EditorView } = await import('@codemirror/view')

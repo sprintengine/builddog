@@ -266,6 +266,9 @@ import {
   rescopeNewChatDraft,
   resumeNewChatDraft,
   startAnotherNewChatDraft,
+  clearSentNewChatDraft,
+  sentNewChatDraft,
+  type SentNewChatDraft,
   subscribeNewChatDrafts,
   writeNewChatDraft,
 } from './agentComposer/newChatDraft'
@@ -3175,6 +3178,26 @@ export default function WorkspaceManager() {
     setNewChatPanelState(null)
     if (newChatPanelIsDraftRef.current) clearNewChatDraft(workspaceWindowId)
   }, [workspaceWindowId])
+  /** Whether New chat is open on this draft. */
+  const newChatShows = useCallback(
+    (draftId: string | null): boolean =>
+      draftId !== null &&
+      openDoorIsChatDraft(newChatPanelStateRef.current) &&
+      currentNewChatDraftId(workspaceWindowId) === draftId,
+    [workspaceWindowId],
+  )
+  // What New chat sent was taken, which can be long after it was sent: that
+  // draft goes, unless the person has changed it since, and New chat closes
+  // only if it shows it. Answers whether it closed.
+  const closeSentNewChat = useCallback(
+    (sent: SentNewChatDraft): boolean => {
+      const shown = newChatShows(sent.id)
+      if (!clearSentNewChatDraft(sent)) return false
+      if (shown) setNewChatPanelState(null)
+      return shown
+    },
+    [newChatShows],
+  )
   // The project the door is scoped to rides with the draft, so a reopen lands
   // on the project the person last picked — Browse, the selector, or a clone.
   const newChatPanelFolderPath = openDoorIsChatDraft(newChatPanelState) ? newChatPanelState?.folderPath : undefined
@@ -3497,6 +3520,8 @@ export default function WorkspaceManager() {
     if (newChatConfirmInFlight.current) return null
     newChatConfirmInFlight.current = true
     const { hostId } = request.confirm
+    // A door making an extension is no draft: it closes, and leaves the parked draft as it was.
+    const sent = openDoorIsChatDraft(newChatPanelState) ? sentNewChatDraft(workspaceWindowId) : null
     try {
       return await confirmNewChatWith(
         {
@@ -3543,7 +3568,7 @@ export default function WorkspaceManager() {
             // Last opened on the machine that New chat stood on.
             if (hostId) useWorkspaceStore.getState().rememberProjectFolder(folder, hostId)
           },
-          closePanel: closeNewChatPanel,
+          closePanel: () => void (sent ? closeSentNewChat(sent) : setNewChatPanelState(null)),
           refuseElsewhere: (folder) =>
             showToast({
               tone: 'error',
@@ -3781,6 +3806,7 @@ export default function WorkspaceManager() {
         draftKey: workspaceWindowId,
         create: createEnvironmentChat,
         closeNewChat: closeNewChatPanel,
+        closeSentNewChat,
         showStarting: (starting) => {
           startingElsewhereChunk.preload()
           setStartingInFront(starting)
@@ -3805,7 +3831,7 @@ export default function WorkspaceManager() {
         },
         rememberLayout: rememberLaunchedLayout,
       }),
-    [closeNewChatPanel, openEnvironmentChatAt, recordProjectUse, showNewChatPanel, workspaceWindowId],
+    [closeNewChatPanel, closeSentNewChat, openEnvironmentChatAt, recordProjectUse, showNewChatPanel, workspaceWindowId],
   )
 
   // A panel command sent with a workspace id reaches that workspace's panel only.
@@ -5341,9 +5367,9 @@ export default function WorkspaceManager() {
                               // which parks the editor. A paired machine's runs
                               // are its chats, listed under that machine.
                               onOpenScheduledRun={editingRemote ? undefined : sidebarSelectWorkspace}
-                              onScheduled={(agent) => {
+                              onScheduled={(agent, sent) => {
                                 if (editingScheduledAgent) setNewChatPanelState(null)
-                                else closeNewChatPanel()
+                                else closeSentNewChat(sent)
                                 const words = scheduledAgentScheduleWords(agent.schedule)
                                 showToast({
                                   tone: 'good',

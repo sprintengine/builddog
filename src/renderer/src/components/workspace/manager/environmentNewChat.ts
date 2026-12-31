@@ -19,6 +19,8 @@ import {
   newChatDraftHasContent,
   newChatDraftTitle,
   readNewChatDraft,
+  sentNewChatDraft,
+  type SentNewChatDraft,
 } from '../agentComposer/newChatDraft'
 import type { RemoteSessionOpenSpec, StartingChatMessage } from '../otherMachines/remoteSessionsModel'
 
@@ -38,7 +40,9 @@ import type { RemoteSessionOpenSpec, StartingChatMessage } from '../otherMachine
 // answer puts the chat in the row's place and its pane in the starting one's.
 // A refusal takes the row away, hands the draft back to New chat (or to the
 // Drafts list, when the person has moved on), and says why as a toast. A
-// fresh container keeps New chat open on its setup steps until it answers.
+// fresh container keeps New chat open on its setup steps until it answers. New
+// chat may hold another draft by then, or more words, so the answer clears the
+// draft that was sent and no other, and opens the chat only over that draft.
 
 /** The chat that is starting in front of the window: what its pane draws. */
 export type StartingInFront = {
@@ -56,6 +60,11 @@ export type EnvironmentNewChatDeps = {
   create: typeof createEnvironmentChat
   /** Close New chat on purpose, which forgets its draft. */
   closeNewChat: () => void
+  /**
+   * Forget the draft that a chat was started from, unless it was changed
+   * since, and close New chat if it shows that draft. Answers whether it did.
+   */
+  closeSentNewChat: (sent: SentNewChatDraft) => boolean
   /** Draw the starting chat in front of the window. */
   showStarting: (starting: StartingInFront) => void
   /** Let the starting chat go, when it is still the one in front. */
@@ -100,6 +109,7 @@ export async function startEnvironmentNewChat(
   const folder = launch.noProject ? null : (launch.folder ?? launch.remoteWorkspaceRoot)
   // What New chat held as it was sent, for a refusal to hand back.
   const draft = instant ? readNewChatDraft(deps.draftKey) : null
+  const sent = sentNewChatDraft(deps.draftKey)
   if (instant) {
     deps.closeNewChat()
     const message: StartingChatMessage = {
@@ -223,7 +233,7 @@ export async function startEnvironmentNewChat(
   // The chat is that machine's, at the address it answered: opened here by
   // it, whatever kind of machine it is (`chat_view.open`), on the agent it
   // started with.
-  if (!instant) deps.closeNewChat()
+  const inFront = instant || deps.closeSentNewChat(sent)
   // A chat in a fresh container runs in that container, reached as any
   // saved machine is, by the machine that the answer names.
   const route = created.container ? containerRoute(created.container.machine) : launch.route
@@ -250,6 +260,10 @@ export async function startEnvironmentNewChat(
       launch.openLayout,
     )
   if (instant && !deps.startingInFront(commandId)) return
+  if (!inFront) {
+    started()
+    return
+  }
   const { landed } = deps.openChat(
     {
       route,
