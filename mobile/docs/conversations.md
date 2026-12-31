@@ -119,7 +119,8 @@ A desktop that does not answer leaves the list after about two minutes, without
 a word. One that refused this phone keeps its chats as they were last listed,
 and a line above them says why: it no longer accepts the phone, or the two
 speak different versions of the protocol, and then which side to update. A
-version refusal is never drawn as a desktop out of reach (`chatListFailureKind`).
+version refusal is never drawn as a desktop out of reach (`chatListFailureKind`),
+in the list or on Scheduled and Dog bots (`chatListUpdateLine`).
 
 The phone has no Working section and no By status view, so the desktop's
 rules for those have nothing to change here. A failed chat says Failed on its

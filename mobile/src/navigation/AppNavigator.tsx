@@ -806,7 +806,7 @@ export function AppNavigator() {
           // The home machine may be changed on another device while the maker is open.
           const place = route.params.residentId ? null : newResidentPlace(desktops, session?.deviceId ?? null);
           const makesOn = makerDesktop(place, desktop);
-          const why = place && !makesOn ? noNewResidentLine(place) : null;
+          const why = place && !makesOn ? noNewResidentLine(place, stale) : null;
           if (why) return <Gone onBack={() => navigation.goBack()} words={why} />;
           const back = () => navigation.goBack();
           if (route.params.residentId)

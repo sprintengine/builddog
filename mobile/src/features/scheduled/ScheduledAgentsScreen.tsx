@@ -29,7 +29,8 @@ import {
   type ScheduledAgentsApi,
 } from "../../api/scheduledAgents";
 import { useChatOffersOf } from "../../api/chatOffers";
-import { canReadWorkspaces } from "../conversations/conversationListLogic";
+import { useChats } from "../conversations/ChatsContext";
+import { canReadWorkspaces, chatListUpdateLine } from "../conversations/conversationListLogic";
 import { rowActing, rowDone, scheduledView, type ActingRows } from "./scheduledView";
 import { studioTargetOf } from "../../api/desktopStudio";
 import { copy } from "../../../../src/shared/copy";
@@ -82,6 +83,7 @@ export function ScheduledAgentsScreen({
     [readable],
   );
   const offersOf = useChatOffersOf(readable);
+  const { stale } = useChats();
   const [reads, setReads] = useState<Record<string, { read: PhoneScheduledAgents | null; error: string | null }>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -151,6 +153,7 @@ export function ScheduledAgentsScreen({
       name: desktop.session.desktopName,
       agents: desktop.read?.agents.length ?? null,
       failed: desktop.error !== null,
+      update: chatListUpdateLine(stale, desktop.session.deviceId),
     })),
   });
   const canMake = desktops.some(({ session, off }) => canOperateSchedules(session) && !off);
@@ -247,6 +250,11 @@ export function ScheduledAgentsScreen({
             </View>
           ))
         )}
+        {view.updates.map((line) => (
+          <Text key={line} style={styles.update}>
+            {line}
+          </Text>
+        ))}
         {view.unreachable.length > 0 ? <CantReach names={view.unreachable} onRetry={refresh} retrying={refreshing} /> : null}
       </ScrollView>
       <BottomSheet onClose={() => setPicked(null)} onDismiss={handoff.onDismiss} title={picked?.agent.title ?? copy.phone.scheduled.scheduledAgentsScreen.scheduledAgent} visible={picked !== null}>
@@ -310,6 +318,7 @@ const createStyles = ({ colors }: Theme) =>
       fontWeight: fontWeight.medium,
       color: colors.textMuted,
     },
+    update: { ...typography.body, color: colors.textMuted, padding: space.md },
     sheet: {
       gap: space.xs,
     },

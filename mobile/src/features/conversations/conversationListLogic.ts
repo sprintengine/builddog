@@ -1028,6 +1028,16 @@ export function chatListStaleWords(stale: ChatListStale, now: number): string {
   return `${lead} ${words.chatsFrom(formatTimestamp(new Date(stale.since).toISOString(), now))}`;
 }
 
+/**
+ * What to update, where that is why this desktop can't be read, else null. The
+ * chat list asks every desktop, so it knows, and a screen that got no answer
+ * of its own says this rather than that the desktop is out of reach.
+ */
+export function chatListUpdateLine(stale: readonly ChatListStale[], deviceId: string): string | null {
+  const entry = stale.find((each) => each.deviceId === deviceId && chatListNeedsUpdate(each.kind));
+  return entry ? chatListStaleWords({ ...entry, since: null }, 0) : null;
+}
+
 /** How often the list in front re-reads while nothing works. */
 export const CHAT_LIST_SLOW_POLL_MS = 3 * 60_000;
 /**
