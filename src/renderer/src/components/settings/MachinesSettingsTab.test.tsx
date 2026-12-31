@@ -617,4 +617,19 @@ test("the places that another machine shares follow this device's machines, and 
   const screen = document.body.querySelector('[role="dialog"]')
   expect(screen?.textContent).toContain('Permission denied.')
   expect(screen?.textContent).toContain('ssh build-box')
+
+  // Where a policy turns SSH machines off, the row says so, and there is nothing to press.
+  managed.policy = { version: 1, organization: 'Acme', limits: { sshMachines: { enabled: false } } }
+  try {
+    await act(async () => root.unmount())
+    root = createRoot(host)
+    await render()
+    const row = [...host.querySelectorAll('li')].find((each) => each.textContent?.includes('build-box'))
+    expect(row?.textContent).toContain('Acme doesn’t let BuildDog connect to SSH machines from this computer.')
+    expect([...(row?.querySelectorAll('button') ?? [])].some((each) => each.textContent?.includes('build-box'))).toBe(
+      false,
+    )
+  } finally {
+    managed.policy = null
+  }
 })
