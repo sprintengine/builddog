@@ -40,6 +40,9 @@ the question stays where it was asked with the option that was picked, and a
 click shows every option. The phone does the same.
 
 Remembered tool permissions are scoped to the conversation or workspace.
+A rule for files, or for a command that reads files, covers what is really in
+the workspace: the machine that holds the files follows every link first, and a
+name that leads out of the workspace, or that cannot be resolved, asks again.
 Requests that cannot be represented safely as a rule offer only a one-time
 decision. Deny-by-default requests focus Deny. Workspace rules can be reviewed
 and revoked. A remote client chooses a permanent rule only where the machine

@@ -658,6 +658,47 @@ export function approvalFilePath(request: ApprovalRuleRequest, workspaceRoot: st
   const path = typeof raw === 'string' && raw ? placedPath(raw, workspaceRoot) : null
   return path && normalizedPath(path)
 }
+/**
+ * The absolute path of a file as its request spells it, with any `..` left in:
+ * where that leads depends on the links before it, which only the machine that
+ * holds the files can follow.
+ */
+function pathAsWritten(raw: string, root: string): string {
+  return /^(?:\/|[A-Za-z]:[\\/])/u.test(raw) ? raw : `${root}/${raw}`
+}
+
+/**
+ * Every file that a request which a rule may cover names, for the machine that
+ * holds the files to follow the links on the way to each; null for a request
+ * that no rule covers. This module only reads text, so it cannot follow them.
+ */
+export function approvalRulePaths(request: ApprovalRuleRequest, workspaceRoot: string): string[] | null {
+  const candidate = approvalRuleCandidate(request, workspaceRoot)
+  if (!candidate) return null
+  const input = approvalInput(request.input)
+  if (candidate.matcher.type === 'path') {
+    const raw = namedPath(input)
+    return raw ? [pathAsWritten(raw, workspaceRoot)] : null
+  }
+  if (candidate.matcher.type !== 'command') return []
+  const { program } = candidate.matcher
+  if (!ARGUMENT_PROGRAMS.has(program) || TEXT_PROGRAMS.has(program)) return []
+  // Nothing says which words are files, so each one is taken as if it were. A
+  // word that names nothing on the disk resolves to a place in the workspace.
+  const words = commandWords(String(input.command ?? input.cmd ?? '')) ?? []
+  return words.slice(1).flatMap((word) => possibleFiles(word).map((file) => pathAsWritten(file, workspaceRoot)))
+}
+
+/** The file names that one word of a command may hold: the word, or what follows an option in it. */
+function possibleFiles(word: string): string[] {
+  if (!word.startsWith('-')) return word ? [word] : []
+  const equals = word.indexOf('=')
+  if (equals !== -1) return equals + 1 < word.length ? [word.slice(equals + 1)] : []
+  if (word.startsWith('--')) return []
+  // `-nfnotes.txt`: only the program knows where its letters end.
+  return Array.from(word.slice(2), (_, index) => word.slice(index + 2))
+}
+
 export function isPathWithinApprovalRoot(path: string, root: string): boolean {
   const normalized = normalizedPath(root)
   return Boolean(normalized && (path === normalized || path.startsWith(`${normalized.replace(/\/$/u, '')}/`)))

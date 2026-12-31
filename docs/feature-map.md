@@ -1224,6 +1224,9 @@ raise their own. Their "always allow" rules are listed and revoked in Settings â
 `src/main/agent-attention.test.ts`, `src/main/agent-keep-awake.test.ts`,
 `src/renderer/src/components/settings/ConversationApprovalSettings.remote.test.tsx`, and the wsl row's approval in
 `tests/cross-client/wsl.ts`.
+The rules are kept and matched in `src/main/conversation-approval-rules.ts` with
+`src/shared/conversation/approvalRules.ts`, and `src/main/workspace-links.ts` follows links before a rule answers.
+Test: `src/main/conversation-approval-rules.test.ts`.
 
 **The menu bar icon and its count** (macOS: the icon is there while the app runs, with the number of chats and
 long-lived agents that are working beside it; Windows and Linux: the icon shows only while the app runs with no window
