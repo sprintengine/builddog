@@ -47,6 +47,22 @@ test('policy check accepts a valid policy and prints its fingerprint', async () 
   assert.match(output.lines.join('\n'), new RegExp(policyFingerprint(checked.policy), 'u'))
 })
 
+test('policy check warns when the mirror of the extension catalogue names a file, and still accepts the policy', async () => {
+  const check = async (url: string) => {
+    const output = collect()
+    const policy = { ...good, limits: { feeds: { extensionCatalogue: { url } } } }
+    const code = await runPolicyCheck('/policies/p.json', output, files({ '/policies/p.json': JSON.stringify(policy) }))
+    assert.equal(code, 0, 'a policy that is valid stays valid')
+    return output.lines.join('\n')
+  }
+  assert.match(
+    await check('https://mirror.example.com/extensions/official.json'),
+    /limits\.feeds\.extensionCatalogue\.url: .*folder/u,
+  )
+  assert.doesNotMatch(await check('https://mirror.example.com/extensions/'), /extensionCatalogue/u)
+  assert.doesNotMatch(await check('https://mirror.example.com/v1.2/extensions'), /extensionCatalogue/u)
+})
+
 test('policy check names each problem by its path and fails', async () => {
   const output = collect()
   const code = await runPolicyCheck(

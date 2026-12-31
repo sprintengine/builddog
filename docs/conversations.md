@@ -438,7 +438,10 @@ back (`src/shared/visual-pick.ts`). The frame's page has a policy of its own,
 because a `srcdoc` frame takes on the app's, which refuses every inline script.
 The shell serves that page to a desktop window, and the web listener serves it
 at `/visual-frame` to a browser tab and an embedded chat
-(`src/shared/sealed-visual-host.ts`).
+(`src/shared/sealed-visual-host.ts`). There it also carries an empty
+`Connection-Allowlist`, because Chrome connects to the address that a visual
+sends its frame to before the policy blocks the visit. A browser that does not
+know that header has the policy alone.
 
 It works the same in a chat on a paired machine and in a browser tab: the
 comments are part of the message, and nothing about them is kept elsewhere. An

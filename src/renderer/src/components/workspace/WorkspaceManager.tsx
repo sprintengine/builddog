@@ -250,7 +250,7 @@ import {
   useRemoteScheduledAgent,
   type ScheduledAgentRef,
 } from './sidebar/useRemoteScheduledAgents'
-import { formatRunTimes } from './agentComposer/schedule/scheduleEditor'
+import { formatRunTimes } from '../../../../shared/schedule-editor'
 import { scheduledAgentScheduleWords, type ScheduledAgentView } from '../../../../shared/scheduled-agents'
 import { scheduledAgentRuns } from '../../utils/scheduledAgentRuns'
 import {
@@ -878,12 +878,11 @@ export default function WorkspaceManager() {
   // workspace is the one it shows, and claims what waited for it otherwise.
   useAgentEditorReveal(windowActiveWorkspaceId)
   // The pre-creation New Chat panel's scope. Present while the panel is open;
-  // folderPath is the project the chat lands in (null → inherit active),
-  // folderLabel names it in the panel's scoping chip, and connector is the
-  // connector the panel opened with attached (null for a plain New chat).
+  // folderPath is the project the chat lands in (null → inherit active), and
+  // connector is the connector the panel opened with attached (null for a
+  // plain New chat).
   const [newChatPanelState, setNewChatPanelState] = useState<{
     folderPath: string | null
-    folderLabel: string | null
     connector: AgentComposerConnector | null
     forcedSelection: AgentComposerSelection | null
     // Opened on the clock beside New chat: the panel starts switched to
@@ -3047,7 +3046,6 @@ export default function WorkspaceManager() {
       setStartingInFront(null)
       setNewChatPanelState({
         folderPath: resolved,
-        folderLabel: resolved ? newChatFolderLabel(resolved) : null,
         connector: connector ?? null,
         forcedSelection,
         ...(remoteProject ? { remoteProject } : {}),
@@ -3381,7 +3379,7 @@ export default function WorkspaceManager() {
     [workspaces, newChatPanelOpen],
   )
   const selectNewChatProject = (path: string) => {
-    setNewChatPanelState((prev) => (prev ? { ...prev, folderPath: path, folderLabel: newChatFolderLabel(path) } : prev))
+    setNewChatPanelState((prev) => (prev ? { ...prev, folderPath: path } : prev))
     rescopeOpenDraft(path)
   }
   // The parked draft is scoped to the project the person picks, not only the
@@ -3426,7 +3424,7 @@ export default function WorkspaceManager() {
     if (!dir) return
     // A folder opened here is a project from now on, as a clone is.
     useWorkspaceStore.getState().rememberProjectFolder(workspaceProjectRootOf({ folderPath: dir }) ?? dir, hostId)
-    setNewChatPanelState((prev) => (prev ? { ...prev, folderPath: dir, folderLabel: newChatFolderLabel(dir) } : prev))
+    setNewChatPanelState((prev) => (prev ? { ...prev, folderPath: dir } : prev))
     rescopeOpenDraft(dir)
   }
   // The New-chat selector's Import-from-Git clone lives HERE, not in the
@@ -3446,10 +3444,9 @@ export default function WorkspaceManager() {
     useWorkspaceStore.getState().rememberProjectFolder(cloned.path)
     setNewChatPanelState((prev) =>
       prev
-        ? { ...prev, folderPath: cloned.path, folderLabel: newChatFolderLabel(cloned.path) }
+        ? { ...prev, folderPath: cloned.path }
         : {
             folderPath: cloned.path,
-            folderLabel: newChatFolderLabel(cloned.path),
             connector: null,
             forcedSelection: null,
           },
@@ -4632,7 +4629,6 @@ export default function WorkspaceManager() {
     closeGlobalSurface()
     setNewChatPanelState({
       folderPath: local?.folderPath ?? null,
-      folderLabel: local ? newChatFolderLabel(local.folderPath) : null,
       connector: null,
       forcedSelection: null,
       mode: 'scheduled',

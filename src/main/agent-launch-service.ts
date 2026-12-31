@@ -384,10 +384,9 @@ export function createAgentLaunchService(deps: AgentLaunchServiceDeps): AgentLau
       visible: false,
       // The session's EXECUTION identity, without which the runtime reports no
       // agent-session exit for it at all (`agentSession?.executionId` gates the
-      // listener) and `resolveAgentExecutionId` never matches. Both are how an
-      // agent-backed automation run finalizes and how its teardown finds the
-      // terminal to kill, so a launch that omitted this would start runs that
-      // could never end. `TerminalView` supplied it on the old renderer path;
+      // listener). That exit is how whoever launched the agent hears that it
+      // ended, so a launch that omitted this would start agents that could
+      // never be reported as done. `TerminalView` supplied it on the old renderer path;
       // main supplies exactly the same shape now.
       agentSession: {
         executionId: sessionId,

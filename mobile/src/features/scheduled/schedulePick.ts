@@ -4,7 +4,7 @@
 // desktop's own `src/shared/cron.ts`.
 
 import { describeCronSchedule, nextCronRuns, parseCronSchedule } from "../../../../src/shared/cron";
-import { formatRunTimes, formatScheduleTime, parseScheduleTime, type ScheduleTime } from "./scheduleEditor";
+import { formatRunTimes, formatScheduleTime, parseScheduleTime, type ScheduleTime } from "../../../../src/shared/schedule-editor";
 import { sendTimeWords } from "./sendTime";
 import { copy } from "../../../../src/shared/copy";
 
@@ -45,16 +45,6 @@ export function readPickedSchedule(schedule: PickedSchedule, timezone: string, n
   if (schedule.once <= now) return { ok: false, message: copy.phone.scheduled.schedulePick.thatTimeHasPassed };
   const when = sendTimeWords(schedule.once, now);
   return { ok: true, words: copy.phone.scheduled.schedulePick.once(when), next: [when] };
-}
-
-/**
- * A time the list does not have yet: an hour after the last one, wrapping at
- * midnight, so "+ Time" never adds a duplicate a person then has to fix.
- */
-export function nextFreeTime(times: readonly ScheduleTime[]): ScheduleTime {
-  let candidate = ((times[times.length - 1] ?? 8 * 60) + 60) % (24 * 60);
-  while (times.includes(candidate)) candidate = (candidate + 60) % (24 * 60);
-  return candidate;
 }
 
 /**

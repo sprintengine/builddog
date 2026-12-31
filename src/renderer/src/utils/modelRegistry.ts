@@ -744,7 +744,7 @@ export function removeGitConflictTab(workspaceId: string, repoRoot: string, file
   return removeTabsWhere(workspaceId, isGitConflictTab(repoRoot, filePath))
 }
 
-export function focusComponentTab(workspaceId: string, component: string): boolean {
+function focusComponentTab(workspaceId: string, component: string): boolean {
   return focusTabWhere(workspaceId, isComponentTab(component))
 }
 
@@ -878,18 +878,6 @@ export function toggleEditorTab(workspaceId: string, name: string): boolean {
   // terminals/agents instead of stacking into the currently active terminal
   // tabset.
   return addEditorSurfaceNode(model, { type: 'tab', name, component })
-}
-
-export function focusOrAddComponentTab(workspaceId: string, component: string, name: string): boolean {
-  const model = models.get(workspaceId)
-  if (!model) return false
-  if (focusComponentTab(workspaceId, component)) return true
-
-  const targetTabset = activeContentTabset(model)
-  if (!targetTabset) return false
-
-  model.doAction(Actions.addNode({ type: 'tab', name, component }, targetTabset.getId(), DockLocation.CENTER, -1, true))
-  return true
 }
 
 export type CrossWorkspaceTabSpec = {

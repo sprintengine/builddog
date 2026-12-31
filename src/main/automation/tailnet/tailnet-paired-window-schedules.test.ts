@@ -108,7 +108,6 @@ test('A paired machine’s schedules read back as this machine’s own list does
   try {
     const answer = await pairedScheduledAgents(machine.machine)
     assert.ok(answer.ok, answer.ok ? '' : answer.message)
-    assert.equal(answer.canCreate, true)
     assert.equal(answer.pausedAll, null)
     assert.equal(answer.agents.length, 1, 'a row it cannot read is left out')
     const [agent] = answer.agents

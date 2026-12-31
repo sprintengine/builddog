@@ -1,7 +1,7 @@
 # Containers on Windows
 
-Implementation plan, 2026-12-13. Status: approved by the owner on 2026-12-13,
-to be built on the feature branch `feat/windows-containers`.
+Implementation plan, 2026-12-13. Status: built, 2026-12-13. The work and its
+order below are history; the rest is how it works now.
 
 ## Decision
 

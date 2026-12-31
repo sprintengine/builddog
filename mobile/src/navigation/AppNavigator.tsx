@@ -13,7 +13,6 @@ import { CommonActions, type NavigationState } from "@react-navigation/native";
 import { Text } from "react-native";
 import { createNativeStackNavigator, type NativeStackNavigationProp } from "@react-navigation/native-stack";
 
-import { pairingMay } from "../api/pairingGrant";
 import { useReducedMotion } from "../components/motion";
 import { buildNotices, splitNotices, bellCount } from "../features/notices/noticesLogic";
 import { useNotices } from "../features/notices/NoticesContext";
@@ -52,6 +51,7 @@ import type { StudioEditorShown } from "../../../packages/studio-protocol/src/pu
 import { ConversationFileDiffScreen } from "../features/conversations/ConversationFileDiffScreen";
 import { PullRequestFileScreen } from "../features/pullRequests/PullRequestFileScreen";
 import { PullRequestScreen } from "../features/pullRequests/PullRequestScreen";
+import { pullRequestDesktopOf } from "../features/pullRequests/pullRequestView";
 import { openPullRequest } from "../features/conversations/ChatMarkViews";
 import { NewChatScreen } from "../features/conversations/NewChatScreen";
 import { routesAfterNewChat, routesAfterRefusedStart, routesAfterSchedule } from "../features/conversations/launchLogic";
@@ -290,10 +290,9 @@ export function AppNavigator() {
   // desktop holds to `workspace:operate`); elsewhere in the browser, as before.
   // A desktop too old to serve them says so on the viewer, which offers the
   // browser from there.
-  const viewsPullRequests = (deviceId: string) => {
-    const paired = sessions.find((candidate) => candidate.deviceId === deviceId);
-    // The desktop reads a pull request in full for a pairing that may operate it.
-    return !!paired && pairingMay(paired, "workspace:operate");
+  const pullRequestOpener = (deviceId: string, open: (params: HomeStackParamList["PullRequest"]) => void) => {
+    const desktopId = pullRequestDesktopOf(sessions, deviceId);
+    return desktopId === null ? null : (url: string) => open({ deviceId: desktopId, url });
   };
 
   /** A sub-agent's chat over the chat that started it, or the words on where it can be opened. */
@@ -324,9 +323,8 @@ export function AppNavigator() {
         // Back leads to the chat that is under it, which owns it unless a subagent made it.
         { ...chat, ...artifact, over: artifact.agentId === undefined },
       )) satisfies OpenArtifact,
-    onOpenPullRequest: viewsPullRequests(chat.deviceId)
-      ? (url: string) => navigation.push("PullRequest", { deviceId: chat.deviceId, url })
-      : undefined,
+    // not-copy: this is a route name that the navigator matches, and no person reads it.
+    onOpenPullRequest: pullRequestOpener(chat.deviceId, (params) => navigation.push("PullRequest", params)) ?? undefined,
   });
   /** The same for a chat on a screen of its own, which also opens linked chats and extensions' panels. */
   const chatScreenPushes = (navigation: NativeStackNavigationProp<HomeStackParamList>, chat: ChatParams) => ({
@@ -400,9 +398,8 @@ export function AppNavigator() {
             onOpenNotices={() => navigation.navigate("Notices")}
             // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenAgents={() => navigation.navigate("Residents")}
-            onOpenPullRequest={(deviceId) =>
-              viewsPullRequests(deviceId) ? (url) => navigation.navigate("PullRequest", { deviceId, url }) : null
-            }
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
+            onOpenPullRequest={(deviceId) => pullRequestOpener(deviceId, (params) => navigation.navigate("PullRequest", params))}
             // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenScheduled={() => navigation.navigate("Scheduled")}
             onOpenProject={(project) => openProject(navigation, project)}

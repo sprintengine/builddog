@@ -62,9 +62,6 @@ export type ExtensionsApi = {
   installMarketplacePluginFromRegistry(
     input: MarketplacePluginRegistryInstallInput,
   ): Promise<MarketplacePluginRegistryInstallResult>
-  updateMarketplacePluginFromRegistry(
-    input: MarketplacePluginRegistryInstallInput,
-  ): Promise<MarketplacePluginRegistryInstallResult>
   pluginsList(): Promise<PluginRegistryListResult>
   pluginsDetectAvailability(input?: PluginDetectAvailabilityInput): Promise<PluginAvailabilityResult>
   /** What launching a CLI at these settings would run. */
@@ -140,11 +137,6 @@ export const extensionsApi: ExtensionsApi = {
   installMarketplacePluginFromRegistry: (input) =>
     answered(
       () => extensions.act('marketplace.install', input),
-      (message) => ({ ok: false, message }),
-    ),
-  updateMarketplacePluginFromRegistry: (input) =>
-    answered(
-      () => extensions.act('marketplace.update', input),
       (message) => ({ ok: false, message }),
     ),
   pluginsList: () => clis.call('cliPlugins.list', {}),

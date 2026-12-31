@@ -201,8 +201,9 @@ const pairings: Array<[string, (mesh: TailnetMeshService) => Promise<MeshConnect
       wire.collectPairingFromMachine.mockResolvedValue({ ok: true, value: { status: 'approved', ...approved } })
       const asked = await mesh.requestPairing({ endpoint: BUILD_BOX })
       assert.ok(asked.ok)
-      const collected = await mesh.collectPairing(asked.request.requestId)
-      return collected.ok && collected.status === 'approved' ? collected.connection : null
+      // The mesh asks again by itself until the other machine has answered.
+      await vi.advanceTimersByTimeAsync(2_000)
+      return mesh.listConnections()[0] ?? null
     },
   ],
   [

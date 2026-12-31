@@ -8,13 +8,6 @@ export type { AgentExecution } from './agent-state'
 // the runtime's generic seams: an agent a module started is identified by the
 // record's `ownerModuleId`, never by an enum member on the agent record.
 
-// A live agent execution surfaced by the runtime inventory, tagged with the
-// owning system so a module can filter the inventory down to its own sessions.
-export type LiveAgentExecution = {
-  system: AgentSessionSystem
-  executionId: string
-}
-
 // Fired by the runtime when any agent session's process exits. Listeners filter
 // on `system` to react only to their own executions. `agentId` rides alongside
 // `executionId` so a consumer can correlate on (workspaceId, agentId) — the pair

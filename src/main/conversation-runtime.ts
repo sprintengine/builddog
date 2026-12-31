@@ -197,6 +197,7 @@ import {
 } from '../shared/conversation/permissionModes'
 import { errorMessage } from '../shared/errors'
 import { isRecord } from '../shared/records'
+import { replyOpeningAfter } from '../shared/reply-opening'
 import { getConversationProviderById } from './plugin-registry-instance'
 import { ProviderSecretStore } from './secret-store'
 import {
@@ -4438,7 +4439,7 @@ export class ConversationRuntime {
     } else if (event.type === 'content_delta' && typeof event.payload?.text === 'string') {
       // The opening is the sidebar's preview; the end is where an agent puts
       // its conclusion, which a launch notice quotes.
-      session.lastAssistantText = replyTextAfter(session.lastAssistantText ?? '', event.payload).slice(0, 240)
+      session.lastAssistantText = replyOpeningAfter(session.lastAssistantText ?? '', event.payload, 240)
       session.lastAssistantTail = replyTextAfter(session.lastAssistantTail ?? '', event.payload).slice(
         -LAST_ASSISTANT_TAIL_CHARS,
       )

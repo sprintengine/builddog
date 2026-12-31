@@ -34,12 +34,12 @@ export type PolicyField =
 
 const words = copy.shared.policy.keys
 
-const feed = (doc: string): PolicyField => ({
+const feed = (doc: string, urlDoc: string = words.feedUrl): PolicyField => ({
   kind: 'object',
   doc,
   fields: {
     enabled: { kind: 'boolean', doc: words.feedEnabled },
-    url: { kind: 'string', format: 'https-url', doc: words.feedUrl },
+    url: { kind: 'string', format: 'https-url', doc: urlDoc },
   },
 })
 
@@ -103,7 +103,7 @@ export const MANAGED_POLICY_SCHEMA: Extract<PolicyField, { kind: 'object' }> = {
             skillSources: feed(words.feedSkillSources),
             modelManifest: feed(words.feedModelManifest),
             marketplace: feed(words.feedMarketplace),
-            extensionCatalogue: feed(words.feedExtensionCatalogue),
+            extensionCatalogue: feed(words.feedExtensionCatalogue, words.feedFolderUrl),
             agentRegistry: feed(words.feedAgentRegistry),
           },
         },

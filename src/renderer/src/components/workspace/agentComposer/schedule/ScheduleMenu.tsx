@@ -17,7 +17,7 @@ import { describeCronSchedule, parseCronSchedule } from '../../../../../../share
 import { useRelativeNow } from '../../../../hooks/useRelativeNow'
 import { readPickedSchedule } from './SchedulePicker'
 import { readRecentSchedules } from './recentSchedules'
-import { editorStateFromCron } from './scheduleEditor'
+import { editorStateFromCron } from '../../../../../../shared/schedule-editor'
 import {
   dateFieldValue,
   defaultSendAt,

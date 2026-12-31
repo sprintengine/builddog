@@ -23,7 +23,6 @@ import {
   CONFINED_FILE_LINKED,
   CONFINED_READ_MAX_BYTES,
   copyConfinedDirectory,
-  isConfinedFileTooLarge,
   readConfinedFile,
   realFolderPath,
   writeConfinedFile,
@@ -98,7 +97,7 @@ describe.runIf(posix)('confined file reads and writes', () => {
     await writeFile(path, '')
     await truncate(path, 1024 * 1024 * 1024)
     const started = Date.now()
-    await assert.rejects(readConfinedFile(path), (error) => isConfinedFileTooLarge(error))
+    await assert.rejects(readConfinedFile(path), { code: 'ECONFINEDTOOLARGE' })
     assert.ok(Date.now() - started < 1000, 'refused without reading it')
 
     await truncate(path, CONFINED_READ_MAX_BYTES + 1)
@@ -111,9 +110,7 @@ describe.runIf(posix)('confined file reads and writes', () => {
     assert.equal((await readConfinedFile(path)).byteLength, CONFINED_READ_MAX_BYTES, 'the limit itself reads')
 
     const small = join(folder, 'small.md')
-    await assert.rejects(writeConfinedFile(small, 'x'.repeat(11), { maxBytes: 10 }), (error) =>
-      isConfinedFileTooLarge(error),
-    )
+    await assert.rejects(writeConfinedFile(small, 'x'.repeat(11), { maxBytes: 10 }), { code: 'ECONFINEDTOOLARGE' })
     await assert.rejects(stat(small), { code: 'ENOENT' })
     await writeConfinedFile(small, 'x'.repeat(10), { maxBytes: 10 })
     assert.equal(await readConfinedFile(small, 'utf-8'), 'x'.repeat(10))

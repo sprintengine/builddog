@@ -70,6 +70,13 @@ async function handOutWork(ui) {
 
 const question = (ui) => ui.page.locator('[data-transcript-foot] [data-subagent-request]')
 
+/** The right side, which a small window puts away until it is asked for. */
+async function showSide(ui) {
+  const show = ui.page.getByRole('button', { name: 'Show the right side' })
+  if (await show.isVisible()) await show.click()
+  await ui.waitFor(ui.page.getByRole('button', { name: 'Hide the right side' }))
+}
+
 /** The other screens show a sidebar with no project in it. */
 async function deleteProject(ui) {
   await ui.dismiss()
@@ -122,6 +129,7 @@ export default [
       await ui.typeInComposer('!thread Redesign the checkout :: !artifact page')
       await ui.press('Enter')
       await ui.waitFor(ui.page.locator('[data-project-group=review], [data-project-count=review]').first())
+      await showSide(ui)
       for (const tool of ['Files', 'Git']) {
         await ui.page.getByRole('button', { name: 'Open a tab here' }).last().click()
         await ui.page
@@ -182,6 +190,7 @@ export default [
       await makeProject(ui)
       await ui.typeInComposer('!routine Check the open pull requests :: 0 9 * * 1-5 :: Say which of them need work')
       await ui.press('Enter')
+      await showSide(ui)
       await ui.page.getByRole('button', { name: 'Actions for Check the open pull requests' }).click()
       await ui.waitFor(ui.page.getByRole('menuitem', { name: 'Pause' }))
     },

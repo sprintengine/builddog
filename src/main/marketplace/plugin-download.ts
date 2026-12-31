@@ -44,8 +44,6 @@ export type ClaudeCodePluginDownloadResult =
       stagedPath: string
       /** Skill folder names under the plugin's skills/ dir (each has a SKILL.md). */
       skillDirs: string[]
-      /** The plugin's own name from .claude-plugin/plugin.json. */
-      claudeName: string
       /** The bundled content identity (`bundled:<digest>`) the pin is taken from. */
       resolvedRef: string
       /** The staged listing, for a trust prompt to disclose and an install to re-check. */
@@ -188,7 +186,6 @@ export async function downloadClaudeCodePluginSource(
       stagedPath: stage,
       skillDirs,
       metadataOnlySkills,
-      claudeName: entry.name,
       resolvedRef,
       pin: {
         manifestSha256: sha256Hex(Buffer.from(resolvedRef, 'utf8')),

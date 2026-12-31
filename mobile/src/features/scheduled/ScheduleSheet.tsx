@@ -22,12 +22,13 @@ import {
   cronFromEditorState,
   editorStateFromCron,
   formatScheduleTime,
+  nextFreeTime,
   switchTab,
   type ScheduleEditorState,
   type ScheduleTab,
   type ScheduleTime,
-} from "./scheduleEditor";
-import { nextFreeTime, readPickedSchedule, readSchedule, typedTime, type PickedSchedule } from "./schedulePick";
+} from "../../../../src/shared/schedule-editor";
+import { readPickedSchedule, readSchedule, typedTime, type PickedSchedule } from "./schedulePick";
 import {
   defaultSendAt,
   minutesOfDay,

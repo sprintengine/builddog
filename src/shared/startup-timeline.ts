@@ -181,9 +181,6 @@ export type StartupTimelineReport = {
   missing: StartupMarkId[]
   rows: StartupTimelineRow[]
   spans: StartupTimelineSpan[]
-  // Offset of the last mark received — the full measured boot, not just the
-  // part the user waits through (see the `time-to-app` span for that).
-  lastMarkMs: number
 }
 
 type StartupTimelineTimers = {
@@ -305,7 +302,6 @@ function buildStartupTimelineReport({
     missing,
     rows,
     spans,
-    lastMarkMs: rows.length > 0 ? rows[rows.length - 1].offsetMs : 0,
   }
 }
 

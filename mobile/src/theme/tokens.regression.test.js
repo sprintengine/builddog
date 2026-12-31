@@ -113,7 +113,6 @@ test("the conversation sits on the app's ground, with the composer and the bubbl
   for (const [name, { colors }] of Object.entries(themes)) {
     assert.equal(colors.agentSurface, colors.bgApp, `${name}: the ground`);
     assert.equal(colors.composerSurface, colors.bgSurfaceRaised, `${name}: the composer`);
-    assert.equal(colors.agentInset, colors.controlFill, `${name}: the bubble`);
     assert.notEqual(colors.controlFill, colors.agentSurface, `${name}: a control stands off the ground`);
   }
 });

@@ -8,7 +8,7 @@
 // fixed English names rather than the locale's, as `formatRunTimes` builds
 // them, so every engine draws them alike.
 
-import { formatScheduleTime } from "./scheduleEditor";
+import { formatScheduleTime } from "../../../../src/shared/schedule-editor";
 import {
   laterSendTimes as laterTimes,
   minutesOfDay,

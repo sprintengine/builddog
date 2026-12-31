@@ -10,7 +10,7 @@ import { controlSize, fontWeight, iconSize, radius, raisedControl, space, touchS
 import { ModelPickerSheet } from "../../conversations/ModelPickerSheet";
 import type { CliRuntime } from "../../conversations/launchLogic";
 import { keptEffort, modelLevels, newChatProviders } from "../../conversations/modelPickerLogic";
-import { formatScheduleTime, parseScheduleTime } from "../../scheduled/scheduleEditor";
+import { formatScheduleTime, parseScheduleTime } from "../../../../../src/shared/schedule-editor";
 import { minutesOfDay, withDayOffset, withMinutesOfDay } from "../../scheduled/sendTime";
 import {
   callbackOf,

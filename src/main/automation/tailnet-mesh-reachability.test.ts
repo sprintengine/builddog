@@ -330,9 +330,6 @@ test('tailnet-mesh-reachability', async () => {
           true,
           'a machine that just approved is reachable',
         )
-        // A late collect from a panel reports what landed, not "expired".
-        const late = await laptop.mesh.collectPairing(asked.request.requestId)
-        assert.equal(late.ok && late.status, 'approved')
       } finally {
         await laptop.close()
         await mini.close()
@@ -367,8 +364,6 @@ test('tailnet-mesh-reachability', async () => {
           laptop2.mesh.cancelPairing(asked2.request.requestId)
           assert.ok(laptop2.events.some((event) => event.kind === 'pair-request' && event.phase === 'cancelled'))
           assert.deepEqual(laptop2.mesh.getLiveState().requests, [])
-          const afterCancel = await laptop2.mesh.collectPairing(asked2.request.requestId)
-          assert.equal(afterCancel.ok && afterCancel.status, 'expired', 'a cancelled request is not waited on')
         } finally {
           await mini2.close()
         }

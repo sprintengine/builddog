@@ -1,5 +1,4 @@
-import { execFile } from 'node:child_process'
-import { parsePsProcessRows, type PsProcessRow } from './child-process-metrics'
+import { defaultRunPs, parsePsProcessRows, type PsProcessRow } from './child-process-metrics'
 import type { TerminalKind, WorkspaceMemorySample, WorkspaceTerminalMemorySample } from '../shared/electron-api'
 
 // Per-workspace memory attribution for the diagnostics panel. The flat
@@ -122,15 +121,4 @@ export async function sampleWorkspaceMemory(
   } catch {
     return []
   }
-}
-
-function defaultRunPs(): Promise<string> {
-  return new Promise((resolve) => {
-    execFile(
-      'ps',
-      ['-axo', 'pid=,ppid=,rss=,pcpu=,comm=,args='],
-      { timeout: 2_000, maxBuffer: 4 * 1024 * 1024 },
-      (error, stdout) => resolve(error ? '' : stdout),
-    )
-  })
 }

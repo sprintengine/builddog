@@ -1,9 +1,25 @@
 import type { PullRequestDetail, PullRequestDiffPage } from "../../api/pullRequests";
 import { copy } from "../../../../src/shared/copy";
+import type { MobileSession } from "../../api/types";
+import { pairingMay } from "../../api/pairingGrant";
+import { desktopIdOf } from "../conversations/containerChats";
 
 // What the pull request viewer says, as words: the state, the checks, the
 // reviews and comments. Kept free of React Native so the regression suite
 // reads the same sentences the screen draws.
+
+/**
+ * The paired desktop that a chat's pull request is read through, or null where
+ * it opens in the browser: the desktop reads one in full for a pairing that may
+ * operate it. A chat in one of its containers, or on one of its WSL, SSH or
+ * other machines, is read through the desktop too, since GitHub gives the same
+ * answer there.
+ */
+export function pullRequestDesktopOf(sessions: readonly MobileSession[], deviceId: string): string | null {
+  const desktopId = desktopIdOf(deviceId);
+  const paired = sessions.find((session) => session.deviceId === desktopId);
+  return paired && pairingMay(paired, "workspace:operate") ? desktopId : null;
+}
 
 export type PullRequestTone = "toneGood" | "toneError" | "toneWarn" | "toneMerged" | "textMuted";
 

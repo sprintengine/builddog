@@ -2,7 +2,7 @@ import type { JSX } from 'react'
 
 import type { ResidentRoutine, ResidentSchedule } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
-import { formatRunTimes } from '../workspace/agentComposer/schedule/scheduleEditor'
+import { formatRunTimes } from '../../../../shared/schedule-editor'
 import { readSchedule } from '../workspace/agentComposer/schedule/SchedulePicker'
 
 // When a routine runs and how it stands, in words: for a dog bot's routines and

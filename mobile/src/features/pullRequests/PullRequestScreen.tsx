@@ -306,7 +306,6 @@ const createStyles = ({ colors }: Theme) =>
     sectionTitle: { ...typography.meta, fontWeight: fontWeight.medium, color: colors.textSubtle },
     block: { gap: space.sm },
     title: { ...typography.heading, color: colors.textPrimary },
-    body: { ...typography.body, color: colors.textPrimary },
     rowTitle: { ...typography.body, fontWeight: fontWeight.medium, color: colors.textPrimary },
     meta: { ...typography.meta, color: colors.textMuted },
     excerpt: { ...typography.meta, color: colors.textDefault },

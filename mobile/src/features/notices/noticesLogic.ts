@@ -76,7 +76,10 @@ export interface NoticeBuildInput {
  */
 export function buildNotices(input: NoticeBuildInput): Notice[] {
   const notices: Notice[] = [];
-  const machineOf = (deviceId: string) => ((input.machines?.size ?? 0) > 1 ? (input.machines?.get(deviceId) ?? null) : null);
+  // A chat in a container or on one of a desktop's machines is on no paired
+  // machine itself: its row says where it runs.
+  const machineOf = (deviceId: string, host?: ConversationThread["host"]) =>
+    (input.machines?.size ?? 0) > 1 ? (input.machines?.get(deviceId) ?? host?.label ?? null) : null;
 
   for (const row of input.chats) {
     const { thread } = row;
@@ -93,7 +96,7 @@ export function buildNotices(input: NoticeBuildInput): Notice[] {
         title: thread.phase === "waiting_for_approval" ? copy.phone.notices.noticesLogic.needsApproval(title) : copy.phone.notices.noticesLogic.askedAQuestion(title),
         message: null,
         context,
-        machine: machineOf(row.deviceId),
+        machine: machineOf(row.deviceId, thread.host),
         at: thread.updatedAt,
         target,
       });
@@ -114,7 +117,7 @@ export function buildNotices(input: NoticeBuildInput): Notice[] {
         title: copy.phone.notices.noticesLogic.finished(title),
         message: null,
         context,
-        machine: machineOf(row.deviceId),
+        machine: machineOf(row.deviceId, thread.host),
         at: ended,
         target,
       });

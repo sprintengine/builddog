@@ -20,13 +20,17 @@ export function spellcheckAllowed(): boolean {
  * Hold a session's spellchecker to the policy. It runs before the first
  * window opens, because Chromium reads the download address once, when the
  * spellchecker first starts.
+ *
+ * It also turns the spellchecker on where the policy allows it. Electron
+ * keeps the last choice in the profile on disk, so without this the
+ * spellchecker would stay off after a policy that turned it off was lifted.
+ * BuildDog has no setting for it, so no choice of the person's is undone.
  */
 export function applySpellcheckPolicy(
   session: Pick<Session, 'setSpellCheckerEnabled' | 'setSpellCheckerDictionaryDownloadURL'>,
 ): void {
   const policy = machinePolicy()
-  if (!policy) return
   const url = policySpellcheckDictionaryUrl(policy)
   if (url) session.setSpellCheckerDictionaryDownloadURL(url.endsWith('/') ? url : `${url}/`)
-  if (!policyAllows(policy, 'spellcheck')) session.setSpellCheckerEnabled(false)
+  session.setSpellCheckerEnabled(policyAllows(policy, 'spellcheck'))
 }

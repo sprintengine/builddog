@@ -43,9 +43,8 @@ import type { ExtensionPermission } from './permissions.js'
 
 /**
  * What whoever set a call off must hold: a Studio protocol permission, `owner`
- * (the person), or `terminals` (the person, from somewhere that reaches this
- * machine's terminals: never a browser tab, which Studio refuses its terminals
- * whoever holds it).
+ * (the person), or `terminals` (the person too, from any of their clients, a
+ * browser tab included; its refusal speaks of this machine's terminals).
  */
 export type ExtensionInvokerRequirement =
   | 'workspace:read'
@@ -258,9 +257,9 @@ export const EXTENSION_HOST_SERVICES: readonly ExtensionHostService[] = [
   },
   {
     // The person's terminals: theirs alone, as Studio's own terminal methods
-    // are, so no paired device, phone, other app or browser tab (an owner's
-    // included) reaches one through an extension (extension-terminals.ts adds
-    // an agent's ceiling).
+    // are, from any of their clients, a browser tab included. No paired device,
+    // phone or other app reaches one through an extension
+    // (extension-terminals.ts adds an agent's ceiling).
     key: 'terminals.module-service',
     via: 'getTerminalService',
     providedBy: 'agent-runtime',

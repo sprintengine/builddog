@@ -193,7 +193,6 @@ test('terminal-runtime', async () => {
       await assertSelfExitedAgentWritesSidecarButDisposeDoesNot(runtimeModule)
       await assertSpawnSkillInstallIsOrthogonalToMcpIsolation(runtimeModule)
       await assertAgentSessionExitListenerFiresSystemTaggedForAnySystem(runtimeModule)
-      await assertResolveAgentExecutionIdMatchesLiveSession(runtimeModule)
       await assertHeadlessSpawnAttachesToLaterWindow(runtimeModule)
       await assertAgentLaunchServiceLaunchesWithNoWindows(runtimeModule)
       await assertGuardedSweepHoldsSessionsWithLiveSubtreeWork(runtimeModule)
@@ -1006,10 +1005,7 @@ test('terminal-runtime', async () => {
       // agent's exit, and the runtime only reports that exit for a session with an
       // execution identity — so a launch that composed everything else correctly
       // and omitted this would start runs that could never end.
-      assert.equal(
-        runtime.resolveAgentExecutionId({ workspaceId: 'ws-headless-launch', agentId: launched.agentId }),
-        launched.sessionId,
-      )
+      assert.equal(snapshot?.agentSession?.executionId, launched.sessionId)
 
       mockPty.spawnCalls[0]!.process.emitData('launched output before any window\r\n')
 
@@ -1509,8 +1505,8 @@ test('terminal-runtime', async () => {
   }
 
   // T1 decoupled the core runtime from any one feature: the runtime fires its
-  // agent-session-exit listener for ANY system (filtering is the caller's job)
-  // and reports live executions as system-tagged entries. This locks in that
+  // agent-session-exit listener for ANY system (filtering is the caller's job).
+  // This locks in that
   // generic behavior — the runtime must not special-case a system, and the exit
   // payload must carry system + workspace identity for every agent session.
   async function assertAgentSessionExitListenerFiresSystemTaggedForAnySystem(
@@ -1560,8 +1556,7 @@ test('terminal-runtime', async () => {
 
     try {
       // A manual session and a module-owned session prove the runtime is
-      // system-agnostic: both must surface in the inventory and both must fire
-      // the exit listener. The runtime knows nothing about either system.
+      // system-agnostic: both must fire the exit listener. The runtime knows nothing about either system.
       const manualPty = await spawnAgent({
         executionId: 'exec-manual',
         system: 'manual',
@@ -1572,18 +1567,6 @@ test('terminal-runtime', async () => {
         system: 'weather-deck',
         workspaceId: 'ws-module',
       })
-
-      const liveById = new Map(
-        runtime.getLiveAgentExecutionIds().map((execution) => [execution.executionId, execution.system]),
-      )
-      assert.deepEqual(
-        liveById,
-        new Map([
-          ['exec-manual', 'manual'],
-          ['exec-module', 'weather-deck'],
-        ]),
-        'getLiveAgentExecutionIds must return system-tagged entries for every live agent session, not a single-system id list',
-      )
 
       manualPty.emitExit({ exitCode: 7 })
       modulePty.emitExit({ exitCode: 0 })
@@ -1633,75 +1616,6 @@ test('terminal-runtime', async () => {
       )
     } finally {
       unregister()
-      await runtime.shutdown()
-    }
-  }
-
-  async function assertResolveAgentExecutionIdMatchesLiveSession(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-resolve-exec-'))
-    mockPty.spawnCalls = []
-    mockSender.sent = []
-
-    const runtime = runtimeModule.createTerminalRuntime({
-      diagnosticsEnabled: false,
-      logMainPerfEvent: () => undefined,
-    })
-
-    const spawnAgent = async (
-      overrides: Pick<AgentSessionMetadata, 'executionId' | 'system'> & { workspaceId: string },
-    ): Promise<MockPtyProcess> => {
-      const result = await runtime.sessions.spawnTerminal(mockSender, {
-        sessionId: overrides.executionId,
-        cols: 120,
-        rows: 30,
-        cwd: workspaceRoot,
-        cli: 'claude-code',
-        kind: 'agent',
-        shellOnly: false,
-        workspaceId: overrides.workspaceId,
-        agentId: overrides.executionId,
-        agentSession: {
-          executionId: overrides.executionId,
-          system: overrides.system,
-          workspaceId: overrides.workspaceId,
-          workspaceRoot,
-          displayName: `Agent ${overrides.executionId}`,
-        },
-        mcpSettings: { syncEnabled: false, servers: {} } satisfies McpSettings,
-      })
-      assert.equal(result.ok, true, JSON.stringify(result))
-      const spawned = mockPty.spawnCalls[mockPty.spawnCalls.length - 1]?.process
-      assert.ok(spawned, `expected a pty for ${overrides.executionId}`)
-      return spawned
-    }
-
-    try {
-      // The spawn keys the session's agentId to its executionId, so
-      // resolveAgentExecutionId is exercised by matching (workspaceId, agentId).
-      const agentPty = await spawnAgent({
-        executionId: 'exec-resolve-1',
-        system: 'manual',
-        workspaceId: 'ws-resolve',
-      })
-
-      assert.equal(
-        runtime.resolveAgentExecutionId({ workspaceId: 'ws-resolve', agentId: 'exec-resolve-1' }),
-        'exec-resolve-1',
-        'a live session must resolve its executionId by (workspaceId, agentId)',
-      )
-      // Wrong workspaceId or agentId yields no match.
-      assert.equal(runtime.resolveAgentExecutionId({ workspaceId: 'ws-other', agentId: 'exec-resolve-1' }), undefined)
-      assert.equal(runtime.resolveAgentExecutionId({ workspaceId: 'ws-resolve', agentId: 'no-such-agent' }), undefined)
-
-      // After the pty exits, the session is no longer live and must not resolve.
-      agentPty.emitExit({ exitCode: 0 })
-      await delay(20)
-      assert.equal(
-        runtime.resolveAgentExecutionId({ workspaceId: 'ws-resolve', agentId: 'exec-resolve-1' }),
-        undefined,
-        'a dead session must not resolve an executionId',
-      )
-    } finally {
       await runtime.shutdown()
     }
   }

@@ -19,7 +19,7 @@ import { useNow } from "../../components/useNow";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
-import { localTimeZone } from "../scheduled/scheduleEditor";
+import { localTimeZone } from "../../../../src/shared/schedule-editor";
 import { DEFAULT_SCHEDULE_CRON, readSchedule } from "../scheduled/schedulePick";
 import { ScheduleSheet } from "../scheduled/ScheduleSheet";
 

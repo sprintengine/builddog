@@ -217,7 +217,7 @@ import {
 } from '../../../../../shared/extension-scaffold'
 import { ScheduleSlashPicker, type ScheduleSlashPickerHandle } from './schedule/ScheduleSlashPicker'
 import { CHAT_COMPOSER_PLACEHOLDER } from './composerPlaceholder'
-import { localTimeZone } from './schedule/scheduleEditor'
+import { localTimeZone } from '../../../../../shared/schedule-editor'
 import { sendTimeWords } from './schedule/sendTime'
 import { rememberSchedule } from './schedule/recentSchedules'
 import { selectModuleEnabled } from '../../../modules'

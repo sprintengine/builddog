@@ -6,6 +6,7 @@ import { expect, test, vi } from 'vitest'
 const browserSession = Object.assign(new EventEmitter(), {
   getUserAgent: () => 'Mozilla/5.0 Chrome/140.0',
   setUserAgent: () => {},
+  setSpellCheckerEnabled: () => {},
   setPermissionRequestHandler: () => {},
   setPermissionCheckHandler: () => {},
 })

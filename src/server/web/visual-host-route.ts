@@ -19,6 +19,10 @@ export const visualHostRoute: WebExtraRoute = ({ request, response, url }) => {
   response.writeHead(200, {
     ...AUTHENTICATED_HEADERS,
     'Content-Security-Policy': VISUAL_HOST_POLICY,
+    // The policy blocks a visual that sends its own frame to an address, but
+    // Chrome has opened a connection to that address by then. This names the
+    // addresses that the page and the frames in it may connect to: none.
+    'Connection-Allowlist': '()',
     'Content-Type': 'text/html; charset=utf-8',
     'Content-Length': String(body.byteLength),
     'Cache-Control': 'no-store',

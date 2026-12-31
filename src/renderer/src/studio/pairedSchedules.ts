@@ -104,7 +104,7 @@ export async function pairedScheduledAgents(
   }))
   if (!answer.ok) return answer
   const { listed, operate, turnedOff } = answer.value
-  return { ...scheduledAgentsOf(listed), canCreate: true, canEdit: true, operate, turnedOff }
+  return { ...scheduledAgentsOf(listed), operate, turnedOff }
 }
 
 /** Run now, pause, resume or close one of them there. */

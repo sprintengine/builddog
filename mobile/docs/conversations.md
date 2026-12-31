@@ -220,9 +220,8 @@ a scheduled agent rather than a chat. The schedule is a tag beside the "+"
 schedule's clock. The picker is the desktop's: Once, Daily, Weekly, Monthly
 and Cron, with the days, typed times ("+ Time"), a readout of the next runs,
 and Once's quick times with a day stepper and a time. Its cron reader
-(`src/shared/cron.ts`) is the desktop's own file, imported by the phone, and its
-tab model (`scheduleEditor.ts`) is the desktop's, mirrored and held to it by the
-regression suite. Once
+(`src/shared/cron.ts`) and its tab model (`src/shared/schedule-editor.ts`) are
+the desktop's own files, imported by the phone. Once
 is `schedules.create`'s `once`, on the desktop's Studio protocol; a desktop
 that does not serve it is told to update. Sending makes
 the schedule with New's own choices: the machine and project, the agent and

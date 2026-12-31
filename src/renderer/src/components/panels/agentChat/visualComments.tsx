@@ -161,7 +161,12 @@ export function useVisualComments(
 
   const onRightClick = (at: Point, copyable: Copyable | null = null) => {
     const leave = commentAt(at)
-    if (leave) setRightClicked({ ...at, key, leave, copyable })
+    if (!leave) return
+    // The menu gives the keyboard back to what had it. A frame that the press
+    // was in keeps every key to itself, Escape too, so the dialog takes it.
+    const focused = document.activeElement
+    if (focused instanceof HTMLIFrameElement) focused.closest<HTMLElement>('[role="dialog"]')?.focus()
+    setRightClicked({ ...at, key, leave, copyable })
   }
 
   const onContextMenu = (event: globalThis.MouseEvent) => {

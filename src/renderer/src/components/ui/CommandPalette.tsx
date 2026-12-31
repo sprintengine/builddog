@@ -1598,6 +1598,9 @@ export default function CommandPalette({
       setSelected((current) => stepPaletteSelection(current, visible.length, -1))
     }
     if (event.key === 'Enter') {
+      // The row closes the palette, which hands the focus back to the button
+      // that opened it, and this same press would then press that button.
+      event.preventDefault()
       if (!actionBusy) visible[highlighted]?.run()
     }
     if (event.key === 'Backspace' && !query) {

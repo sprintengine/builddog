@@ -107,6 +107,10 @@ export async function runPolicyCheck(
     return 1
   }
   output.line(words.valid(file, checked.policy.organization, policyFingerprint(checked.policy)))
+  // Only a warning: a policy that is deployed already must keep starting BuildDog.
+  const mirror = checked.policy.limits?.feeds?.extensionCatalogue?.url
+  if (mirror && new URL(mirror).pathname.toLowerCase().endsWith('.json'))
+    output.line(words.catalogueMirrorIsAFile('limits.feeds.extensionCatalogue.url', mirror))
   return 0
 }
 

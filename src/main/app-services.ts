@@ -5,10 +5,9 @@ import { createHash } from 'crypto'
 import { homedir } from 'os'
 import { basename, dirname, join } from 'path'
 import { existsSync } from 'fs'
-import { buildAgentStateReporterCommand, buildLauncherHookCommand } from './agent-state'
+import { buildAgentStateReporterCommand, buildLauncherHookCommand, gitTracksPath } from './agent-state'
 import { LAUNCH_FILES_DIR, prepareLaunchIntegration, pruneLaunchFiles } from './integrations/launch-integration'
 import { launchExtensionContributions } from '../server/extensions/agent-contributions/projection'
-import { gitTracksPath } from './skills/studio-plugin'
 import {
   ensureAgentIntegrationHome,
   LAUNCH_REPORTER_REL,

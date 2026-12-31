@@ -18,6 +18,7 @@ import type {
   ConversationWorkspaceKey,
 } from '../shared/conversation-index'
 import { firstMessageWords } from '../shared/agent-state'
+import { replyOpeningAfter } from '../shared/reply-opening'
 import { quotesToInlineText } from '../shared/chat-quotes'
 import { withoutProjectThreadTags } from '../shared/project-thread'
 import { holdsEveryWord, readSearch, searchSnippet } from '../shared/text-search'
@@ -410,8 +411,9 @@ function foldEvent(fold: ThreadFold, event: ConversationEvent): void {
   )
     thread.lastAssistantText = ''
   else if (event.type === 'content_delta' && typeof event.payload?.text === 'string')
-    thread.lastAssistantText = replyTextAfter(thread.lastAssistantText ?? '', event.payload).slice(
-      0,
+    thread.lastAssistantText = replyOpeningAfter(
+      thread.lastAssistantText ?? '',
+      event.payload,
       CONVERSATION_MAX_REPLY_PREVIEW,
     )
   if (event.type === 'user_message') {

@@ -8,13 +8,8 @@ import { MinimiseButton, MINIMISE_BUTTON_SIZE } from "../../components/MinimiseB
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { radius, space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
-import {
-  isTrayAlertRow,
-  orderTrayAlerts,
-  resolveActiveTrayAlertId,
-  type ComposerTrayAlertTone,
-  type ComposerTrayTone,
-} from "./composerTrayLogic";
+import { isTrayAlertRow, type ComposerTrayTone } from "./composerTrayLogic";
+import { orderTrayNotices, resolveActiveTrayNoticeId, type TrayNoticeTone } from "../../../../src/shared/tray-notices";
 
 // The tray tucked behind the composer's top edge, as the desktop's chat has
 // it (composerTray.tsx there): everything the chat has to say about the next
@@ -50,7 +45,7 @@ type ComposerTrayRowProps = {
 
 type AlertItem = {
   id: string;
-  tone: ComposerTrayAlertTone;
+  tone: TrayNoticeTone;
   element: ReactElement<ComposerTrayRowProps>;
 };
 
@@ -90,7 +85,7 @@ export function ComposerTray({
         if (isTrayAlertRow(element.props)) {
           collectedAlerts.push({
             id: element.key !== null ? String(element.key) : `alert-${index}`,
-            tone: element.props.tone as ComposerTrayAlertTone,
+            tone: element.props.tone as TrayNoticeTone,
             element,
           });
           return;
@@ -98,7 +93,7 @@ export function ComposerTray({
       }
       collectedOthers.push(child);
     });
-    return { alerts: orderTrayAlerts(collectedAlerts), others: collectedOthers };
+    return { alerts: orderTrayNotices(collectedAlerts), others: collectedOthers };
   }, [children]);
 
   const [selection, setSelection] = useState<{
@@ -107,7 +102,7 @@ export function ComposerTray({
   }>(() => ({ selectedId: null, seenIds: new Set() }));
   const [open, setOpen] = useState(false);
 
-  const activeId = resolveActiveTrayAlertId(alerts, selection.selectedId, selection.seenIds);
+  const activeId = resolveActiveTrayNoticeId(alerts, selection.selectedId, selection.seenIds);
   const activeIndex = activeId ? alerts.findIndex((entry) => entry.id === activeId) : -1;
   const active = activeIndex >= 0 ? alerts[activeIndex] : null;
   const hasMultiple = alerts.length > 1;

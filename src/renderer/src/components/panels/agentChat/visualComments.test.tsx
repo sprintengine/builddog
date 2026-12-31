@@ -252,6 +252,46 @@ test('with Comment on a right-click opens the same menu, and Escape closes the m
   expect(collectQuotes(draft)[0]?.visual?.spot).toEqual({ x: 50, y: 40 })
 })
 
+test('after a right-click in a frame, closing the menu gives the keyboard to the dialog, which hears the next Escape', () => {
+  const dialog = document.createElement('div')
+  dialog.setAttribute('role', 'dialog')
+  dialog.tabIndex = -1
+  container.replaceWith(dialog)
+  dialog.append(container)
+  let inFrame: ReturnType<typeof useVisualComments>['onRightClick']
+  function Framed() {
+    const comments = useVisualComments({ content: '<p>', name: 'Checkout', kind: 'drawing', turnId: null }, onClose)
+    inFrame = comments.onRightClick
+    return (
+      <div>
+        <iframe title="Checkout" />
+        {comments.layer}
+      </div>
+    )
+  }
+  act(() =>
+    root.render(
+      <VisualCommentsProvider value={chat}>
+        <Framed />
+      </VisualCommentsProvider>,
+    ),
+  )
+  // The press leaves the keyboard in the frame, whose keys never reach this page.
+  container.querySelector('iframe')!.focus()
+  expect(document.activeElement?.tagName).toBe('IFRAME')
+  act(() => inFrame!({ x: 50, y: 25 }))
+  expect(menuItems()).toHaveLength(1)
+  act(
+    () =>
+      void document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      ),
+  )
+  expect(menuItems()).toEqual([])
+  expect(document.activeElement).toBe(dialog)
+  dialog.replaceWith(container)
+})
+
 test('what a right-click could copy is in the menu, and one that was answered already is left alone', async () => {
   render({ content: '<p>Read <a href="https://example.com/a">the source</a></p>' })
   rightClick(10, 10, 'a')

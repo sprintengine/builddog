@@ -78,8 +78,8 @@ Rules:
 | `tools:contribute` | Add tools that agents in your workspaces can call | `registerMcpTools`, and declaring `contributes.mcpTools` | — |
 | `speech:provide` | Hear what you dictate, and turn it into text | declaring `contributes.speechProviders` (worker tier only), and serving their methods with `registerMethods` | — (BuildDog alone calls a provider, for a client that may drive chats) |
 | `limits:provide` | Say how much of your plan or budget your agents have used | declaring `contributes.usageLimitsProviders` (worker tier only), and serving their `read` method with `registerMethods` | — (BuildDog calls `read` on its own timer) |
-| `terminals:send` | Type into your terminals and run commands: open terminals in your workspaces, type into the ones it opened and the ones in a workspace you have open, and close the ones it opened | `getTerminalService` `send`, `create`, `close` (worker tier only) | the person alone, and not from a browser tab; an agent that asks before running commands cannot set it off |
-| `terminals:read` | Read what your terminals show, which can include what commands print | `getTerminalService` `read`, `list` (worker tier only) | the person alone, and not from a browser tab |
+| `terminals:send` | Type into your terminals and run commands: open terminals in your workspaces, type into the ones it opened and the ones in a workspace you have open, and close the ones it opened | `getTerminalService` `send`, `create`, `close` (worker tier only) | the person alone, from any of their clients; an agent that asks before running commands cannot set it off |
+| `terminals:read` | Read what your terminals show, which can include what commands print | `getTerminalService` `read`, `list` (worker tier only) | the person alone, from any of their clients |
 
 Your own methods (`registerMethods`, which your surfaces call with
 `studio.methods()` and your commands without an `action` run), your own events
