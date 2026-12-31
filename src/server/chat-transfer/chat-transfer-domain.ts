@@ -301,9 +301,10 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
 
   async function stay(row: Row<OutBody>): Promise<void> {
     const chat = chatOf(row)
-    await database.run('DELETE FROM chat_transfers WHERE id = ? AND direction = ?', [row.id, 'out'])
-    await dropFiles('out', row.id)
+    // The row last, as in `finish`: a stop before it goes is asked again, and the chat is marked then.
     if (chat) await runtime.markTransfer(chat.key, { state: 'stayed', transferId: row.id, to: row.body.to })
+    await database.batch([dropped('out', row.id)])
+    await dropFiles('out', row.id)
   }
 
   async function begin(chat: Chat, to: StudioChatTransferPlace): ReturnType<ChatTransferDomain['begin']> {

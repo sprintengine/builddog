@@ -109,6 +109,7 @@ async function machine(dir: string, name: string, origin: string) {
     /** This machine runs a build that lets a chat take messages while it arrives. */
     olderBuild: false,
     unreadable: false,
+    failMark: false,
     artifactBytes: 1024 * 1024,
     surfaceBytes: 1024 * 1024,
   }
@@ -153,7 +154,10 @@ async function machine(dir: string, name: string, origin: string) {
       records: () => [...records.values()],
       runtime: {
         departChat: (...args) => runtime.departChat(...args),
-        markTransfer: (...args) => runtime.markTransfer(...args),
+        markTransfer: async (...args) => {
+          if (flags.failMark) throw new Error('The disk is full.')
+          await runtime.markTransfer(...args)
+        },
         receiveTranscript: (input) => runtime.receiveTranscript(input),
         readTranscript: async (...args) =>
           flags.unreadable ? { ok: false, message: 'No.' } : runtime.readTranscript(...args),
@@ -728,6 +732,24 @@ test('a chat whose move fails there leaves nothing behind, and goes on here', as
   assert.ok((await laptop.transfers.cancel(chat)).ok)
   assert.ok((await laptop.say(chat, 'Go on'))?.ok)
   assert.equal(laptop.sent.at(-1)!.message, 'Go on')
+})
+
+test('a chat that is kept here can be kept again when the first try did not reach its transcript', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  await laptop.say(chat, 'Hello')
+  assert.ok((await laptop.transfers.begin(chat, desk.place)).ok)
+  laptop.flags.failMark = true
+  await assert.rejects(laptop.transfers.cancel(chat))
+  laptop.flags.failMark = false
+
+  assert.ok((await laptop.transfers.cancel(chat)).ok)
+  const marks = (await laptop.read(chat)).filter((event) => event.type === 'chat_transferred')
+  assert.deepEqual(
+    marks.map((event) => event.payload?.state),
+    ['moving', 'stayed'],
+  )
+  assert.ok((await laptop.say(chat, 'Go on'))?.ok)
 })
 
 test('a move that was begun before stays locked when it cannot be packed again', async () => {
