@@ -20,6 +20,7 @@ const {
   diffProgress,
   fileChangeStatus,
   filesNotListed,
+  pullRequestDesktopOf,
   pullRequestStateWords,
   remarksSummaryWords,
   reviewSummaryWords,
@@ -176,4 +177,14 @@ test("the viewer's words: state, checks, reviews, comments, branches and files",
   assert.equal(fileChangeStatus("renamed"), "modified");
   assert.equal(fileChangeStatus(null), "modified");
   assert.equal(filesNotListed(detail().files), 119);
+});
+
+test("a chat in a desktop's container or on one of its machines has its pull request read through that desktop", () => {
+  const sessions = [
+    { deviceId: "one", tailnetScopes: ["workspace:operate"] },
+    { deviceId: "two", tailnetScopes: ["workspace:read"] },
+  ];
+  for (const id of ["one", "one#env-box", "one#m:env-ubuntu"]) assert.equal(pullRequestDesktopOf(sessions, id), "one");
+  // A pairing that may not operate the desktop, and a desktop that is no longer paired: the browser.
+  for (const id of ["two", "two#m:env-ubuntu", "three"]) assert.equal(pullRequestDesktopOf(sessions, id), null);
 });
