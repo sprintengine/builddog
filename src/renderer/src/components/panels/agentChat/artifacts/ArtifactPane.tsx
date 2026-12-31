@@ -13,7 +13,7 @@ import { needThreads } from '../subagentViewStack'
 import { useVisualComments, type PickOnVisual } from '../visualComments'
 import { VisualCommentsProvider } from '../visualCommentStore'
 import { ArtifactBody, ArtifactFailed, ArtifactWait } from './ArtifactBody'
-import { artifactContentKey } from './artifactKey'
+import { artifactContentKey, artifactPictureSrc } from './artifactKey'
 import { useArtifactContent, useChatArtifacts } from './chatArtifacts'
 import {
   ArtifactOwnerContext,
@@ -154,8 +154,9 @@ function Shown({ artifact, opened, owner, view, onOpenAgent, leading }: InChat &
       name: words.named(title, version),
       kind: format === 'picture' ? ('picture' as const) : ('drawing' as const),
       turnId,
+      picture: format === 'picture' && read?.ok ? artifactPictureSrc(read.read) : null,
     }),
-    [artifact.id, version, title, format, turnId],
+    [artifact.id, version, title, format, turnId, read],
   )
   const comments = useVisualComments(visual, stay, pick, drawn)
   const says = view.comments ? words.commentsGoTo(view.name) : words.madeIn(view.name)

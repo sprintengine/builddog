@@ -258,13 +258,17 @@ import { TranscriptJumpToLatest } from './agentChat/TranscriptJumpToLatest'
 import { insertQuoteIntoDraft, quoteSelectionInto } from './agentChat/quoteSelection'
 import { QuoteSelectionBox, type QuoteBoxHandle, type WordsToQuote } from './agentChat/quoteBox'
 import {
+  commentedPictures,
   defangQuoteSyntax,
+  isMarkedCopy,
   normaliseLineBreaks,
   pageQuoteAsMarkdown,
   quoteAsMarkdown,
 } from '../../../../shared/chat-quotes'
 import { openUrlInPane } from '../workspace/pane/browser/openInPane'
 import { sayQuoteTooLong, useChatQuotes } from './agentChat/useChatQuotes'
+import { useRingedPictures } from './agentChat/useRingedPictures'
+import { findArtifactPicture } from './agentChat/artifacts/chatArtifacts'
 import { ChatQuoteActionsProvider } from './agentChat/chatQuotes'
 import { VisualCommentsProvider } from './agentChat/visualCommentStore'
 import { ArtifactOwnerContext, lendToArtifacts, NoChatForArtifacts } from './agentChat/artifacts/openArtifact'
@@ -1200,6 +1204,25 @@ function ConversationChatBodyAt({
   attachmentHoldRef.current = attachmentHold
   const trackAttaching = attachmentHold.track
   const refusedAttaching = attachmentHold.refused
+  // What the message carries: those, and a marked copy of each picture that a
+  // comment in the draft is on. Set further down is where such a picture is.
+  const findPictureRef = useRef<{
+    drawn: (key: string) => string | null
+    find: (key: string) => Promise<string | null>
+  }>({ drawn: () => null, find: async () => null })
+  const {
+    carried: carriedPictures,
+    lookDrawn,
+    lookAgain,
+  } = useRingedPictures({
+    draft,
+    enabled: capabilities?.images === true && transport.capabilities.quotes && hydrated,
+    attachments,
+    setAttachments,
+    drawn: (key) => findPictureRef.current.drawn(key),
+    find: (key) => findPictureRef.current.find(key),
+    track: trackAttaching,
+  })
   const whileAddingFiles = <T,>(count: number, work: Promise<T>): Promise<T> => {
     setAddingFiles((current) => current + count)
     return trackAttaching(work.finally(() => setAddingFiles((current) => Math.max(0, current - count))))
@@ -2623,7 +2646,7 @@ function ConversationChatBodyAt({
     hostQueue !== null &&
     queuedTurns.length === 0 &&
     (transport.capabilities.hostQueueAttachments ||
-      (attachments.length === 0 &&
+      (carriedPictures.length === 0 &&
         !draftMetadata.mentions.length &&
         !draftMetadata.skillIds.length &&
         !draftMetadata.files.length))
@@ -2659,13 +2682,19 @@ function ConversationChatBodyAt({
   // The one it declined when a send was pressed that waits (`waitsToSend`).
   const heldDeclineRef = useRef<string | null>(null)
   // Whether a send has to wait: for dictated words, then for a picture or a
-  // file that is still being added.
-  const waitsToSend = useCallback((action: DictationSendAction): boolean => {
-    const ready = !dictationRef.current || dictationRef.current.requestSend(action)
-    if (ready && !attachmentHoldRef.current.holds(action)) return false
-    heldDeclineRef.current = declinesRef.current
-    return true
-  }, [])
+  // file that is still being added. A press looks once more for the picture of
+  // a comment that was not found; the send that waited for that does not.
+  const waitedRef = useRef(false)
+  const waitsToSend = useCallback(
+    (action: DictationSendAction): boolean => {
+      if (!waitedRef.current) lookAgain()
+      const ready = !dictationRef.current || dictationRef.current.requestSend(action)
+      if (ready && !attachmentHoldRef.current.holds(action)) return false
+      heldDeclineRef.current = declinesRef.current
+      return true
+    },
+    [lookAgain],
+  )
 
   // Composer submit (Enter or the send affordance). Sends immediately when the
   // session is idle. While a turn runs the message queues by default, where it
@@ -2692,12 +2721,12 @@ function ConversationChatBodyAt({
   // boundary's; trimming to it is right, hiding the trim is not: the user must
   // know which images did not make the queue.
   const takeDraft = useCallback((): QueuedTurn => {
-    const { turn, dropped } = queueComposerDraft(trimMessageText(draft), attachments, draftMetadata)
+    const { turn, dropped } = queueComposerDraft(trimMessageText(draft), carriedPictures, draftMetadata)
     clearDraft()
     setAttachments([])
     setActionError(queuedDropNotice(dropped))
     return turn
-  }, [draft, attachments, draftMetadata, clearDraft])
+  }, [draft, carriedPictures, draftMetadata, clearDraft])
   const commitDraft = useCallback(
     (forceQueue: boolean): boolean => {
       if (waitsToSend(forceQueue ? 'queue' : 'send')) return false
@@ -2755,7 +2784,7 @@ function ConversationChatBodyAt({
         }
         return true
       }
-      void sendTurn(text, attachments, draftMetadata, true).then((went) => {
+      void sendTurn(text, carriedPictures, draftMetadata, true).then((went) => {
         // Back in the composer, refused: what is queued does not go ahead of it.
         if (!went) setQueueHeld(true)
       })
@@ -2767,6 +2796,7 @@ function ConversationChatBodyAt({
       startupHolding,
       waitsForMachine,
       attachments,
+      carriedPictures,
       draft,
       draftMetadata,
       hasDraft,
@@ -3539,7 +3569,10 @@ function ConversationChatBodyAt({
     setDraft((current) => [message.text, current].filter(Boolean).join('\n'))
     if (message.skills?.length || message.mentions?.length)
       setDraftMetadata((current) => metadataAhead({ skillIds: message.skills, mentions: message.mentions }, current))
-    const left = heldMessageCarries({ images: message.images, files: message.files })
+    // The marked copies of what its comments are on are made again from its words.
+    const marked = commentedPictures(message.text)
+    const images = message.images?.filter((name) => !marked.some((picture) => isMarkedCopy(name, picture)))
+    const left = heldMessageCarries({ images, files: message.files })
     if (left)
       setActionError(
         appCopy.panels.agentChatView.couldNotRestoreAttachments(
@@ -3629,11 +3662,16 @@ function ConversationChatBodyAt({
   waitedSendRef.current = (action) => {
     // Another card is up than the one that was there at the press: the words decline neither.
     if (heldDeclineRef.current !== declinesRef.current) declinesRef.current = null
-    if (action === 'queue') submitQueued()
-    else if (action === 'now') commitComposerNow()
-    else if (action === 'sendAndNew') {
-      if (submitComposer()) runAppCommand('chat.new')
-    } else submitComposer()
+    waitedRef.current = true
+    try {
+      if (action === 'queue') submitQueued()
+      else if (action === 'now') commitComposerNow()
+      else if (action === 'sendAndNew') {
+        if (submitComposer()) runAppCommand('chat.new')
+      } else submitComposer()
+    } finally {
+      waitedRef.current = false
+    }
   }
   const [dictationUnsupported] = useState(() => dictationUnsupportedReason())
   const dictation = useDictation({
@@ -3769,7 +3807,7 @@ function ConversationChatBodyAt({
     const rest = fromDraft ? null : draftAfterRetried(draft, failedSend.text)
     if (rest !== null) setDraft(rest)
     void sendTurn(failedSend.text, failedSend.attachments, failedSend.metadata, fromDraft, rest !== null)
-    setAttachments((current) => (current === failedSend.attachments ? [] : current))
+    setAttachments((current) => (current.every((each) => failedSend.attachments.includes(each)) ? [] : current))
   }
   // The held first message goes once the agent is signed in, if it is still
   // the one that the composer holds.
@@ -4106,6 +4144,10 @@ function ConversationChatBodyAt({
       if (!openUrlInPane(workspaceId, url)) void window.api.openExternal(url)
     },
   })
+  findPictureRef.current = {
+    drawn: chatQuotes.pictureOf,
+    find: (key) => findArtifactPicture(transport, chatKey, key),
+  }
   // A chat on another machine quotes as a chat here does where that machine
   // says it expands a quote's token for its agent. It sends the token back to
   // this client, so the chip and the mark survive the wire. Any other keeps the
@@ -6402,6 +6444,7 @@ function ConversationChatBodyAt({
             ) : null}
             <div
               ref={transcriptRef}
+              onLoadCapture={lookDrawn}
               // Under a replay the live chat keeps running, out of reach.
               inert={replay !== null}
               role="log"

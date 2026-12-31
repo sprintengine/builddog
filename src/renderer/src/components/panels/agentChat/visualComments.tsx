@@ -26,7 +26,12 @@ import { QuoteLinkButton } from '../../ui/LinkButton'
 import { QUOTE_NUMBER_CLASS, QUOTE_NUMBER_FILL } from './chatQuotes'
 import { messageLinkAt } from './messageCopyMenu'
 import { quoteSourceOf, QUOTE_SOURCE_ATTRIBUTE } from './quoteAnchors'
-import { VisualCommentsContext, type VisualComment, type VisualCommentState } from './visualCommentStore'
+import {
+  VisualCommentsContext,
+  type VisualComment,
+  type VisualComments,
+  type VisualCommentState,
+} from './visualCommentStore'
 
 // Comments on a mock-up, a diagram or a picture, in the viewer that it opens
 // larger in. With Comment on, the visual is covered by a layer that takes the
@@ -99,7 +104,8 @@ export function drawnVisual(transcript: Element, key: string): Element | null {
  * there where nobody can comment.
  */
 export function useVisualComments(
-  visual: CommentedVisual,
+  /** `picture` is where a picture's bytes are, when its content is a name for it. */
+  visual: CommentedVisual & { picture?: string | null },
   onClose: () => void,
   pick?: PickOnVisual,
   /** Whether a double-click on it starts a comment there: not where it selects a word. */
@@ -123,6 +129,12 @@ export function useVisualComments(
   const [commenting, setCommenting] = useState(false)
   const key = useMemo(() => visualKey(visual.content), [visual.content])
   const here = comments.filter((comment) => comment.visual.key === key)
+  const comment: VisualComments['comment'] = (...given) => {
+    if (!chat) return
+    const picture = visual.picture ?? (visual.kind === 'picture' ? visual.content : null)
+    if (picture) chat.notePicture(key, picture)
+    chat.comment(...given)
+  }
 
   // Sent, from here or from a comment's editor: the answer is in the chat.
   const sentBefore = useRef(sends)
@@ -163,7 +175,7 @@ export function useVisualComments(
         if (!box) return
         // Where the place is by now, should the visual have been scrolled under its menu.
         const now = { x: box.left + share.x * box.width, y: box.top + share.y * box.height }
-        chat.comment(
+        comment(
           visualCitation(visual, { spot: visualSpot(share, WHOLE), pick: answer?.pick ?? null }),
           clearOfPin(now),
           ...(options ? [options] : []),
@@ -207,7 +219,7 @@ export function useVisualComments(
       copyable: null,
       leave: () => {
         const box = layerRef.current?.getBoundingClientRect()
-        if (box) chat.comment(visualCitation(visual, null), topOf(box))
+        if (box) comment(visualCitation(visual, null), topOf(box))
       },
     })
   }
@@ -286,7 +298,7 @@ export function useVisualComments(
         commenting={commenting}
         comments={here}
         pick={pick}
-        onComment={(at, anchor) => chat.comment(visualCitation(visual, at), anchor)}
+        onComment={(at, anchor) => comment(visualCitation(visual, at), anchor)}
         onEdit={(comment, from, fresh) => chat.edit(comment.token, from, ...(fresh ? [{ fresh }] : []))}
       />
     ),

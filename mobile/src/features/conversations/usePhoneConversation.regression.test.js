@@ -229,8 +229,8 @@ function fixture(options = {}) {
   };
   return {
     render,
-    sendToClosedChat: (message, agentId) =>
-      module.exports.sendToClosedChat({ deviceId: session.deviceId, workspaceId: "w", agentId }, api, message),
+    sendToClosedChat: (message, agentId, uploadIds, as) =>
+      module.exports.sendToClosedChat({ deviceId: session.deviceId, workspaceId: "w", agentId }, api, message, uploadIds, as),
     connections,
     commands,
     store,
@@ -398,6 +398,17 @@ test("a comment for a chat that no screen has open is kept with its unsent messa
   // Its screen says so when it is next opened.
   assert.equal((await h.store.load("b")).pending[0].failed, "This chat has stopped.");
   assert.equal(carried.closed, true);
+});
+test("a message whose chat was left as it went keeps its photos, its steer and the request it declines", async () => {
+  const h = fixture();
+  await h.sendToClosedChat("Into the turn", "b", ["photo"], { steer: true });
+  await h.sendToClosedChat("Not that one", "b", [], { declines: "approval-1" });
+  await h.sendToClosedChat("After it", "b", [], { steer: false });
+  assert.deepEqual(
+    (await h.store.load("b")).pending.map(({ command }) => [command.message, command.uploadIds.length, command.steer, command.declines]),
+    [["Into the turn", 1, true, undefined], ["Not that one", 0, true, "approval-1"], ["After it", 0, undefined, undefined]],
+  );
+  h.unmount();
 });
 test("a chat closed with nothing queued opens no stream behind it", async () => {
   const h = fixture();

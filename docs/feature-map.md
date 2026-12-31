@@ -1986,13 +1986,22 @@ app can read, and a visual inside an open document) and `src/shared/visual-pick.
 `src/renderer/src/lib/visual/visualRightClick.ts` and `src/shared/sealed-visual-document.ts`; the page that a visual with a script
 runs in, `src/shared/sealed-visual-host.ts`, served by the shell and by `src/server/web/visual-host-route.ts`; an
 element's description, shared with the browser pane, in `src/shared/element-describe.ts`; the quote is the chat's own
-(`src/shared/chat-quotes.ts`, `visual`). The phone: the pins and the comment's box in
+(`src/shared/chat-quotes.ts`, `visual`). The copy of a commented picture that goes with the message, with a ring at each
+spot: which pictures and under which name in `src/shared/chat-quotes.ts` (`commentedPictures`), the rings in
+`src/shared/picture-rings.ts`, made on the desktop in
+`src/renderer/src/components/panels/agentChat/useRingedPictures.ts` and `imageAttachments.ts` beside it, and on the phone
+in `mobile/src/features/conversations/markedPictures.ts`, `pictureAddresses.ts` beside it and
+`mobile/src/components/document/pictureMarker.ts`, on the hidden page in
+`mobile/src/components/document/PictureMarkerHost.tsx`. The phone: the pins and the comment's box in
 `mobile/src/components/document/Commenting.tsx`, where a comment goes in
 `mobile/src/features/conversations/commentBox.ts` and `commentLogic.ts` beside it,
 `mobile/src/components/document/visualComments.ts`,
 `mobile/src/components/document/rich/VisualBlock.tsx` and `mobile/src/features/conversations/ConversationImage.tsx`.
 Doc: `docs/conversations.md` ("Commenting on a mock-up, a diagram or a picture"). Tests:
 `src/renderer/src/components/panels/agentChat/visualComments.test.tsx`, `src/shared/visual-pick.test.ts`,
+`src/shared/picture-rings.test.ts`, `src/renderer/src/components/panels/agentChat/useRingedPictures.test.tsx`,
+`mobile/src/features/conversations/markedPictures.regression.test.js`,
+`mobile/src/components/document/pictureMarker.regression.test.js`,
 `src/renderer/src/lib/visual/visualPicker.test.ts`, `src/shared/sealed-visual-host.test.ts`,
 `src/shared/sealed-visual-document.test.ts`,
 `src/renderer/src/components/ui/SealedVisualFrame.test.tsx`, `src/renderer/src/components/ui/VisualFrame.test.tsx`,

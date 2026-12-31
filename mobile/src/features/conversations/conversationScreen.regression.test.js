@@ -188,6 +188,129 @@ test("words scheduled by a chat that was left before the desktop answered are no
   assert.equal(refused.drafts.get("draft"), "Check the build", "a refused one is kept");
 });
 
+/** The send of a chat whose draft has a comment on a picture, with the making of its ringed copy in the test's hands. */
+function commenting({ action = "queue", declines, refuse } = {}) {
+  const text = "Make this bigger";
+  const box = { text, uploads: [{ id: "photo", name: "shot.png" }] };
+  const drafts = new Map([["draft", text]]);
+  const went = [];
+  const said = [];
+  const copies = Promise.withResolvers();
+  const mounted = { current: true };
+  const onLeave = { current: () => undefined };
+  const words = {
+    couldNotQueueTheMessage: "failed",
+    leftNotSent: "Not sent",
+    leftNotSentBody: (why, attached) => `${why}, attached: ${attached}`,
+  };
+  const scope = {
+    canOperate: true,
+    uploading: false,
+    sending: false,
+    sendHeld: { current: false },
+    dictation: { state: "idle", interim: "" },
+    dictatedDraft: (typed) => typed,
+    text,
+    uploads: box.uploads,
+    adding: [],
+    notAdded: () => false,
+    appCopy: { phone: { conversations: { conversationScreen: words } } },
+    haptics: { tap: () => {} },
+    setSending: () => {},
+    setJustSent: () => {},
+    setFinishingDictation: () => {},
+    setControlNote: () => {},
+    sideQuestionOf: () => null,
+    activeThread: { capabilities: { images: true } },
+    sendAt: null,
+    followUpAction: () => action,
+    steerOffered: () => true,
+    followUpBehavior: "queue",
+    messageForDesktop: (message) => message,
+    deviceId: "desk",
+    thread: { workspaceId: "ws", agentId: "agent" },
+    CONVERSATION_MAX_IMAGES: 16,
+    uploadMarkedPictures: (_message, _api, _chat, _room, stop) =>
+      Promise.race([copies.promise, ...(stop ? [stop.then(() => [])] : [])]),
+    declines,
+    // The screen's own link, which is closed once the chat is left.
+    queue: async (message, ids, steer, declining) => {
+      if (!mounted.current) throw new Error("not connected yet");
+      went.push(["screen", message, [...ids], steer, declining]);
+    },
+    sendIntoChat: async (_chat, _api, message, ids, as) => {
+      if (refuse) throw new Error(refuse);
+      went.push(["closed", message, [...ids], as.steer, as.declines]);
+    },
+    errorMessage: (error) => error.message,
+    Alert: { alert: (title, body) => said.push(`${title}: ${body}`) },
+    setText: (next) => (box.text = typeof next === "function" ? next(box.text) : next),
+    setUploads: (next) => (box.uploads = next(box.uploads)),
+    withoutSentWords: (typed, sent) => (typed.startsWith(sent) ? typed.slice(sent.length).trimStart() : typed),
+    chat: { api: {}, quoteTokens: true, setNotice: (notice) => said.push(notice) },
+    mounted,
+    onLeave,
+    draftId: "draft",
+    changeComposerDraft: async (key, change) => void drafts.set(key, change(drafts.get(key) ?? "")),
+  };
+  return {
+    send: run(valueOf("send"), scope),
+    ringed: () => copies.resolve(["ringed"]),
+    leave: () => {
+      mounted.current = false;
+      onLeave.current();
+    },
+    box,
+    drafts,
+    went,
+    said,
+  };
+}
+
+test("a message still goes, once and with its photo, when its chat is left while its ringed picture is made", async () => {
+  const chat = commenting();
+  const sent = chat.send();
+  await new Promise(setImmediate);
+  chat.drafts.set("draft", "Make this bigger and blue");
+  chat.leave();
+  await new Promise(setImmediate);
+  // Too late: the message has gone.
+  chat.ringed();
+  await sent;
+  assert.deepEqual(chat.went, [["closed", "Make this bigger", ["photo"], false, undefined]]);
+  assert.equal(chat.drafts.get("draft"), "and blue", "only what was typed since is left");
+  assert.deepEqual(chat.said, []);
+});
+
+test("a ringed picture that is ready goes along, and a steer and a declined request stay what they were", async () => {
+  for (const [options, steer, declines] of [[{ action: "steer" }, true, undefined], [{ declines: "approval-1" }, false, "approval-1"]]) {
+    const stays = commenting(options);
+    stays.ringed();
+    await stays.send();
+    assert.deepEqual(stays.went, [["screen", "Make this bigger", ["photo", "ringed"], steer, declines]]);
+    assert.deepEqual(stays.box, { text: "", uploads: [] });
+
+    const leaves = commenting(options);
+    const sent = leaves.send();
+    await new Promise(setImmediate);
+    leaves.ringed();
+    leaves.leave();
+    await sent;
+    assert.deepEqual(leaves.went, [["closed", "Make this bigger", ["photo", "ringed"], steer, declines]]);
+  }
+});
+
+test("a message that cannot go after its chat was left says so, and keeps its words", async () => {
+  const chat = commenting({ refuse: "Too many are waiting" });
+  const sent = chat.send();
+  await new Promise(setImmediate);
+  chat.leave();
+  chat.ringed();
+  await sent;
+  assert.equal(chat.drafts.get("draft"), "Make this bigger");
+  assert.deepEqual(chat.said, ["Not sent: Too many are waiting, attached: true"]);
+});
+
 test("Edit on a scheduled message keeps the pictures and the words that are in the box", async () => {
   const box = { text: "And the logs", uploads: [{ id: "u1", name: "shot.png" }], sendAt: null };
   const discarded = [];

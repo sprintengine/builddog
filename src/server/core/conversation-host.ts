@@ -276,6 +276,11 @@ export type ConversationGatewayHost = {
    */
   sentImage?(key: ConversationKey, ref: string): Promise<ConversationSentImage>
   /**
+   * What a sub-agent of a chat here can do; null for any other chat. `list`
+   * leaves sub-agents out, and a message to one carries pictures as any does.
+   */
+  subagentCapabilities?(key: ConversationKey): Pick<ConversationThread, 'capabilities'> | null
+  /**
    * Keep what a device uploaded for one chat's next send, under an id only
    * that device can spend, and only on that chat. A picture is read into the
    * turn; a `file` (any type, `conversation-message-files`) is attached to the
@@ -2206,6 +2211,13 @@ export function createConversationGatewayHost(
           },
         }
       : {}),
+    subagentCapabilities(key) {
+      const agent = registry.workspaceOf?.(key.workspaceId)?.agents?.[key.agentId]
+      if (!isSubagentRecord(agent)) return null
+      const latest = newestSession(sessionsOf(key))
+      const providerId = agent?.conversation?.providerId ?? latest?.providerId ?? ''
+      return capabilitiesOf(latest?.capabilities ?? runtime.getProviderCapabilities(providerId))
+    },
     registerUpload(input) {
       sweepUploads()
       const ownIds = [...uploads].filter(([, entry]) => entry.deviceId === input.deviceId).map(([id]) => id)

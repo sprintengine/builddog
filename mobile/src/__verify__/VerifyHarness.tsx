@@ -7,6 +7,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ALL_CHAT_OFFERS } from "../api/chatOffers";
 
 import { ToastProvider } from "../components/Toast";
+import { PictureMarkerHost } from "../components/document/PictureMarkerHost";
 import { RichRendererHost } from "../components/document/rich/RichRendererHost";
 import { PairingLinkProvider, type PairingLinkValue } from "../navigation/PairingLinkContext";
 import { createNavigationTheme, stackScreenOptions } from "../navigation/navigationTheme";
@@ -68,6 +69,7 @@ export default function VerifyHarness() {
       <SafeAreaProvider>
         <VerifyShell />
         <RichRendererHost />
+        <PictureMarkerHost />
       </SafeAreaProvider>
     </ThemeProvider>
   );

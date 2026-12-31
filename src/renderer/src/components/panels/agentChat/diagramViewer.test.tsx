@@ -59,7 +59,14 @@ test('a notch of a mouse wheel is one step, either way', async () => {
 test('a right-click on a box of a diagram comments on the box', async () => {
   const comment = vi.fn()
   const nothing = { comments: [], sends: 0 }
-  const chat = { subscribe: () => () => undefined, read: () => nothing, comment, edit: vi.fn(), send: vi.fn() }
+  const chat = {
+    subscribe: () => () => undefined,
+    read: () => nothing,
+    comment,
+    edit: vi.fn(),
+    send: vi.fn(),
+    notePicture: vi.fn(),
+  }
   const svg = '<svg viewBox="0 0 200 100"><g id="lexer"><text>Lexer</text></g></svg>'
   await act(async () =>
     root.render(

@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  Alert,
   FlatList,
   Keyboard,
   Linking,
@@ -49,7 +50,7 @@ import { useReducedMotion } from "../../components/motion";
 import { useNow, useSecondsClock } from "../../components/useNow";
 import { ChatDesktopClock, useDesktopClock } from "./desktopClock";
 import { changeComposerDraft, flushComposerDrafts, holdComposerDraft, loadComposerDrafts, peekComposerDraft, saveComposerDraft } from "../../storage/composerDrafts";
-import { chatCommentBox, holdOpenChat } from "./commentBox";
+import { chatCommentBox, holdOpenChat, sendIntoChat } from "./commentBox";
 import { draftKey } from "./composerDrafts";
 import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -93,6 +94,7 @@ import {
 } from "./composerOptions";
 import { openingStillInBox, type ChatOpening } from "./photoLaunch";
 import { pickChatImages } from "./pickChatImage";
+import { isMarkedUpload, uploadMarkedPictures } from "./markedPictures";
 import { NeedsSettings } from "./needsSettings";
 import {
   addingAgain,
@@ -204,7 +206,7 @@ import { chatOpenedSince, unreadDividerRowId, unreadDividerTurn } from "./unread
 import { useChatVisits } from "./useChatVisits";
 import { replyCopyText } from "./copyText";
 import { connectionShown, jumpMark, jumpToLatest, keepsFollowing, newRepliesSince, transcriptScrollable, type JumpMark } from "./jumpToLatest";
-import { usePhoneConversation } from "./usePhoneConversation";
+import { usePhoneConversation, type SendAs } from "./usePhoneConversation";
 import { useHeldWhileInFront, usePhonePlaces } from "./usePhonePlaces";
 import { openedSubagent, sessionElsewhere, subagentDeviceId, type SubagentTarget } from "./threadPlaces";
 import { closeRequestDrafts, requestDraftRefused } from "./requestDrafts";
@@ -729,6 +731,8 @@ export function ConversationScreen({
     },
   });
   const mounted = useRef(true);
+  // Ends what a send waits for when the chat is left, so that the message goes then.
+  const onLeave = useRef<() => void>(() => undefined);
   // A revoked phone is recorded against its desktop; when that desktop is the
   // active one the session gate takes over and offers pairing again.
   useEffect(() => {
@@ -814,6 +818,7 @@ export function ConversationScreen({
     mounted.current = true;
     return () => {
       mounted.current = false;
+      onLeave.current();
     };
   }, []);
   useEffect(() => {
@@ -1063,21 +1068,32 @@ export function ConversationScreen({
         behavior: followUpBehavior,
         alternate,
       });
-      await queue(
-        // A quote goes as its token where the desktop expands one, and as
-        // words everywhere else.
-        messageForDesktop(message, chat.quoteTokens),
-        uploads.map((upload) => upload.id),
-        action === "steer",
-        declines,
-      );
+      // A quote goes as its token where the desktop expands one, and as
+      // words everywhere else.
+      const words = messageForDesktop(message, chat.quoteTokens);
+      const address = { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId };
+      const api = chat.api;
+      const left = new Promise<void>((resolve) => (onLeave.current = resolve));
+      const marked =
+        api && chat.quoteTokens && activeThread.capabilities?.images
+          ? await uploadMarkedPictures(words, api, address, CONVERSATION_MAX_IMAGES - uploads.length, left)
+          : [];
+      const uploadIds = [...uploads.map((upload) => upload.id), ...marked];
+      const steer = action === "steer";
+      // Left while its pictures were made: the screen's own link is closed, and the message goes without it.
+      if (!mounted.current && api) await sendIntoChat(address, api, words, uploadIds, { steer, declines });
+      else await queue(words, uploadIds, steer, declines);
       if (mounted.current) {
         setText((box) => withoutSentWords(box, message));
         setUploads((held) => held.filter((upload) => !uploads.includes(upload)));
-      }
+      } else void changeComposerDraft(draftId, (kept) => withoutSentWords(kept, message));
     } catch (error) {
-      if (mounted.current)
-        chat.setNotice(errorMessage(error, appCopy.phone.conversations.conversationScreen.couldNotQueueTheMessage));
+      const why = errorMessage(error, appCopy.phone.conversations.conversationScreen.couldNotQueueTheMessage);
+      if (mounted.current) chat.setNotice(why);
+      else {
+        const { leftNotSent, leftNotSentBody } = appCopy.phone.conversations.conversationScreen;
+        Alert.alert(leftNotSent, leftNotSentBody(why, uploads.length > 0));
+      }
     } finally {
       sendHeld.current = false;
       if (mounted.current) {
@@ -1097,7 +1113,7 @@ export function ConversationScreen({
     setUploads((previous) => [
       ...previous,
       ...(item.uploads ?? [])
-        .filter((id) => !previous.some((upload) => upload.id === id))
+        .filter((id) => !previous.some((upload) => upload.id === id) && !isMarkedUpload(id))
         .map((id, index) => {
           const name = sentFileName(id);
           return name ? { id, name, file: true as const } : { id, name: appCopy.phone.conversations.conversationScreen.image(previous.length + index + 1) };
@@ -1919,8 +1935,9 @@ export function ConversationScreen({
     if (reply.trim()) setQuoting({ turn, reply: markdownPlain(reply) });
   }, []);
   // The chat's own way to send a comment that is written over something else, while this screen is open under it.
-  const sendComment = useRef<(message: string) => Promise<void>>(async () => undefined);
-  sendComment.current = async (message) => {
+  const sendComment = useRef<(message: string, uploadIds: string[], as?: SendAs) => Promise<void>>(async () => undefined);
+  sendComment.current = async (message, uploadIds, as) => {
+    if (as) return queue(message, uploadIds, as.steer, as.declines);
     const steers =
       followUpAction({
         turnBusy: chat.turnBusy,
@@ -1932,7 +1949,7 @@ export function ConversationScreen({
         behavior: followUpBehavior,
         alternate: false,
       }) === "steer";
-    await queue(message, [], steers);
+    await queue(message, uploadIds, steers);
   };
   const saidNow = useRef(said);
   saidNow.current = said;
@@ -1940,11 +1957,12 @@ export function ConversationScreen({
     () =>
       holdOpenChat(
         { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId },
-        { send: (message) => sendComment.current(message), said: () => saidNow.current() },
+        { send: (message, uploadIds, as) => sendComment.current(message, uploadIds, as), said: () => saidNow.current() },
       ),
     [deviceId, thread.workspaceId, thread.agentId],
   );
   const { api: chatApi, quoteTokens } = chat;
+  const takesPictures = activeThread.capabilities?.images === true;
   const visualComments = useMemo(
     () =>
       canOperate
@@ -1954,9 +1972,10 @@ export function ConversationScreen({
             desktop: session ?? null,
             api: chatApi ?? null,
             quoteTokens,
+            takesPictures: () => takesPictures,
           })
         : null,
-    [canOperate, deviceId, thread.workspaceId, thread.agentId, chatTitle, session, chatApi, quoteTokens],
+    [canOperate, deviceId, thread.workspaceId, thread.agentId, chatTitle, session, chatApi, quoteTokens, takesPictures],
   );
   const openSentQuote = useCallback((quote: ChatQuoteToken) => setShownQuote({ quote, draft: false }), []);
   // A subagent this chat started, opened over it with the way back up.

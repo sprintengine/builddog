@@ -21,6 +21,7 @@ import { fitPicture, type ToolPicture } from "./conversationImageLogic";
 import { visualKey } from "../../../../src/shared/chat-quotes";
 import { visualCitation, visualSpot } from "../../../../src/shared/visual-pick";
 import { useVisualComments } from "../../components/document/visualComments";
+import { notePictureAt } from "./pictureAddresses";
 import { drawnSize, type Size } from "./pictureZoom";
 import { ZoomablePicture } from "./ZoomablePicture";
 import { copy as appCopy } from "../../../../src/shared/copy";
@@ -122,7 +123,10 @@ export function useLoadedPicture(
     if (!key || !load || current.uri || current.problem) return;
     let live = true;
     void load().then((read) => {
-      if (read.ok) knownFiles.set(key, read.uri);
+      if (read.ok) {
+        knownFiles.set(key, read.uri);
+        notePictureAt(read.uri);
+      }
       else if (read.problem !== "unavailable") knownProblems.set(key, read.problem);
       if (live)
         setState({ key, uri: read.ok ? read.uri : null, problem: read.ok ? null : read.problem });
@@ -262,6 +266,9 @@ export function PictureViewer({
   const reducedMotion = useReducedMotion();
   const footInset = useFootInset();
   const { chat, turnId } = useVisualComments();
+  useEffect(() => {
+    if (visible) notePictureAt(source.uri);
+  }, [visible, source.uri]);
   const commenting = useCommenting({
     chat,
     contentKey: visualKey(source.uri),

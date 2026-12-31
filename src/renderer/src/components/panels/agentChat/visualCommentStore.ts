@@ -24,7 +24,12 @@ export type VisualComments = {
   edit: (token: string, from: HTMLElement, options?: { fresh?: boolean }) => void
   /** Send the draft, comments and all; false when it could not go. */
   send: () => boolean
+  /** Told of a picture that is about to be commented on, for the copy of it that goes with the message. */
+  notePicture: (key: string, src: string) => void
 }
+
+/** The most pictures kept that comments were made on: they are whole pictures, and the draft holds few comments. */
+const MAX_PICTURES = 16
 
 const VisualCommentsContext = createContext<VisualComments | null>(null)
 export const VisualCommentsProvider = VisualCommentsContext.Provider
@@ -33,6 +38,7 @@ export { VisualCommentsContext }
 export function createVisualCommentStore() {
   let state: VisualCommentState = { comments: [], sends: 0 }
   let key = ''
+  const pictures = new Map<string, string>()
   const listeners = new Set<() => void>()
   const set = (next: VisualCommentState) => {
     state = next
@@ -52,6 +58,13 @@ export function createVisualCommentStore() {
       key = next
       set({ ...state, comments })
     },
+    notePicture: (key: string, src: string) => {
+      pictures.delete(key)
+      pictures.set(key, src)
+      if (pictures.size > MAX_PICTURES) pictures.delete(pictures.keys().next().value!)
+    },
+    /** Where the picture of a comment made in this window is. */
+    pictureOf: (key: string): string | null => pictures.get(key) ?? null,
     noteSent: () => set({ ...state, sends: state.sends + 1 }),
   }
 }

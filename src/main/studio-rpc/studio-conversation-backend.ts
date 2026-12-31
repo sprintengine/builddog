@@ -129,16 +129,17 @@ function uploadStager(
   }
   const refused = (message: string) => ({ ok: false as const, code: 'invalid_params' as const, message })
   return async (key, clientId, uploads) => {
-    const thread = (await host.list()).find(
-      (candidate) => candidate.workspaceId === key.workspaceId && candidate.agentId === key.agentId,
-    )
-    if (!thread)
+    const takes =
+      (await host.list()).find(
+        (candidate) => candidate.workspaceId === key.workspaceId && candidate.agentId === key.agentId,
+      ) ?? host.subagentCapabilities?.(key)
+    if (!takes)
       return {
         ok: false,
         code: 'not_found',
         message: copy.main.studioRpc.studioConversationBackend.noEligibleConversationOnThis,
       }
-    const chat = { workspaceId: thread.workspaceId, agentId: thread.agentId }
+    const chat = { workspaceId: key.workspaceId, agentId: key.agentId }
     const made: Array<{ id: string; dispose: () => void }> = []
     const undo = () => {
       for (const entry of made) entry.dispose()
@@ -183,7 +184,7 @@ function uploadStager(
             Math.floor(MAX_ATTACHMENT_BYTES / (1024 * 1024)),
           ),
         )
-      if (thread!.capabilities?.images !== true)
+      if (takes!.capabilities?.images !== true)
         return refused(copy.main.studioRpc.studioConversationBackend.thisConversationCannotAcceptImages)
       const path = join(await pictureFolder(), randomUUID())
       await writeFile(path, upload.bytes)

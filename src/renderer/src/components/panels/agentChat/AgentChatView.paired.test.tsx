@@ -10,6 +10,7 @@ import type {
   StudioScope,
 } from '../../../../../../packages/studio-protocol/src/public'
 import { quoteToken } from '../../../../../shared/chat-quotes'
+import { visualCitation } from '../../../../../shared/visual-pick'
 import type { ConversationEvent, ConversationEventType } from '../../../../../shared/conversation-runtime'
 import type { MeshConversation, MeshConversationKey } from '../../../../../shared/tailnet-mesh'
 import type { ConversationThread } from '../../../../../../packages/conversation-protocol/src/public'
@@ -79,6 +80,13 @@ vi.mock('./imageAttachments', async (importOriginal) => ({
     mediaType: file.type || 'image/png',
     dataBase64: 'iVBORw0KGgo=',
     name: file.name,
+    byteLength: 8,
+  }),
+  readRingedPicture: async (_src: string, picture: { imageName: string }, id: string) => ({
+    id,
+    mediaType: 'image/png',
+    dataBase64: 'iVBORw0KGgo=',
+    name: picture.imageName,
     byteLength: 8,
   }),
 }))
@@ -4631,6 +4639,247 @@ test('a sent message that comes back with its token is drawn as the chip', async
     })
     expect(chat.host.textContent).toContain('Which pull request?')
     expect(chat.host.textContent).not.toContain('builddog-quote:')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+/** Draws a picture in the transcript, as one is once its file has been read. */
+function drawPicture(chat: Awaited<ReturnType<typeof mountRemote>>): string {
+  const src = 'data:image/png;base64,iVBORw0KGgo='
+  const picture = chat.document.createElement('img')
+  picture.setAttribute('data-chat-picture', 'home.png')
+  picture.src = src
+  chat.document.querySelector('[role="log"]')!.append(picture)
+  picture.dispatchEvent(new chat.document.defaultView!.Event('load'))
+  return src
+}
+
+/** A picture that the transcript shows, and a comment on a spot of it in the draft. */
+async function commentOnPicture(chat: Awaited<ReturnType<typeof mountRemote>>) {
+  const src = drawPicture(chat)
+  const token = quoteToken({
+    ...visualCitation({ content: src, name: 'home.png', kind: 'picture' }, { spot: { x: 10, y: 20 }, pick: null }),
+    n: 1,
+    comment: 'Bigger',
+  })
+  await chat.act(async () => chat.type(token))
+  return token
+}
+
+test('a comment on a picture goes to the machine with the marked copy of the picture', async () => {
+  const chat = await mountRemote({ access: 'operate', quotes: true })
+  try {
+    await settleTurn(chat)
+    const token = await commentOnPicture(chat)
+    expect(chat.host.querySelector('[aria-label^="Remove home.png"]'), 'it is not in the strip').toBeNull()
+    await chat.act(async () => chat.enter())
+    expect(chat.far['uploads.begin']).toHaveBeenCalledExactlyOnceWith({
+      mediaType: 'image/png',
+      byteLength: 8,
+      name: 'home.png · 1',
+    })
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      message: token,
+      uploadIds: ['upload-1'],
+      localTurnId: expect.any(String),
+    })
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a comment queued for a machine takes the marked copy along, and comes back without asking for it', async () => {
+  const chat = await mountRemote({ access: 'operate', quotes: true, queuedSends: true, queuedAttachments: true })
+  try {
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
+    const token = await commentOnPicture(chat)
+    await chat.act(async () => chat.enter())
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      message: token,
+      queue: true,
+      uploadIds: ['upload-1'],
+    })
+    const held = { id: 'sm-1', text: token, createdAt: 1_700_000_000_000, images: ['home.png · 1'] }
+    await chat.act(async () => chat.emit({ type: 'queued', messages: [held] }))
+    await chat.act(async () => chat.host.querySelector<HTMLButtonElement>('button[aria-label^="Edit: "]')!.click())
+    expect(chat.draft()).toBe(token)
+    expect(chat.host.textContent).not.toContain("Couldn't restore")
+    // The window keeps a draft, and the next test opens the same chat.
+    await chat.act(async () => chat.type(''))
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a comment that waited in the draft takes its picture along when the chat is opened again', async () => {
+  for (const comes of ['drawn', 'by the press', 'never'] as const) {
+    const before = await mountRemote({ access: 'operate', quotes: true })
+    const token = await commentOnPicture(before)
+    await before.unmount()
+    const chat = await mountRemote({ access: 'operate', quotes: true })
+    try {
+      await settleTurn(chat)
+      await chat.settleReads()
+      expect(chat.draft(), comes).toBe(token)
+      // Its file is read only after the chat was drawn, and its draft with it.
+      if (comes === 'drawn') await chat.act(async () => void drawPicture(chat))
+      if (comes === 'by the press') {
+        const muted = (event: Event) => event.stopImmediatePropagation()
+        chat.document.defaultView!.addEventListener('load', muted, true)
+        drawPicture(chat)
+        chat.document.defaultView!.removeEventListener('load', muted, true)
+      }
+      await chat.act(async () => chat.enter())
+      await chat.settleReads()
+      expect(chat.far['conversation.send'], comes).toHaveBeenCalledExactlyOnceWith({
+        key: ref,
+        message: token,
+        ...(comes === 'never' ? {} : { uploadIds: ['upload-1'] }),
+        localTurnId: expect.any(String),
+      })
+      expect(chat.draft()).toBe('')
+    } finally {
+      await chat.unmount()
+    }
+  }
+})
+
+test('a comment steered into the running turn of a machine takes the marked copy along', async () => {
+  const { useWorkspaceStore } = await import('../../../store/workspaceStore')
+  useWorkspaceStore.getState().setFollowUpBehavior('steer')
+  const chat = await mountRemote({
+    access: 'operate',
+    quotes: true,
+    steerSends: true,
+    capabilities: { ...thread.capabilities!, steer: true },
+  })
+  try {
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: true }) }),
+    )
+    const token = await commentOnPicture(chat)
+    await chat.act(async () => chat.enter())
+    expect(chat.far['uploads.begin']).toHaveBeenCalledExactlyOnceWith({
+      mediaType: 'image/png',
+      byteLength: 8,
+      name: 'home.png · 1',
+    })
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      message: token,
+      steer: true,
+      uploadIds: ['upload-1'],
+      localTurnId: expect.any(String),
+    })
+  } finally {
+    useWorkspaceStore.getState().setFollowUpBehavior('queue')
+    await chat.unmount()
+  }
+})
+
+test('a comment on a picture that a thread saved goes to that thread, with the marked copy', async () => {
+  const { createRoot } = await import('react-dom/client')
+  const { ArtifactPane } = await import('./artifacts/ArtifactPane')
+  const { paneChatOfPairedTab } = await import('./paneChat')
+  const { resetSubagentViews } = await import('./subagentViewStack')
+  const chat = await mountRemote({ access: 'operate', quotes: true })
+  const beside = chat.document.body.appendChild(chat.document.createElement('div'))
+  const root = createRoot(beside)
+  try {
+    chat.studio.capabilities.add('artifacts')
+    chat.studio.answers['artifacts.read'] = () => ({ version: 2, mediaType: 'image/png', content: 'iVBORw0KGgo=' })
+    // Its row says what it can do: no list of the machine's chats has a thread.
+    const row = { ...farChild, capabilities: thread.capabilities }
+    await chat.act(async () => chat.emit({ type: 'subagents', subagents: [row] }))
+    const { agentId: rootAgentId, chat: paneChat } = paneChatOfPairedTab({
+      connectionId: key.connectionId,
+      machineName: 'mac-mini',
+      remoteWorkspaceId: key.workspaceId,
+      remoteAgentId: key.agentId,
+    })!
+    await chat.act(async () =>
+      root.render(
+        <ArtifactPane
+          owner={{ workspaceId: 'local-workspace', rootAgentId, chat: paneChat }}
+          opened={{
+            rootAgentId,
+            agentId: 'remote-child',
+            under: [],
+            artifactId: 'home',
+            asked: { key: 'first', version: null, turnId: null },
+          }}
+          onOpenAgent={() => undefined}
+        />,
+      ),
+    )
+    await chat.settleReads()
+    expect(chat.followed.at(-1), 'the thread is drawn for its artifact').toEqual({ ...key, agentId: 'remote-child' })
+    await chat.act(async () => {
+      const events = [
+        childEvent('user_message', { turnId: 'c1', text: 'Draw the home screen' }),
+        childEvent('turn_started', { turnId: 'c1' }),
+        childEvent('turn_completed', { turnId: 'c1' }),
+      ]
+      chat.emit({ type: 'snapshot', page: { events, hasMore: false, beforeCursor: null } }, 'remote-child')
+      chat.emit({ type: 'synchronized', seq: events.at(-1)!.seq! }, 'remote-child')
+    })
+    await chat.act(async () =>
+      chat.studio.push(
+        'artifacts.list',
+        { artifacts: [{ id: 'home', title: 'Home', format: 'picture', versions: [{ version: 2, at: 2 }] }] },
+        { ...ref, agentId: 'remote-child' },
+      ),
+    )
+    await chat.settleReads()
+    const picture = beside.querySelector('img')!
+    beside.querySelector('[data-visual-comments]')!.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100 }) as DOMRect
+    await chat.act(async () =>
+      picture.dispatchEvent(
+        new chat.document.defaultView!.MouseEvent('dblclick', { clientX: 20, clientY: 20, bubbles: true }),
+      ),
+    )
+    await chat.settleReads()
+    await chat.act(async () => beside.querySelector<HTMLButtonElement>('[aria-label="Send comment"]')!.click())
+    await chat.settleReads()
+    expect(chat.far['uploads.begin']).toHaveBeenCalledExactlyOnceWith({
+      mediaType: 'image/png',
+      byteLength: 8,
+      name: 'Home, version 2 · 1',
+    })
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith({
+      key: { ...ref, agentId: 'remote-child' },
+      message: expect.stringMatching(/^\[Quote 1\]\(builddog-quote:.*&src=picture&.*&at=10%2C20\)$/u),
+      uploadIds: ['upload-1'],
+      localTurnId: expect.any(String),
+    })
+    expect(chat.draft(), "nothing went into the project's own box").toBe('')
+  } finally {
+    await chat.act(async () => {
+      root.unmount()
+      resetSubagentViews()
+    })
+    await chat.unmount()
+  }
+})
+
+test('a comment on a picture goes as words to a chat over there that takes no images', async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    quotes: true,
+    capabilities: { ...thread.capabilities!, images: false },
+  })
+  try {
+    await settleTurn(chat)
+    const token = await commentOnPicture(chat)
+    await chat.act(async () => chat.enter())
+    expect(chat.far['uploads.begin']).not.toHaveBeenCalled()
+    expect(chat.far['conversation.send'].mock.lastCall![0]).toMatchObject({ message: token })
   } finally {
     await chat.unmount()
   }
