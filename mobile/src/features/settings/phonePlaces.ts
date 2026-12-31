@@ -19,7 +19,10 @@ import { tailnetEndpointBaseUrl } from "../pairing/pairingPayload";
 // is not kept.
 //
 // A pass runs when the app starts, when the pairings change, and when the
-// person pulls the list of desktops to refresh it. Nothing runs in between.
+// person pulls the list of desktops to refresh it. A desktop that did not
+// answer a pass is the one reason for another in between: the pass runs again
+// when that desktop next answers a read of its chats (`answered`), since the
+// chats on its machines can't be listed until it has said which there are.
 // One pass runs at a time (`createPlacesRunner`): a refresh during a pass asks
 // for one more pass after it, which sees what the first one kept, so two
 // passes never introduce the phone to the same machine.
@@ -110,6 +113,7 @@ export function sessionFromIntroduction(
 }
 
 export type PlacesPassIo = {
+  /** What the desktop shares, null where it shares nothing with this pairing. Rejects when it did not answer. */
   read: (session: MobileSession) => Promise<DesktopPlaces | null>;
   introduce: (session: MobileSession, placeId: EnvironmentId) => Promise<PlaceIntroduction | null>;
   /** Which BuildDog the new pairing reaches: its environment id, null when it names none, undefined when it did not answer. */
@@ -123,6 +127,8 @@ export type PlacesPassResult = {
   introduced: MobileSession[];
   /** Desktops that had no environment id on the phone, with the one that each said in its answer. */
   identified: { deviceId: string; environmentId: EnvironmentId }[];
+  /** The desktops that did not answer, by device id. */
+  unanswered: string[];
 };
 
 /**
@@ -137,7 +143,15 @@ export async function runPlacesPass(
   removed: readonly string[] = [],
 ): Promise<PlacesPassResult> {
   const asked = standing(sessions).filter((session) => tailnetDeviceIsOwners(session.tailnetScopes));
-  const reads = await Promise.all(asked.map((session) => io.read(session).catch(() => null)));
+  const unanswered: string[] = [];
+  const reads = await Promise.all(
+    asked.map((session) =>
+      io.read(session).catch(() => {
+        unanswered.push(session.deviceId);
+        return null;
+      }),
+    ),
+  );
   const shared = mergeSharedPlaces(...reads.flatMap((read) => (read ? [read.shared] : [])));
   const identified: PlacesPassResult["identified"] = [];
   const owners = asked.map((session, index) => {
@@ -175,8 +189,11 @@ export async function runPlacesPass(
       break;
     }
   }
-  return { shared, introduced, identified };
+  return { shared, introduced, identified, unanswered };
 }
+
+/** How long after one pass for a desktop that is back another may follow, where the desktop fails the read each time. */
+const PLACES_RETRY_MS = 60_000;
 
 /**
  * Passes one at a time. A run while a pass is going asks for one more pass
@@ -190,7 +207,15 @@ export function createPlacesRunner(options: {
   io: PlacesPassIo;
   /** Keep what a pass found. A pass is kept whole before the next one starts. */
   keep: (result: PlacesPassResult) => Promise<void>;
-}): { run(): Promise<void> } {
+  clock?: () => number;
+}): {
+  run(): Promise<void>;
+  /** A desktop answered something else: one that the last pass did not hear from is asked again. */
+  answered(deviceId: string): Promise<void>;
+} {
+  const clock = options.clock ?? Date.now;
+  let unanswered: readonly string[] = [];
+  let retriedAt = Number.NEGATIVE_INFINITY;
   let running: Promise<void> | null = null;
   let again = false;
   // What earlier passes kept that the caller's list may not hold yet.
@@ -218,6 +243,7 @@ export function createPlacesRunner(options: {
         again = false;
         try {
           const result = await runPlacesPass(current(), options.io, options.removed?.() ?? []);
+          unanswered = result.unanswered;
           await options.keep(result);
           introduced = [...introduced, ...result.introduced];
           identified = [...identified, ...result.identified];
@@ -230,5 +256,10 @@ export function createPlacesRunner(options: {
     });
     return running;
   };
-  return { run };
+  const answered = async (deviceId: string): Promise<void> => {
+    if (running || !unanswered.includes(deviceId) || clock() - retriedAt < PLACES_RETRY_MS) return;
+    retriedAt = clock();
+    await run();
+  };
+  return { run, answered };
 }

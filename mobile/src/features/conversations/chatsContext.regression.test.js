@@ -1382,3 +1382,29 @@ test("a launch whose only desktop is on another version keeps the saved chats, i
   assert.deepEqual(kinds(bare), [["one", "update-phone"]]);
   assert.equal(bare.value().failures.length, 0);
 });
+
+test("a desktop that is back after a failed read of the places brings its machines' chats up to date", async () => {
+  const h = harness({ threads: [{ workspaceId: "w", agentId: "own", phase: "idle", title: "own" }] });
+  const owner = { ...desktop("one"), environmentId: "env-one", tailnetScopes: ["workspace:read", "conversation:operate", "machine:operate"] };
+  h.desk.listed["one+env-ubuntu"] = [{ workspaceId: "w", agentId: "in-wsl", phase: "running", title: "Renamed since" }];
+  h.desk.fail.one = Object.assign(new Error("The desktop did not answer."), { code: "unavailable" });
+  // The pass at launch found nothing; the provider runs another when it is told that the desktop answered.
+  const told = [];
+  h.sessionData.desktopAnswered = (deviceId) => {
+    told.push(deviceId);
+    h.sessionData.sharedPlaces = {
+      lists: [{ addedBy: "env-one", at: 1, places: [{ id: "env-ubuntu", kind: "wsl", name: "Ubuntu", addedAt: 1, via: "env-one" }] }],
+      records: [],
+    };
+  };
+  h.render({ savedChats: savedList([savedRow("one#m:env-ubuntu", "in-wsl")]), sessions: [owner], activeDeviceId: "one" });
+  await settle(h);
+  assert.deepEqual(told, [], "a desktop that fails has not answered");
+
+  h.desk.fail = {};
+  await h.value().refresh();
+  await settle(h);
+  assert.ok(told.length > 0 && told.every((id) => id === "one"), "only the desktop itself, never its machine");
+  const row = h.value().chats.find((each) => each.deviceId === "one#m:env-ubuntu");
+  assert.deepEqual([row.thread.title, row.thread.phase], ["Renamed since", "running"]);
+});

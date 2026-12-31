@@ -172,3 +172,48 @@ test("a desktop that the person removed on the phone is not introduced again whi
   await runner.run();
   assert.deepEqual(runnerIo.asked, []);
 });
+
+test("a desktop that did not answer a pass is asked again once it answers, and one that shares nothing is not", async () => {
+  let away = true;
+  let clock = 0;
+  let reads = 0;
+  const kept = [];
+  const runner = createPlacesRunner({
+    sessions: () => [desk],
+    clock: () => clock,
+    io: io({
+      introduce: async () => null,
+      read: async () => {
+        reads += 1;
+        if (away) throw new Error("The desktop did not answer.");
+        return { environmentId: "env-desk", shared };
+      },
+    }),
+    keep: async (result) => void kept.push(result.shared.lists.length),
+  });
+  await runner.run();
+  assert.deepEqual([reads, kept], [1, [0]]);
+
+  // Its chats were read: the desktop is back, and so is what it shares.
+  away = false;
+  await runner.answered("device-desk");
+  assert.deepEqual([reads, kept], [2, [0, 1]]);
+  await runner.answered("device-desk");
+  assert.equal(reads, 2, "a desktop that has answered the pass is not asked with every read of its chats");
+
+  // One that keeps failing this read is asked at most once a minute.
+  away = true;
+  await runner.run();
+  clock += 30_000;
+  await runner.answered("device-desk");
+  assert.equal(reads, 3);
+  clock += 30_000;
+  await runner.answered("device-desk");
+  assert.equal(reads, 4);
+
+  let asked = 0;
+  const none = createPlacesRunner({ sessions: () => [desk], io: io({ read: async () => ((asked += 1), null) }), keep: async () => {} });
+  await none.run();
+  await none.answered("device-desk");
+  assert.equal(asked, 1);
+});

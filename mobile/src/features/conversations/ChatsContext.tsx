@@ -410,7 +410,10 @@ export function ChatsProvider({
   // of the owner's paired desktops, from the shared list of places
   // (`chatMachinesOf`). Kept as a key, so that a pass over the places that
   // found the same machines does not read every chat again.
-  const sharedPlaces = useContext(SessionDataContext)?.sharedPlaces ?? null;
+  const sessionData = useContext(SessionDataContext);
+  const sharedPlaces = sessionData?.sharedPlaces ?? null;
+  const desktopAnswered = useRef(sessionData?.desktopAnswered);
+  desktopAnswered.current = sessionData?.desktopAnswered;
   const placesKnown = useRef(false);
   placesKnown.current = sharedPlaces !== null;
   const machinesKey = useMemo(
@@ -756,6 +759,7 @@ export function ChatsProvider({
     const readAt = Date.now();
     for (const answer of answers) {
       if (!answer.failed) listedAt.current.set(answer.session.deviceId, readAt);
+      if (!answer.failed && !answer.machine) desktopAnswered.current?.(answer.session.deviceId);
       const before = readHistory.current.get(answer.session.deviceId);
       readHistory.current.set(
         answer.session.deviceId,
