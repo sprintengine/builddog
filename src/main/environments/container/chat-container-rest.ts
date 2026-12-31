@@ -39,6 +39,15 @@ import { errorMessage } from '../../../shared/errors'
 // A container that Docker did not stop, because it was slow or not running, is
 // asked for again on its own, since its server is not connected any more and
 // cannot be asked how its chat stands. That ends once it stops or is used.
+//
+// A managed policy that turns containers off stops them all when BuildDog
+// starts, whatever their chats do (docs/managed-policy.md). Their servers
+// outlive the app, so they would otherwise go on with their agents and
+// schedules, and the policy lets nothing connect to them to ask. Docker is
+// asked about each one, whatever its record says, because an earlier version
+// could mark one stopped that still ran. It covers the containers made by hand
+// too. The dog bots' own container is stopped by residents-computer.ts, unless
+// its record says that it does not run.
 
 export const CHAT_CONTAINER_REST = {
   idleMs: 30 * 60_000,
@@ -115,6 +124,8 @@ export type ChatContainerRestDeps = {
   /** Hear each use that a window reports (the chat is open there): it counts as just used. */
   onUsed?(listener: (id: string) => void): void
   stop(id: string): Promise<{ ok: boolean }>
+  /** The managed policy: whether it turned containers off, and how one is stopped for it. */
+  policy?: { off(): boolean; stop(id: string): Promise<{ ok: boolean }> }
   /** Write down that no chat owns the container any more: its chat is gone from its server. */
   disown(id: string): void
   now?(): number
@@ -148,6 +159,31 @@ export function startChatContainerRest(deps: ChatContainerRestDeps): { check(): 
       retries.set(id, { at: now() + waitMs, waitMs })
     }
     return ok
+  }
+  /** The containers that Docker has said do not run, since the policy turned them off. */
+  const stoppedForPolicy = new Set<string>()
+  const stopForPolicy = async (policy: NonNullable<ChatContainerRestDeps['policy']>): Promise<void> => {
+    const hosts = new Map<string, SavedSshEnvironment[]>()
+    for (const saved of deps.list()) {
+      const container = saved.container
+      if (!container || stoppedForPolicy.has(saved.id) || now() < (retries.get(saved.id)?.at ?? 0)) continue
+      if (container.residents && !container.stopped && !container.provisioning) continue
+      const host = JSON.stringify(container.host)
+      hosts.set(host, [...(hosts.get(host) ?? []), saved])
+    }
+    // One at a time on each host, because a person may have many that do not run.
+    const stopEach = async (each: SavedSshEnvironment[]): Promise<void> => {
+      for (const saved of each) {
+        const stopped = await stopOrRetry(saved.id, (id) =>
+          policy.stop(id).catch((error: unknown) => {
+            deps.log?.(`${saved.container!.name} was not stopped for the managed policy: ${errorMessage(error)}`)
+            return { ok: false }
+          }),
+        )
+        if (stopped) stoppedForPolicy.add(saved.id)
+      }
+    }
+    await Promise.all([...hosts.values()].map(stopEach))
   }
   const checkOne = async (saved: SavedSshEnvironment): Promise<void> => {
     const retry = retries.get(saved.id)
@@ -188,8 +224,8 @@ export function startChatContainerRest(deps: ChatContainerRestDeps): { check(): 
       deps.log?.(`Stopping ${saved.container!.name}: its chat is ${chat?.settledAt !== null ? 'settled' : 'idle'}.`)
     if (await stopOrRetry(saved.id, deps.stop)) upSince.delete(saved.id)
   }
-  const check = (): Promise<void> => {
-    checking ??= Promise.all(
+  const checkEach = (): Promise<unknown> =>
+    Promise.all(
       deps
         .list()
         .map((saved) =>
@@ -198,6 +234,8 @@ export function startChatContainerRest(deps: ChatContainerRestDeps): { check(): 
           ),
         ),
     )
+  const check = (): Promise<void> => {
+    checking ??= (deps.policy?.off() ? stopForPolicy(deps.policy) : checkEach())
       .then(() => undefined)
       .finally(() => {
         checking = null
@@ -206,5 +244,6 @@ export function startChatContainerRest(deps: ChatContainerRestDeps): { check(): 
   }
   const timer = setInterval(() => void check(), timing.checkEveryMs)
   timer.unref?.()
+  if (deps.policy?.off()) void check()
   return { check, stop: () => clearInterval(timer) }
 }

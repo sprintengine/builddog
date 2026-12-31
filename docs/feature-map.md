@@ -1130,7 +1130,8 @@ home (`src/main/environments/container/container-logins.ts`). Test:
 Tests: `src/renderer/src/components/workspace/agentComposer/ContainerMenu.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.launch.test.tsx`,
 `src/renderer/src/components/settings/ContainerMachinesSection.test.tsx`.
-A chat's own container (made for it, stopped while it rests, started on send, removed with it):
+A chat's own container (made for it, stopped while it rests or when a managed policy turns containers off, started on
+send, removed with it):
 `src/main/environments/container/chat-containers.ts`, `src/main/environments/container/chat-container-rest.ts`,
 `src/server/desktop/chat-container-requests.ts` and `src/renderer/src/studio/chatContainers.ts`. Tests:
 `src/main/environments/container/chat-containers.test.ts`,

@@ -498,6 +498,12 @@ bots, SSH machines and agents that a person adds do not.
   `limits.remoteControl.enabled` decides whether the two may connect at all.
 - Container chats are governed by the desktop's `limits.containers.enabled`.
   When it is false, the desktop does not make or start any chat container.
+  When it starts, it also stops the containers that it made before and that are
+  still running, with the agents and schedules in them. A turn that is running
+  in one is cut off. Nothing in them is deleted, and they work again when the
+  key allows it. When Docker does not answer, the desktop tries again while it
+  runs. A container on an SSH machine is stopped over SSH, so it goes on running
+  where `limits.sshMachines.enabled` is false.
 - Dog bots are governed by the desktop's `limits.longLivedAgents.enabled`
   and `limits.containers.enabled`. When either is false, the desktop lists none,
   runs none of their routines and stops the container that they share. Nothing

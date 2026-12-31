@@ -300,3 +300,56 @@ test('a container that Docker did not stop is tried again, though nothing is con
   assert.equal(asked, 3)
   rest.stop()
 })
+
+test('a policy that turns containers off stops every container that BuildDog made, and tries again when Docker does not answer', async () => {
+  let now = 100 * MINUTE
+  const saved = (id: string, container: object) =>
+    ({
+      id,
+      label: id,
+      destination: `builddog-${id}`,
+      addedAt: 0,
+      container: { host: { kind: 'local' }, name: `builddog-${id}`, ...container },
+    }) as unknown as SavedSshEnvironment
+  const machines = [
+    saved('a000000000000000', { chat: { workspaceId: 'chat-1' } }),
+    saved('b000000000000000', { chat: { workspaceId: 'chat-2' }, stopped: true }),
+    saved('c000000000000000', {}),
+    saved('d000000000000000', { residents: true }),
+    saved('f000000000000000', { residents: true, stopped: true }),
+    { id: 'e1', label: 'box', destination: 'box', addedAt: 0 } as unknown as SavedSshEnvironment,
+  ]
+  let docker = false
+  const asked: string[] = []
+  const rest = startChatContainerRest({
+    list: () => machines,
+    connection: () => null,
+    onConnected: () => undefined,
+    stop: () => assert.fail('no chat is asked whether it rests'),
+    disown: () => assert.fail('no chat is gone'),
+    policy: {
+      off: () => true,
+      stop: async (id) => {
+        asked.push(id)
+        return { ok: docker || id !== 'a000000000000000' }
+      },
+    },
+    now: () => now,
+    timing: { checkEveryMs: MINUTE },
+  })
+  // It is checked at once, and not only when the clock first comes round.
+  await rest.check()
+  assert.deepEqual(
+    asked,
+    ['a000000000000000', 'b000000000000000', 'c000000000000000', 'f000000000000000'],
+    'one marked stopped is asked for too, and the dog bots’ is left to their computer while it is known to run',
+  )
+  await rest.check()
+  assert.equal(asked.length, 4, 'not before a while has passed')
+  now += MINUTE
+  docker = true
+  await rest.check()
+  await rest.check()
+  assert.deepEqual(asked.slice(4), ['a000000000000000'], 'the one that failed is tried again, and then left')
+  rest.stop()
+})

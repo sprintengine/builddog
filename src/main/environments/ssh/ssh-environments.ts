@@ -1070,11 +1070,25 @@ export class SshEnvironments {
     return this.stopContainer(id)
   }
 
-  /** Ask Docker to stop a container. Calls made at once share one answer. */
-  private stopContainer(id: string): Promise<SshEnvironmentResult> {
+  /**
+   * Stop a container that BuildDog made because the managed policy turned
+   * containers off. It is not marked stopped: the policy itself keeps it from
+   * being started, and once the policy allows containers again it is connected
+   * and started as it was before.
+   */
+  async stopForPolicy(id: string): Promise<SshEnvironmentResult> {
+    const saved = this.get(id)
+    // Docker is asked over ssh for one on an SSH machine, which the policy may refuse as well.
+    const refused = saved ? this.sshRefusal(saved) : null
+    if (refused) return { ok: false, message: refused }
+    return this.stopContainer(id, { mark: false })
+  }
+
+  /** Ask Docker to stop a container, and mark it stopped once it is. Calls made at once share one answer. */
+  private stopContainer(id: string, options = { mark: true }): Promise<SshEnvironmentResult> {
     const running = this.stopping.get(id)
     if (running) return running
-    const stopping = this.askToStop(id).finally(() => {
+    const stopping = this.askToStop(id, options.mark).finally(() => {
       this.stopping.delete(id)
       this.changed()
     })
@@ -1083,7 +1097,7 @@ export class SshEnvironments {
     return stopping
   }
 
-  private async askToStop(id: string): Promise<SshEnvironmentResult> {
+  private async askToStop(id: string, mark: boolean): Promise<SshEnvironmentResult> {
     const saved = this.get(id)
     if (!saved?.container)
       return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
@@ -1098,7 +1112,7 @@ export class SshEnvironments {
       .catch((error: unknown) => ({ stopped: null, said: errorMessage(error) }))
     const said = result.stopped
     if (said === 'yes' || said === 'absent') {
-      this.updateContainer(id, { stopped: true })
+      if (mark) this.updateContainer(id, { stopped: true })
       return { ok: true }
     }
     const last = result.said

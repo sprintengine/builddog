@@ -17,6 +17,7 @@ import { ResidentsComputer } from '../container/residents-computer'
 import { residentsVolumes } from '../container/residents-container'
 import { residentsImage } from '../container/residents-image'
 import { containerPlacesNow } from '../container/container-places'
+import { containerPolicyRefusal } from '../container/container-policy'
 import { startChatContainerRest, type ChatContainerRestDeps } from '../container/chat-container-rest'
 import { containerImage, PUBLISHED_IMAGE_REPOSITORY, type ContainerImage } from '../container/container-image'
 import { listPluginRegistryEntries } from '../../plugin-registry-instance'
@@ -195,6 +196,10 @@ export function createDesktopSsh(deps: {
     onConnected: (listener) => sshEnvironments.onConnected(listener),
     onUsed: (listener) => sshEnvironments.onChatContainerUsed(listener),
     stop: (id) => sshEnvironments.stopChatContainer(id),
+    policy: {
+      off: () => containerPolicyRefusal() !== null,
+      stop: (id) => sshEnvironments.stopForPolicy(id),
+    },
     disown: (id) => sshEnvironments.updateContainer(id, { chat: { workspaceId: null } }),
     log: logContainer,
   })

@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, test } from 'vitest'
 
+import { setMachinePolicyForTests } from '../../../server/policy/machine-policy'
 import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, type SavedSshEnvironment } from '../../../shared/ssh-environments'
 import { SshEnvironments } from '../ssh/ssh-environments'
 import { ContainerMachines } from './container-machines'
@@ -584,6 +585,39 @@ test('a container is marked stopped only once Docker says that it is, and a star
   assert.ok(
     asked.findIndex((line) => line.startsWith('start ')) > asked.findLastIndex((line) => line.startsWith('stop ')),
   )
+  machines.shutdown()
+})
+
+test('a policy that turns containers off stops a container without marking it, so that it works again afterwards', async () => {
+  const id = 'abcdef0123456780'
+  const marked = 'abcdef0123456782'
+  const calls = join(scratch, 'policy-calls')
+  const { machines } = setup(`echo "$@" >> "${calls}"\ncase "$1" in inspect) echo 1 ;; start) exit 1 ;; esac`, [
+    chatContainer(id),
+    // Its record says that it is stopped, and Docker is asked all the same.
+    { ...chatContainer(marked), container: { ...chatContainer(marked).container, stopped: true } },
+  ])
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { containers: { enabled: false } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    assert.deepEqual(await machines.stopForPolicy(id), { ok: true })
+    assert.match(readFileSync(calls, 'utf8'), /^stop -t 10 builddog-abcdef0123456780$/mu)
+    assert.deepEqual(await machines.stopForPolicy(marked), { ok: true })
+    assert.match(readFileSync(calls, 'utf8'), /^stop -t 10 builddog-abcdef0123456782$/mu)
+    assert.doesNotMatch(readFileSync(calls, 'utf8'), /^rm /mu, 'nothing is removed')
+    assert.equal(machines.get(id)?.container?.stopped, undefined)
+    assert.equal(await machines.connectQuietly(id, 1_000), false, 'the policy keeps it from starting')
+    assert.doesNotMatch(readFileSync(calls, 'utf8'), /^start /mu)
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+  // Allowed again, the next connection in the background starts it.
+  await machines.connectQuietly(id, 5_000)
+  assert.match(readFileSync(calls, 'utf8'), /^start builddog-abcdef0123456780$/mu)
   machines.shutdown()
 })
 
