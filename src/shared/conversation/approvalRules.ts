@@ -105,6 +105,8 @@ function isNeverLongFlag(word: string): boolean {
 }
 
 type ProgramFlags = { short?: string; long?: string }
+// not-copy: these are option names that the approval check compares arguments against.
+const GREP_FLAGS: ProgramFlags = { short: 'RS', long: 'dereferencerecursive' }
 
 /**
  * The same, for one program each: the options of a program in
@@ -114,12 +116,23 @@ type ProgramFlags = { short?: string; long?: string }
  * inside them, because several of these programs accept a name in both
  * spellings (`--outputFile` and `--output-file`). An option that fixes the
  * checked files in place is not listed: that is what the program is for.
+ *
+ * An option that follows the links it meets inside a folder is listed too,
+ * because a rule covers this workspace and only the paths that the command
+ * names are checked for links. `diff` follows them whenever it compares whole
+ * folders, and `grep -S` is how the macOS one is told to.
  */
 // not-copy-block: these are option names that the approval check compares arguments against.
 const PROGRAM_FLAGS: Record<string, ProgramFlags> = {
-  rg: { long: 'hostnamebin' },
+  rg: { short: 'L', long: 'hostnamebin follow' },
+  grep: GREP_FLAGS,
+  egrep: GREP_FLAGS,
+  fgrep: GREP_FLAGS,
+  ls: { short: 'L', long: 'dereference' },
+  du: { short: 'L', long: 'dereference' },
+  diff: { short: 'rNP', long: 'recursive newfile unidirectionalnewfile' },
   file: { short: 'C', long: 'compile' },
-  tree: { short: 'oR' },
+  tree: { short: 'oRl' },
   eslint: {
     short: 'ocf',
     long: 'parser plugin format cachefile cachelocation suppressall suppressrule suppressionslocation prunesuppressions init',
@@ -143,10 +156,14 @@ const PROGRAM_FLAGS: Record<string, ProgramFlags> = {
   pytest: { short: 'pco', long: 'basetemp debug junitxml logfile overrideini pdbcls' },
 }
 
+// Built on getopt_long, so each takes any unambiguous prefix of a long name.
+const TAKES_FLAG_PREFIXES = new Set(['file', 'grep', 'egrep', 'fgrep', 'ls', 'du', 'diff'])
+
 function isProgramFlag(program: string, word: string): boolean {
   const flags = PROGRAM_FLAGS[program]
   if (!flags || !word.startsWith('-')) return false
-  if ([...shortFlags(word)].some((letter) => flags.short?.includes(letter))) return true
+  // The whole cluster is read, because a digit can be an option as well (`rg -0L`, `grep -2R`).
+  if (!word.startsWith('--') && [...word.slice(1)].some((letter) => flags.short?.includes(letter))) return true
   // `tsc` takes a long option after one dash too.
   const name = word.split('=')[0].replace(/-/gu, '').toLowerCase()
   if (!name) return false
@@ -155,8 +172,7 @@ function isProgramFlag(program: string, word: string): boolean {
       name === flag ||
       // `--outputFile.json=` is `--outputFile` for one reporter.
       name.startsWith(`${flag}.`) ||
-      // `file` is built on getopt_long, so it takes a prefix of the name.
-      (program === 'file' && word.startsWith('--') && flag.startsWith(name)),
+      (TAKES_FLAG_PREFIXES.has(program) && word.startsWith('--') && flag.startsWith(name)),
   )
 }
 
@@ -200,10 +216,6 @@ function commandWords(command: string): string[] | null {
 function touchesGitDirectory(word: string): boolean {
   // Case-insensitive because the default macOS and Windows file systems are.
   return word.split(/[/=:,]/u).some((part) => /^\.git[.\s]*$/iu.test(part))
-}
-
-function shortFlags(word: string): string {
-  return /^-(?!-)([A-Za-z]+)/u.exec(word)?.[1] ?? ''
 }
 
 /**

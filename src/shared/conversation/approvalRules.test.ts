@@ -383,6 +383,48 @@ test.each([
   expect(approvalRuleCandidate({ action: 'Bash', input: { command } }, '/w')).not.toBeNull()
 })
 
+test.each([
+  'rg -L value',
+  'rg --follow value',
+  'rg -nL value src',
+  'rg -0L value',
+  'grep -R value src',
+  'grep -2R value src',
+  'grep -rS value src',
+  'grep --dereference-recursive value src',
+  'grep --deref value src',
+  'egrep -R value src',
+  'fgrep -R value src',
+  'tree -l',
+  'ls -LR',
+  'ls -1LR src',
+  'ls --dereference -R',
+  'du -aL',
+  'du --dereference src',
+  'diff -r src lib',
+  'diff --recursive src lib',
+  'diff --rec src lib',
+  'diff -N src lib',
+  'diff --new-file src lib',
+  'diff -P src lib',
+  'diff --unidirectional-new-file src lib',
+])('a remembered program does not cover an option that follows links inside a folder: %s', (command) => {
+  expect(approvalRuleCandidate({ action: 'Bash', input: { command } }, '/w')).toBeNull()
+})
+
+test.each([
+  'rg -l value src',
+  'rg --no-follow value',
+  'grep -rn value src',
+  'grep --recursive --line-number value src',
+  'ls -la src',
+  'ls -R src',
+  'du -sh src',
+  'diff -u src/a.ts src/b.ts',
+])('a remembered program still covers a search, a listing or a comparison: %s', (command) => {
+  expect(approvalRuleCandidate({ action: 'Bash', input: { command } }, '/w')).not.toBeNull()
+})
+
 test('a remembered read stays inside the workspace', () => {
   const rule = {
     ...approvalRuleCandidate({ action: 'Bash', input: { command: 'cat README.md' } }, '/Users/dev/app')!,
