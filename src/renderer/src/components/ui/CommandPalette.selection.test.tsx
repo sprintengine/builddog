@@ -266,3 +266,11 @@ test('the pointer moves the highlight without scrolling, and a list scrolling un
   await over(11, 'mouseover')
   expect(highlighted()).toEqual([options()[10]])
 })
+
+test('Enter is spent on the row it runs, so the button that gets the focus back is not pressed by it', async () => {
+  await render()
+  await type('lexer')
+  const press = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+  await act(async () => void field().dispatchEvent(press))
+  expect(press.defaultPrevented).toBe(true)
+})
