@@ -91,6 +91,8 @@ function agent(sent: Sent[], hold: { until?: Promise<void> }): ConversationProvi
 
 /** What an arrival had made last when the server stopped. */
 type Step = 'worktree' | 'workspace' | 'transcript'
+/** The mark that the first machine had just written into the chat when its server stopped. */
+type MarkStep = 'stayed' | 'moved'
 
 async function machine(dir: string, name: string, origin: string) {
   const root = join(dir, name)
@@ -140,7 +142,7 @@ async function machine(dir: string, name: string, origin: string) {
     logWarning: () => undefined,
   })
   /** While set, the server stops at this step of an arrival, as if it was killed there. */
-  const stop: { at?: Step; reached: boolean } = { reached: false }
+  const stop: { at?: Step | MarkStep; reached: boolean } = { reached: false }
   const stopped = () => {
     stop.reached = true
     return new Promise<never>(() => undefined)
@@ -157,6 +159,7 @@ async function machine(dir: string, name: string, origin: string) {
         markTransfer: async (...args) => {
           if (flags.failMark) throw new Error('The disk is full.')
           await runtime.markTransfer(...args)
+          if (stop.at === args[1].state) await stopped()
         },
         receiveTranscript: (input) => runtime.receiveTranscript(input),
         readTranscript: async (...args) =>
@@ -750,6 +753,55 @@ test('a chat that is kept here can be kept again when the first try did not reac
     ['moving', 'stayed'],
   )
   assert.ok((await laptop.say(chat, 'Go on'))?.ok)
+})
+
+/** A chat whose "Keep it here" was cut short once the chat said that it stays, before the move was forgotten. */
+async function cutShortStay() {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  await laptop.say(chat, 'Hello')
+  const begun = await laptop.transfers.begin(chat, desk.place)
+  assert.ok(begun.ok)
+  laptop.stop.at = 'stayed'
+  void laptop.transfers.cancel(chat)
+  await until(() => laptop.stop.reached)
+  return { laptop, desk, chat, transferId: begun.value.transferId }
+}
+
+test('a chat that says that it stays takes messages after a restart, though its move was not forgotten yet', async () => {
+  const { laptop, chat } = await cutShortStay()
+  assert.match((await laptop.transfers.away(chat)) ?? '', /on its way to desk/u)
+  laptop.restart()
+  assert.equal(await laptop.transfers.away(chat), null)
+  assert.ok((await laptop.say(chat, 'Go on'))?.ok)
+  assert.deepEqual(await laptop.database.all('SELECT * FROM chat_transfers'), [])
+})
+
+test('a restart never frees a chat that is moving or has moved, whatever an earlier try said', async () => {
+  const { laptop, desk, chat, transferId } = await cutShortStay()
+  // The same move is begun again, so that "stays" is no longer the last word.
+  const again = await laptop.transfers.begin(chat, desk.place)
+  assert.ok(again.ok)
+  assert.equal(again.value.transferId, transferId)
+  laptop.restart()
+  assert.match((await laptop.transfers.away(chat)) ?? '', /on its way to desk/u)
+
+  // It arrives, and the first machine stops with "moved" in the chat and "moving" in its own note.
+  laptop.stop.at = 'moved'
+  void laptop.transfers.finish(transferId, { ...desk.place, workspaceId: 'there', agentId: 'there' })
+  await until(() => laptop.stop.reached)
+  laptop.restart()
+  assert.match((await laptop.transfers.away(chat)) ?? '', /on its way to desk/u)
+  assert.ok((await laptop.transfers.finish(transferId, desk.place)).ok)
+  laptop.restart()
+  assert.match((await laptop.transfers.away(chat)) ?? '', /went to desk/u)
+})
+
+test('a restart leaves a chat locked when what it says last cannot be read', async () => {
+  const { laptop, chat } = await cutShortStay()
+  laptop.flags.unreadable = true
+  laptop.restart()
+  assert.match((await laptop.transfers.away(chat)) ?? '', /on its way to desk/u)
 })
 
 test('a move that was begun before stays locked when it cannot be packed again', async () => {

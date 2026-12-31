@@ -285,10 +285,28 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
     await database.batch([dropped('arriving', row.id)])
   }
 
-  // Every step that a half-made chat could answer waits for this.
+  /**
+   * Forget a move that "Keep it here" called off, when a stop came after the
+   * chat was told so and before the row went. Only the last word of the chat
+   * on this very move counts: a move that was begun again, or that went
+   * through, has written `moving` or `moved` after it.
+   */
+  async function forgetCalledOff(row: Row<OutBody>): Promise<void> {
+    const chat = chatOf(row)
+    const read = chat && (await runtime.readTranscript(chat.key, { all: true, closeOpenTurns: false }))
+    if (!read?.ok) return
+    const last = read.events.findLast((event) => event.type === 'chat_transferred')?.payload
+    if (last?.state === 'stayed' && last.transferId === row.id) await database.batch([dropped('out', row.id)])
+  }
+
+  // Every step that asks where a chat stands waits for this.
   const tidied = (async () => {
-    const rows = await database.all<Stored>("SELECT * FROM chat_transfers WHERE direction = 'arriving'")
-    for (const row of rows) await takeBack(read(row)!)
+    const half = await database.all<Stored>("SELECT * FROM chat_transfers WHERE direction = 'arriving'")
+    for (const row of half) await takeBack(read(row)!)
+    const leaving = await database.all<Stored>(
+      "SELECT * FROM chat_transfers WHERE direction = 'out' AND state = 'moving'",
+    )
+    for (const row of leaving) await forgetCalledOff(read<OutBody>(row)!)
   })().catch((error: unknown) => deps.log(`A move that was cut short was not cleared away: ${errorMessage(error)}`))
 
   function chatOf(chat: Chat) {
@@ -301,7 +319,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
 
   async function stay(row: Row<OutBody>): Promise<void> {
     const chat = chatOf(row)
-    // The row last, as in `finish`: a stop before it goes is asked again, and the chat is marked then.
+    // The row last, as in `finish`: a stop before the mark is asked again, and one after it is settled at the next start.
     if (chat) await runtime.markTransfer(chat.key, { state: 'stayed', transferId: row.id, to: row.body.to })
     await database.batch([dropped('out', row.id)])
     await dropFiles('out', row.id)
@@ -590,6 +608,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       }
     },
     async finish(transferId, to) {
+      await tidied
       const row = await byId<OutBody>(transferId, 'out')
       if (!row) return refused('not_found', words().noSuchChat)
       if (row.state !== 'moved') {
@@ -605,6 +624,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       return { ok: true, value: {} }
     },
     async cancel(chat) {
+      await tidied
       // One that is still being packed is let finish first, so that its files and its row both go.
       await underWay.get(chatKey(chat))?.catch(() => undefined)
       const row = await byChat<OutBody>(chat, 'out')
