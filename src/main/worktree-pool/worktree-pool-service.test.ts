@@ -2393,6 +2393,7 @@ test('a chat that was moved away and back opens in its held worktree when its ag
     worktreePath: join(caseDir, 'not-made'),
     left: [{ path: root, branch: work.branch, tip: work.tip, tree: work.tree }],
     owner: 'agent-back',
+    holdFolder: async () => null,
   })
   assert.equal(back.reused, true)
   // The chat that arrives keeps the record of the one that left, which names the lease's branch.

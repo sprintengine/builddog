@@ -329,7 +329,11 @@ chat on that machine already has. The client says what stayed behind, and the
 agent is told. `finish` then tells the first machine where the chat went, and
 `cancel` gives the chat back.
 `check` says whether a transfer has arrived. Every step may be asked again
-after a dropped connection, under the transfer's one id. A client gives a chat
+after a dropped connection, under the transfer's one id. An `arrive` that is
+asked again after the other machine's server stopped part way removes the
+worktree that the first one made only when nobody uses it and it holds exactly
+what arrived, ignored files included. Otherwise it leaves that worktree alone
+and makes another beside it. A client gives a chat
 back by itself only when the other machine is known not to have it. A person
 can still keep it with "Keep it here" while the other machine cannot be asked.
 The chat may then go on in both places, and the client says so. `begin` answers `again` for a move that was begun before, and

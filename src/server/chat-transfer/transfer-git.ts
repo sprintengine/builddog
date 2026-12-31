@@ -1,6 +1,7 @@
 import { lstat, mkdir, realpath, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
+import { hiddenEditPaths, ignoredPathsAtRisk } from '../../main/agent-worktree-keep-checks'
 import { lockAgentWorktree } from '../../main/agent-worktree-lock'
 import { ConversationCheckpoints } from '../../main/conversation-checkpoints'
 import { seedWorktreeIncludedFiles } from '../../main/git'
@@ -21,7 +22,9 @@ import { comparablePath } from '../../shared/host-paths'
 // objects and refs under TRANSFER_REFS, which go again. Unpacking makes a
 // worktree of its own, and moves a branch only forward. The one worktree that
 // it changes in place is the one that the same chat left, and only while it
-// still holds exactly what the chat left in it.
+// still holds exactly what the chat left in it. The one that it removes is the
+// one that an earlier try of the same move made, and only while that still
+// holds exactly what arrived.
 
 /** The most that one bundle may weigh. Past it, pushing the branch is the way. */
 export const MAX_TRANSFER_BUNDLE_BYTES = 50 * 1024 * 1024
@@ -277,11 +280,80 @@ async function takeUpAgain(
 }
 
 /**
+ * Whether a worktree that an earlier try of this move made still holds exactly
+ * what arrived and nothing else, so that removing it loses nothing. A file that
+ * git ignores counts as something else, a log or a build too: somebody has
+ * worked there. So does whatever cannot be read.
+ */
+async function holdsOnlyWhatArrived(
+  root: string,
+  path: string,
+  work: PackedWork & { stagedTree: string },
+): Promise<boolean> {
+  try {
+    if ((await git(path, ['rev-parse', 'HEAD'])) !== work.tip) return false
+    if ((await git(path, ['write-tree'])) !== work.stagedTree) return false
+    const now = await new ConversationCheckpoints().workTree(path)
+    if (!now.ok || now.tree !== work.tree) return false
+    // A folder that is no worktree of its own answers for the repository around it.
+    if (comparablePath(await realpath(now.root)) !== comparablePath(await realpath(path))) return false
+    // Git says of a nested repository only which commit it is on, not what else is in it.
+    if ((await git(path, ['ls-tree', '-r', now.tree])).split('\n').some((entry) => entry.startsWith('160000 ')))
+      return false
+    const hidden = await hiddenEditPaths(path, runGitCommand)
+    if (!hidden.ok || hidden.paths.length) return false
+    const ignored = await ignoredPathsAtRisk(root, path, runGitCommand, { anything: true })
+    return ignored.ok && ignored.paths.length === 0
+  } catch {
+    return false
+  }
+}
+
+const exists = (path: string) =>
+  lstat(path).then(
+    () => true,
+    () => false,
+  )
+
+/**
+ * Where the work goes: `wanted`, or a folder beside it when something is there
+ * that has to stay. What an earlier try of this move left there is taken away
+ * first, when nobody uses it and it holds only what arrived.
+ */
+async function freePath(
+  root: string,
+  wanted: string,
+  work: PackedWork & { stagedTree: string },
+  hold: HoldFolder,
+): Promise<string> {
+  if (await exists(wanted)) {
+    const held = await hold(wanted).catch(() => null)
+    try {
+      if (held && (await holdsOnlyWhatArrived(root, wanted, work)))
+        await withWorktreeRegistryLock(root, async () => {
+          await tried(root, ['worktree', 'unlock', wanted])
+          await tried(root, ['worktree', 'remove', '--force', wanted])
+        })
+    } finally {
+      held?.release()
+    }
+  }
+  let path = wanted
+  for (let next = 2; await exists(path); next++) path = `${wanted}-${next}`
+  return path
+}
+
+/** Keep everyone else out of a folder that nobody uses, or null when a chat, an agent or a terminal has it. */
+export type HoldFolder = (path: string) => Promise<{ release(): void } | null>
+
+/**
  * Unpack a bundle in the repository of `projectFolder`: the chat's old worktree
  * when it is as the chat left it, else a new one at `worktreePath` on the same
  * branch. A branch that is checked out elsewhere here stays with that
  * checkout, and the work arrives on no branch. One with commits that the work
- * lacks refuses the move. Whatever a failure left is taken back.
+ * lacks refuses the move. When something that has to stay is at
+ * `worktreePath`, the work goes to a folder beside it. Whatever a failure left
+ * is taken back.
  */
 export async function unpackWork(input: {
   projectFolder: string
@@ -292,8 +364,9 @@ export async function unpackWork(input: {
   left: readonly LeftWorktree[]
   /** The agent whose worktree it is, named on its lock. */
   owner: string
+  holdFolder: HoldFolder
 }): Promise<UnpackedWork> {
-  const { work, worktreePath } = input
+  const { work } = input
   const listed = await tried(input.projectFolder, ['worktree', 'list', '--porcelain'])
   const root = listed?.split(/\r?\n/)[0]?.replace(/^worktree /u, '')
   if (!root) throw new ChatTransferError(words().needsGit)
@@ -320,6 +393,7 @@ export async function unpackWork(input: {
         }
       await undoAll(undo)
     }
+    const worktreePath = await freePath(root, input.worktreePath, here, input.holdFolder)
     const branch = await withWorktreeRegistryLock(root, async () => {
       let target = work.branch
       if (target !== null) {
@@ -338,11 +412,6 @@ export async function unpackWork(input: {
           )
         }
       }
-      const taken = await stat(worktreePath).then(
-        () => true,
-        () => false,
-      )
-      if (taken) throw new ChatTransferError(words().folderTaken(worktreePath))
       await mkdir(dirname(worktreePath), { recursive: true })
       undo.push(async () => {
         await tried(root, ['worktree', 'unlock', worktreePath])

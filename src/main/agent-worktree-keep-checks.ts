@@ -434,11 +434,16 @@ async function sameBytes(a: string, b: string, size: number): Promise<boolean> {
  * creation and it is still exactly the source checkout's copy. Everything else
  * — an edited `.env`, notes in an ignored folder, a `todo.local` — is
  * returned, and keeps the worktree.
+ *
+ * With `anything`, nothing is disposable but the unchanged copies that
+ * `.worktreeinclude` made: for a caller that may remove only a worktree nobody
+ * has done anything in, where a log or a build is a sign that somebody has.
  */
 export async function ignoredPathsAtRisk(
   repoRoot: string,
   worktreePath: string,
   runGit: RunGit,
+  { anything = false }: { anything?: boolean } = {},
 ): Promise<{ ok: true; paths: string[] } | { ok: false; message: string }> {
   // `--untracked-files=normal` explicitly: a `status.showUntrackedFiles=no` in
   // the person's config makes git refuse `--ignored=matching` outright.
@@ -455,15 +460,15 @@ export async function ignoredPathsAtRisk(
     .split('\0')
     .filter((record) => record.startsWith('!! '))
     .map((record) => record.slice(3))
-    .filter((path) => path && !isRebuildable(path))
+    .filter((path) => path && (anything || !isRebuildable(path)))
   if (ignored.length === 0) return { ok: true, paths: [] }
 
   const includes = await readIncludeEntries(repoRoot)
   const budget = { entries: MAX_COMPARED_ENTRIES, bytes: MAX_COMPARED_BYTES }
   const atRisk: string[] = []
   for (const path of ignored) {
-    if (await isLinkedDependencyFolder(worktreePath, path)) continue
-    if (await isAppWritten(worktreePath, path)) continue
+    if (!anything && (await isLinkedDependencyFolder(worktreePath, path))) continue
+    if (!anything && (await isAppWritten(worktreePath, path))) continue
     const copied = includes.some((entry) => overlaps(path, entry))
     if (copied && (await sameAsSource(repoRoot, worktreePath, path, budget).catch(() => false))) continue
     atRisk.push(path)

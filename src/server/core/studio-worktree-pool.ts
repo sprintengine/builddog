@@ -19,12 +19,14 @@ import { cachedDependencyInstallEnvironment } from '../../main/worktree-pool/ins
 import { markChatsReclaimed, poolChatsOf } from '../../main/worktree-pool/pool-chats'
 import { createPoolStore } from '../../main/worktree-pool/pool-store'
 import { createWorktreePoolService } from '../../main/worktree-pool/worktree-pool-service'
+import { holdIfIdle, worktreeLeases, type WorktreeHold } from '../../main/worktree-leases'
 import { createWorktreePoolTools } from '../../main/worktree-pool/worktree-pool-tools'
 import {
   dependencyInstallSettingFor,
   type WorktreeDependencyInstallView,
   type WorktreePoolSnapshot,
 } from '../../shared/ipc/worktree-pool'
+import { agentWorktreeCleanupPlan } from '../../shared/agent-worktree-cleanup-plan'
 import { shownWorkspaceIds } from '../../shared/workspace-sync'
 import type { StudioPlatform } from '../platform/platform'
 
@@ -62,7 +64,7 @@ export type StudioWorktreePoolDeps = {
   platform: Pick<StudioPlatform, 'paths'>
   /** The data folder's database: the pools' records and the branches Studio made are kept there. */
   database: StudioDatabase
-  workspaceRegistry: Pick<WorkspaceRegistryService, 'getRecord'>
+  workspaceRegistry: Pick<WorkspaceRegistryService, 'getRecord' | 'getRecords'>
   workspaceSyncService: WorkspaceSyncService
   /** Where a chat's session works now (a running turn, a live child). Read lazily: the backend is built after. */
   liveConversationPaths: () => Promise<string[]>
@@ -281,6 +283,21 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
     return folder
   }
 
+  /**
+   * The exclusive hold on a folder that no chat records, settled or not, and
+   * nothing runs in; null when one does. The caller may remove the folder
+   * while it has the hold.
+   */
+  const holdUnused = async (path: string, reason: string): Promise<WorktreeHold | null> => {
+    const inUse = async () => {
+      const records = workspaceRegistry.getRecords()
+      const every = records.map(({ id }) => id)
+      return [...agentWorktreeCleanupPlan(records, every).protectedPaths, ...(await liveWorkPaths())]
+    }
+    const hold = await holdIfIdle(worktreeLeases, path, reason, inUse)
+    return 'release' in hold ? hold : null
+  }
+
   return {
     pool,
     /** Stop the unattended cleanup's timers, before the pool stops. */
@@ -289,6 +306,7 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
     tools,
     prepareChatFolder,
     liveWorkPaths,
+    holdUnused,
     /** Hear every pool's snapshot as it moves. */
     onPoolChanged: follow(poolListeners),
     /** Hear every dependency install as it starts, runs and ends. */

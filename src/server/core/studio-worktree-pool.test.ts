@@ -565,3 +565,29 @@ test('the pool reads the core’s own terminals: one starting in a slot holds it
     await core.shutdown()
   }
 })
+
+test('a folder that a chat records, a settled one too, is never held for a step that removes it', async () => {
+  const dataDir = join(scratch, 'unused', 'data')
+  const folder = join(scratch, 'unused', 'chat')
+  await mkdir(join(folder, 'packages'), { recursive: true })
+  const core = serverCore(dataDir)
+  const hold = () => core.worktrees.holdUnused(folder, 'a test asks')
+  try {
+    const free = await hold()
+    assert.ok(free)
+    assert.equal(await hold(), null, 'someone else has it')
+    free.release()
+    // A chat may work in a folder inside the worktree.
+    const made = core.workspaceSyncService.createWorkspace(
+      { name: 'Chat', folderPath: join(folder, 'packages') },
+      'system',
+    )
+    assert.ok(made.ok)
+    assert.equal(await hold(), null)
+    core.workspaceSyncService.updateWorkspaceFields(made.result.workspace.id, { settledAt: 1 }, 'system')
+    assert.equal(core.workspaceRegistry.getRecord(made.result.workspace.id)?.settledAt, 1)
+    assert.equal(await hold(), null)
+  } finally {
+    await core.shutdown()
+  }
+})

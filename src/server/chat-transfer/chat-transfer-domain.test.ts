@@ -132,48 +132,61 @@ async function machine(dir: string, name: string, origin: string) {
     },
     logWarning: () => undefined,
   })
-  const transfers = createChatTransferDomain({
-    database,
-    dataDir: () => dataDir,
-    record: (id) => records.get(id) ?? null,
-    runtime,
-    readPictures: (events) => readChatPictures(runtime, events),
-    environmentId: () => `env-${name}`,
-    packArtifacts: (chat) => artifacts.pack(chat, flags.artifactBytes),
-    keepArtifacts: (chat, moved) => artifacts.unpack(chat, moved),
-    packSurfaces: (chat) => surfaces.pack(chat, flags.surfaceBytes),
-    keepSurfaces: (chat, moved) => surfaces.unpack(chat, moved),
-    packPullRequests: (chat) => pullRequests.pack(chat),
-    keepPullRequests: (chat, moved, left) => pullRequests.receive(chat, moved, left),
-    messageWaiting: () => false,
-    messageScheduled: () => flags.scheduled,
-    ofProject: () => flags.project,
-    createWorkspace: (request) => {
-      if (flags.failCreate) return { ok: false, message: 'The disk is full.' }
-      const id = `${name}-${++made}`
-      records.set(id, {
-        id,
-        name: request.name ?? '',
-        folderPath: request.folderPath ?? null,
-        worktree: request.worktree ?? null,
-        agents: request.agents ?? {},
-      })
-      return { ok: true, workspaceId: id }
-    },
-    setChoices: (id, { highlight, ...choices }) =>
-      void Object.assign(records.get(id)!, choices, highlight ? { highlight } : {}),
-    removeWorkspace: (id) => void records.delete(id),
-    settle: (id, settled) => {
-      records.get(id)!.settled = settled
-    },
-    send: async (chat, message) => {
-      told.push(message)
-      await say(chat, message)
-    },
-    name: () => name,
-    installed: () => flags.installed,
-    log: () => undefined,
-  })
+  /** While set, the server stops at this step of an arrival, as if it was killed there. */
+  const stop: { at?: 'artifacts'; reached: boolean } = { reached: false }
+  const stopped = () => {
+    stop.reached = true
+    return new Promise<never>(() => undefined)
+  }
+  /** The domain as the server makes it when it starts. */
+  const start = () =>
+    createChatTransferDomain({
+      database,
+      dataDir: () => dataDir,
+      record: (id) => records.get(id) ?? null,
+      runtime,
+      readPictures: (events) => readChatPictures(runtime, events),
+      environmentId: () => `env-${name}`,
+      packArtifacts: (chat) => artifacts.pack(chat, flags.artifactBytes),
+      keepArtifacts: (chat, moved) => (stop.at === 'artifacts' ? stopped() : artifacts.unpack(chat, moved)),
+      packSurfaces: (chat) => surfaces.pack(chat, flags.surfaceBytes),
+      keepSurfaces: (chat, moved) => surfaces.unpack(chat, moved),
+      packPullRequests: (chat) => pullRequests.pack(chat),
+      keepPullRequests: (chat, moved, left) => pullRequests.receive(chat, moved, left),
+      messageWaiting: () => false,
+      messageScheduled: () => flags.scheduled,
+      ofProject: () => flags.project,
+      createWorkspace: (request) => {
+        if (flags.failCreate) return { ok: false, message: 'The disk is full.' }
+        const id = `${name}-${++made}`
+        records.set(id, {
+          id,
+          name: request.name ?? '',
+          folderPath: request.folderPath ?? null,
+          worktree: request.worktree ?? null,
+          agents: request.agents ?? {},
+        })
+        return { ok: true, workspaceId: id }
+      },
+      setChoices: (id, { highlight, ...choices }) =>
+        void Object.assign(records.get(id)!, choices, highlight ? { highlight } : {}),
+      removeWorkspace: (id) => void records.delete(id),
+      holdFolder: async (path) =>
+        [...records.values()].some((record) => record.folderPath?.startsWith(path))
+          ? null
+          : { release: () => undefined },
+      settle: (id, settled) => {
+        records.get(id)!.settled = settled
+      },
+      send: async (chat, message) => {
+        told.push(message)
+        await say(chat, message)
+      },
+      name: () => name,
+      installed: () => flags.installed,
+      log: () => undefined,
+    })
+  let transfers = start()
   const keyOf = (chat: { workspaceId: string; agentId: string }) => ({
     ...chat,
     workspaceRoot: records.get(chat.workspaceId)!.folderPath!,
@@ -216,7 +229,14 @@ async function machine(dir: string, name: string, origin: string) {
     told,
     flags,
     runtime,
-    transfers,
+    get transfers() {
+      return transfers
+    },
+    stop,
+    restart: () => {
+      Object.assign(stop, { at: undefined, reached: false })
+      transfers = start()
+    },
     artifacts,
     surfaces,
     pullRequests,
@@ -525,6 +545,33 @@ test('arriving twice makes one chat, and a move that was cut short goes on under
   assert.deepEqual((await desk.transfers.check(transferId)).arrived, one.value)
   await settledTurns(desk, 1)
   assert.equal(desk.told.length, 1)
+})
+
+test('work that was done in a chat whose move was cut short is there after the move is tried again', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  await laptop.say(chat, 'Hello')
+  const begun = await laptop.transfers.begin(chat, desk.place)
+  assert.ok(begun.ok)
+  const { transferId, bytes } = begun.value
+  const input = { transferId, workspaceId: 'project', from: laptop.place }
+  await carry(laptop, desk, transferId, bytes)
+  desk.stop.at = 'artifacts'
+  void desk.transfers.arrive({ ...input, bytes })
+  await until(() => desk.stop.reached)
+  const half = [...desk.records.values()].at(-1)!
+  desk.restart()
+  const work = join(half.folderPath!, 'work.txt')
+  await writeFile(work, 'an hour of work')
+
+  const again = await laptop.transfers.begin(chat, desk.place)
+  assert.ok(again.ok)
+  assert.equal(again.value.transferId, transferId)
+  await carry(laptop, desk, transferId, again.value.bytes)
+  const arrived = await desk.transfers.arrive({ ...input, bytes: again.value.bytes })
+  assert.ok(arrived.ok, JSON.stringify(arrived))
+  assert.equal(await readFile(work, 'utf8'), 'an hour of work')
+  assert.notEqual(desk.records.get(arrived.value.workspaceId)!.folderPath, half.folderPath)
 })
 
 test('a chat whose move fails there leaves nothing behind, and goes on here', async () => {

@@ -15830,7 +15830,7 @@ export const en = {
       unreadable: 'What arrived could not be read. Try again.',
       branchDiverged: (branch: string) =>
         `The branch ${branch} has other commits on that machine. Bring the two together, then try again.`,
-      folderTaken: (path: string) => `Something is already at ${path}.`,
+      makingRoom: 'a chat that comes from another machine is moving in',
       tooLarge: 'This chat is too large to move.',
       noSuchChat: 'That chat is no longer here.',
       noProject: 'That folder is no longer on that machine.',

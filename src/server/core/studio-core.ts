@@ -1461,6 +1461,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         ),
     ofProject: (workspaceId) => Boolean(projects?.idOfChat(workspaceId)),
     ...systemWorkspaces,
+    holdFolder: (path) => worktrees.holdUnused(path, copy.server.chatTransfer.makingRoom),
     setChoices: (workspaceId, choices) => {
       workspaceSyncService.updateWorkspaceFields(workspaceId, choices, 'system')
     },

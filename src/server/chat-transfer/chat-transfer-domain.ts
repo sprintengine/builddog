@@ -32,7 +32,14 @@ import type { MovedArtifact } from '../artifacts/artifacts'
 import type { MovedSurface } from '../agent-surfaces/agent-surfaces'
 import type { MovedPullRequest } from '../pull-requests/pull-request-record'
 import { machinePolicy } from '../policy/machine-policy'
-import { canPackWork, ChatTransferError, packWork, unpackWork, type LeftWorktree } from './transfer-git'
+import {
+  canPackWork,
+  ChatTransferError,
+  packWork,
+  unpackWork,
+  type HoldFolder,
+  type LeftWorktree,
+} from './transfer-git'
 import { packFiles, placeFiles } from './transfer-files'
 import { readTransferPackage, writeTransferPackage } from './transfer-package'
 import { errorMessage } from '../../shared/errors'
@@ -119,6 +126,8 @@ export type ChatTransferDeps = {
     choices: Pick<WorkspaceFieldsPatch, 'autoCompactEnabled' | 'autoSettleEnabled' | 'highlight'>,
   ): void
   removeWorkspace(workspaceId: string): void
+  /** Keep everyone else out of a folder that no chat, agent or terminal uses, or null when one does. */
+  holdFolder: HoldFolder
   /** Settle the chat that left, or bring back one that stays. */
   settle(workspaceId: string, settled: boolean): void
   /** Send the first message of a chat that arrived, as BuildDog's own. */
@@ -380,14 +389,6 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       if (!main) return refused('conflict', words().needsGit)
       const slug = slugifyWorktreeName((work.branch ?? 'chat').replaceAll('/', '-')) || 'chat'
       const worktreePath = join(worktreeContainerPath(main), `${slug}-${transferId.slice(0, 8)}`)
-      // Named for this transfer, and the transfer has not arrived: what is there
-      // is what a stop of this server cut short.
-      if (await stat(worktreePath).catch(() => null))
-        for (const args of [
-          ['unlock', worktreePath],
-          ['remove', '--force', worktreePath],
-        ])
-          await runGitCommand(main, ['worktree', ...args])
       const before = manifest.cameBy ? await byId<OutBody>(manifest.cameBy, 'out') : null
       const left = before?.state === 'moved' ? before.body.left : undefined
       const unpacked = await unpackWork({
@@ -398,6 +399,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
         worktreePath,
         left: left ? [left] : [],
         owner: agentId,
+        holdFolder: deps.holdFolder,
       })
       undo = unpacked.undo
       const folderPath =
