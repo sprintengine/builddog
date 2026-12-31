@@ -429,10 +429,9 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
         },
       }
     },
-    // The tailnet lane's redaction of secret-shaped members, for events, pages,
-    // tool details and diffs alike. Paths stay as they are, because a client on
-    // this machine reads this machine's files; the tailnet lane rewrites them
-    // for a reader elsewhere.
+    // Hides the values of members whose names look like secrets, in events,
+    // pages, tool details and diffs alike. Paths go to every client as they are
+    // on this machine, a paired one included.
     redact: (value) => redactConversationValue(value),
     // The same host's per-chat reads and watches the tailnet lane serves, and
     // the record's lifecycle the gateway's tools write.
