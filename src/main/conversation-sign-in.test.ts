@@ -1,6 +1,12 @@
-import { expect, test, vi } from 'vitest'
+import { execFileSync } from 'node:child_process'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import type { CliDetectResult } from '../shared/ipc/agent-runtime'
+import { setMachinePolicyForTests } from '../server/policy/machine-policy'
+import type { ManagedPolicy } from '../shared/policy/policy-schema'
 import { resolveConversationSignIn } from './conversation-sign-in'
 
 const detected = (resolvedPath: string | null): CliDetectResult => ({
@@ -118,4 +124,82 @@ test('a CLI chat Studio cannot open a sign-in for has none to run', async () => 
   const detect = vi.fn(async () => detected('/usr/local/bin/opencode'))
   expect((await resolveConversationSignIn({ providerId: 'opencode-agent' }, { detect })).ok).toBe(false)
   expect(detect).not.toHaveBeenCalled()
+})
+
+afterEach(() => setMachinePolicyForTests({ state: 'unmanaged' }))
+
+function manage(agents: NonNullable<NonNullable<ManagedPolicy['limits']>['agents']>): void {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { agents } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+}
+
+test('an agent that the managed policy refuses is not signed in from a terminal either', async () => {
+  manage({ allow: ['codex'] })
+  const detect = vi.fn(async () => detected('/usr/bin/claude'))
+  const result = await resolveConversationSignIn({ providerId: 'claude-agent' }, { detect, platform: 'linux' })
+  expect(result).toMatchObject({ ok: false, message: expect.stringMatching(/Acme.*claude-code/u) })
+  expect(detect).not.toHaveBeenCalled()
+})
+
+test.skipIf(process.platform === 'win32')(
+  'a sign-in in a terminal runs with the variables that the policy pins, and the line that is typed does not show them',
+  async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'sign-in-'))
+    try {
+      const cli = join(folder, 'claude')
+      writeFileSync(cli, '#!/bin/sh\necho "$ANTHROPIC_AUTH_TOKEN $*"\n')
+      chmodSync(cli, 0o755)
+      manage({ env: { 'claude-code': { ANTHROPIC_AUTH_TOKEN: "it's pinned" } } })
+      const result = await resolveConversationSignIn(
+        { providerId: 'claude-agent' },
+        { detect: async () => detected(cli), platform: 'linux', home: () => folder },
+      )
+      const line = result.ok ? result.commandLine : ''
+      expect(line).toMatch(/^sh \S+\.sh$/u)
+      const script = line.slice('sh '.length)
+      expect(statSync(script).mode & 0o777).toBe(0o600)
+      const said = execFileSync('sh', ['-c', line], {
+        env: { ...process.env, ANTHROPIC_AUTH_TOKEN: 'mine' },
+      }).toString()
+      expect(said).toMatch(/^it's pinned --settings \S+\.json auth login$/mu)
+      expect(existsSync(script)).toBe(false)
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
+  },
+)
+
+test('on a WSL machine the variables go in a file inside the distribution, and on Windows in a PowerShell script', async () => {
+  manage({ env: { 'claude-code': { ANTHROPIC_AUTH_TOKEN: 'pinned' } } })
+  const files: Array<{ name: string; content: string }> = []
+  const wsl = await resolveConversationSignIn(
+    { providerId: 'claude-agent', cliRuntimes: { 'claude-code': { command: '', hostId: 'wsl:Ubuntu' as const } } },
+    {
+      detect: async () => detected('/home/me/.local/bin/claude'),
+      platform: 'win32',
+      wslHome: async () => '\\\\wsl.localhost\\Ubuntu\\home\\me',
+      wslFile: async (_host, name, content) => {
+        files.push({ name, content })
+        return `/run/${name}`
+      },
+    },
+  )
+  expect(wsl).toMatchObject({ ok: true, commandLine: `sh /run/${files[1]!.name}`, hostId: 'wsl:Ubuntu' })
+  expect(files[1]!.content).toContain(
+    `export ANTHROPIC_AUTH_TOKEN=pinned\n/home/me/.local/bin/claude --settings /run/${files[0]!.name} auth login`,
+  )
+
+  const windows = await resolveConversationSignIn(
+    { providerId: 'claude-agent' },
+    { detect: async () => detected('C:\\claude.exe'), platform: 'win32', home: () => 'C:\\' },
+  )
+  const line = windows.ok ? windows.commandLine : ''
+  expect(line).not.toContain('pinned')
+  const script = readFileSync(/-File '([^']+)'/u.exec(line)![1]!, 'utf8')
+  expect(script).toContain("$env:ANTHROPIC_AUTH_TOKEN = 'pinned'")
+  expect(script).toContain("& 'C:\\claude.exe' --settings")
 })

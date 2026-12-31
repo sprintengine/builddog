@@ -150,3 +150,8 @@ test('work at a set time is allowed unless the policy says otherwise', () => {
   assert.equal(policyAllows({ ...base, limits: { schedules: { enabled: true } } }, 'schedules'), true)
   assert.equal(policyAllows({ ...base, limits: { schedules: { enabled: false } } }, 'schedules'), false)
 })
+
+test('BuildDog may install programs unless the policy says otherwise', () => {
+  assert.equal(policyAllows(base, 'installs'), true)
+  assert.equal(policyAllows({ ...base, limits: { installs: { enabled: false } } }, 'installs'), false)
+})

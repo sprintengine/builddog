@@ -846,6 +846,38 @@ test('a conversation on a paired machine renders in the chat view and is driven 
   }
 })
 
+test('a chat that New chat just started takes the keyboard, and the words typed before it was drawn', async () => {
+  const chat = await mountRemote({ access: 'operate' })
+  try {
+    const { openChatView } = await import('./mountedChatViews')
+    const { carryKeyboardToStartedChat } = await import('./startedChatKeyboard')
+    const box = chat.host.querySelector<HTMLElement>('[data-composer-field] .cm-content')!
+    const press = (key: string) =>
+      chat.document.body.dispatchEvent(
+        new (chat.document.defaultView as unknown as typeof globalThis).KeyboardEvent('keydown', {
+          key,
+          bubbles: true,
+        }),
+      )
+    // The approval that this chat opens on is answered, so nothing in it holds the focus.
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: true }) })
+    })
+    await chat.act(async () => (chat.document.activeElement as HTMLElement | null)?.blur())
+    expect(openChatView('local-workspace')?.isFocused()).toBe(false)
+    await chat.act(async () => {
+      const keyboard = carryKeyboardToStartedChat()
+      for (const key of ['a', 'n', 'd', ' ', 'm', 'e']) press(key)
+      keyboard.openedAs('local-workspace')
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    })
+    expect(box.textContent).toBe('and me')
+    expect(chat.document.activeElement).toBe(box)
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('an approval over there can be allowed for the rest of the conversation, never for good', async () => {
   const chat = await mountRemote({ access: 'operate' })
   try {

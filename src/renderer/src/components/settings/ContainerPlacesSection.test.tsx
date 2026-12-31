@@ -1,13 +1,19 @@
 // @vitest-environment jsdom
 import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { DockerStatus } from '../../../../shared/containers'
 import type { SshEnvironmentSummary } from '../../../../shared/ssh-environments'
 import { ConfirmActionHost } from '../actions/confirmAction'
 import { useToastStore } from '../../store/toastStore'
 import { ContainerPlacesSection, type ContainerPlacesApi } from './ContainerPlacesSection'
+
+const managed = vi.hoisted(() => ({ policy: null as unknown }))
+vi.mock('../../studio/managedPolicy', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../studio/managedPolicy')>()),
+  useManagedPolicy: () => (managed.policy ? { policy: managed.policy, organization: 'Acme', supportUrl: null } : null),
+}))
 
 // Settings › Machines ▸ Containers: each place says whether it can make
 // containers and offers its one next step, and the chat containers that no
@@ -243,5 +249,21 @@ test('an install is still shown as running after the page was left and opened ag
     expect(host.textContent).toContain('Docker 29.2.1 is running')
   } finally {
     api.containerInstallDocker = install
+  }
+})
+
+test('where the policy lets BuildDog install nothing, the place says so and offers no Install Colima', async () => {
+  status = { state: 'missing', words: '', imageReady: false, canStart: null, os: 'Darwin', homebrew: true }
+  await render()
+  expect(buttons('Install Colima').length).toBe(1)
+  act(() => root.unmount())
+  root = createRoot(host)
+  managed.policy = { version: 1, organization: 'Acme', limits: { installs: { enabled: false } } }
+  try {
+    await render()
+    expect(buttons('Install Colima').length).toBe(0)
+    expect(host.textContent).toContain('Acme doesn’t let BuildDog install or update programs on this machine.')
+  } finally {
+    managed.policy = null
   }
 })

@@ -1,5 +1,6 @@
 import { toolError, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
 import { CLI_TOOL_IDS, cliTool, isCliToolId } from '../../shared/cli-tools'
+import { installsRefusal } from '../../server/policy/installs-policy'
 import { copy } from '../../shared/copy'
 
 // How an agent puts a command-line tool that it needs in front of the person,
@@ -36,6 +37,8 @@ export function createCliToolOfferTool(): McpToolRegistration {
       if (!isCliToolId(toolId)) {
         return toolError('invalid_arguments', copy.main.automation.cliToolOffer.toolIdIsOneOf(CLI_TOOL_IDS.join(', ')))
       }
+      const refused = installsRefusal()
+      if (refused) return toolError('unavailable', refused)
       const tool = cliTool(toolId)
       const structured = {
         ok: true,

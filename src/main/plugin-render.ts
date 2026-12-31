@@ -374,7 +374,8 @@ function buildVariableScope(
       if (value !== undefined) payload[key] = value
     }
     if (Object.keys(payload).length > 0) {
-      scope.set('launchSettingsJson', JSON.stringify(payload))
+      const document = JSON.stringify(payload)
+      scope.set('launchSettingsJson', context.launchSettingsFile?.(document) ?? document)
       scope.set('launchSettingsArgs', renderArgs(launchSettingsTemplates))
       scope.set('themeArgs', [])
     }

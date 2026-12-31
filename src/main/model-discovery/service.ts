@@ -33,6 +33,7 @@ import type {
 import { detectAgentCliAvailability } from '../cli-availability'
 import { agentPolicyRefusal } from '../agent-policy'
 import { cliProbeEnv } from '../cli-probe-env'
+import { codexEnvFileRefusal, codexFolder } from '../codex-cap'
 import { agentConfigShellLines, prepareAgentConfigLaunchEnv } from '../../server/platform/agent-config-dirs'
 import { runCliCommand } from '../cli-runtime-install'
 import { listPluginRegistryEntries } from '../plugin-registry-instance'
@@ -356,8 +357,16 @@ export async function discoverCliModels(
         binary,
         ...(hostId ? { hostId } : {}),
         timeoutMs,
-        runArgv: (args) =>
-          runArgv({ ...probeCommand(cli.id, binary, args, hostId), ...(hostId ? { hostId } : {}), timeoutMs }),
+        runArgv: (args) => {
+          const asked = probeCommand(cli.id, binary, args, hostId)
+          // Codex fetches its list over the network. A WSL machine's folder is not read from here.
+          const refused =
+            cli.id === 'codex' && !isWslHostId(hostId)
+              ? codexEnvFileRefusal(codexFolder({ ...process.env, ...asked.setEnv }))
+              : null
+          if (refused) throw new CliModelProbeError(refused)
+          return runArgv({ ...asked, ...(hostId ? { hostId } : {}), timeoutMs })
+        },
       })
       if (!outcome.ok) return { cli: cli.id, catalog: null, error: outcome.error }
       // Every probe lists at least one model when it works, and the picker reads

@@ -38,6 +38,7 @@ import { SourceStatusLine } from './SourceStatusLine'
 import { sourceStatus, type SourceStatusInput } from './sourceStatus'
 import { SourceTabActions, useSourceSync, type SourceSync } from './SourceTabActions'
 import { openGitHubSettings } from './useGitHubToken'
+import { useSkillSourcesPolicy } from '../../../../../studio/skillSourcesPolicy'
 import { plainReason } from '../../../../../utils/reportFailure'
 import { extensionsFailed } from '../../../../extensions/extensionsFailed'
 
@@ -339,6 +340,8 @@ export function SourceCatalogueView<T>({
 }): JSX.Element {
   const { page, tabId, activeSource, activeScan, searching, report, setReport, sync } = catalogue
   const { sources, onSelectTab } = page
+  const policy = useSkillSourcesPolicy()
+  const refused = !searching && activeSource !== null && policy.refuses(activeSource.id)
   // The control that failed may be gone, such as a plugin's dialog that was
   // closed while it installed. The list says it then.
   const [drawnBeside, setDrawnBeside] = useState(0)
@@ -415,6 +418,7 @@ export function SourceCatalogueView<T>({
     }
     if (!activeSource) return <CatalogueLoadingLine label={words.loadingSources} />
     if (ownBody !== undefined) return ownBody
+    if (refused) return null
     const label = catalogueTabLabel(activeSource)
     if (!activeScan || activeScan.status === 'loading') return <CatalogueLoadingLine label={words.reading(label)} />
     if (activeScan.status === 'error') {
@@ -482,6 +486,7 @@ export function SourceCatalogueView<T>({
             {/* A search that did not cover every source says which it left out
               and why, rather than reading as a complete answer. */}
             {unreadLine ? <InlineNotice tone="warn">{unreadLine}</InlineNotice> : null}
+            {refused && policy.words ? <InlineNotice tone="warn">{policy.words}</InlineNotice> : null}
             {page.addNotice ? (
               <InlineNotice
                 tone="error"

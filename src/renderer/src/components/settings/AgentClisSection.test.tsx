@@ -698,3 +698,15 @@ test('an agent that the policy refuses is listed only where it is installed, wit
   expect(codex.querySelector('button')).toBeNull()
   expect(nameSpan('Gemini').closest('li')!.textContent).not.toContain('Acme')
 })
+
+test('where the policy lets BuildDog install nothing, the page says so and no row offers to', async () => {
+  fixtures.managed = {
+    policy: { version: 1, organization: 'Acme', limits: { installs: { enabled: false } } },
+    organization: 'Acme',
+    supportUrl: null,
+  }
+  await renderSection(LOCAL, null)
+  expect(host.textContent).toContain('Acme doesn’t let BuildDog install or update programs on this machine.')
+  const claude = nameSpan('Claude Code').closest('li')!
+  expect([...claude.querySelectorAll('button')].some((each) => each.textContent === 'Install')).toBe(false)
+})

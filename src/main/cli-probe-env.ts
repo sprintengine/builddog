@@ -1,3 +1,4 @@
+import { opencodeProjectEnv } from './opencode-cap'
 import { machinePolicy } from '../server/policy/machine-policy'
 import { policyAgentEnv } from '../shared/policy/policy-limits'
 
@@ -24,7 +25,8 @@ const PROBE_ENV: Readonly<Record<string, Readonly<Record<string, string>>>> = {
  * (agent-policy.ts) are added last, so that a check runs the way a launch does.
  */
 export function cliProbeEnv(cli: string): Readonly<Record<string, string>> {
-  const own = Object.hasOwn(PROBE_ENV, cli) ? PROBE_ENV[cli] : {}
+  // A project's plugin runs its code as OpenCode opens the project, in a check too.
+  const own = cli === 'opencode' ? opencodeProjectEnv() : Object.hasOwn(PROBE_ENV, cli) ? PROBE_ENV[cli] : {}
   const pinned = policyAgentEnv(machinePolicy(), cli)
   return Object.keys(pinned).length === 0 ? own : { ...own, ...pinned }
 }

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { beforeEach, test } from 'vitest'
 
 import { runGitCommand } from '../../main/git-run'
-import { packWork, unpackWork, type LeftWorktree, type PackedWork } from './transfer-git'
+import { packWork, unpackWork, type HoldFolder, type LeftWorktree, type PackedWork } from './transfer-git'
 
 // Two clones of one repository stand in for two machines.
 
@@ -48,8 +48,21 @@ async function pack(folder: string): Promise<{ id: string; bundle: string; work:
   const bundle = join(dir, `${id}.bundle`)
   return { id, bundle, work: await packWork({ folder, id, outFile: bundle }) }
 }
-const unpack = (projectFolder: string, packed: Awaited<ReturnType<typeof pack>>, left: LeftWorktree[] = []) =>
-  unpackWork({ projectFolder, ...packed, worktreePath: join(dir, `wt-${packed.id}`), left, owner: 'agent-1' })
+const unused: HoldFolder = async () => ({ release: () => undefined })
+const unpack = (
+  projectFolder: string,
+  packed: Awaited<ReturnType<typeof pack>>,
+  left: LeftWorktree[] = [],
+  holdFolder = unused,
+) =>
+  unpackWork({
+    projectFolder,
+    ...packed,
+    worktreePath: join(dir, `wt-${packed.id}`),
+    left,
+    owner: 'agent-1',
+    holdFolder,
+  })
 
 async function dirty(): Promise<void> {
   await writeFile(join(laptop, 'b.txt'), 'unpushed\n')
@@ -196,4 +209,114 @@ test('a merge under way and a Git LFS file that is not pushed refuse the move', 
   await rm(join(laptop, 'big.psd'))
   await writeFile(join(laptop, '.git', 'MERGE_HEAD'), `${await git(laptop, 'rev-parse', 'HEAD')}\n`)
   await assert.rejects(pack(laptop), /merge or rebase/u)
+})
+
+/** A move that a stop of the other machine's server cut short after its worktree was made. */
+async function cutShort() {
+  await dirty()
+  await writeFile(join(desk, '.git', 'info', 'exclude'), '*.log\nnotes/\n')
+  await writeFile(join(desk, '.worktreeinclude'), '.env\n')
+  await writeFile(join(desk, '.env'), 'SECRET=desk\n')
+  const packed = await pack(laptop)
+  const first = await unpack(desk, packed)
+  assert.equal(await readFile(join(first.path, '.env'), 'utf8'), 'SECRET=desk\n')
+  return { packed, first }
+}
+
+test('trying a move again takes away a worktree that holds only what arrived, and uses its folder and branch', async () => {
+  const { packed, first } = await cutShort()
+  const again = await unpack(desk, packed)
+  assert.equal(again.path, first.path)
+  assert.equal(again.branch, 'feat/x')
+  assert.equal(await readFile(join(again.path, 'a.txt'), 'utf8'), 'unstaged\n')
+  assert.equal((await git(desk, 'worktree', 'list')).split('\n').length, 2)
+})
+
+const changes: Array<[string, (path: string) => Promise<unknown>]> = [
+  ['a new file', (path) => writeFile(join(path, 'mine.txt'), 'mine\n')],
+  ['an edited file', (path) => writeFile(join(path, 'a.txt'), 'mine\n')],
+  ['a deleted file', (path) => rm(join(path, 'b.txt'))],
+  ['something else staged', (path) => git(path, 'add', 'a.txt')],
+  ['a commit', (path) => git(path, 'commit', '--quiet', '-m', 'mine')],
+  ['an edited copy of an ignored setup file', (path) => writeFile(join(path, '.env'), 'SECRET=mine\n')],
+  ['a file that git ignores', (path) => writeFile(join(path, 'run.log'), 'mine\n')],
+  [
+    'a folder that git ignores',
+    async (path) => {
+      await mkdir(join(path, 'notes'))
+      await writeFile(join(path, 'notes', 'todo.md'), 'mine\n')
+    },
+  ],
+  [
+    'an edit that git was told not to look at',
+    async (path) => {
+      await git(path, 'update-index', '--assume-unchanged', 'b.txt')
+      await writeFile(join(path, 'b.txt'), 'mine\n')
+    },
+  ],
+  [
+    'staging that cannot be read',
+    async (path) => writeFile(await git(path, 'rev-parse', '--absolute-git-dir').then((at) => join(at, 'index')), 'no'),
+  ],
+  ['no link to its repository', (path) => rm(join(path, '.git'))],
+]
+test.each(changes)('trying a move again leaves a worktree with %s alone, and uses a new folder', async (_, change) => {
+  const { packed, first } = await cutShort()
+  await change(first.path)
+  const held = async () => {
+    const files = (await readdir(first.path, { recursive: true, withFileTypes: true })).filter((entry) =>
+      entry.isFile(),
+    )
+    return Promise.all(
+      files.map(async (file) => {
+        const path = join(file.parentPath, file.name)
+        return [path, await readFile(path, 'utf8')]
+      }),
+    )
+  }
+  const before = await held()
+  const branch = await git(desk, 'rev-parse', 'feat/x')
+
+  const again = await unpack(desk, packed)
+  assert.equal(again.path, `${first.path}-2`)
+  assert.deepEqual(await held(), before)
+  assert.equal(await git(desk, 'rev-parse', 'feat/x'), branch)
+  assert.equal(await readFile(join(again.path, 'a.txt'), 'utf8'), 'unstaged\n')
+  // The branch stays with the worktree that was left alone.
+  assert.equal(again.branch, null)
+  // Taking the second try back does not reach the first one either.
+  await again.undo()
+  assert.deepEqual(await held(), before)
+})
+
+test('trying a move again leaves a worktree alone that is in use, or that may be', async () => {
+  const { packed, first } = await cutShort()
+  const used = await unpack(desk, packed, [], async () => null)
+  const unknown = await unpack(desk, packed, [], async () => {
+    throw new Error('no answer')
+  })
+  assert.deepEqual([used.path, unknown.path], [`${first.path}-2`, `${first.path}-3`])
+  assert.ok(await there(join(first.path, 'new.bin')))
+})
+
+test('trying a move again leaves a worktree alone that has a repository inside it', async () => {
+  await mkdir(join(laptop, 'nested'))
+  const commit = await git(laptop, 'rev-parse', 'HEAD')
+  await git(laptop, 'update-index', '--add', '--cacheinfo', `160000,${commit},nested`)
+  await git(laptop, 'commit', '--quiet', '-m', 'nested')
+  const packed = await pack(laptop)
+  const first = await unpack(desk, packed)
+  assert.equal((await unpack(desk, packed)).path, `${first.path}-2`)
+  assert.ok(await there(first.path))
+})
+
+test('a plain folder in the way of a move is left alone', async () => {
+  const packed = await pack(laptop)
+  const path = join(dir, `wt-${packed.id}`)
+  await mkdir(path)
+  await writeFile(join(path, 'mine.txt'), 'mine\n')
+  const arrived = await unpack(desk, packed)
+  assert.equal(basename(arrived.path), `wt-${packed.id}-2`)
+  assert.equal(arrived.branch, 'feat/x')
+  assert.equal(await readFile(join(path, 'mine.txt'), 'utf8'), 'mine\n')
 })

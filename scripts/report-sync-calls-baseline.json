@@ -81,7 +81,13 @@
   "src/main/capability-watcher.ts": {
     "fs": 1
   },
+  "src/main/claude-pinned-settings.ts": {
+    "fs": 6
+  },
   "src/main/cli-version-advisory.ts": {
+    "fs": 2
+  },
+  "src/main/codex-cap.ts": {
     "fs": 2
   },
   "src/main/command-on-path.ts": {
@@ -132,6 +138,9 @@
   },
   "src/main/gpu-cache.ts": {
     "fs": 4
+  },
+  "src/main/grok-cap.ts": {
+    "fs": 1
   },
   "src/main/hosted-feed/hosted-feeds.ts": {
     "fs": 1
@@ -228,6 +237,9 @@
   },
   "src/main/modules/user-module-watch.ts": {
     "fs": 2
+  },
+  "src/main/opencode-cap.ts": {
+    "fs": 6
   },
   "src/main/plugin-registry-instance.ts": {
     "fs": 2

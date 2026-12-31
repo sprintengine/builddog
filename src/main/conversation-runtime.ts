@@ -637,12 +637,14 @@ export type ConversationRuntimeOptions = {
   starterInvoker?: (starter: AgentStarter) => ExtensionInvoker
   /** Why a chat takes no session here, in words: it went to another machine (chat-transfer-domain.ts). */
   chatAway?: (chat: { workspaceId: string; agentId: string }) => Promise<string | null>
-  /** Give a fork what its chat has beside its transcript, as it was at `until`: its artifacts (server/artifacts). */
+  /** Give a fork what its chat has beside its transcript, as it was at `until`: its artifacts and surfaces. */
   chatForked?: (
     from: { workspaceId: string; agentId: string },
     to: { workspaceId: string; agentId: string },
     until: number,
   ) => Promise<void>
+  /** Delete what a chat has beside its transcript, as that is deleted for good: its surfaces (server/agent-surfaces). */
+  transcriptDeleted?: (chat: { workspaceId: string; agentId: string }) => Promise<void>
 }
 
 type ConversationRuntimeListener = (event: ConversationEvent) => void
@@ -5107,6 +5109,7 @@ export class ConversationRuntime {
       await this.attachmentStore.deleteConversation(input)
       await this.planStore.deleteConversation(input)
       await this.deleteHandoffFiles(input)
+      await this.options.transcriptDeleted?.({ workspaceId: input.workspaceId, agentId: input.agentId })
       await forgetUploadsSent(this.uploadRoots, path)
       this.receipts.delete(path)
       this.sequences.delete(path)

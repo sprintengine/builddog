@@ -16,6 +16,7 @@ import {
   runOnceAndExit,
   type CliToolCheck,
 } from '../../../../../../shared/cli-tools'
+import { useInstallsRefusal } from '../../../../studio/installsPolicy'
 
 // The command-line tool that an agent offered with Studio's `plugin.offer_tool`:
 // its name, one line, and one button. Install runs the tool's install in a
@@ -47,6 +48,7 @@ export const CliToolOfferCard = memo(function CliToolOfferCard({
   const transport = useConversationTransport()
   // The install runs on this computer, so only a chat that runs here gets the button.
   const { sameDisk } = useShellReach()
+  const installsRefused = useInstallsRefusal()
   const operable = transport.capabilities.operate && context !== null
   const [check, setCheck] = useState<CliToolCheck | null>(null)
   const [checks, setChecks] = useState(0)
@@ -89,7 +91,8 @@ export const CliToolOfferCard = memo(function CliToolOfferCard({
   if (!check) return null
 
   const action = cliToolOfferAction(check)
-  const line = action === 'install' ? offered.description : action === 'sign-in' ? copy.installed : copy.ready
+  const line =
+    action === 'install' ? (installsRefused ?? offered.description) : action === 'sign-in' ? copy.installed : copy.ready
 
   const start = (kind: Running['kind']): void => {
     const platform = window.api?.platform ?? ''
@@ -104,14 +107,16 @@ export const CliToolOfferCard = memo(function CliToolOfferCard({
       <OfferFrame frameRef={setFrame}>
         <OfferText name={offered.name} line={line} />
         {action === 'install' ? (
-          <PrimaryButton
-            size="sm"
-            aria-label={copy.install(offered.name)}
-            disabled={running !== null}
-            onClick={() => start('install')}
-          >
-            {running?.kind === 'install' ? copy.installing : copy.installButton}
-          </PrimaryButton>
+          installsRefused ? null : (
+            <PrimaryButton
+              size="sm"
+              aria-label={copy.install(offered.name)}
+              disabled={running !== null}
+              onClick={() => start('install')}
+            >
+              {running?.kind === 'install' ? copy.installing : copy.installButton}
+            </PrimaryButton>
+          )
         ) : action === 'sign-in' ? (
           <PrimaryButton
             size="sm"

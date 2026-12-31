@@ -77,6 +77,12 @@ export function unaskedToolsRefusal(): string | null {
   return copy.main.agentPolicy.unaskedToolsNotAllowed(policy.organization)
 }
 
+/** Whether the policy holds agents here to a level that asks before some of what they do. */
+export function policyAsksFirst(): boolean {
+  const cap = policyPermissionCap(machinePolicy())
+  return cap === 'manual' || cap === 'auto'
+}
+
 /** The mode in which Claude Code and Grok run what the person's own allow rules cover and refuse the rest. */
 const DONT_ASK_MODE = 'dontAsk'
 

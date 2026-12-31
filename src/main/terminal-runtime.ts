@@ -64,6 +64,7 @@ import {
   type DeferredPromptOutcome,
   type DeferredPromptReadiness,
 } from './deferred-prompt-delivery'
+import { toFilesystemPath } from './git-utils'
 import { getSharedCredentialStore } from './secret-store'
 import { getErrorMessage } from './error-message'
 import { getTerminalErrorMessage } from './terminal-error'
@@ -220,6 +221,9 @@ export type TerminalRuntimeOptions = {
     settings: McpSettings,
     launch: { cli: AgentCli; wsl: boolean; connector: boolean },
   ): Promise<{ settings: McpSettings; env: Record<string, string> }>
+  // Refuses an agent's start in a folder where it would read a skill from a
+  // source that the managed policy refuses (skills/refused-skills.ts).
+  sourcesGate?(workspaceRoot: string): Promise<{ ok: true } | { ok: false; message: string }>
   // Ensures a built-in skill is installed into the workspace before an agent
   // launches, so a prefilled invocation of it resolves to a real skill. Best-effort: the caller swallows failures and
   // the prompt still states what to do. `cli` is the agent about to launch: a
@@ -417,6 +421,7 @@ const agentPhaseListeners = new Set<AgentPhaseListener>()
 let syncMcpConfig: TerminalRuntimeOptions['syncMcpConfig']
 let prepareLaunchIntegration: TerminalRuntimeOptions['prepareLaunchIntegration']
 let mcpServerValues: TerminalRuntimeOptions['mcpServerValues']
+let sourcesGate: TerminalRuntimeOptions['sourcesGate']
 let agentContextFor: TerminalRuntimeOptions['agentContextFor']
 let ensureBuiltinSkillInstalled: TerminalRuntimeOptions['ensureBuiltinSkillInstalled']
 let excludeWorktreeMcpConfig: TerminalRuntimeOptions['excludeWorktreeMcpConfig']
@@ -456,6 +461,7 @@ export function createTerminalRuntime(options: TerminalRuntimeOptions): Terminal
   syncMcpConfig = options.syncMcpConfig
   prepareLaunchIntegration = options.prepareLaunchIntegration
   mcpServerValues = options.mcpServerValues
+  sourcesGate = options.sourcesGate
   agentContextFor = options.agentContextFor
   ensureBuiltinSkillInstalled = options.ensureBuiltinSkillInstalled
   excludeWorktreeMcpConfig = options.excludeWorktreeMcpConfig
@@ -3345,6 +3351,10 @@ async function spawnTerminalNow(
     if (!shellOnly && mcpServerValues) {
       const launch = { cli: agentCli, wsl: host.kind === 'wsl', connector: connectorLaunch === true }
       Object.assign(servers, await mcpServerValues(servers.settings, launch))
+    }
+    if (!shellOnly) {
+      const sources = await sourcesGate?.(toFilesystemPath(workingDirectory))
+      if (sources && !sources.ok) return failed(sources.message)
     }
     if (!shellOnly && prepareLaunchIntegration) {
       const prepared = await prepareLaunchIntegration({

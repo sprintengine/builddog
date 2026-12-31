@@ -170,6 +170,7 @@ import { revealAgentTerminalTab } from '../../utils/agentTabReveal'
 import { setWorkspaceChatOpener } from '../../modules/chat-opener'
 import { composerDraftStore } from '../panels/agentChat/draftStore'
 import { focusChatComposer } from '../panels/agentChat/mountedChatViews'
+import { carryKeyboardToStartedChat } from '../panels/agentChat/startedChatKeyboard'
 import { layerChatAddress } from '../panels/agentChat/chatMemory'
 import { followChatViewPlacement } from '../../store/chatViewPlacement'
 import { followForgottenEnvironments } from '../../studio/environmentOwnedData'
@@ -3523,7 +3524,7 @@ export default function WorkspaceManager() {
     // A door making an extension is no draft: it closes, and leaves the parked draft as it was.
     const sent = openDoorIsChatDraft(newChatPanelState) ? sentNewChatDraft(workspaceWindowId) : null
     try {
-      return await confirmNewChatWith(
+      const created = await confirmNewChatWith(
         {
           makeExtension: async ({ id, folder }, prompt) => {
             const made = await extensionsApi
@@ -3580,6 +3581,9 @@ export default function WorkspaceManager() {
         },
         request,
       )
+      if (created && request.confirm.kind === 'conversation' && !request.background)
+        carryKeyboardToStartedChat().openedAs(created)
+      return created
     } finally {
       newChatConfirmInFlight.current = false
     }
@@ -3800,8 +3804,10 @@ export default function WorkspaceManager() {
   // its row and a pane with its message are drawn at once, and the chat takes
   // their place when that machine answers.
   const confirmEnvironmentNewChat = useCallback(
-    (launch: RemoteNewChatLaunch): Promise<void> =>
-      startEnvironmentNewChat(launch, {
+    (launch: RemoteNewChatLaunch): Promise<void> => {
+      // New chat stays open, with its own box, while a container is set up.
+      const keyboard = launch.container ? null : carryKeyboardToStartedChat()
+      return startEnvironmentNewChat(launch, {
         draftKey: workspaceWindowId,
         create: createEnvironmentChat,
         closeNewChat: closeNewChatPanel,
@@ -3821,8 +3827,11 @@ export default function WorkspaceManager() {
           showNewChatPanel()
           if (remoteProject) setNewChatPanelState((prev) => (prev ? { ...prev, remoteProject } : prev))
         },
-        openChat: (spec, { replacesStarting }) =>
-          openEnvironmentChatAt(spec, undefined, { revealAgent: true, replacesStarting }),
+        openChat: (spec, { replacesStarting }) => {
+          const opening = openEnvironmentChatAt(spec, undefined, { revealAgent: true, replacesStarting })
+          ;(keyboard ?? carryKeyboardToStartedChat()).openedAs(opening.layerId)
+          return opening
+        },
         toast: showToast,
         rememberProject: (folder, hostId) => {
           const project = workspaceProjectRootOf({ folderPath: folder }) ?? folder
@@ -3830,7 +3839,8 @@ export default function WorkspaceManager() {
           recordProjectUse(project)
         },
         rememberLayout: rememberLaunchedLayout,
-      }),
+      }).finally(() => keyboard?.drop())
+    },
     [
       closeNewChatPanel,
       closeSentNewChat,

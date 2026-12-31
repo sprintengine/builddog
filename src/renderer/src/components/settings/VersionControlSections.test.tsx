@@ -4,9 +4,12 @@
 // and its re-check sits in the page, on the band of the section that it checks,
 // never beside the page's name (owner, 2026-12-17).
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
 import { VersionControlSections } from './VersionControlSections'
+
+// Markup alone has no window Studio to read a managed policy from.
+vi.mock('../../studio/managedPolicy', () => ({ useManagedPolicy: () => null }))
 
 function render(): HTMLElement {
   const host = document.createElement('div')

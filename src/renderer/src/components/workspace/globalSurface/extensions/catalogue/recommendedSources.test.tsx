@@ -19,7 +19,11 @@ import {
   type SkillSource,
 } from '../../../../../../../shared/skills'
 import { offerableRecommendations, RecommendedSources } from './RecommendedSources'
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
+
+// The managed policy of the machine that the window belongs to.
+const window_ = vi.hoisted(() => ({ managed: null as unknown }))
+vi.mock('../../../../../studio/managedPolicy', () => ({ useManagedPolicy: () => window_.managed }))
 
 test('recommendedSources', async () => {
   function run(name: string, body: () => void): void {

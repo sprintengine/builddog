@@ -201,6 +201,61 @@ the MCP servers of each extension that the desktop carried there. The panels
 and the worker of those extensions do not run in the container, because its
 BuildDog server cannot check where they came from.
 
+### Skills and plugins
+
+| Key                          | Type         | Default | What it does                                                                                                              |
+| ---------------------------- | ------------ | ------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `limits.skills.allowSources` | list of text | any     | The only repositories that skills and plugins may come from. Name one as `owner/name`, or all of an owner's as `owner/*`. |
+
+A repository on github.com needs no host. Name one on another host with its
+host, such as `git.example.com/team/skills` or `git.example.com/team/*`. Capital
+letters, a `.git` ending, and an https or ssh address make no difference. An
+empty list allows no source. In the Windows registry, an empty key counts as a
+list that is not set, as it does for the other lists. To allow no source there,
+use an empty `REG_MULTI_SZ` value.
+
+The machine refuses to add, read, update or install from any other source,
+whoever asks: a window, a browser tab, a paired desktop or an agent. Folders on
+the machine are refused too, because they are in no repository. The two sources
+that BuildDog always lists, `sprintengine/studio-releases` and
+`anthropics/claude-plugins-official`, are held to the list like any other. The
+skills that BuildDog comes with and gives to agents itself always work.
+
+A plugin that a source lists can be in another repository. It is judged by the
+source that lists it, so allow a source only if you trust what it links to.
+
+A skill that BuildDog installed earlier from a source that is refused now stops
+agents from starting where they would read it: in their folder, in the folders
+above it up to the root of the checkout, and in the home folder. This includes
+the skills of a plugin. BuildDog never moves or deletes such a skill by itself.
+The message names the skill, its source and its folder. The person removes it on
+that machine, in Extensions, under Skills and then Installed, or deletes the
+folder. When you allow the source again, agents start again.
+
+The MCP servers of a refused plugin do not stop an agent. They are left out of
+new chats and terminals, and are taken out of the MCP files that BuildDog wrote
+them to, in the project and in the home folder. If BuildDog cannot change such a
+file, the agent does not start.
+
+github.com still answers for a repository under its old name after it was
+renamed or given to another account. While there is a list, BuildDog asks
+github.com where a repository is now before it reads from it, and reads nothing
+if the new name is not on the list or if it cannot find out. It follows no
+redirect from another host. Over ssh, it cannot tell that a host has moved a
+repository.
+
+The key does not cover these:
+
+- Skills and plugins that an extension brings, which `limits.extensions`
+  governs.
+- A skill that someone copies into a folder by hand, or that a project's own
+  repository holds, unless BuildDog installed it there.
+- A plugin that someone installs with an agent CLI's own commands.
+
+`limits.feeds.skillSources` stops only the list of recommended sources and the
+hourly check for updates. A BuildDog that is older than `limits.skills` refuses a
+policy that has it, so update BuildDog first.
+
 ### Remote control, containers, the browser and the spellchecker
 
 | Key                                    | Type          | Default                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -213,6 +268,7 @@ BuildDog server cannot check where they came from.
 | `limits.longLivedAgents.workWithChats` | true or false | true                         | Whether dog bots may read, start and write to the person's other chats, on every machine that this one reaches. When it is allowed, it is still off until the person turns it on.                                                                                                                                                                                                                                                         |
 | `limits.schedules.enabled`             | true or false | true                         | Whether agents may start work at a set time: scheduled agents, the routines of projects and dog bots, and messages that a person schedules for later. When it is false, what is saved already is kept and does not run, and nothing new can be scheduled.                                                                                                                                                                                 |
 | `limits.browser.enabled`               | true or false | true                         | Whether the browser pane and the browser tools that agents use may be used.                                                                                                                                                                                                                                                                                                                                                               |
+| `limits.installs.enabled`              | true or false | true                         | Whether BuildDog may install and update other programs on this machine: agent CLIs, agents from the public registry, the command-line tools of GitHub, GitLab and Gitea, tools that an agent offers, and Colima.                                                                                                                                                                                                                          |
 | `limits.catalogueImages.enabled`       | true or false | true                         | Whether BuildDog downloads the pictures that catalogues name on the web, such as a plugin's logo or the GitHub avatar of the account behind a skill source. When it is off, each entry wears its initials.                                                                                                                                                                                                                                |
 | `limits.spellcheck.enabled`            | true or false | true                         | Whether the windows, and the pages in the browser pane, check spelling as people type.                                                                                                                                                                                                                                                                                                                                                    |
 | `limits.spellcheck.dictionaryUrl`      | https link    | Electron's dictionary server | An internal copy of the spelling dictionaries to download them from.                                                                                                                                                                                                                                                                                                                                                                      |
@@ -240,6 +296,28 @@ request that it watches has news. The key also does not cover the timers that an
 agent CLI keeps inside a running chat, such as Claude Code's own. A BuildDog
 that is older than this key refuses a policy that has it, so update BuildDog
 first.
+
+When `limits.installs.enabled` is false, the machine refuses each of those
+installs and updates, whoever asks: a window, a browser tab, a paired desktop or
+an agent. BuildDog also stops looking for newer versions of the agent CLIs,
+because it could not install them. Programs that are installed already keep
+working. A person can still add an agent by its command, which
+`limits.agents.allowCustom` governs.
+
+The key does not cover these:
+
+- What BuildDog needs for itself. Its own updates have `limits.updates`. Its
+  server, and the Node that the server runs on, still go to a WSL distribution
+  and to an SSH machine. It still puts agents in the containers that it makes,
+  which `limits.containers.enabled` governs.
+- An agent CLI that updates itself. For the CLIs that have a switch for this,
+  `limits.agentTelemetry.enabled: false` sets it, and you can set it yourself in
+  `limits.agents.env`.
+- A person or an agent that runs an installer in a terminal. Use the tool that
+  controls which programs may run on the machine.
+
+A BuildDog that is older than this key refuses a policy that has it, so update
+BuildDog first.
 
 A BuildDog server that you start with `studio-server serve --web` follows
 `limits.remoteControl.enabled` too. When the key is false, the server does not
@@ -275,6 +353,13 @@ own spellchecker and downloads nothing.
 | `limits.agents.env`               | variables for each agent CLI | none    | Environment variables that BuildDog sets for every launch of an agent CLI, by the CLI's id. They are set last, over the person's own. For example, `CLAUDE_CODE_USE_BEDROCK` set to `1` for `claude-code` routes Claude Code through your own Amazon Bedrock account.                                                                                                    |
 | `limits.agents.maxPermissionMode` | `manual`, `auto` or `bypass` | none    | The most that an agent may do without asking. A launch that asks for more is started at this level. A launch that leaves the level to the CLI's own configuration starts at `manual`, because the policy cannot tell how much that configuration allows. `manual` asks before every change, `auto` allows more, as the table for each CLI says, and `bypass` never asks. |
 | `limits.agentTelemetry.enabled`   | true or false                | true    | Whether agent CLIs may send telemetry to their vendors. When it is false, BuildDog starts every agent CLI with the switches that turn its telemetry off.                                                                                                                                                                                                                 |
+
+Claude Code also reads variables from its own settings files, and those replace
+the ones that it was started with. So BuildDog gives the variables of the policy
+to `claude-code`, `kimi-claude` and `zai` a second time, in the settings that
+rank above the files of the person and of the project. The values are in a file
+that only the person's own account can read, and never on a command line. Claude
+Code's own managed settings still rank above all of these.
 
 An agent that a person added has an id that starts with `acp-` and is made from
 the name that they gave it. With `limits.agents.allow` set, such an agent runs
@@ -349,23 +434,50 @@ terminal with no agent, so an extension that may type into terminals can answer
 such an agent. To close that too, set `limits.extensions.allowWorkers` to false:
 only an extension that runs its own code in a worker can reach a terminal.
 
+While the key is `manual` or `auto`, OpenCode runs without the project's own
+OpenCode configuration: its `opencode.json` and its `.opencode` folder. Those
+files can define agents with looser rules, and can name a plugin, whose code
+runs without asking. The project's `AGENTS.md` is still read, except by the
+previews of OpenCode 2. In the person's own OpenCode configuration,
+whatever they denied stays denied, and a rule that allows more than the level
+does is held to the level. When an agent that they added there has permission
+rules of its own, OpenCode does not start, and BuildDog names the agent. A plugin that the person installed in OpenCode still runs its own code.
+
+Under the same two values, Codex treats every project as untrusted, because a
+project's `.codex/rules` could otherwise let commands run without asking. So
+nobody gets the settings, hooks, rules and MCP servers from a project's `.codex`
+folder. Skills still load. Codex does not read an untrusted project's
+`AGENTS.md` by itself, so BuildDog tells the agent where the file is and to read
+it first. In a terminal, Codex first shows a screen that says the folder is
+restricted, and a person presses Enter to go on.
+
+Grok also reads the person's Claude Code settings. While the key is `manual` or
+`auto` and those settings skip every permission question, Grok does not start,
+and BuildDog says which setting makes Grok leave them out.
+
+A person can switch off the question that Kimi Code asks before a dangerous
+command. BuildDog switches it on again for a chat while the key is `auto`.
+
 A CLI can keep allow rules of its own, in its own configuration. In a chat on
-Claude Code, Kimi K3, Z.AI or OpenCode, those rules do not skip a request at
-`manual`. BuildDog cannot switch them off for a chat on Codex or Grok, or for any
-CLI in a terminal, where the CLI can also offer to remember an answer itself.
-If that matters, manage those rules with the CLI's own configuration, or leave
-the CLI out of `limits.agents.allow`.
+Claude Code or OpenCode, those rules do not skip a request at `manual`. BuildDog
+cannot switch them off for a chat on Codex or Grok, or for any CLI in a
+terminal, where the CLI can also offer to remember an answer itself. If that
+matters, manage those rules with the CLI's own configuration, or leave the CLI
+out of `limits.agents.allow`.
 
 When `limits.agentTelemetry.enabled` is false, every agent CLI is started with
 these environment variables: `DISABLE_TELEMETRY=1`,
 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `DISABLE_ERROR_REPORTING=1`,
 `DISABLE_AUTOUPDATER=1`, `GEMINI_TELEMETRY_ENABLED=false`,
+`GROK_TELEMETRY_ENABLED=false`, `GROK_TELEMETRY_TRACE_UPLOAD=false`,
+`GROK_TELEMETRY_MIXPANEL_ENABLED=false`,
 `OPENCODE_DISABLE_AUTOUPDATE=true` and `DO_NOT_TRACK=1`. A CLI ignores the
 variables that are not its own.
 
 These switches cover Claude Code, and so the `claude-code`, `kimi-claude` and
 `zai` CLIs, which all run the Claude Code CLI. For OpenCode they stop its
-update check. Codex, Cursor, Grok, Kimi Code, Muse and Antigravity document no
+update check. For Grok they are the switches that its own documentation names.
+Codex, Cursor, Kimi Code, Muse and Antigravity document no
 environment variable that turns their telemetry off, so this key does not
 cover them. If you need those CLIs to send nothing, leave them out of
 `limits.agents.allow`, or turn their telemetry off with their own
@@ -469,6 +581,12 @@ bots, SSH machines and agents that a person adds do not.
   server is the one that starts the agents. When the desktop has no policy,
   it sends none, and each of those servers keeps the policy of its own
   machine.
+- When you withdraw the desktop's policy, a server on an SSH machine or in a
+  container can still be running under it. The desktop that started that server
+  starts it again without the policy, the next time that it starts and
+  connects. Turns that are running get a minute to finish first. A server that
+  another desktop started is left as it is, until that desktop connects or the
+  server stops.
 - A server takes a delivered policy from whoever starts it, because it cannot
   tell a desktop from a person. Someone who can run programs on a machine can
   start a BuildDog server from a shell with a policy of their own, as a desktop
@@ -492,6 +610,12 @@ bots, SSH machines and agents that a person adds do not.
   `limits.remoteControl.enabled` decides whether the two may connect at all.
 - Container chats are governed by the desktop's `limits.containers.enabled`.
   When it is false, the desktop does not make or start any chat container.
+  When it starts, it also stops the containers that it made before and that are
+  still running, with the agents and schedules in them. A turn that is running
+  in one is cut off. Nothing in them is deleted, and they work again when the
+  key allows it. When Docker does not answer, the desktop tries again while it
+  runs. A container on an SSH machine is stopped over SSH, so it goes on running
+  where `limits.sshMachines.enabled` is false.
 - Dog bots are governed by the desktop's `limits.longLivedAgents.enabled`
   and `limits.containers.enabled`. When either is false, the desktop lists none,
   runs none of their routines and stops the container that they share. Nothing
@@ -521,6 +645,26 @@ bots, SSH machines and agents that a person adds do not.
 
   For any other CLI, look in that CLI's own documentation.
 
-- The policy governs BuildDog. It does not configure the agent CLIs beyond the
-  environment variables that it sets for them, so a CLI's own configuration
-  files still apply.
+- The policy governs BuildDog. It does not manage the configuration files of
+  the agent CLIs, so what a person sets there still applies, except where this
+  page says otherwise. In Claude Code, those files cannot replace a variable
+  that the policy sets. Codex reads a `.env` file in its own folder, so when
+  that file sets a name that the policy sets for `codex`, Codex does not start,
+  and BuildDog names the file. Codex ignores the names in that file that start
+  with `CODEX_`, so those do not stop it.
+- These gaps between the policy and an agent CLI's own files are known and still
+  open. Where one matters to you, leave the CLI out of `limits.agents.allow`:
+  - **Allow rules in Grok and Codex.** A person's own allow rules, in Grok's
+    configuration, in their Claude Code settings or in Codex's rules, still let
+    what they match run without a question at `manual` and `auto`.
+  - **Repositories that a person told Grok to trust.** Such a repository's own
+    rules can let commands run without a question. Grok ignores them in a
+    folder that nobody trusted.
+  - **A key for Grok or Kimi Code.** A key that the person wrote in that CLI's
+    `config.toml` is used in place of one that the policy sets as a variable.
+  - **Cursor's project file.** Cursor joins the permissions in a project's
+    `.cursor/cli.json` with the person's own. This was read in its program and
+    not tried, because Cursor does not run without a sign-in.
+  - **What was not tried.** Grok was tried in chats and not in its terminal
+    screen. The parts for Windows and WSL are covered by tests of the commands
+    that BuildDog builds, and were not run on those systems.

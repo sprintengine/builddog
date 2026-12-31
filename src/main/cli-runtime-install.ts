@@ -10,6 +10,7 @@ import type { StudioCliProbeAnswer } from '../../packages/studio-protocol/src/en
 import type { PluginInstallMethod, PluginInstallPlatform, PluginManifest } from '../shared/plugin-manifest'
 import { getPluginManifest } from './plugin-registry-instance'
 import { agentPolicyRefusal } from './agent-policy'
+import { installsRefusal } from '../server/policy/installs-policy'
 import {
   chooseCliUpdateCommand,
   fetchNpmLatestVersion,
@@ -948,7 +949,7 @@ export async function installCli(
   options: { signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<CliInstallResult> {
   // Asked here rather than where a client's call arrives, so that no way in goes around it.
-  const refused = agentPolicyRefusal(input.cli)
+  const refused = agentPolicyRefusal(input.cli) ?? installsRefusal()
   if (refused) return notRun(input.cli, refused)
   const manifest = getPluginManifest(input.cli)
   if (!manifest) return notRun(input.cli, copy.main.cliRuntimeInstall.noPluginManifestFoundFor(input.cli))
@@ -1105,7 +1106,7 @@ export async function updateCli(
   onData?: (chunk: string) => void,
   deps: { latestVersion?: (packageName: string) => Promise<string | null> } = {},
 ): Promise<CliInstallResult> {
-  const refused = agentPolicyRefusal(cli)
+  const refused = agentPolicyRefusal(cli) ?? installsRefusal()
   if (refused) return { ...notRun(cli, refused), outcome: 'failed' }
   const manifest = getPluginManifest(cli)
   if (!manifest) {

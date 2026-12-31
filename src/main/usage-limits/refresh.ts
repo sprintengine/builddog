@@ -7,6 +7,7 @@ import { isWslHostId } from '../../shared/execution-host'
 import { isRecord } from '../../shared/records'
 import { USAGE_LIMIT_PROVIDERS, type UsageLimitProvider } from '../../shared/usage-limits'
 import { agentPolicyRefusal } from '../agent-policy'
+import { claudeSettingsOption } from '../claude-pinned-settings'
 import { claudeStatusLineUpdates, codexRateLimitUpdates } from './sources'
 import type { UsageLimitsStore, UsageWindowUpdate } from './store'
 import { errorMessage } from '../../shared/errors'
@@ -91,7 +92,7 @@ async function readClaudeUsageLimits(cliRuntimes: ConversationCliRuntimeOverride
       ...claudeProbeSpawn(),
       // The person's own settings, which can name the account, and none of their hooks.
       settingSources: ['user'],
-      settings: { disableAllHooks: true },
+      ...claudeSettingsOption({ disableAllHooks: true }),
       env: probeEnv(await provider.claudeChatBaseEnv()),
       abortController: abort,
     },

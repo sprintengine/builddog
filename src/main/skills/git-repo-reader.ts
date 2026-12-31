@@ -41,6 +41,8 @@ import { isSkillRepoSegment, splitSkillRepo, type SkillRepoLocation, type SkillR
 import { withGitExecutable } from '../git-executable'
 import type { SkillRepoReader } from './repo-reader'
 import type { SkillTreeEntry } from './scan'
+import { machinePolicy } from '../../server/policy/machine-policy'
+import { policyListsSkillSources } from '../../shared/policy/skill-sources'
 import { copy } from '../../shared/copy'
 
 const DEFAULT_HOST = 'github.com'
@@ -708,6 +710,16 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
     }
   }
 
+  /**
+   * While a managed policy lists the sources that are allowed, a host may not
+   * send git on to a repository that the list does not name. github.com sends
+   * no redirect for one that moved (moved-repository.ts asks it instead).
+   */
+  const stayOnHost = (parsed: ParsedRepo): string[] =>
+    policyListsSkillSources(machinePolicy()) && !parsed.ssh
+      ? ['-c', `http.https://${parsed.host}/.followRedirects=false`]
+      : []
+
   const runNetwork = async (
     parsed: ParsedRepo,
     args: string[],
@@ -718,7 +730,7 @@ export function createGitRepoReader(options: GitRepoReaderOptions): SkillRepoRea
     const env = await networkEnv(parsed)
     const release = await network.acquire()
     try {
-      return await runGit(args, { cwd, timeoutMs: networkTimeoutMs, env, stdin })
+      return await runGit([...stayOnHost(parsed), ...args], { cwd, timeoutMs: networkTimeoutMs, env, stdin })
     } catch (error) {
       const other =
         parsed.host === host && !parsed.ssh

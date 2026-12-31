@@ -1,5 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { agentPolicyRefusal, withPolicyAgentEnv } from '../agent-policy'
+import { agentPolicyRefusal, policyAsksFirst, withPolicyAgentEnv } from '../agent-policy'
+import { grokChatRefusal } from '../grok-cap'
+import { localOpencodeSetup, opencodeUnderCap } from '../opencode-cap'
 import { randomUUID } from 'node:crypto'
 import { Readable, Writable } from 'node:stream'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -282,6 +284,10 @@ function opencodePermission(edit: 'allow' | 'ask'): Record<string, string> {
 // `shell` and `subagent`. Measured live against 1.18.32 and 2.0.32 on
 // 2026-10-17. The document is merged with whatever else says to it (the
 // person's own export), never replaced: see the launch below.
+//
+// An agent's own rules come after these global ones, so a repository or the
+// person can still set one apart. A managed policy's cap closes that
+// (opencode-cap.ts).
 function opencodeRules(rules: OpencodeRules): Record<string, string> {
   return {
     OPENCODE_PERMISSION: JSON.stringify(rules),
@@ -2261,7 +2267,17 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     )
     // A JSON document the preset sets (OpenCode's config content) joins the
     // person's own rather than replacing it.
-    mergeEnv(env, acpLaunchEnv(profile, state.input.permissionPreset, state.input.permissionMode))
+    const preset = acpLaunchEnv(profile, state.input.permissionPreset, state.input.permissionMode)
+    if (profile.cli === 'opencode') {
+      const held = opencodeUnderCap(state.input.workspaceRoot!, localOpencodeSetup(env, state.setup), preset)
+      if ('refused' in held) throw new Error(held.refused)
+      mergeEnv(env, held.env)
+    } else mergeEnv(env, preset)
+    const grokRefused = profile.cli === 'grok' ? grokChatRefusal(env, state.setup) : null
+    if (grokRefused) throw new Error(grokRefused)
+    // The person's config.toml can switch off the question that Kimi asks before
+    // a dangerous command. The variable outranks the file (measured on 2.1.1).
+    if (profile.cli === 'kimi-code' && policyAsksFirst()) env.KIMI_CODE_DANGEROUS_COMMAND_GUARD = 'true'
     mergeEnv(env, side?.env)
     const secrets = secretValues(profile, env)
     const clean: CleanText = (text) => withoutValues(text, secrets)

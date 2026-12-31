@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { afterEach, test, vi } from 'vitest'
+import { setMachinePolicyForTests } from '../../server/policy/machine-policy'
 
 import type { ConversationEvent, ConversationMcpServer } from '../../shared/conversation-runtime'
 import {
@@ -816,4 +818,26 @@ test('a Claude Code too old to connect a server beside the chat is started as be
   assert.deepEqual(Object.keys(options[1]!.mcpServers as object), ['builddog'])
   assert.equal(options[1]!.mcpServersDelivery, 'argv')
   await adapter.disposeAll()
+})
+
+test('a chat starts with the variables that the managed policy pins in a settings file, above the settings of the person', async () => {
+  const { adapter, firstTurn } = harness(GATEWAY)
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: {
+      version: 1,
+      organization: 'Acme',
+      limits: { agents: { env: { 'claude-code': { CLAUDE_CODE_USE_BEDROCK: '1' } } } },
+    },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const { settings } = await firstTurn()
+    assert.equal(typeof settings, 'string', 'a path, so that the values stay off the command line')
+    assert.equal(JSON.parse(readFileSync(String(settings), 'utf8')).env.CLAUDE_CODE_USE_BEDROCK, '1')
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+    await adapter.disposeAll()
+  }
 })

@@ -4328,6 +4328,16 @@ function ConversationChatBodyAt({
     const text = typedCharacter(event)
     return Boolean(text && composerEditableRef.current() && typeIntoComposerRef.current(text))
   }, [])
+  const takeWords = useCallback(
+    (words: string, focus: boolean): boolean => {
+      // The edit that types them brings the focus with it.
+      if (focus) return Boolean(composerEditableRef.current()) && typeIntoComposerRef.current(words)
+      if (!composerRef.current) return false
+      setDraft((current) => current + words)
+      return true
+    },
+    [setDraft],
+  )
   const takePaste = useCallback((data: DataTransfer | null): boolean => {
     const editable = composerEditableRef.current()
     if (!editable) return false
@@ -4424,6 +4434,7 @@ function ConversationChatBodyAt({
         openFind: openChatFind,
         focusComposer: () => composerRef.current?.focus(),
         takeTyping,
+        takeWords,
         takePaste,
         openSideQuestion: () => openSideQuestionRef.current(),
         toggleDictation: () => dictationRef.current?.pressFromShortcut(),
@@ -4443,7 +4454,7 @@ function ConversationChatBodyAt({
             }
           : {}),
       }),
-    [workspaceId, agentId, stepTurn, openChatFind, takeTyping, takePaste, exportable, exportsFromView],
+    [workspaceId, agentId, stepTurn, openChatFind, takeTyping, takeWords, takePaste, exportable, exportsFromView],
   )
   const [modelPickerShortcutLabel, dictationShortcutLabel, sideQuestionShortcutLabel, quoteShortcutLabel] = useMemo(
     () =>

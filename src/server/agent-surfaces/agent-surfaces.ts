@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 
 import { jsonValueProblem } from '../../../packages/extension-sdk/src/json-value'
 import { SURFACE_PROTOCOL_VERSION } from '../../../packages/extension-sdk/src/components/surface-catalog'
@@ -21,6 +22,7 @@ import type { JsonValue } from '../../../packages/extension-sdk/src/json-value'
 import { copy } from '../../shared/copy'
 import type { SecretMask } from '../agent-secrets/secret-mask'
 import type { StudioDatabase } from '../db/database'
+import { pressAsWritten } from './agent-surface-press'
 import { checkAgentSurface, surfaceSnapshotMessages, type AgentSurfaceChecked } from './agent-surface-check'
 import { errorMessage } from '../../shared/errors'
 import { isRecord } from '../../shared/records'
@@ -79,6 +81,8 @@ export type AgentSurfaceChoice = StudioAgentSurfacePress & {
   action: string
   context: JsonObject
   source: string
+  /** It held a saved value, which is not kept: this is what is left of it, and no answer for the agent. */
+  unkept?: true
 }
 
 type SurfaceRecord = {
@@ -89,6 +93,8 @@ type SurfaceRecord = {
   state: 'open' | 'answered' | 'closed'
   components: Record<string, unknown>[]
   data: JsonObject
+  /** Saved values are masked in this copy, so what the agent wrote there is gone. */
+  masked?: true
   revision: number
   choice?: AgentSurfaceChoice
   /** The answer held for the agent as its next message, while no call waited: taken back when a call takes it. */
@@ -101,7 +107,7 @@ type SurfaceRecord = {
 /** A surface as it goes with its chat to another machine. */
 export type MovedSurface = Pick<
   SurfaceRecord,
-  'surfaceId' | 'mode' | 'state' | 'components' | 'data' | 'choice' | 'sent' | 'createdAt'
+  'surfaceId' | 'mode' | 'state' | 'components' | 'data' | 'masked' | 'choice' | 'sent' | 'createdAt'
 >
 
 /** The surfaces that came in a chat's package from another machine; what is not in shape is left out. */
@@ -123,6 +129,7 @@ export function parseMovedSurfaces(value: unknown): MovedSurface[] {
         state,
         components,
         data: data as JsonObject,
+        ...(each.masked === true ? { masked: true as const } : {}),
         ...(press && isRecord(choice)
           ? {
               choice: {
@@ -130,6 +137,7 @@ export function parseMovedSurfaces(value: unknown): MovedSurface[] {
                 action: typeof choice.action === 'string' ? choice.action : '',
                 context: isRecord(choice.context) ? (choice.context as JsonObject) : {},
                 source: typeof choice.source === 'string' ? choice.source : '',
+                ...(choice.unkept === true ? { unkept: true as const } : {}),
               },
             }
           : {}),
@@ -183,17 +191,19 @@ export type AgentSurfaceChange = {
 
 export type AgentSurfacesDeps = {
   database: StudioDatabase
-  /** Takes this machine's secrets out of what goes to another one. */
+  /** Takes the secrets that a person gave this machine's agents out of what is kept, shown and sent to another one. */
   mask?: Pick<SecretMask, 'deep'>
   /**
    * Hold a message for the chat's agent, as the person's own words: sent once
    * its turn ends, at once when none runs. `source` names the press, so the
-   * same press is held once.
+   * same press is held once. `shown` stands for the text wherever it is kept
+   * or listed until it goes, when the text itself holds a saved value.
    */
   deliver(
     chat: AgentSurfaceChat,
     text: string,
     source: string,
+    shown?: string,
   ): { ok: true; id?: string } | { ok: false; reason: string }
   /** Take back a held message, unless it went already or holds more than `text`. */
   withdraw?(id: string, text: string): void
@@ -223,9 +233,13 @@ type Entry = {
   turn: Promise<void>
   /** Saves not yet committed: an entry is let go of only once there are none. */
   saving: number
+  /** The database has it masked, so only this entry can still tell what a press or an answer means. */
+  whole: boolean
 }
 
 const keyOf = (chat: AgentSurfaceChat, surfaceId: string) => JSON.stringify([chat.workspaceId, chat.agentId, surfaceId])
+/** What the keys of a chat's surfaces, and of no other chat's, all start with. */
+const keysStart = (chat: AgentSurfaceChat) => `${JSON.stringify([chat.workspaceId, chat.agentId]).slice(0, -1)},`
 const sameChat = (a: AgentSurfaceChat, b: AgentSurfaceChat) =>
   a.workspaceId === b.workspaceId && a.agentId === b.agentId
 
@@ -261,21 +275,8 @@ function pressMessage(
   return `${said}\n${JSON.stringify({ surfaceId: record.surfaceId, action: choice.action, context: choice.context })}`
 }
 
-/** A press of the record's, as a client reads it. */
-const pressOf = (press: StudioAgentSurfacePress): StudioAgentSurfacePress => ({
-  label: press.label,
-  by: press.by,
-  at: press.at,
-  ...(press.waiting ? { waiting: true } : {}),
-})
-
-function statePush(record: SurfaceRecord): StudioAgentSurfacePush {
-  if (record.state === 'answered' && record.choice)
-    return { type: 'state', state: 'answered', choice: pressOf(record.choice) }
-  if (record.state === 'closed')
-    return { type: 'state', state: 'closed', ...(record.choice ? { choice: pressOf(record.choice) } : {}) }
-  return { type: 'state', state: 'open', mode: record.mode, ...(record.sent ? { sent: pressOf(record.sent) } : {}) }
-}
+/** What of a choice is the agent's to read. */
+const answerOf = ({ action, context, source }: AgentSurfaceChoice) => ({ action, context, source })
 
 /** The components after a change: each one given replaces the one of the same id, or is added. */
 function mergedComponents(
@@ -293,6 +294,30 @@ export type AgentSurfaces = ReturnType<typeof createAgentSurfaces>
 export function createAgentSurfaces(deps: AgentSurfacesDeps) {
   const now = deps.now ?? Date.now
   const said = copy.server.agentSurfaces
+  const masked = <T>(value: T): T => deps.mask?.deep(value) ?? value
+  /** What a client draws of a surface. */
+  const drawnOf = ({ components, data }: Pick<SurfaceRecord, 'components' | 'data'>) => ({
+    components: masked(components),
+    data: masked(data),
+  })
+  /** A press of the record's, as a client reads it. */
+  const pressOf = (press: StudioAgentSurfacePress): StudioAgentSurfacePress => ({
+    label: masked(press.label),
+    by: press.by,
+    at: press.at,
+    ...(press.waiting ? { waiting: true } : {}),
+  })
+
+  function statePush(record: SurfaceRecord): StudioAgentSurfacePush {
+    if (record.state === 'answered' && record.choice)
+      return { type: 'state', state: 'answered', choice: pressOf(record.choice) }
+    if (record.state === 'closed') {
+      // A shown surface has no answer, but its last press says what the person did with it.
+      const pressed = record.choice ?? record.sent
+      return { type: 'state', state: 'closed', ...(pressed ? { choice: pressOf(pressed) } : {}) }
+    }
+    return { type: 'state', state: 'open', mode: record.mode, ...(record.sent ? { sent: pressOf(record.sent) } : {}) }
+  }
   const entries = new Map<string, Entry>()
   const loading = new Map<string, Promise<Entry | null>>()
   /** Every viewer by its id, with the surface that it follows once the surface is here. */
@@ -327,12 +352,22 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
   }
 
   function hold(key: string, record: SurfaceRecord): Entry {
-    const entry: Entry = { key, record, viewers: new Map(), waiters: new Set(), turn: Promise.resolve(), saving: 0 }
+    const entry: Entry = {
+      key,
+      record,
+      viewers: new Map(),
+      waiters: new Set(),
+      turn: Promise.resolve(),
+      saving: 0,
+      whole: false,
+    }
     entries.set(key, entry)
-    // Past the bound, the least recently used entries that nobody follows, waits on or is saving are let go.
+    // Past the bound, the least recently used entries that nobody follows, waits on or is saving are let go,
+    // but for one whose answer, still to come or still to be read, only this memory has in full.
     for (const [other, held] of entries) {
       if (entries.size <= MAX_CACHED) break
       if (held === entry || held.viewers.size > 0 || held.waiters.size > 0 || held.saving > 0) continue
+      if (held.whole && (held.record.state === 'open' || held.record.held)) continue
       entries.delete(other)
     }
     return entry
@@ -348,15 +383,39 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
     return run
   }
 
+  /**
+   * A surface as it is kept, or goes to another machine. The one in memory is
+   * as the agent wrote it and the person answered it. This one has no saved
+   * value in it, and says where one is missing.
+   */
+  function withoutSecrets<T extends Pick<SurfaceRecord, 'components' | 'data' | 'masked' | 'choice' | 'sent'>>(
+    surface: T,
+  ): T {
+    const drawn = drawnOf(surface)
+    const { choice, sent } = surface
+    const kept = choice && { ...choice, label: masked(choice.label), ...masked(answerOf(choice)) }
+    return {
+      ...surface,
+      ...drawn,
+      ...(isDeepStrictEqual(drawn, { components: surface.components, data: surface.data }) ? {} : { masked: true }),
+      ...(choice && kept
+        ? { choice: isDeepStrictEqual(answerOf(kept), answerOf(choice)) ? kept : { ...kept, unkept: true } }
+        : {}),
+      ...(sent ? { sent: { ...sent, label: masked(sent.label) } } : {}),
+    }
+  }
+
   async function save(entry: Entry, created = false): Promise<void> {
     entry.record.updatedAt = now()
     entry.saving += 1
+    const kept = withoutSecrets(entry.record)
+    entry.whole = !isDeepStrictEqual(kept, entry.record)
     try {
       await deps.database.batch([
         {
           sql: `INSERT INTO agent_surfaces (id, updated_at, body) VALUES (?, ?, ?)
                 ON CONFLICT (id) DO UPDATE SET updated_at = excluded.updated_at, body = excluded.body`,
-          params: [entry.key, entry.record.updatedAt, JSON.stringify(entry.record)],
+          params: [entry.key, entry.record.updatedAt, JSON.stringify(kept)],
         },
         // The oldest go once there are more than the bound, checked as a surface is made.
         ...(created
@@ -415,7 +474,7 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
       if (viewer.closed) return
       entry.viewers.set(viewer.id, viewer)
       viewers.set(viewer.id, { viewer, entry })
-      for (const message of surfaceSnapshotMessages(entry.record))
+      for (const message of surfaceSnapshotMessages({ surfaceId: entry.record.surfaceId, ...drawnOf(entry.record) }))
         send(viewer, { type: 'down', viewer: viewer.id, down: down(entry, viewer, [message]) })
       send(viewer, statePush(entry.record))
     })
@@ -499,34 +558,45 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
       jsonValueProblem(context) !== null
     )
       return answer(said.unreadablePress)
-    const source = typeof action.sourceComponentId === 'string' ? action.sourceComponentId : ''
+    const pressed = pressAsWritten(
+      record,
+      {
+        name: action.name,
+        source: typeof action.sourceComponentId === 'string' ? action.sourceComponentId : '',
+        context: context as JsonObject,
+        ...(typeof action.userMessage === 'string' ? { userMessage: action.userMessage } : {}),
+      },
+      masked,
+    )
+    if (!pressed) return answer(said.hiddenValue)
+    const { name, source, userMessage } = pressed
     const choice: AgentSurfaceChoice = {
-      label: labelOf(record.components, source, action.name),
+      label: labelOf(record.components, source, name),
       by: invoker.name,
       at: now(),
-      action: action.name,
-      context: context as JsonObject,
+      action: name,
+      context: pressed.context,
       source,
     }
-    const userMessage = typeof action.userMessage === 'string' ? action.userMessage : undefined
+    /** Hold the press for the agent. A saved value in it is neither kept nor listed while it waits. */
+    const deliver = (sentence: string) => {
+      const text = pressMessage(sentence, record, choice, userMessage)
+      const shown = masked(text) === text ? undefined : `${masked(sentence)}\n${said.valueNotKept}`
+      return { text: shown ?? text, ...deps.deliver(record.chat, text, held, shown) }
+    }
     const held = `agent-surface:${entry.key}:${viewer.id}:${edit}`
     if (record.mode === 'ask') {
       // A call waits on the answer: it takes it. Otherwise the answer goes to the agent as its next message.
       if (entry.waiters.size === 0) {
-        const text = pressMessage(said.answered(choice.label, record.surfaceId), record, choice, userMessage)
-        const delivered = deps.deliver(record.chat, text, held)
+        const delivered = deliver(said.answered(choice.label, record.surfaceId))
         if (!delivered.ok) return answer(said.notSent(delivered.reason))
-        if (delivered.id) record.held = { id: delivered.id, text }
+        if (delivered.id) record.held = { id: delivered.id, text: delivered.text }
       }
       record.state = 'answered'
       record.choice = choice
       settleWaiters(entry, { kind: 'answered', choice })
     } else {
-      const delivered = deps.deliver(
-        record.chat,
-        pressMessage(said.pressed(choice.label, record.surfaceId), record, choice, userMessage),
-        held,
-      )
+      const delivered = deliver(said.pressed(choice.label, record.surfaceId))
       if (!delivered.ok) return answer(said.notSent(delivered.reason))
       record.sent = {
         label: choice.label,
@@ -549,7 +619,8 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
       chat: AgentSurfaceChat,
       input: { surfaceId: string; components: Record<string, unknown>[]; data: JsonObject; mode: AgentSurfaceMode },
     ): Promise<AgentSurfaceDrawn | AgentSurfaceFailure> {
-      const checked = await checkAgentSurface(input)
+      // What is drawn is checked, which is the surface with the person's saved values masked.
+      const checked = await checkAgentSurface({ surfaceId: input.surfaceId, ...drawnOf(input) })
       if (!checked.ok) return { ok: false, code: 'invalid_surface', message: checked.error }
       const key = keyOf(chat, input.surfaceId)
       if (await entryOf(chat, input.surfaceId))
@@ -584,12 +655,21 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
       return inTurn(entry, async () => {
         const next = changed(entry.record, change)
         if (typeof next === 'string') return { ok: false as const, code: 'invalid_arguments', message: next }
-        const checked = await checkAgentSurface({ surfaceId, components: next.components, data: next.data })
+        const drawn = changed(
+          { ...entry.record, ...drawnOf(entry.record) },
+          {
+            components: masked(change.components),
+            data: masked(change.data),
+            patches: change.patches?.map((patch) => ({ ...patch, value: masked(patch.value) })),
+          },
+        )
+        if (typeof drawn === 'string') return { ok: false as const, code: 'invalid_arguments', message: drawn }
+        const checked = await checkAgentSurface({ surfaceId, components: drawn.components, data: drawn.data })
         if (!checked.ok) return { ok: false as const, code: 'invalid_surface', message: checked.error }
         entry.record.components = next.components
         entry.record.data = next.data
         entry.record.revision += 1
-        broadcast(entry, next.messages)
+        broadcast(entry, drawn.messages)
         await save(entry)
         return checked
       })
@@ -629,6 +709,7 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
       const record = entry.record
       if (record.mode !== 'ask') return { ok: false, code: 'not_asking', message: said.notAsking(surfaceId) }
       if (record.state === 'answered' && record.choice) {
+        if (record.choice.unkept) return { ok: false, code: 'answer_not_kept', message: said.answerNotKept }
         // A call takes the answer now, so the copy held for the agent's next message would say it twice.
         if (record.held) {
           deps.withdraw?.(record.held.id, record.held.text)
@@ -740,8 +821,7 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
       maxBytes = MAX_MOVED_SURFACE_BYTES,
     ): Promise<{ packed: MovedSurface[]; missing: string[] }> {
       await Promise.all([...entries.values()].map((entry) => sameChat(entry.record.chat, chat) && entry.turn))
-      // The keys of a chat's surfaces all start alike (`keyOf`).
-      const start = `${JSON.stringify([chat.workspaceId, chat.agentId]).slice(0, -1)},`
+      const start = keysStart(chat)
       const rows = await deps.database.all<{ body: string }>(
         'SELECT body FROM agent_surfaces WHERE substr(id, 1, ?) = ? ORDER BY updated_at DESC',
         [start.length, start],
@@ -758,18 +838,19 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
           continue
         }
         bytes += weight
-        const { surfaceId, mode, state, components, data, choice, sent, createdAt } = record
+        const { surfaceId, mode, state, components, data, masked: hidden, choice, sent, createdAt } = record
         const moved: MovedSurface = {
           surfaceId,
           mode,
           state,
           components,
           data,
+          ...(hidden ? { masked: hidden } : {}),
           ...(choice ? { choice } : {}),
           ...(sent ? { sent } : {}),
           createdAt,
         }
-        packed.push(deps.mask?.deep(moved) ?? moved)
+        packed.push(withoutSecrets(moved))
       }
       return { packed, missing }
     },
@@ -782,6 +863,45 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
         if (await entryOf(chat, surface.surfaceId)) continue
         await keepNew(hold(key, { version: RECORD_VERSION, chat, ...surface, revision: 1, updatedAt: now() }))
       }
+    },
+
+    /**
+     * Give a fork the surfaces that its chat had by the time that it was
+     * forked at. They are closed, since the question of each is the first
+     * chat's to answer, and they show what was pressed by then.
+     */
+    async fork(from: AgentSurfaceChat, to: AgentSurfaceChat, until: number): Promise<void> {
+      const { packed } = await this.pack(from, Number.POSITIVE_INFINITY)
+      const copies = packed
+        .filter((surface) => surface.createdAt <= until)
+        .map(({ choice, sent, ...surface }): MovedSurface => ({
+          ...surface,
+          state: 'closed',
+          ...(choice && choice.at <= until ? { choice } : {}),
+          ...(sent && sent.at <= until ? { sent: pressOf({ ...sent, waiting: false }) } : {}),
+        }))
+      await this.unpack(to, copies)
+    },
+
+    /** Delete a chat's surfaces, as its transcript is deleted for good. */
+    async remove(chat: AgentSurfaceChat): Promise<void> {
+      const held = [...entries.values()].filter((entry) => sameChat(entry.record.chat, chat))
+      for (const entry of held) {
+        settleWaiters(entry, { kind: 'closed' })
+        for (const viewer of entry.viewers.values()) {
+          // It follows nothing from here on, so a press of it goes nowhere.
+          viewers.set(viewer.id, { viewer, entry: null })
+          send(viewer, { type: 'unavailable', message: said.gone })
+        }
+        entry.viewers.clear()
+      }
+      // After every change under way, whose save would bring its row back.
+      await Promise.all(held.map((entry) => entry.turn))
+      for (const entry of held) entries.delete(entry.key)
+      const start = keysStart(chat)
+      await deps.database.batch([
+        { sql: 'DELETE FROM agent_surfaces WHERE substr(id, 1, ?) = ?', params: [start.length, start] },
+      ])
     },
 
     /** Resolves once every change asked for so far is done. For tests. */

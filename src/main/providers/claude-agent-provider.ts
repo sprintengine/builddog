@@ -21,6 +21,7 @@ import {
 } from './extension-mcp-servers'
 import type { ChatExtensionContributions } from '../../server/extensions/agent-contributions/projection'
 import { withPolicyAgentEnv } from '../agent-policy'
+import { claudeSettingsOption } from '../claude-pinned-settings'
 import {
   saveToolResultImages,
   toolImagesNotShown,
@@ -1612,7 +1613,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // Claude Code compacts an idle chat too, and one resumed after its cache
       // went cold. A chat that BuildDog compacts has the one alone. A version
       // that does not know the setting passes it over.
-      ...(state.compactedByStudio ? { settings: { idleCompaction: false } } : {}),
+      // The managed policy's variables ride in the same settings, above the
+      // person's own (claude-pinned-settings.ts).
+      ...claudeSettingsOption(state.compactedByStudio ? { idleCompaction: false } : undefined),
       // Never the repository's own settings. `.claude/settings.json` and
       // `settings.local.json` can carry allow rules, which would answer tool
       // permissions before canUseTool is asked and so skip the approvals a

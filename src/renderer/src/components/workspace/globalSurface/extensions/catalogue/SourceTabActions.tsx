@@ -30,6 +30,7 @@ import { confirmAction } from '../../../../actions/confirmAction'
 import { OutlineButton, OverflowMenu } from '../../../../ui'
 import { skillSourceCommitsUrl } from '../skills/skillsSurfaceModel'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
+import { useSkillSourcesPolicy } from '../../../../../studio/skillSourcesPolicy'
 import { copy } from '../../../../../../../shared/copy'
 import { isGithubDotComPage } from '../../../../../../../shared/skill-repo'
 import { plainReason } from '../../../../../utils/reportFailure'
@@ -188,6 +189,7 @@ export function SourceTabActions({
   /** What the manual update check found, said in one sentence. */
   onCheckReport: (source: SkillSource, message: string) => void
 }): JSX.Element {
+  const refused = useSkillSourcesPolicy().refuses(source.id)
   const syncing = sync.syncingId !== null
   // Sync is offered on every source: each one is a folder or a repository, and
   // the two the app ships with are repositories too. Remove is not — see
@@ -209,29 +211,35 @@ export function SourceTabActions({
 
   return (
     <>
-      <OutlineButton
-        size="sm"
-        onClick={() => void sync.run(source)}
-        busy={sync.syncingId === source.id}
-        disabled={syncing && sync.syncingId !== source.id}
-      >
-        {sync.syncingId === source.id
-          ? copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.syncing
-          : sourceHasUpdate(source)
-            ? copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.syncUpdateAvailable
-            : copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.sync}
-      </OutlineButton>
+      {refused ? null : (
+        <OutlineButton
+          size="sm"
+          onClick={() => void sync.run(source)}
+          busy={sync.syncingId === source.id}
+          disabled={syncing && sync.syncingId !== source.id}
+        >
+          {sync.syncingId === source.id
+            ? copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.syncing
+            : sourceHasUpdate(source)
+              ? copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.syncUpdateAvailable
+              : copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.sync}
+        </OutlineButton>
+      )}
       <OverflowMenu
         ariaLabel={copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.moreActionsFor(
           source.repo || source.name,
         )}
         triggerTooltip={copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.moreActions}
         items={[
-          {
-            id: 'check',
-            label: copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.checkForUpdates,
-            onSelect: () => void checkForUpdates(),
-          },
+          ...(refused
+            ? []
+            : [
+                {
+                  id: 'check',
+                  label: copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.checkForUpdates,
+                  onSelect: () => void checkForUpdates(),
+                },
+              ]),
           ...(commitsUrl
             ? [
                 {

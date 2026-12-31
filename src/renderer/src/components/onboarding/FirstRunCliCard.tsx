@@ -25,6 +25,7 @@ import { FirstRunCard } from './FirstRunCard'
 import { copy as appCopy } from '../../../../shared/copy'
 import type { PluginCatalogEntry } from '../../../../shared/workspace'
 import { useManagedPolicy } from '../../studio/managedPolicy'
+import { useInstallsRefusal } from '../../studio/installsPolicy'
 
 // The one question that survived the onboarding wizard.
 //
@@ -68,6 +69,7 @@ export default function FirstRunCliCard({
   const [openCli, setOpenCli] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
   const installs = useCliInstalls()
+  const installsRefused = useInstallsRefusal()
   const statuses = rows.map((plugin) => installs.get(plugin.id)?.status)
   const installing = statuses.includes('installing')
   const installed = statuses.includes('installed')
@@ -99,7 +101,9 @@ export default function FirstRunCliCard({
         // Exactly the rows that can be installed from here get a
         // disclosure: it holds which installer the row's button runs.
         expanded={openCli === plugin.id}
-        onExpandedChange={state.health === 'missing' ? (next) => setOpenCli(next ? plugin.id : null) : undefined}
+        onExpandedChange={
+          state.health === 'missing' && !installsRefused ? (next) => setOpenCli(next ? plugin.id : null) : undefined
+        }
         // Only a definitive negative probe earns an Install button; a
         // CLI whose probe never completed may already be installed.
         actions={
@@ -117,7 +121,7 @@ export default function FirstRunCliCard({
     <FirstRunCard
       widthClassName="max-w-[480px]"
       title={words.setUpAnAgent}
-      detail={words.noAgentIsInstalled}
+      detail={installsRefused ?? words.noAgentIsInstalled}
       footer={
         installed ? (
           <PrimaryButton size="sm" onClick={onDismiss}>

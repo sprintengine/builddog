@@ -20,7 +20,18 @@ import { AddSkillSourceModal, mergedIntoBuiltinNotice } from './AddSkillSourceMo
 import { SkillPage } from './SkillPage'
 import { SkillDocument, SkillReader } from './SkillReader'
 import { DiscoverRepoList, DiscoverSearchResults, SkillsDiscover, type DiscoverLoad } from './SkillsDiscover'
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
+
+// The managed policy of the machine that the window belongs to.
+const window_ = vi.hoisted(() => ({ managed: null as unknown }))
+vi.mock('../../../../../studio/managedPolicy', () => ({ useManagedPolicy: () => window_.managed }))
+const allowOnly = (allowSources: string[]): void => {
+  window_.managed = {
+    policy: { version: 1, organization: 'Acme', limits: { skills: { allowSources } } },
+    organization: 'Acme',
+    supportUrl: null,
+  }
+}
 
 test('SkillsSurface', async () => {
   /** A clean answer: results, and nothing GitHub could not do. */
@@ -611,4 +622,24 @@ test('SkillsSurface', async () => {
   })
 
   console.log('skills surface render tests passed')
+})
+
+test('Add a source names the sources that the managed policy allows, and takes no other', () => {
+  const modal = (repo: string): string =>
+    renderToStaticMarkup(
+      <AddSkillSourceModal open initialRepo={repo} onClose={() => {}} onAdded={() => {}} onRemoved={() => {}} />,
+    )
+  const addIsOff = (markup: string): boolean => /<button[^>]*\sdisabled=""[^>]*>(?:<[^>]*>)*Add</u.test(markup)
+  try {
+    assert.equal(addIsOff(modal('someone/skills')), false)
+    allowOnly(['acme/*', 'example/skills'])
+    assert.ok(modal('').includes('Acme allows skills and plugins only from acme/*, example/skills.'))
+    assert.equal(addIsOff(modal('https://github.com/someone/skills')), true)
+    assert.equal(addIsOff(modal('git@github.com:Acme/skills.git')), false)
+    allowOnly([])
+    assert.ok(modal('').includes('Acme doesn’t allow skills and plugins from other sources on this machine.'))
+    assert.equal(addIsOff(modal('acme/skills')), true)
+  } finally {
+    window_.managed = null
+  }
 })

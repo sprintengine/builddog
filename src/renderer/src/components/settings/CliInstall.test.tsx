@@ -57,6 +57,8 @@ beforeEach(async () => {
   HTMLElement.prototype.scrollIntoView = function () {
     scrolledTo(this.textContent)
   }
+  // No Studio to welcome this window, so no managed policy either.
+  ;(window as { api?: unknown }).api = {}
   resetAgentSettingsDouble()
   ran.length = 0
   signIns.known = {}

@@ -642,3 +642,16 @@ test('a policy that refuses added agents also stops the registry, with no reques
   assert.match(refused.ok ? '' : refused.message, /Acme/)
   assert.deepEqual(asked, [])
 })
+
+test('a policy that lets BuildDog install nothing stops the registry, and still lets a command be added', async () => {
+  publish('1.0.0')
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { installs: { enabled: false } } },
+    source: 'test',
+  } as never)
+  assert.deepEqual(await service.registry(), { agents: null })
+  const refused = await service.install('tiny', '1.0.0')
+  assert.match(refused.ok ? '' : refused.message, /Acme doesn’t let BuildDog install/)
+  assert.deepEqual(asked, [])
+})

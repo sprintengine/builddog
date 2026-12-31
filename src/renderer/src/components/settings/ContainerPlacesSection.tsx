@@ -19,6 +19,7 @@ import { formatBytes } from './worktreesSettingsModel'
 import { copy } from '../../../../shared/copy'
 import { plainError } from '../../utils/plainError'
 import { useAction } from '../actions/useAction'
+import { useInstallsRefusal } from '../../studio/installsPolicy'
 
 // Settings ▸ Machines ▸ Containers (docs/design/container-chats.md): each
 // place, this computer or a connected SSH machine, in one row. Its line says
@@ -220,7 +221,10 @@ function PlaceRow({
       if (next.state === 'missing') throw new Error(next.words)
     })
 
-  const offer = status ? placeOffer(status, place.place.kind === 'local') : null
+  const installsRefused = useInstallsRefusal()
+  const possible = status ? placeOffer(status, place.place.kind === 'local') : null
+  const refused = possible?.kind === 'install' ? installsRefused : null
+  const offer = refused ? null : possible
   const line = action.busy('installing') ? (
     words.installingColimaNow
   ) : !status ? (
@@ -233,6 +237,7 @@ function PlaceRow({
   ) : (
     <>
       {placeLine(status)}
+      {refused ? ` ${refused}` : null}
       {cache && cache.mirrors > 0 ? words.cacheHolds(formatBytes(cache.bytes), cache.mirrors) : null}
       {ready && gitHub ? words.signedInToGitHub : null}
     </>

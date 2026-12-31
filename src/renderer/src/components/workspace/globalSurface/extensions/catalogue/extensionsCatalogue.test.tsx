@@ -28,6 +28,9 @@ import { adoptExtensionsDouble } from '../../../../../studio/extensions.double'
 import { selectActiveWorkspaceId } from '../../../../../store/windowChatViews'
 import { windowViewsOf } from '../../../../../utils/windowViews.test-helper'
 
+const window_ = vi.hoisted(() => ({ managed: null as unknown }))
+vi.mock('../../../../../studio/managedPolicy', () => ({ useManagedPolicy: () => window_.managed }))
+
 // What the window's Studio is extended with: answered from this test's own stand-in for the window.
 vi.mock('../../../../../studio/extensions', () => import('../../../../../studio/extensions.double'))
 adoptExtensionsDouble(() => (window as unknown as { api?: object }).api)
@@ -1442,6 +1445,31 @@ test('extensionsCatalogue', async () => {
     await act(async () => {
       lateRoot.unmount()
     })
+
+    await run(
+      'a source that the managed policy refuses says so in its tab, with nothing to sync or install',
+      async () => {
+        window_.managed = {
+          policy: { version: 1, organization: 'Acme', limits: { skills: { allowSources: ['acme/*'] } } },
+          organization: 'Acme',
+          supportUrl: null,
+        }
+        api.skillsGetScan = async () => ({ ok: false, message: 'refused' })
+        const refusedRoot = createRoot(lateContainer as unknown as Element)
+        dispatchExtensionsSurfaceTarget({ view: 'plugins', sourceId: LATE_SOURCE.id })
+        await act(async () => {
+          refusedRoot.render(React.createElement(ExtensionsGlobalSurface))
+        })
+        await settle()
+        assert.ok(lateText().includes('Acme allows skills and plugins only from acme/*.'))
+        const buttons = [...lateContainer.querySelectorAll('button')].map((each) => each.textContent)
+        for (const gone of ['Sync', 'Try again', 'Install']) assert.equal(buttons.includes(gone), false, gone)
+        await act(async () => {
+          refusedRoot.unmount()
+        })
+        window_.managed = null
+      },
+    )
 
     console.log('extensions catalogue: ok')
   }

@@ -101,6 +101,8 @@ export type StudioAgentTerminalsDeps = {
   agentLaunchSettings: Pick<AgentLaunchSettingsStore, 'get'>
   /** The saved values of the person's MCP servers. */
   mcpServerValues: McpServerValueStore
+  /** Whether an agent may start in a folder, by the sources of the skills there (terminal-runtime.ts `sourcesGate`). */
+  sourcesGate?: TerminalRuntimeOptions['sourcesGate']
   conversations: ConversationBackend
   subagents: Pick<EverySubagent, 'agentsOf' | 'session' | 'result' | 'awaitsTask'> &
     Pick<SubagentLifecycle, 'onStopped'>
@@ -214,6 +216,7 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
         })
       return ready
     },
+    ...(deps.sourcesGate ? { sourcesGate: deps.sourcesGate } : {}),
     ...(prepare
       ? {
           prepareLaunchIntegration: prepare.prepareLaunchIntegration,

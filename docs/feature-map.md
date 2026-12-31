@@ -480,6 +480,8 @@ storage). The same list puts the CLIs used last first. A setup is kept once its 
 another machine. Tests: `src/renderer/src/components/workspace/agentComposer/recentSetups.test.ts`,
 `NewAgentPanel.test.tsx`, `src/renderer/src/components/ui/CliModelPicker.test.tsx`. The phone's own list is
 `mobile/src/features/conversations/recentSetupLogic.ts`.
+The message box of a chat that New chat just started takes the focus once it is drawn, with the words that were typed
+since Enter (`src/renderer/src/components/panels/agentChat/startedChatKeyboard.ts`).
 A chat started on another machine shows at once, before that machine answers, which it does only once it has cut the
 worktree and started the CLI. On Enter, New chat closes, and the chat's row and a pane with the message as sent are
 drawn under the create's command id (`src/renderer/src/components/workspace/manager/environmentNewChat.ts`,
@@ -714,7 +716,7 @@ card in `mobile/src/features/conversations/ShownStepCards.tsx`. Wire: `fileViews
 `mobile/src/features/conversations/shownSteps.regression.test.js`.
 
 **Surfaces that a chat's agent draws** (`surface.show`, `surface.ask` and the rest): tools, the record
-of each surface and the check in `src/server/agent-surfaces/`; the card in
+of each surface, the check, and what a press on a masked one means (`agent-surface-press.ts`) in `src/server/agent-surfaces/`; the card in
 `src/renderer/src/components/panels/agentChat/agentSurface/AgentSurfaceCard.tsx`, drawn from
 `src/renderer/src/components/panels/agentChat/transcriptCards.tsx`. Wire: `agentSurfaces.*` (capability
 `agent-surfaces`, `packages/studio-protocol/src/agent-surfaces.ts`). Doc: `docs/design/extension-surfaces.md`
@@ -1130,7 +1132,8 @@ home (`src/main/environments/container/container-logins.ts`). Test:
 Tests: `src/renderer/src/components/workspace/agentComposer/ContainerMenu.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.launch.test.tsx`,
 `src/renderer/src/components/settings/ContainerMachinesSection.test.tsx`.
-A chat's own container (made for it, stopped while it rests, started on send, removed with it):
+A chat's own container (made for it, stopped while it rests or when a managed policy turns containers off, started on
+send, removed with it):
 `src/main/environments/container/chat-containers.ts`, `src/main/environments/container/chat-container-rest.ts`,
 `src/server/desktop/chat-container-requests.ts` and `src/renderer/src/studio/chatContainers.ts`. Tests:
 `src/main/environments/container/chat-containers.test.ts`,
@@ -2666,11 +2669,15 @@ setting, with its link to the support page, is `src/renderer/src/components/sett
 updates in `src/main/update-service.ts`; the spellchecker in `src/main/spellcheck-policy.ts`; the browser in
 `src/main/window-factory.ts` and `src/main/automation/browser-tools.ts`; containers in
 `src/main/environments/container/container-policy.ts`; SSH machines in `src/main/environments/ssh/ssh-policy.ts`; agent launches, their environment and their permission cap
-in `src/main/agent-policy.ts`, `src/main/terminal-launch.ts`, `src/main/conversation-runtime.ts` and
-`src/server/core/studio-cli-runtimes.ts`; installing and updating an agent CLI in `src/main/cli-runtime-install.ts`; the hosted feeds in `src/server/policy/feed-policy.ts`; extensions in
+in `src/main/agent-policy.ts`, `src/main/opencode-cap.ts`, `src/main/codex-cap.ts` and `src/main/grok-cap.ts` (what holds OpenCode, Codex and Grok to it), `src/main/claude-pinned-settings.ts` (the pinned variables in Claude Code's settings), `src/main/conversation-sign-in.ts` (a sign-in in a terminal), `src/main/terminal-launch.ts`, `src/main/conversation-runtime.ts` and
+`src/server/core/studio-cli-runtimes.ts`; installing and updating other programs in `src/server/policy/installs-policy.ts`, which `src/main/cli-runtime-install.ts`,
+`src/main/forge-cli-install.ts`, `src/main/automation/cli-tool-offer.ts`, `src/server/custom-agents/custom-agent-service.ts`
+and the containers ask, with what a window leaves out in `src/renderer/src/studio/installsPolicy.ts`; the hosted feeds in `src/server/policy/feed-policy.ts`; extensions in
 `src/server/extensions/extension-policy.ts` and `src/server/extensions/extension-plan.ts` (the `policy_blocked`
 reason), with what a window leaves out in `src/renderer/src/studio/extensionsPolicy.ts` and the words that both use in
-`src/shared/policy/extension-refusal.ts`; remote control in `src/server/policy/remote-control-policy.ts` and
+`src/shared/policy/extension-refusal.ts`; the sources of skills and plugins in `src/server/policy/skill-sources-policy.ts`,
+`src/shared/policy/skill-sources.ts`, `src/main/skills/refused-skills.ts` (what was installed before) and
+`src/main/skills/moved-repository.ts`, with what a window leaves out in `src/renderer/src/studio/skillSourcesPolicy.ts`; remote control in `src/server/policy/remote-control-policy.ts` and
 `src/main/automation/tailnet/tailnet-service.ts`; the home machine in `src/server/policy/home-machine-policy.ts`; work at a set time in
 `src/server/policy/schedules-policy.ts`, which `src/server/core/studio-scheduled-agents.ts`,
 `src/server/residents/routine-book.ts`, `src/server/projects/project-routines.ts`,

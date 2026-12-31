@@ -35,6 +35,11 @@ export type MountedChatView = {
   focusComposer?: () => void
   /** Put a character typed elsewhere into the composer; whether it took it. */
   takeTyping?: (event: KeyboardEvent) => boolean
+  /**
+   * Add words that were typed before the chat was drawn, and take the focus
+   * with them when asked. Whether it took them: not while its box takes none.
+   */
+  takeWords?: (words: string, focus: boolean) => boolean
   /** The same for a paste, with what the event carried. */
   takePaste?: (data: DataTransfer | null) => boolean
   /** Set a quote into the composer where its caret is, and put the keyboard there. */
@@ -235,6 +240,12 @@ export function registerNewChatComposer(entry: MountedNewChatComposer): () => vo
   return mount(newChatComposers, entry)
 }
 
+/** The view of a workspace's chat that has a composer: the most recently mounted, the chat before a subagent beside it. */
+export function openChatView(workspaceId: string): MountedChatView | undefined {
+  const views = mountedChatViews.filter((entry) => entry.workspaceId === workspaceId && entry.focusComposer)
+  return views.findLast(inMiddle) ?? views.at(-1)
+}
+
 /**
  * Put the keyboard in the composer of a workspace's chat: the one most
  * recently mounted there, as the other chat commands pick it. `showChat`
@@ -243,8 +254,7 @@ export function registerNewChatComposer(entry: MountedNewChatComposer): () => vo
  * drawn. Whether a view took it.
  */
 export function focusChatComposer(workspaceId: string, showChat?: (agentId: string) => void): boolean {
-  const views = mountedChatViews.filter((entry) => entry.workspaceId === workspaceId && entry.focusComposer)
-  const view = views.findLast(inMiddle) ?? views.at(-1)
+  const view = openChatView(workspaceId)
   if (!view?.focusComposer) return false
   if (view.agentId) showChat?.(view.agentId)
   view.focusComposer()

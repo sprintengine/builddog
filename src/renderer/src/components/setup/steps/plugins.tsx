@@ -7,6 +7,7 @@ import { describeUnreadPlugin, OFFICIAL_PLUGINS_SKILL_SOURCE_ID } from '../../..
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { selectActiveWorkspace } from '../../../store/windowChatViews'
 import { agentSkillsApi } from '../../../studio/agentSkills'
+import { useSkillSourcesPolicy } from '../../../studio/skillSourcesPolicy'
 import { installChosenPlugin } from '../../panels/agentChat/pluginOffer/installChosenPlugin'
 import { initialSelection, pluginReadWhole } from '../../panels/agentChat/pluginOffer/pluginOfferModel'
 import { basename } from '../../../utils/paths'
@@ -124,6 +125,7 @@ function PluginsBody() {
     }
   }
 
+  const policy = useSkillSourcesPolicy()
   const official = sources.scans[OFFICIAL_PLUGINS_SKILL_SOURCE_ID]
   const failure =
     sources.sourcesLoad.status === 'error'
@@ -196,6 +198,8 @@ function PluginsBody() {
             )
           })}
         </SetupCard>
+      ) : policy.words && policy.refuses(OFFICIAL_PLUGINS_SKILL_SOURCE_ID) ? (
+        <SetupNote>{policy.words}</SetupNote>
       ) : failure ? (
         <SetupProblem
           onRetry={() =>

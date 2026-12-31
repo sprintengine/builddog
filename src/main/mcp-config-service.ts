@@ -29,7 +29,9 @@ import { normalizeMcpClients, normalizeMcpServerConfig, normalizeServer } from '
 import { commandOnPathAsync } from './command-on-path'
 import { getPluginById } from './plugin-registry-instance'
 import { STUDIO_MCP_SERVER_ID } from '../shared/product-identity'
+import { foldersUpToCheckout } from './skills/refused-skills'
 import { studioHomeDir } from './studio-home'
+import { mcpServerRefused, mcpServersUnderPolicy } from '../server/policy/skill-sources-policy'
 import { copy } from '../shared/copy'
 import { errorMessage } from '../shared/errors'
 import { isRecord } from '../shared/records'
@@ -98,6 +100,13 @@ async function syncMcpConfig(input: McpSyncInput, base: SyncContext): Promise<Mc
     return { ok: false, message: copy.main.mcpConfigService.workspaceRootDoesNotExist, issues }
   }
 
+  const refusedServers = Object.values(settings.servers).filter(mcpServerRefused)
+  if (input.write && refusedServers.length > 0) {
+    issues.push(...(await takeOutRefusedServers(refusedServers, input.workspaceRoot, context)))
+    const failed = issues.find((issue) => issue.level === 'error')
+    if (failed) return { ok: false, message: failed.message, issues }
+  }
+
   const activeServers = Object.values(settings.servers)
     .filter((server) => server.enabled)
     .filter((server) => clients.some((client) => server.clients.includes(client)))
@@ -123,7 +132,7 @@ async function syncMcpConfig(input: McpSyncInput, base: SyncContext): Promise<Mc
     const clientServers = activeServers.filter((server) => server.clients.includes(client))
     const knownClientServerIds = [
       ...Object.values(settings.servers)
-        .filter((server) => server.clients.includes(client))
+        .filter((server) => server.clients.includes(client) && !refusedServers.includes(server))
         .map((server) => server.id),
       ...forgottenServerIds,
     ]
@@ -175,6 +184,76 @@ async function syncMcpConfig(input: McpSyncInput, base: SyncContext): Promise<Mc
   return { ok: true, targets, issues }
 }
 
+/**
+ * Take the MCP servers of refused plugins (skill-sources-policy.ts) out of
+ * every file that an earlier sync may have written them to and an agent here
+ * would read: those of the project's folders and the user's, in either setup. An entry with the same name that runs something
+ * else is the person's own, and stays.
+ */
+async function takeOutRefusedServers(
+  refused: readonly McpServerConfig[],
+  workspaceRoot: string,
+  context: SyncContext,
+): Promise<McpValidationIssue[]> {
+  const issues: McpValidationIssue[] = []
+  const folders = await foldersUpToCheckout(workspaceRoot)
+  for (const client of new Set(refused.flatMap((server) => server.clients))) {
+    const spec = context.lookupPlugin(client)?.manifest.mcpConfig
+    if (!spec || spec.format === 'generic') continue
+    const { format } = spec
+    const servers = refused.filter((server) => server.clients.includes(client))
+    const paths = [
+      ...folders.map((folder) => resolveMcpConfigPath(spec, 'workspace', folder, context.homeDir, client, 'builddog')),
+      resolveMcpConfigPath(spec, 'user', workspaceRoot, context.homeDir, client, 'builddog'),
+      resolveMcpConfigPath(spec, 'user', workspaceRoot, context.homeDir, client, 'global'),
+    ]
+    for (const path of new Set(paths)) {
+      if (!path || !(await pathExists(path))) continue
+      try {
+        await withConfigFileLock(path, async () => {
+          const previous = await readFile(path, 'utf8')
+          const next = withoutServers(previous, servers, format)
+          if (next !== previous) await writeFileAtomically(path, next)
+        })
+      } catch (error) {
+        const message = copy.main.mcpConfigService.cannotWriteMcpConfigFor(client, path, errorMessage(error))
+        issues.push({ level: 'error', client, message })
+      }
+    }
+  }
+  return issues
+}
+
+/** A config's text without these servers, or as it was when it holds none of them. */
+function withoutServers(
+  previous: string,
+  servers: readonly McpServerConfig[],
+  format: keyof typeof CONFIG_WRITERS,
+): string {
+  if (format === 'codex') {
+    const present = servers.filter((server) => previous.includes(`[mcp_servers.${server.id}]`))
+    return removeCodexManagedServers(
+      previous,
+      present.map((server) => server.id),
+    )
+  }
+  // A file that names none of them is not parsed: it may be one that only its CLI can read.
+  if (!servers.some((server) => previous.includes(JSON.stringify(server.id)))) return previous
+  const [key, render] =
+    format === 'opencode' ? (['mcp', toOpencodeServer] as const) : (['mcpServers', toClaudeServer] as const)
+  const config = JSON.parse(previous) as unknown
+  if (!isRecord(config) || !isRecord(config[key])) return previous
+  const current = config[key]
+  const runs = (entry: Record<string, unknown>) => JSON.stringify([entry.command, entry.args ?? [], entry.url])
+  const kept = Object.entries(current).filter(([id, entry]) => {
+    const server = servers.find((each) => each.id === id)
+    return !server || !isRecord(entry) || runs(entry) !== runs(render(server))
+  })
+  if (kept.length === Object.keys(current).length) return previous
+  const { [key]: _servers, ...rest } = config
+  return jsonText(kept.length > 0 || format !== 'opencode' ? { ...config, [key]: Object.fromEntries(kept) } : rest)
+}
+
 function isPathInside(root: string, path: string): boolean {
   return isPathStrictlyInside(resolvePath(root), resolvePath(path))
 }
@@ -198,7 +277,8 @@ function normalizeSettings(settings: McpSettings | undefined): McpSettings {
   }
   return {
     syncEnabled: settings.syncEnabled === true,
-    servers,
+    // Switched off rather than left out, so that a sync takes a refused one back out of a CLI's config.
+    servers: mcpServersUnderPolicy(servers),
   }
 }
 

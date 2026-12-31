@@ -6,6 +6,7 @@
 // and left alone.
 
 import { existsSync, statSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 
@@ -77,10 +78,12 @@ import {
   type SkillRepoRef,
 } from './github-tree'
 import { installSkill, uninstallSkill } from './install'
+import { createMovedRepositoryGuard } from './moved-repository'
 import { installPlugin, readEnabledClaudePlugins, selectPluginItems, uninstallPlugin } from './install-plugin'
 import { listLocalTree, readFileInside, scanLocalSkillSource } from './local-source'
 import type { PluginDirectoryFile } from './plugin-directory'
 import { createPluginInstallStore, mergeInstalledPluginRecord, type PluginInstallStore } from './plugin-install-store'
+import { refusedSkillCopies } from './refused-skills'
 import type { SkillRepoReader, SkillRepoTransport } from './repo-reader'
 import { scanSkillTree, SKILL_MARKETPLACE_MANIFEST_PATH } from './scan'
 import {
@@ -104,6 +107,7 @@ import {
   type SkillSyncCopyResult,
 } from './sync'
 import { readStudioEnv } from '../../shared/studio-env'
+import { skillSourceRefusal } from '../../server/policy/skill-sources-policy'
 import { copy } from '../../shared/copy'
 import { errorMessage } from '../../shared/errors'
 
@@ -242,6 +246,7 @@ export function createSkillsService(
   const refreshTransport = async (): Promise<void> => {
     await deps.refreshTransport?.()
   }
+  const guardMoved = createMovedRepositoryGuard(deps.github?.fetcher)
   const updateChecker = createSourceUpdateChecker({
     store,
     resolveToken: deps.resolveToken,
@@ -269,7 +274,7 @@ export function createSkillsService(
     const token = await deps.resolveToken()
     const transport = transportNow()
     return {
-      reader: deps.repoReader ?? apiSkillRepoReader({ ...deps.github, token }),
+      reader: guardMoved(deps.repoReader ?? apiSkillRepoReader({ ...deps.github, token }), token),
       transport,
       linkedBudget: transport === 'git' ? Number.POSITIVE_INFINITY : linkedRepositoryBudget(token),
     }
@@ -353,6 +358,11 @@ export function createSkillsService(
       }
       const repoName = skillRepoName(ref)
       const id = `github:${repoName}`
+      const refused = skillSourceRefusal(id)
+      if (refused) {
+        skillSourceLog('source-add', { id, outcome: 'refused-by-policy' })
+        return { ok: false, message: refused }
+      }
       // Pasting one of the always-present repositories is not an add: the store
       // keeps a single record per id, so the paste lands in the Anthropic or
       // BuildDog tab and no row appears in the list. It used to
@@ -396,6 +406,8 @@ export function createSkillsService(
     async addLocalSource(input) {
       const path = input.path?.trim() ?? ''
       if (!path) return { ok: false, message: copy.main.skills.index.chooseAFolderToAdd }
+      const refused = skillSourceRefusal(`${LOCAL_SKILL_SOURCE_ID_PREFIX}${path}`)
+      if (refused) return { ok: false, message: refused }
       // A file passes existsSync and then scans as a folder holding nothing, so
       // the honest answer to "this is not a folder" would have been "No skills
       // here" — a source that reads as empty rather than as refused.
@@ -466,6 +478,8 @@ export function createSkillsService(
      * list. A read that fails says why, and Try again retries the read itself.
      */
     async getScan(input) {
+      const refused = skillSourceRefusal(input.sourceId ?? '')
+      if (refused) return { ok: false, message: refused }
       const source = await store.getSource(input.sourceId ?? '')
       if (!source) return { ok: false, message: copy.main.skills.index.thatSourceIsNotIn }
       const scan = await scanFor(source.id, { seed: false })
@@ -576,6 +590,17 @@ export function createSkillsService(
         dirName = result.dirName
         removedPaths.push(...result.removedPaths)
       }
+      // The copies that stop an agent's start can also be in a folder above
+      // the workspace, or in the setup that this machine does not use now.
+      for (const refused of await refusedSkillCopies(workspaceRoot || null, globalRoot())) {
+        if (refused.dirName !== dirName) continue
+        try {
+          await rm(refused.path, { recursive: true })
+          removedPaths.push(refused.path)
+        } catch (error) {
+          return { ok: false, message: errorMessage(error) }
+        }
+      }
       // A row whose skill is already gone is a stale row, and saying so beats
       // reporting a removal that removed nothing.
       if (removedPaths.length === 0) {
@@ -595,6 +620,8 @@ export function createSkillsService(
      * timestamp that says otherwise.
      */
     async syncSource(input) {
+      const refused = skillSourceRefusal(input.sourceId ?? '')
+      if (refused) return { ok: false, message: refused }
       const source = await store.getSource(input.sourceId ?? '')
       if (!source) return { ok: false, message: copy.main.skills.index.thatSourceIsNotIn }
       if (source.kind === 'local') return syncLocalSource(source, input)
@@ -724,6 +751,8 @@ export function createSkillsService(
    * result is written back into the source's scan so the read happens once.
    */
   async function scanLinkedPluginNow(input: SkillPluginScanLinkedInput): Promise<SkillPluginScanLinkedOutcome> {
+    const refused = skillSourceRefusal(input.sourceId ?? '')
+    if (refused) return { ok: false, message: refused }
     const source = await store.getSource(input.sourceId ?? '')
     if (!source) return { ok: false, message: copy.main.skills.index.thatSourceIsNotIn }
     const scan = await scanFor(source.id)
@@ -789,6 +818,8 @@ export function createSkillsService(
       }
     }
     if (!existsSync(workspaceRoot)) return { ok: false, message: copy.main.skills.index.thatWorkspaceFolderNoLonger }
+    const refused = skillSourceRefusal(input.sourceId ?? '')
+    if (refused) return { ok: false, message: refused }
     const source = await store.getSource(input.sourceId ?? '')
     if (!source) return { ok: false, message: copy.main.skills.index.thatSourceIsNotIn }
     let scan = await scanFor(source.id)
@@ -1058,6 +1089,8 @@ export function createSkillsService(
     sourceId: string,
     skillId: string,
   ): Promise<{ ok: true; source: SkillSource; skill: ScannedSkill } | { ok: false; message: string }> {
+    const refused = skillSourceRefusal(sourceId)
+    if (refused) return { ok: false, message: refused }
     const source = await store.getSource(sourceId)
     if (!source) return { ok: false, message: copy.main.skills.index.thatSourceIsNotIn }
     const scan = await scanFor(source.id)

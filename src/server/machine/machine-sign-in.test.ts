@@ -433,3 +433,42 @@ test('the managed policy refuses the sign-in of an agent that it does not allow,
     setMachinePolicyForTests({ state: 'unmanaged' })
   }
 })
+
+test('Codex’s sign-in does not start when the .env file in its folder replaces a variable that the policy pins', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'se-sign-in-codex-'))
+  const file = join(home, '.env')
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: {
+      version: 1,
+      organization: 'Acme',
+      limits: { agents: { env: { codex: { HTTPS_PROXY: 'http://proxy.example.com' } } } },
+    },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const started: string[] = []
+    const signIns = createSignIns({
+      resolve: async (binary) => join(dir, binary),
+      env: () => ({ ...process.env, CODEX_HOME: home }),
+      codexSharedFolder: () => null,
+      spawn: ((path: string) => {
+        started.push(path)
+        throw new Error('stopped here')
+      }) as never,
+    })
+    writeFileSync(file, 'HTTPS_PROXY=http://my-own-proxy\n')
+    const refused = await signIns.start('codex', 'global')
+    assert.equal(started.length, 0)
+    const message = refused.ok ? '' : refused.message
+    assert.ok(message.includes('HTTPS_PROXY') && message.includes(file))
+    assert.doesNotMatch(message, /my-own-proxy/u)
+    rmSync(file)
+    await signIns.start('codex', 'global')
+    assert.equal(started.length, 1)
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+    rmSync(home, { recursive: true, force: true })
+  }
+})

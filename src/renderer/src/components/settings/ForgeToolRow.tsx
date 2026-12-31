@@ -31,6 +31,8 @@ export function ForgeStateLine({
       return <>{shared.couldNotCheck}</>
     case 'missing':
       return <>{words.missing(name)}</>
+    case 'refused':
+      return <>{row.message}</>
     case 'installing':
       return <span role="status">{words.installing}</span>
     case 'manual': {
@@ -106,6 +108,7 @@ export function ForgeActions({
       return null
     case 'probe-failed':
     case 'manual':
+    case 'refused':
       return (
         <OutlineButton size="xs" onClick={onCheck}>
           {copy.actions.checkAgain}

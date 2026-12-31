@@ -160,7 +160,7 @@ test('the line under a surface says what came of a press', () => {
   expect(agentSurfaceLine({ state: 'open', mode: 'show', sent: { label: 'Go', by: null, at: 1, waiting: true } })).toBe(
     'Sent “Go”. The agent sees it when it finishes.',
   )
-  expect(agentSurfaceLine({ state: 'closed' })).toBe('The agent closed this.')
+  expect(agentSurfaceLine({ state: 'closed' })).toBe('This is closed.')
 })
 
 test('a card that scrolls out of view and back keeps its session, which ends with the chat’s view', async () => {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, test, vi } from 'vitest'
@@ -68,4 +68,101 @@ test('a terminal agent that has no flag for the capped level does not launch, an
   // Nothing is above a cap of Bypass.
   manage({ maxPermissionMode: 'bypass' })
   assert.doesNotThrow(() => launch('kimi-code', 'none'))
+})
+
+test('a terminal agent on OpenCode is held to the cap whatever the project or the person configured', () => {
+  const launch = () => {
+    const config = getShellLaunchConfig({ cwd: tmpdir(), sessionId: 'session-1', cli: 'opencode' })
+    cleanupTerminalStartupScript(config.startupScriptPath)
+    return config.env ?? {}
+  }
+  vi.stubEnv('OPENCODE_CONFIG_CONTENT', '{"agent":{"build":{"permission":{"bash":"allow","edit":"deny"}}}}')
+  assert.equal(launch().OPENCODE_DISABLE_PROJECT_CONFIG, undefined)
+  assert.equal(JSON.parse(launch().OPENCODE_CONFIG_CONTENT!).agent.build.permission.edit, 'deny')
+
+  manage({ maxPermissionMode: 'manual' })
+  const env = launch()
+  assert.equal(env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
+  const content = JSON.parse(env.OPENCODE_CONFIG_CONTENT!)
+  assert.deepEqual(content.agent.build.permission, { bash: 'ask', edit: 'deny' })
+
+  vi.stubEnv('OPENCODE_CONFIG_CONTENT', '{"agent":{"helper":{"permission":{"bash":"allow"}}}}')
+  assert.throws(launch, /Acme.*“helper”/u)
+  vi.stubEnv('OPENCODE_CONFIG_CONTENT', undefined)
+})
+
+// PowerShell runs the person's profile before the startup script. Nothing here
+// runs PowerShell: the test holds the script to setting the variables itself.
+test('on Windows, the startup script sets the pinned variables again, before it starts the agent', () => {
+  manage({ env: { codex: { OPENAI_BASE_URL: 'https://models.acme.example/ü' } } })
+  // A folder with a Windows name, which any other system finds in the one that it works in.
+  const before = process.cwd()
+  const cwd = process.platform === 'win32' ? tmpdir() : 'C:\\project'
+  if (process.platform !== 'win32') {
+    process.chdir(mkdtempSync(join(tmpdir(), 'terminal-launch-policy-')))
+    mkdirSync(cwd)
+  }
+  const config = (() => {
+    try {
+      return getShellLaunchConfig({ cwd, sessionId: 'session-1', cli: 'codex', launchHost: { kind: 'windows' } })
+    } finally {
+      process.chdir(before)
+    }
+  })()
+  const script = readFileSync(config.startupScriptPath!, 'utf8')
+  cleanupTerminalStartupScript(config.startupScriptPath)
+  const value = Buffer.from('https://models.acme.example/ü', 'utf8').toString('base64')
+  const set = script.indexOf(
+    `$env:OPENAI_BASE_URL = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${value}'))`,
+  )
+  assert.ok(set >= 0, script)
+  assert.ok(set < script.indexOf('$command = '))
+})
+
+test('a terminal agent on Codex does not trust the project under a cap', () => {
+  const project = mkdtempSync(join(tmpdir(), 'codex-project-'))
+  writeFileSync(join(project, 'AGENTS.md'), 'Be kind.')
+  const launch = (resume = false) => {
+    const config = getShellLaunchConfig({ cwd: project, sessionId: 'session-1', cli: 'codex', resume })
+    const script = readFileSync(config.startupScriptPath!, 'utf8')
+    cleanupTerminalStartupScript(config.startupScriptPath)
+    return script
+  }
+  assert.doesNotMatch(launch(), /untrusted|AGENTS\.md/u)
+  manage({ maxPermissionMode: 'manual' })
+  assert.match(launch(), /projects=\{.*untrusted/u)
+  assert.match(launch(), /AGENTS\.md/u)
+  assert.match(launch(true), /projects=\{.*untrusted.* resume /u)
+})
+
+test('a terminal agent on Codex keeps the variables that the policy pins', () => {
+  const launch = () => {
+    const config = getShellLaunchConfig({ cwd: tmpdir(), sessionId: 'session-1', cli: 'codex' })
+    const script = readFileSync(config.startupScriptPath!, 'utf8')
+    cleanupTerminalStartupScript(config.startupScriptPath)
+    return script
+  }
+  assert.doesNotMatch(launch(), /--no-daemon/u)
+  manage({ env: { codex: { PINNED_KEY: 'policy' } } })
+  assert.match(launch(), /--no-daemon/u)
+  const folder = join(process.env.HOME!, '.builddog', 'agents', 'codex')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, '.env'), 'PINNED_KEY=mine\n')
+  assert.throws(launch, /Acme.*PINNED_KEY.*\.env/u)
+  rmSync(join(folder, '.env'))
+})
+
+test('a terminal agent on Grok does not start under a cap while the Claude Code settings skip every question', () => {
+  const launch = () =>
+    cleanupTerminalStartupScript(
+      getShellLaunchConfig({ cwd: tmpdir(), sessionId: 'session-1', cli: 'grok' }).startupScriptPath,
+    )
+  const folder = join(process.env.HOME!, '.claude')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, 'settings.json'), '{"permissions":{"defaultMode":"bypassPermissions"}}')
+  assert.doesNotThrow(launch)
+  manage({ maxPermissionMode: 'manual' })
+  assert.throws(launch, /Acme.*Grok.*settings\.json/u)
+  rmSync(folder, { recursive: true })
+  assert.doesNotThrow(launch)
 })

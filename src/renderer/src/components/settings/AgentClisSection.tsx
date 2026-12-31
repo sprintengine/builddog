@@ -57,6 +57,7 @@ import { confirmAction } from '../actions/confirmAction'
 import { UnreadableRow } from '../actions/StateRows'
 import { useAction } from '../actions/useAction'
 import { useRead } from '../actions/useRead'
+import { useInstallsRefusal } from '../../studio/installsPolicy'
 
 // Row inputs hold an identifier (a command, a model id, a key), so they are
 // mono; sized to the standard 240px row measure rather than stretched to the
@@ -374,6 +375,7 @@ export function AgentClisSection({
   // it is running succeeds.
   // A distribution's server is given this computer's policy, so one policy holds for every machine listed here.
   const managed = useManagedPolicy()
+  const installsRefused = useInstallsRefusal()
   const heldOrder = useRef<{ machineId: string; ids: string[]; absent: ReadonlySet<string> } | null>(null)
   const rows = useMemo(() => {
     const fresh = orderInstalledFirst(
@@ -580,7 +582,7 @@ export function AgentClisSection({
               cli={plugin.id}
               name={plugin.displayName}
               manifest={cliModelManifest.clis[plugin.id]}
-              {...(state.installed && !advisory?.updateCommand?.manual
+              {...(state.installed && !installsRefused && !advisory?.updateCommand?.manual
                 ? {
                     onUpdateCli: () => {
                       void runCliUpdate({ cli: plugin.id, hostId: machine.id })
@@ -694,6 +696,7 @@ export function AgentClisSection({
         // rows full-bleed inside it — the shape the Remote tab's machines
         // drew first.
         <section className="space-y-2">
+          {installsRefused ? <InlineNotice tone="warn">{installsRefused}</InlineNotice> : null}
           <SettingsSectionTitle count={here.length} action={action}>
             {appCopy.settings.agentClisSection.agentCLIs}
           </SettingsSectionTitle>

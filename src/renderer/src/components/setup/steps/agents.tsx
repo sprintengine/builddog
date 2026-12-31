@@ -20,6 +20,7 @@ import {
 } from '../../settings/CliInstall'
 import { shownDefaultAgent, splitAgentRows, useSetupAgentInstalls } from '../setupAgents'
 import { useSetupContinue, useSetupState, type SetupStep } from '../setupStep'
+import { useInstallsRefusal } from '../../../studio/installsPolicy'
 import './agents.css'
 
 // The agents step: each agent CLI that the app supports, with its own mark.
@@ -63,6 +64,7 @@ function AgentsBody() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the first answer is in
   }, [answered])
   const managed = useManagedPolicy()
+  const installsRefused = useInstallsRefusal()
   const { first, rest } = useMemo(() => {
     const installed = (id: string) => availability[id]?.installed === true
     const listed = withoutRefusedClis(orderInstalledPlugins(entries), managed?.policy ?? null, installed)
@@ -140,7 +142,7 @@ function AgentsBody() {
             </>
           ) : missing || install ? (
             <>
-              {missing ? (
+              {missing && !installsRefused ? (
                 <LinkButton
                   ink="quiet"
                   underline="never"
@@ -194,7 +196,11 @@ function AgentsBody() {
           {words.checkFailed(availabilityError)}
         </SetupProblem>
       ) : null}
-      {noneInstalled ? <SetupNote>{words.noneInstalled}</SetupNote> : null}
+      {installsRefused ? (
+        <SetupNote>{installsRefused}</SetupNote>
+      ) : noneInstalled ? (
+        <SetupNote>{words.noneInstalled}</SetupNote>
+      ) : null}
     </>
   )
 }

@@ -1,6 +1,7 @@
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import { errorMessage } from '../../shared/errors'
 import { agentPolicyRefusal, withPolicyAgentEnv } from '../agent-policy'
+import { codexCapArgs, codexEnvFileRefusal, codexFolder, codexProjectNote } from '../codex-cap'
 import { AgentFailureError, agentFailureOf } from './agent-failure-error'
 import { answerMcpElicitation, type McpElicitation } from './mcp-elicitation'
 import { STUDIO_MCP_SERVER_ID, STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
@@ -1881,6 +1882,8 @@ export function createCodexConversationProvider(
       const command = await (options.resolveExecutable ?? resolveExecutable)(state.input)
       // The managed policy's variables go last, over the person's own (agent-policy.ts).
       const env = withPolicyAgentEnv('codex', await (options.buildEnv ?? buildEnv)(state.input))
+      const envFileRefused = codexEnvFileRefusal(codexFolder(env))
+      if (envFileRefused) throw new Error(envFileRefused)
       state.launch = { command, cwd: state.input.workspaceRoot ?? '', env }
       state.configWarning = undefined
       const gateway = await options.resolveStudioMcpServer?.().catch(() => null)
@@ -1927,7 +1930,12 @@ export function createCodexConversationProvider(
         command,
         cwd: state.input.workspaceRoot ?? '',
         env: { ...env, ...mcp.env },
-        args: [...codexAppServerArgs(env.BUILDDOG_CODEX_APP_SERVER_ARGS), ...CODEX_MCP_STARTUP_GRACE_ARGS, ...mcp.args],
+        args: [
+          ...codexAppServerArgs(env.BUILDDOG_CODEX_APP_SERVER_ARGS),
+          ...CODEX_MCP_STARTUP_GRACE_ARGS,
+          ...mcp.args,
+          ...codexCapArgs(state.input.workspaceRoot ?? ''),
+        ],
         onMessage: (message) => onMessage(state, message),
         onToolFailure: (reason) => toolFailure(state, reason),
         onClose: (error) => {
@@ -1972,7 +1980,9 @@ export function createCodexConversationProvider(
             config,
             leasesWorktrees,
             Boolean(gateway),
-            state.input.knowledgeBase?.instruction,
+            [state.input.knowledgeBase?.instruction, codexProjectNote(state.input.workspaceRoot ?? '')]
+              .filter(Boolean)
+              .join('\n\n'),
           ),
         }
         let resumeLost = false
@@ -2704,6 +2714,8 @@ export async function askCodex<T>(
         return withCodexConfigDir(next)
       })()),
   )
+  const envFileRefused = codexEnvFileRefusal(codexFolder(env))
+  if (envFileRefused) throw new Error(envFileRefused)
   const transport = (options.createTransport ?? createCodexRpcTransport)({
     command,
     cwd: input.cwd,

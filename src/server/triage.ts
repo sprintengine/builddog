@@ -4,6 +4,8 @@ import { arch, homedir, release } from 'node:os'
 import { join, posix, win32 } from 'node:path'
 
 import { agentPolicyRefusal, withPolicyAgentEnv } from '../main/agent-policy'
+import { privateSettingsFile, withPinnedVariables } from '../main/claude-pinned-settings'
+import { codexCapArgs, codexEnvFileRefusal, codexFolder, codexPinnedArgs } from '../main/codex-cap'
 import { redactSecrets } from '../main/redact-secrets'
 import { policyPermissionCap } from '../shared/policy/policy-limits'
 import { machinePolicy } from './policy/machine-policy'
@@ -163,11 +165,17 @@ export function triageLaunch(
   env: NodeJS.ProcessEnv,
 ): { ok: true; args: string[]; env: NodeJS.ProcessEnv } | { ok: false; message: string } {
   const cli = agent === 'claude' ? 'claude-code' : 'codex'
-  const refused = agentPolicyRefusal(cli)
+  const refused = agentPolicyRefusal(cli) ?? (agent === 'codex' ? codexEnvFileRefusal(codexFolder(env)) : null)
   if (refused) return { ok: false, message: refused }
+  const pinned = agent === 'claude' ? withPinnedVariables(cli) : null
   return {
     ok: true,
-    args: [...(policyPermissionCap(machinePolicy()) ? ASKS_FIRST[agent] : []), prompt],
+    args: [
+      ...(pinned ? ['--settings', privateSettingsFile(JSON.stringify(pinned))] : []),
+      ...(policyPermissionCap(machinePolicy()) ? ASKS_FIRST[agent] : []),
+      ...(agent === 'codex' ? [...codexCapArgs(process.cwd()), ...codexPinnedArgs()] : []),
+      prompt,
+    ],
     env: withPolicyAgentEnv(cli, env),
   }
 }

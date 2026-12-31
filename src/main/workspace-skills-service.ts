@@ -28,6 +28,7 @@ import {
 } from '../shared/skills'
 import { BUILTIN_SKILLS } from './builtin-skills'
 import { SKILL_PROVENANCE_FILE, parseSkillProvenance } from './skills/install'
+import { refusedSkillCopies } from './skills/refused-skills'
 import { NO_SKILL_PLUGIN_ARTWORK, type SkillPluginArtworkLookup } from '../shared/skill-plugin-artwork'
 import { copy } from '../shared/copy'
 
@@ -77,7 +78,22 @@ export function createWorkspaceSkillsService(
       const roots = [workspaceRoot, input.includeGlobal ? (options.homeDir ?? homedir()) : null].filter(
         (root): root is string => root !== null,
       )
-      return { ok: true, skills: listWorkspaceSkills(roots, await artworkLookup()) }
+      const artwork = await artworkLookup()
+      const skills = listWorkspaceSkills(roots, artwork)
+      if (!input.includeGlobal) return { ok: true, skills }
+      // A skill that stops agents from starting is listed wherever it is, so that the person can remove it.
+      for (const refused of await refusedSkillCopies(workspaceRoot, options.homeDir)) {
+        if (skills.some((skill) => skill.id === refused.dirName && skill.installState !== 'available')) continue
+        skills.push(
+          buildInstalledSkill({
+            dirName: refused.dirName,
+            skillDir: refused.path,
+            harness: refused.harness,
+            artwork,
+          }),
+        )
+      }
+      return { ok: true, skills }
     },
   }
 }

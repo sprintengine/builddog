@@ -7,6 +7,7 @@ import { test } from 'vitest'
 import type { StudioAgentSurfacePush } from '../../../packages/studio-protocol/src/public'
 import type { McpConnectionContext, McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { testDatabaseAt } from '../../../tests/studio-database'
+import { createSecretMask, type SecretMask } from '../agent-secrets/secret-mask'
 import { runGatewayCall } from '../tools/client-tool-gateway'
 import { surfaceSnapshotMessages } from './agent-surface-check'
 import { createAgentSurfaceTools } from './agent-surface-tools'
@@ -31,18 +32,19 @@ const COMPONENTS = [
   { id: 'stop', component: 'Button', text: 'Not now', onPress: { event: { name: 'cancel' } } },
 ]
 
-function fixture(dataDir = mkdtempSync(join(tmpdir(), 'agent-surfaces-'))) {
-  const delivered: Array<{ text: string; source: string }> = []
+function fixture(dataDir = mkdtempSync(join(tmpdir(), 'agent-surfaces-')), mask?: SecretMask) {
+  const delivered: Array<{ text: string; source: string; shown?: string }> = []
   const withdrawn: Array<{ id: string; text: string }> = []
   let running = false
   const surfaces = createAgentSurfaces({
     database: testDatabaseAt(dataDir),
-    deliver: (_chat, text, source) => {
-      delivered.push({ text, source })
+    deliver: (_chat, text, source, shown) => {
+      delivered.push({ text, source, ...(shown === undefined ? {} : { shown }) })
       return { ok: true, id: `held-${delivered.length}` }
     },
     withdraw: (id, text) => withdrawn.push({ id, text }),
     turnRunning: () => running,
+    ...(mask ? { mask } : {}),
   })
   const tools = new Map(createAgentSurfaceTools({ surfaces }).map((tool) => [tool.name, tool]))
   // A refusal's code and message are read beside the rest of what a call answers.
@@ -62,11 +64,12 @@ function follow(
   surfaceId: string,
   invoker: AgentSurfaceInvoker | null = { name: null, mayAnswer: true },
   connectionId = 'c1',
+  chat = CHAT,
 ) {
   const pushed: StudioAgentSurfacePush[] = []
   const opened = f.surfaces.open({
     connectionId,
-    chat: CHAT,
+    chat,
     surfaceId,
     invoker: () => invoker,
     push: (p) => pushed.push(p),
@@ -377,4 +380,270 @@ test('a surface goes to another machine with the person’s answer, and without 
   assert.equal(waited.choice.label, 'Deploy')
   assert.deepEqual(waited.choice.context, { env: 'staging' })
   assert.deepEqual((await there.surfaces.pack({ workspaceId: 'ws-1', agentId: 'agent-10' })).packed, [])
+})
+
+test('a deleted chat’s surfaces go with it, for whoever follows or waits on one, and no other chat’s do', async () => {
+  const f = fixture()
+  const other = { workspaceId: 'ws-1', agentId: 'agent-10' }
+  for (const chat of [CHAT, other])
+    await f.surfaces.show(chat, { surfaceId: 'pick', components: COMPONENTS, data: { env: 'prod' }, mode: 'ask' })
+  const viewer = follow(f, 'pick')
+  await until(() => viewer.state())
+  const waiting = f.surfaces.wait(CHAT, 'pick', 60_000)
+  await tick()
+
+  await f.surfaces.remove(CHAT)
+  assert.deepEqual(await waiting, { kind: 'closed' })
+  assert.equal(viewer.pushed.at(-1)?.type, 'unavailable')
+  viewer.press('go', 'deploy')
+  await f.surfaces.settled()
+  assert.deepEqual(f.delivered, [])
+  for (const surfaces of [f.surfaces, fixture(f.dataDir).surfaces]) {
+    assert.deepEqual((await surfaces.pack(CHAT)).packed, [])
+    assert.equal((await surfaces.pack(other)).packed.length, 1)
+  }
+})
+
+const SECRET = 'madeUpKey1234567890abcdef'
+/** Everything that the surfaces keep in the database, as text. */
+const keptIn = async (dataDir: string) =>
+  JSON.stringify(await testDatabaseAt(dataDir).all('SELECT * FROM agent_surfaces', []))
+
+test('a saved secret is in no surface that is kept or shown, and its agent still gets the answer that holds one', async () => {
+  const mask = createSecretMask()
+  mask.add(SECRET)
+  const f = fixture(undefined, mask)
+  const components = [...COMPONENTS.slice(0, 1), { id: 'title', component: 'Text', text: `Use ${SECRET}?` }]
+  const drawn = [...components, ...COMPONENTS.slice(2)]
+  assert.equal((await f.call('surface.show', { surfaceId: 'plan', components: drawn, data: { env: SECRET } })).ok, true)
+  const shown = follow(f, 'plan')
+  await until(() => shown.state())
+  await f.surfaces.update(CHAT, 'plan', {
+    components: [{ id: 'title', component: 'Text', text: `Now ${SECRET}` }],
+    patches: [{ path: '/env', value: `new ${SECRET}` }],
+  })
+  await f.surfaces.update(CHAT, 'plan', { data: { env: SECRET } })
+  shown.press('go', 'deploy', { env: SECRET })
+  await f.surfaces.settled()
+  assert.match(f.delivered[0]!.text, new RegExp(SECRET, 'u'))
+
+  // One call that waits takes the answer, and a second reads it again.
+  const asking = f.call('surface.ask', { surfaceId: 'pick', components: COMPONENTS })
+  const asked = follow(f, 'pick')
+  await until(() => asked.state())
+  await tick()
+  asked.press('go', 'deploy', { env: SECRET })
+  assert.deepEqual((await asking).context, { env: SECRET })
+  const again = await f.surfaces.wait(CHAT, 'pick', 0)
+  assert.ok('kind' in again && again.kind === 'answered' && again.choice.context.env === SECRET)
+  await f.surfaces.settled()
+
+  assert.ok(shown.pushed.length > 4 && asked.state())
+  assert.ok(!JSON.stringify([shown.pushed, asked.pushed]).includes(SECRET))
+  const kept = await keptIn(f.dataDir)
+  assert.match(kept, /deploy/u)
+  assert.ok(!kept.includes(SECRET))
+})
+
+test('an answer with a secret that was held for the agent is not taken back once only its masked copy is left', async () => {
+  const mask = createSecretMask()
+  mask.add(SECRET)
+  const f = fixture(undefined, mask)
+  for (const [surfaceId, env] of [
+    ['secret', SECRET],
+    ['plain', 'prod'],
+  ] as const) {
+    await f.surfaces.show(CHAT, { surfaceId, components: COMPONENTS, data: {}, mode: 'ask' })
+    const viewer = follow(f, surfaceId)
+    await until(() => viewer.state())
+    viewer.press('go', 'deploy', { env })
+    await f.surfaces.settled()
+  }
+  assert.match(f.delivered[0]!.text, new RegExp(SECRET, 'u'))
+  assert.ok(!(await keptIn(f.dataDir)).includes(SECRET))
+
+  const restarted = fixture(f.dataDir, mask)
+  const lost = await restarted.surfaces.wait(CHAT, 'secret', 0)
+  assert.ok('ok' in lost && lost.code === 'answer_not_kept')
+  const plain = await restarted.surfaces.wait(CHAT, 'plain', 0)
+  assert.ok('kind' in plain && plain.kind === 'answered')
+  assert.deepEqual(
+    restarted.withdrawn.map(({ id }) => id),
+    ['held-2'],
+  )
+  // The surfaces that still have the whole answer hand it over, and take the message back.
+  const waited = await f.surfaces.wait(CHAT, 'secret', 0)
+  assert.ok('kind' in waited && waited.kind === 'answered' && waited.choice.context.env === SECRET)
+  assert.deepEqual(
+    f.withdrawn.map(({ id }) => id),
+    ['held-1'],
+  )
+})
+
+test('a fork has its chat’s surfaces as they were by then, closed, with what was pressed', async () => {
+  const f = fixture()
+  const forked = { ...CHAT, agentId: 'fork' }
+  const press = async (surfaceId: string) => {
+    const viewer = follow(f, surfaceId)
+    await until(() => viewer.state())
+    viewer.press('go', 'deploy')
+    await f.surfaces.settled()
+  }
+  for (const [surfaceId, mode] of [
+    ['answered', 'ask'],
+    ['pressed', 'show'],
+    ['unanswered', 'ask'],
+  ] as const)
+    await f.surfaces.show(CHAT, { surfaceId, components: COMPONENTS, data: {}, mode })
+  f.setRunning(true)
+  await press('answered')
+  await press('pressed')
+  const at = Date.now()
+  while (Date.now() === at) await tick()
+  await press('unanswered')
+  await f.surfaces.show(CHAT, { surfaceId: 'later', components: COMPONENTS, data: {}, mode: 'ask' })
+  const sent = f.delivered.length
+
+  await f.surfaces.fork(CHAT, forked, at)
+  const there = async (surfaceId: string) => {
+    const viewer = follow(f, surfaceId, undefined, surfaceId, forked)
+    await until(() => viewer.pushed.length)
+    await f.surfaces.settled()
+    viewer.press('go', 'deploy')
+    await f.surfaces.settled()
+    return viewer
+  }
+  for (const surfaceId of ['answered', 'pressed']) {
+    const state = (await there(surfaceId)).state()
+    assert.ok(state?.type === 'state' && state.state === 'closed' && state.choice?.label === 'Deploy', surfaceId)
+  }
+  // It was answered in its own chat after the point that was forked at.
+  const unanswered = await there('unanswered')
+  assert.deepEqual(unanswered.state(), { type: 'state', state: 'closed' })
+  assert.equal(unanswered.refusals().length, 1)
+  assert.equal((await there('later')).pushed.at(-1)?.type, 'unavailable')
+  assert.equal(f.delivered.length, sent, 'no press in the fork reaches an agent')
+  // The chat that was forked goes on with its own.
+  assert.equal((await f.surfaces.pack(CHAT)).packed.find((each) => each.surfaceId === 'later')?.state, 'open')
+})
+
+// Many of the values that a person saves for a server are plain settings, and are masked all the same.
+const REGIONS = ['eu-west-1', 'us-east-1']
+const regionButtons = {
+  surfaceId: 'region',
+  components: [
+    { id: 'root', component: 'Stack', children: ['a', 'b', 'c', 'd', 'stop'] },
+    ...REGIONS.map((region, index) => ({
+      id: 'ab'[index],
+      component: 'Button',
+      text: region,
+      onPress: { event: { name: 'use', context: { region, at: index } } },
+    })),
+    {
+      id: 'c',
+      component: 'Button',
+      text: 'Last',
+      onPress: { event: { name: 'use', context: { region: { '@path': '/last' } } } },
+    },
+    { id: 'd', component: 'Button', text: 'Named', onPress: { event: { name: 'eu-west-1' } } },
+    { id: 'stop', component: 'Button', text: 'Not now', onPress: { event: { name: 'cancel' } } },
+  ],
+  data: { last: 'use eu-west-1 again' },
+}
+const HIDDEN = '[redacted]'
+const [EU, US] = REGIONS
+
+test.each([
+  ['a', 'use', { region: HIDDEN, at: 0 }, 'use', { region: EU, at: 0 }],
+  ['b', 'use', { region: HIDDEN, at: 1 }, 'use', { region: US, at: 1 }],
+  ['c', 'use', { region: `use ${HIDDEN} again` }, 'use', { region: `use ${EU} again` }],
+  ['d', HIDDEN, {}, EU, {}],
+  ['stop', 'cancel', {}, 'cancel', {}],
+])('a press on button %s gives the agent the value that it wrote there', async (id, name, sent, action, context) => {
+  const mask = createSecretMask()
+  for (const region of REGIONS) mask.add(region)
+  const f = fixture(undefined, mask)
+  const asking = f.call('surface.ask', regionButtons)
+  const viewer = follow(f, 'region')
+  await until(() => viewer.state())
+  await tick()
+  viewer.press(id, name, sent)
+  const answered = await asking
+  assert.deepEqual([answered.action, answered.context], [action, context])
+  await f.surfaces.settled()
+  const seen = JSON.stringify(viewer.pushed) + (await keptIn(f.dataDir))
+  for (const region of REGIONS) assert.ok(!seen.includes(region))
+})
+
+test('a press that waits for its agent is kept and listed without the saved value in it', async () => {
+  const mask = createSecretMask()
+  mask.add(EU!)
+  const f = fixture(undefined, mask)
+  await f.surfaces.show(CHAT, { ...regionButtons, mode: 'show' })
+  const viewer = follow(f, 'region')
+  await until(() => viewer.state())
+  viewer.press('a', 'use', { region: HIDDEN, at: 0 })
+  viewer.press('stop', 'cancel')
+  await f.surfaces.settled()
+  assert.match(f.delivered[0]!.text, /"region":"eu-west-1"/u)
+  assert.ok(f.delivered[0]!.shown && !f.delivered[0]!.shown.includes(EU!) && !f.delivered[0]!.shown.includes('{'))
+  assert.equal(f.delivered[1]!.shown, undefined)
+})
+
+test('after a restart a press that needs a masked value is refused, and any other still answers', async () => {
+  const mask = createSecretMask()
+  mask.add(EU!)
+  const before = fixture(undefined, mask)
+  await before.surfaces.show(CHAT, { ...regionButtons, mode: 'ask' })
+  // On another machine nothing is masked, and the masked copy is all that came.
+  const elsewhere = fixture()
+  await elsewhere.surfaces.unpack(
+    CHAT,
+    parseMovedSurfaces(JSON.parse(JSON.stringify((await before.surfaces.pack(CHAT)).packed))),
+  )
+  for (const f of [fixture(before.dataDir, mask), elsewhere]) {
+    const viewer = follow(f, 'region')
+    await until(() => viewer.state())
+    viewer.press('a', 'use', { region: HIDDEN, at: 0 })
+    viewer.press('d', HIDDEN)
+    await f.surfaces.settled()
+    assert.equal(viewer.refusals().length, 2)
+    assert.equal(f.delivered.length, 0)
+    viewer.press('b', 'use', { region: US, at: 1 })
+    await f.surfaces.settled()
+    assert.match(f.delivered[0]!.text, /"region":"us-east-1"/u)
+  }
+})
+
+test('two values that look the same once masked are told apart by the button, or not answered at all', async () => {
+  const mask = createSecretMask()
+  for (const region of REGIONS) mask.add(region)
+  const f = fixture(undefined, mask)
+  const chosen = { region: { '@path': '/chosen' } }
+  const send = { id: 'go', component: 'Button', text: 'Go', onPress: { event: { name: 'use', context: chosen } } }
+  const root = { id: 'root', component: 'Stack', children: ['go'] }
+  await f.surfaces.show(CHAT, {
+    surfaceId: 'pick',
+    components: [root, send],
+    data: { chosen: EU!, other: US! },
+    mode: 'ask',
+  })
+  const viewer = follow(f, 'pick')
+  await until(() => viewer.state())
+  viewer.press('go', 'use', { region: HIDDEN })
+  await f.surfaces.settled()
+  assert.equal(viewer.refusals().length, 1)
+  assert.deepEqual(f.delivered, [])
+})
+
+test('words that look like the mask are left alone in a surface that has nothing masked', async () => {
+  const mask = createSecretMask()
+  mask.add(SECRET)
+  const f = fixture(undefined, mask)
+  await f.surfaces.show(CHAT, { surfaceId: 'plain', components: COMPONENTS, data: {}, mode: 'show' })
+  const viewer = follow(f, 'plain')
+  await until(() => viewer.state())
+  viewer.press('go', 'deploy', { env: HIDDEN })
+  await f.surfaces.settled()
+  assert.match(f.delivered[0]!.text, /"env":"\[redacted\]"/u)
 })

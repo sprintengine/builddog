@@ -34,7 +34,10 @@ import { quotePosix, usableLocalLauncherRef } from './integrations/launcher'
 import { resolveAgentStateSocketPath } from './agent-state-service'
 import { installedStudioPlatform, studioPlatform } from '../server/platform/platform'
 import {
+  agentConfigDir,
   agentConfigShellLines,
+  builddogAgentConfigDir,
+  globalAgentConfigDir,
   localAgentConfigContext,
   prepareAgentConfigLaunchEnv,
 } from '../server/platform/agent-config-dirs'
@@ -46,6 +49,9 @@ import { ensureManagedRuntimeShims, withManagedRuntimePath } from './managed-run
 import { AGENT_IDENTITY_ENV_KEYS, MCP_CHANNEL_TOKEN_ENV, studioEnvEntry, withoutStudioEnv } from '../shared/studio-env'
 import { withoutInheritedSessionEnv } from './inherited-session-env'
 import { mergeJsonEnvValue } from './json-env-value'
+import { codexCapArgs, codexEnvFileRefusal, codexPinnedArgs, codexProjectNote } from './codex-cap'
+import { grokCapRefusal } from './grok-cap'
+import { localOpencodeSetup, opencodeUnderCap } from './opencode-cap'
 import {
   lastKnownLoginShellPath,
   lastKnownLoginShellEnv,
@@ -63,6 +69,7 @@ import {
   terminalCapRefusal,
   withPolicyAgentEnv,
 } from './agent-policy'
+import { privateSettingsFile, settingsFileName, withPinnedVariables } from './claude-pinned-settings'
 
 export type ShellLaunchConfig = {
   command: string
@@ -1385,6 +1392,35 @@ export function applyHostContextToPrompt(
 
 type WslLaunchTarget = Extract<HostLaunchTarget, { kind: 'wsl' }>
 
+/** The launch's variables with what holds OpenCode to the managed policy's cap (opencode-cap.ts), or a refusal. */
+function withOpencodeCap(
+  env: Record<string, string>,
+  cwd: string,
+  host: HostLaunchTarget,
+  setup: AgentSetupMode | undefined,
+): Record<string, string> {
+  const wslHome = host.kind === 'wsl' ? host.integration?.home : undefined
+  const wslContext = wslHome && { home: wslHome.native, env: wslHome.env ?? {}, platform: process.platform }
+  const held = opencodeUnderCap(
+    cwd,
+    host.kind !== 'wsl'
+      ? localOpencodeSetup(getTerminalEnv(), setup)
+      : wslContext
+        ? {
+            folders: [
+              globalAgentConfigDir('opencode', wslContext),
+              join(wslContext.home, '.opencode'),
+              builddogAgentConfigDir('opencode', wslContext),
+            ],
+          }
+        : null,
+    env,
+    host.kind === 'wsl' ? toWslPath : undefined,
+  )
+  if ('refused' in held) throw new Error(held.refused)
+  return held.env
+}
+
 const DEFAULT_WSL_TARGET: WslLaunchTarget = { kind: 'wsl', distro: null, env: {} }
 
 /**
@@ -1515,6 +1551,9 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
   // the document goes with the startup script, into the distribution.
   const hostFiles: HostLaunchFile[] = []
   const onHost = launchHost.kind === 'wsl' ? { dir: requireWslSessionDir(launchHost), files: hostFiles } : undefined
+  const toHost = launchHost.kind === 'wsl' ? toWslPath : undefined
+  const projectNote = cli === 'codex' ? codexProjectNote(cwd, toHost) : null
+  const contextSections = [...(input.agentContext ?? []), ...(projectNote ? [projectNote] : [])]
   const hostContext = resolveHostContextDelivery({
     cwd,
     sessionId,
@@ -1523,10 +1562,22 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
     ...(input.knowledgeRelativeRoot ? { knowledgeRelativeRoot: input.knowledgeRelativeRoot } : {}),
     ...(onHost ? { onHost } : {}),
     ...(input.editorTools ? { editorTools: true } : {}),
-    ...(input.agentContext?.length ? { extensionSections: input.agentContext } : {}),
+    ...(contextSections.length ? { extensionSections: contextSections } : {}),
   })
   const launchPrompt = applyHostContextToPrompt(hostContext, input.initialPrompt)
-  const launchSettings = withIntegrationSettings(launchSettingsForLaunch(cli, cwd, launchHost), integration)
+  const ownSettings = withIntegrationSettings(launchSettingsForLaunch(cli, cwd, launchHost), integration)
+  // Claude Code lets the person's settings file replace a variable that is only
+  // in its environment, so the policy's variables go in the settings that rank
+  // above that file too, and never on the command line.
+  const pinnedSettings = manifest?.launchSettings ? withPinnedVariables(cli, ownSettings) : null
+  const launchSettings = pinnedSettings ?? ownSettings
+  const launchSettingsFile = (document: string): string => {
+    if (!onHost) return privateSettingsFile(document)
+    // Named by the session as well: the distribution removes a session's files when it ends.
+    const path = `${onHost.dir}/${sessionId.replace(/[^A-Za-z0-9._-]/g, '_')}-${settingsFileName(document)}`
+    if (!hostFiles.some((file) => file.path === path)) hostFiles.push({ path, content: document })
+    return path
+  }
 
   // What every kind of machine renders alike; each adds its own prompt below.
   const launch: AgentLaunchRenderInput = {
@@ -1540,11 +1591,15 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
     colorScheme: getColorScheme(),
     pluginDirs: withIntegrationPluginDirs(pluginDirsForLaunch(cli, launchHost, input.launchSkills), integration),
     ...(launchSettings ? { launchSettings } : {}),
+    ...(pinnedSettings ? { launchSettingsFile } : {}),
     ...hostContextRenderInputs(hostContext, launchHost.kind === 'posix' ? null : launchHost.kind, [
       cwd,
       knowledgeRootPath,
     ]),
-    ...(integration?.args?.length ? { integrationArgs: integration.args } : {}),
+    integrationArgs: [
+      ...(integration?.args ?? []),
+      ...(cli === 'codex' ? [...codexCapArgs(cwd, toHost), ...codexPinnedArgs()] : []),
+    ],
   }
   const planOptions = launchPlanOptions(launchHost, sessionId, cwd, onHost)
 
@@ -1557,10 +1612,12 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
   // rendered by the same call, so it rides the same injection.
   // The managed policy's variables ride with the manifest's, so they are set
   // last on every kind of launch host and win over the person's own.
-  const manifestLaunchEnv = withPolicyAgentEnv(
+  const pinnedLaunchEnv = withPolicyAgentEnv(
     cli,
     renderCliLaunchEnv({ ...launch, initialPrompt: launchPrompt, secretToken: input.cliAuthToken }),
   )
+  const manifestLaunchEnv =
+    cli === 'opencode' ? withOpencodeCap(pinnedLaunchEnv, cwd, launchHost, input.agentSetup) : pinnedLaunchEnv
   // The agent's config folder is BuildDog's own (`agentConfigDir`), set
   // through the runtime's variable, unless the chat runs in the person's
   // global setup, where nothing is set. It rides with the manifest's
@@ -1569,6 +1626,16 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
   // the folder is the distribution's own, so the startup script works it out
   // there (`agentConfigShellLines`).
   const agentSetup = input.agentSetup ?? machineAgentSetup()
+  if (cli === 'codex' || cli === 'grok') {
+    const wslHome = launchHost.kind === 'wsl' ? launchHost.integration?.home : undefined
+    const context =
+      launchHost.kind === 'wsl'
+        ? wslHome && { home: wslHome.native, env: wslHome.env ?? {}, platform: process.platform, setup: agentSetup }
+        : localAgentConfigContext(homedir(), process.env, agentSetup)
+    const refused =
+      context && (cli === 'codex' ? codexEnvFileRefusal(agentConfigDir('codex', context)) : grokCapRefusal(context))
+    if (refused) throw new Error(refused)
+  }
 
   if (launchHost.kind === 'wsl') {
     let delivery: AgentPromptDelivery | undefined
@@ -1628,6 +1695,7 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
       { ...launch, initialPrompt },
       windowsCwd,
       planOptions,
+      mergedLaunchExports(providerLaunchEnv, env),
     )
     const startupScriptPath = createTerminalStartupScript(sessionId, 'ps1', script)
 
@@ -1756,6 +1824,8 @@ export function buildNativeAgentLaunchPowerShellScript(
   input: AgentLaunchRenderInput,
   cwd: string,
   planOptions: AgentLaunchPlanOptions = { budget: launchArgBudgetFor('windows') },
+  /** The variables that the launch sets, which the script sets again after the person's profile. */
+  launchEnv: Record<string, string> = {},
 ): { script: string; promptDelivery: AgentPromptDelivery } {
   const { argv, binary, typedPromptEnv, promptDelivery } = planAgentLaunch(input, planOptions)
   // Codex needs an explicit workspace, and its npm shim unwrapped.
@@ -1770,6 +1840,7 @@ export function buildNativeAgentLaunchPowerShellScript(
   // not-copy: This is a PowerShell script that the terminal runs, not words for a person.
   const script = [
     `$ErrorActionPreference = 'Continue'`,
+    ...powerShellLaunchEnvLines(launchEnv),
     `Set-Location -LiteralPath ${powerShellSingleQuoted(cwd)}`,
     `$command = ${powerShellSingleQuoted(binary)}`,
     `$arguments = @(${args.map((arg) => powerShellBase64Literal(arg)).join(', ')})`,
@@ -1797,6 +1868,21 @@ const CODEX_NPM_SHIM_LINES = [
   `  $env:BUILDDOG_LAUNCH_ARGS = '"' + $codexJs + '" ' + $env:BUILDDOG_LAUNCH_ARGS`,
   `}`,
 ]
+
+// The launch's own variables, as `buildLaunchShellBootstrap` exports them on
+// POSIX. PowerShell runs the person's profile before the script, so a variable
+// that is only in the terminal's environment loses to one that a profile sets.
+// The values are encoded, because Windows PowerShell reads a script with no
+// byte order mark in the machine's own code page.
+function powerShellLaunchEnvLines(env: Record<string, string>): string[] {
+  return [
+    // not-copy: a PowerShell line that the shell runs.
+    ...(redirectsAnthropicEndpoint(env) ? ['Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue'] : []),
+    ...Object.entries(env)
+      .filter(([name]) => !PROTECTED_LAUNCH_ENV_KEYS.has(name) && POSIX_ENV_NAME.test(name))
+      .map(([name, value]) => `$env:${name} = ${powerShellBase64Literal(value)}`),
+  ]
+}
 
 // The environment a launch whose first message is typed in adds (see
 // `PlannedAgentLaunch.typedPromptEnv`), set for the CLI the script is about to

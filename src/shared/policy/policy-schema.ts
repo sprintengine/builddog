@@ -119,6 +119,11 @@ export const MANAGED_POLICY_SCHEMA: Extract<PolicyField, { kind: 'object' }> = {
             autoUpdate: { kind: 'boolean', doc: words.extensionsAutoUpdate },
           },
         },
+        skills: {
+          kind: 'object',
+          doc: words.skills,
+          fields: { allowSources: { kind: 'list', doc: words.skillsAllowSources } },
+        },
         remoteControl: switchOnly(words.remoteControl, words.remoteControlEnabled),
         homeMachine: switchOnly(words.homeMachine, words.homeMachineEnabled),
         sshMachines: switchOnly(words.sshMachines, words.sshMachinesEnabled),
@@ -133,6 +138,7 @@ export const MANAGED_POLICY_SCHEMA: Extract<PolicyField, { kind: 'object' }> = {
         },
         schedules: switchOnly(words.schedules, words.schedulesEnabled),
         browser: switchOnly(words.browser, words.browserEnabled),
+        installs: switchOnly(words.installs, words.installsEnabled),
         catalogueImages: switchOnly(words.catalogueImages, words.catalogueImagesEnabled),
         spellcheck: {
           kind: 'object',
@@ -186,6 +192,7 @@ export type ManagedPolicy = {
       allowWorkers?: boolean
       autoUpdate?: boolean
     }
+    skills?: { allowSources?: string[] }
     remoteControl?: { enabled?: boolean }
     homeMachine?: { enabled?: boolean }
     sshMachines?: { enabled?: boolean }
@@ -193,6 +200,7 @@ export type ManagedPolicy = {
     longLivedAgents?: { enabled?: boolean; workWithChats?: boolean }
     schedules?: { enabled?: boolean }
     browser?: { enabled?: boolean }
+    installs?: { enabled?: boolean }
     catalogueImages?: { enabled?: boolean }
     spellcheck?: { enabled?: boolean; dictionaryUrl?: string }
     agents?: {

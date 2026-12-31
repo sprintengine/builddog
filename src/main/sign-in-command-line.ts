@@ -2,6 +2,7 @@
 // (conversation-sign-in.ts) and the one that a chat tells the person to run
 // (custom-agent-profile.ts).
 
+import { randomUUID } from 'node:crypto'
 import { powerShellSingleQuoted } from '../shared/powershell-quote'
 import { customAgentVariableAllowed, type CustomAgent } from '../shared/custom-agents'
 import { argvToPosixShellCommand } from './agent-launch-render'
@@ -56,4 +57,46 @@ export function customSignInCommandLine(
   if (platform === 'win32')
     return `$path = $env:Path; try { $env:Path += ${powerShellSingleQuoted(`;${node}`)}; ${line} } finally { $env:Path = $path }`
   return `PATH="$PATH:"${argvToPosixShellCommand([node])} ${line}`
+}
+
+/**
+ * A script that runs a sign-in's `line` with variables that must not be typed
+ * into a terminal, where the screen and the shell's history would show them.
+ * It removes itself first. The variables are set after the person's shell has
+ * read its own files, and for this one command.
+ */
+export function signInScript(
+  line: string,
+  env: Record<string, string>,
+  platform: NodeJS.Platform,
+): { name: string; content: string } {
+  const entries = Object.entries(env).filter(([name]) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
+  const id = `sign-in-${randomUUID()}`
+  // not-copy-block: script lines that a shell runs, not words that a person reads.
+  if (platform === 'win32')
+    return {
+      name: `${id}.ps1`,
+      // The mark makes Windows PowerShell read the file as UTF-8.
+      content: `\uFEFF${[
+        'Remove-Item -LiteralPath $PSCommandPath',
+        ...entries.map(([name, value]) => `$env:${name} = ${powerShellSingleQuoted(value)}`),
+        line,
+      ].join('\r\n')}\r\n`,
+    }
+  return {
+    name: `${id}.sh`,
+    content: `${[
+      'rm -f -- "$0"',
+      ...entries.map(([name, value]) => `export ${name}=${argvToPosixShellCommand([value])}`),
+      line,
+    ].join('\n')}\n`,
+  }
+}
+
+/** The line that runs such a script from a plain terminal. */
+export function signInScriptLine(path: string, platform: NodeJS.Platform): string {
+  return platform === 'win32'
+    ? // not-copy: a command line that the shell runs.
+      `powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ${powerShellSingleQuoted(path)}`
+    : argvToPosixShellCommand(['sh', path])
 }

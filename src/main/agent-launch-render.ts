@@ -102,6 +102,8 @@ export type AgentLaunchRenderInput = {
   // that never fills and nothing in the terminal to say so. Absent renders the
   // document the theme alone would have.
   launchSettings?: Record<string, unknown>
+  /** Keeps that document in a file, where it holds a managed policy's variables (claude-pinned-settings.ts). */
+  launchSettingsFile?: (document: string) => string
   // The CLI's own per-launch flags for the MCP servers and hooks the app hands
   // this session (see `launch-integration.ts`), for manifests that place
   // `integrationArgs`. Absent or empty renders nothing.
@@ -197,6 +199,7 @@ function buildLaunchRenderContext(
     ...(input.launchSettings && Object.keys(input.launchSettings).length > 0
       ? { launchSettings: input.launchSettings }
       : {}),
+    ...(input.launchSettingsFile ? { launchSettingsFile: input.launchSettingsFile } : {}),
     ...(input.integrationArgs && input.integrationArgs.length > 0 ? { integrationArgs: input.integrationArgs } : {}),
     ...(input.promptOverflow ? { promptOverflow: input.promptOverflow } : {}),
   }

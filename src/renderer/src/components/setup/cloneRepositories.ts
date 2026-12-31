@@ -38,6 +38,8 @@ export type ForgeRowAction =
 export type ForgeRow =
   | { kind: 'checking' }
   | { kind: 'missing' }
+  /** It is missing, and the managed policy lets BuildDog install nothing; `message` says so. */
+  | { kind: 'refused'; message: string }
   | { kind: 'probe-failed' }
   | { kind: 'signed-out' }
   | { kind: 'signed-in'; login: string }
@@ -50,6 +52,7 @@ export function forgeRow(
   status: VersionControlProbeStatus,
   action: ForgeRowAction | undefined,
   platform: string,
+  installsRefused: string | null = null,
 ): ForgeRow {
   if (action) return action
   const probe = probes.find((each) => each.id === forge && !each.machine)
@@ -63,7 +66,7 @@ export function forgeRow(
     case 'available':
       return { kind: 'signed-out' }
     case 'not-installed':
-      return { kind: 'missing' }
+      return installsRefused ? { kind: 'refused', message: installsRefused } : { kind: 'missing' }
     case 'probe-failed':
       return { kind: 'probe-failed' }
   }

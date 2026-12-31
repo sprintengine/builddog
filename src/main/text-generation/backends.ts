@@ -25,6 +25,8 @@ export type ClaudeInvocationInput = {
    * own MCP servers out, so the flag is left off.
    */
   managedMcpConfig?: boolean
+  /** A file with the settings, where they hold a managed policy's variables (claude-pinned-settings.ts). */
+  settingsFile?: string | undefined
 }
 
 // `claude -p` returns a JSON envelope: with `--json-schema` it carries the
@@ -34,6 +36,9 @@ export type ClaudeInvocationInput = {
 // skills, no MCP servers from the checkout. The prompt goes on stdin so a
 // message containing shell metacharacters or a leading dash is never argv; the
 // system prompt is one argv entry, never a shell word.
+/** What a text call sets in Claude Code's settings. */
+export const CLAUDE_TEXT_SETTINGS = { disableAllHooks: true }
+
 export function claudeInvocation(input: ClaudeInvocationInput): TextInvocation {
   return {
     file: input.binaryPath,
@@ -47,7 +52,7 @@ export function claudeInvocation(input: ClaudeInvocationInput): TextInvocation {
       ...(input.reasoning ? ['--effort', input.reasoning] : []),
       ...(input.system ? ['--system-prompt', input.system] : []),
       '--settings',
-      JSON.stringify({ disableAllHooks: true }),
+      input.settingsFile ?? JSON.stringify(CLAUDE_TEXT_SETTINGS),
       '--tools',
       '',
       '--disable-slash-commands',

@@ -35,6 +35,7 @@ import { GhostButton, InlineNotice, SettingCard, Spinner } from '../../../../ui'
 import { ConnectorRow, ConnectorSectionHeading } from '../../../../panels/ConnectorsPanel/ConnectorRow'
 import { SourceMonogram } from '../skills/SourceMonogram'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
+import { useSkillSourcesPolicy } from '../../../../../studio/skillSourcesPolicy'
 import { extensionsApi, windowHasStudio } from '../../../../../studio/extensions'
 import { copy as appCopy } from '../../../../../../../shared/copy'
 import { plainReason } from '../../../../../utils/reportFailure'
@@ -77,6 +78,7 @@ export function RecommendedSources({
   /** The source that was just added and its scan, so the caller can list and open it. */
   onAdded: (source: SkillSource, scan: ScanResult) => void
 }): JSX.Element | null {
+  const policy = useSkillSourcesPolicy()
   const [load, setLoad] = useState<FeedLoad>({ status: 'loading' })
   const [busyRepo, setBusyRepo] = useState<string | null>(null)
   const [failure, setFailure] = useState<{ repo: string; message: string } | null>(null)
@@ -132,7 +134,10 @@ export function RecommendedSources({
   if (load.status === 'unavailable') return null
   if (load.status === 'loading') return null
 
-  const offered = offerableRecommendations({ sources: load.sources }, existingSources)
+  // One that the organization refuses is not a recommendation here.
+  const offered = offerableRecommendations({ sources: load.sources }, existingSources).filter(
+    (source) => !policy.refuses(source.repo),
+  )
   // Every recommendation is already in the list. Saying so would be a heading
   // over nothing; the absence is the message.
   if (offered.length === 0) return null

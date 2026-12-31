@@ -351,6 +351,7 @@ test('a list or a setting that was withdrawn leaves nothing in the policy', asyn
     'limits\\agents',
     'limits\\agents\\allow',
     'limits\\extensions\\allow',
+    'limits\\skills\\allowSources',
     'settings\\checkCliVersions',
   ]
   const stdout = kept + left.map((key) => `${KEY}\\${key}\r\n\r\n`).join('')
@@ -377,6 +378,11 @@ test('a list with any value in it is never left out', async () => {
   const { read } = await allow('    (Default)    REG_SZ    codex')
   assert.ok(read.state === 'managed')
   assert.deepEqual(read.policy.limits?.agents?.allow, [])
+  // So does a value that is a list with nothing in it.
+  const stdout = `${kept}${KEY}\\limits\\skills\r\n    allowSources    REG_MULTI_SZ    \r\n\r\n`
+  const empty = (await readBoth({ code: 0, stdout }, null)).read
+  assert.ok(empty.state === 'managed')
+  assert.deepEqual(empty.policy.limits?.skills?.allowSources, [])
 })
 
 test('a development file is honoured only where the caller passes one', async () => {

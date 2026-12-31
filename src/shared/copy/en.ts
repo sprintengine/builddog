@@ -2888,6 +2888,8 @@ export const en = {
             `The BuildDog server on ${label} doesn't use the policy that your organisation set for this desktop. Another desktop may be using it. If you connect, it restarts with this desktop's policy, and the chats running on it now will stop.`,
           restartingForThePolicy: (label: string) =>
             `Restarting the BuildDog server on ${label} to use your organisation's policy…`,
+          restartingWithoutThePolicy: (label: string) =>
+            `Restarting the BuildDog server on ${label} without your organisation's policy…`,
           buildDogCouldntReadSSetup: (label: unknown) => `BuildDog couldn't read ${label}'s setup.`,
           checking: (label: unknown) => `Checking ${label}…`,
           installingTheBuildDogServer: 'Installing the BuildDog server…',
@@ -5216,6 +5218,14 @@ export const en = {
         `${organization} manages BuildDog on this computer and wants you to be asked before every change. You can allow this once.`,
       terminalCannotBeHeldToTheCap: (organization: string, cli: string) =>
         `${organization} manages BuildDog on this computer and limits what agents may do without asking. BuildDog can’t hold ${cli} to that limit in a terminal at this permission level, so it didn’t start. Choose another permission level or another agent.`,
+      opencodeAgentHasItsOwnRules: (organization: string, agent: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. Your OpenCode agent “${agent}” has permission rules of its own, which would replace that limit, so OpenCode didn’t start. Remove the permission and tools settings from that agent, then try again.`,
+      codexEnvFileSetsPinned: (organization: string, names: string[], file: string) =>
+        `${organization} manages BuildDog on this computer and sets ${names.join(' and ')} for Codex. Your file ${file} sets ${names.length === 1 ? 'it' : 'them'} too and would replace that, so Codex didn’t start. Remove ${names.length === 1 ? 'that line' : 'those lines'} from the file, then try again.`,
+      grokReadsClaudeBypass: (organization: string, file: string, config: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. Grok also reads your Claude Code settings, and ${file} skips every permission question, so Grok didn’t start. To make Grok leave those settings out, add a [claude_compat] section with imported = true to ${config}, then try again.`,
+      opencodeSetupNotReadable: (organization: string, file: string | null) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. BuildDog couldn’t read ${file ?? 'your OpenCode configuration'} to check that it keeps to that limit, so OpenCode didn’t start.`,
     },
     // src/main/mcp-sign-in-return.ts: an MCP server's sign-in, finished from the address a browser ended on.
     mcpSignInReturn: {
@@ -7890,7 +7900,7 @@ export const en = {
         choseOn: (name: string, label: string) => `${name} chose “${label}”.`,
         sent: (label: string) => `Sent “${label}” to the agent.`,
         sentWaiting: (label: string) => `Sent “${label}”. The agent sees it when it finishes.`,
-        closed: 'The agent closed this.',
+        closed: 'This is closed.',
         loading: 'Opening…',
         actionTooLarge: 'That was too much to send to the agent at once.',
         tooLarge: 'This is too big to show here.',
@@ -14553,6 +14563,9 @@ export const en = {
         feedAgentRegistry:
           'The public registry of agents that speak the Agent Client Protocol, which people can install agents from. Turning it off leaves adding an agent by its command, which agents.allowCustom turns off.',
         extensions: 'Which extensions may be installed and run.',
+        skills: 'The skills and plugins that people install from repositories and folders.',
+        skillsAllowSources:
+          'The only repositories that skills and plugins may come from, as owner/name, or every repository of an owner as owner/*. An agent does not start where it would read a skill that BuildDog installed from another one.',
         extensionsEnabled: 'Whether extensions may be installed and run at all.',
         extensionsAllow: 'The only extensions that may run, by id, or by publisher as publisher/*.',
         extensionsCatalogueOnly: 'Whether extensions may only be installed from the catalogue, and not from a folder.',
@@ -14585,6 +14598,10 @@ export const en = {
           'Whether agents may start work at a set time. When it is false, what is saved already is kept and does not run, and nothing new can be scheduled.',
         browser: 'The browser pane and the browser tools that agents use.',
         browserEnabled: 'Whether the browser pane and the agents’ browser tools may be used.',
+        installs:
+          'Other programs that BuildDog installs and updates: agent CLIs, the tools of GitHub, GitLab and Gitea, tools that an agent offers, and Colima.',
+        installsEnabled:
+          'Whether BuildDog may install and update other programs. BuildDog’s own updates have a key of their own.',
         catalogueImages:
           'The pictures that catalogues name on the web, such as a plugin’s logo or the GitHub avatar of the account behind a skill source.',
         catalogueImagesEnabled:
@@ -15830,7 +15847,7 @@ export const en = {
       unreadable: 'What arrived could not be read. Try again.',
       branchDiverged: (branch: string) =>
         `The branch ${branch} has other commits on that machine. Bring the two together, then try again.`,
-      folderTaken: (path: string) => `Something is already at ${path}.`,
+      makingRoom: 'a chat that comes from another machine is moving in',
       tooLarge: 'This chat is too large to move.',
       noSuchChat: 'That chat is no longer here.',
       noProject: 'That folder is no longer on that machine.',
@@ -15838,6 +15855,7 @@ export const en = {
       severalAgents: 'Only a chat with one agent can move to another machine.',
       wentTo: (machine: string) => `This chat went to ${machine}. Continue it there.`,
       onItsWayTo: (machine: string) => `This chat is on its way to ${machine}.`,
+      stillArriving: 'This chat is still arriving from another machine.',
       messageWaits: 'A message is still waiting to go to the agent.',
       messageScheduled: 'This chat has a scheduled message. Send it now or delete it, then move the chat.',
       startAgain: 'The move was cut short. Try again.',
@@ -15914,6 +15932,18 @@ export const en = {
       notAPlainFile: 'The policy is not a plain file. A link or a folder there is not read.',
       notOwnedByRoot: 'The policy does not belong to the administrator (root), so it was not put there by IT.',
       writableByOthers: 'Accounts other than the administrator (root) can change the policy.',
+      skillSourceRefused: (organization: string, source: string) =>
+        `${organization} doesn’t allow skills and plugins from ${source} on this machine.`,
+      skillSourcesOnly: (organization: string, sources: string) =>
+        `${organization} allows skills and plugins only from ${sources}.`,
+      skillSourcesNone: (organization: string) =>
+        `${organization} doesn’t allow skills and plugins from other sources on this machine.`,
+      skillSourceMoved: (organization: string, source: string, now: string) =>
+        `${source} has moved to ${now}, and ${organization} doesn’t allow skills and plugins from there.`,
+      skillSourceUnchecked: (source: string) =>
+        `BuildDog could not check that ${source} is still at this address, so it read nothing from it. Try again when GitHub can be reached.`,
+      refusedSkillInstalled: (refusal: string, skill: string, path: string, machine: string, others: number) =>
+        `${refusal} The skill “${skill}” came from there, so the agent did not start. To remove it, open Extensions in BuildDog on ${machine}, then Skills, then Installed. Or delete the folder ${path} there.${others === 0 ? '' : others === 1 ? ' One other skill has to go too.' : ` ${others} other skills have to go too.`}`,
       remoteControlOff: (organization: string) =>
         `${organization} has turned off remote control on this machine, so you can’t reach, share or pair it over Tailscale.`,
       pairedMachinesOff: (organization: string) =>
@@ -15921,6 +15951,8 @@ export const en = {
       // Drawn after other words too, where the first letter is made small, so the name does not come first.
       schedulesOff: (organization: string) =>
         `On this machine, ${organization} doesn’t let agents start work at a set time.`,
+      installsOff: (organization: string) =>
+        `${organization} doesn’t let BuildDog install or update programs on this machine.`,
       homeMachineOff: (organization: string) =>
         `${organization} has turned off sharing settings with your other computers on this machine.`,
       homeMachineOffThere: (organization: string, machine: string) =>
@@ -16083,6 +16115,12 @@ export const en = {
       alreadyAnswered: 'This question has already been answered.',
       closed: 'The agent closed this, so you can’t answer it any more.',
       unreadablePress: 'BuildDog couldn’t read that answer. Try again.',
+      hiddenValue:
+        'This can’t be answered here, because it holds a saved value that BuildDog hides. Write your answer instead.',
+      valueNotKept:
+        'The answer holds a saved value, which is hidden here. An agent that reads this line should ask the person again.',
+      answerNotKept:
+        'The person answered, but the answer held a saved value, which BuildDog does not keep. Ask again with a new surface.',
       notSent: (reason: string) => `Your answer didn’t reach the agent. ${reason}`,
       pressed: (label: string, id: string) => `Pressed “${label}” on the surface “${id}”.`,
       answered: (label: string, id: string) => `Answered the surface “${id}” with “${label}”.`,

@@ -12,6 +12,8 @@ import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent
 import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../platform/agent-config-dirs'
 import { codexSharedLoginFolder } from '../../main/environments/container/container-logins'
 import { agentPolicyRefusal, withPolicyAgentEnv } from '../../main/agent-policy'
+import { privateSettingsFile, withPinnedVariables } from '../../main/claude-pinned-settings'
+import { codexEnvFileRefusal, codexFolder } from '../../main/codex-cap'
 import { cliSpawnTarget } from '../../main/providers/cli-child-process'
 import { errorMessage } from '../../shared/errors'
 
@@ -316,11 +318,18 @@ export function createSignIns(deps: SignInDeps) {
       ...(agent ? withPolicyAgentEnv(cli, launchEnv) : launchEnv),
       ...(privateFolder ? { CODEX_HOME: privateFolder } : {}),
     }
+    const envFileRefused = cli === 'codex' ? codexEnvFileRefusal(codexFolder(env)) : null
+    if (envFileRefused) {
+      await removePrivate()
+      return { ok: false, message: envFileRefused }
+    }
     // On Windows a CLI is often the launcher that its package manager wrote
     // (`codex.cmd`), which is started as a chat starts it.
     let child: ChildProcessWithoutNullStreams
     try {
-      const target = cliSpawnTarget(binary, [...flow.args], { env, platform })
+      const pinned = cli === 'claude-code' ? withPinnedVariables(cli) : null
+      const args = [...(pinned ? ['--settings', privateSettingsFile(JSON.stringify(pinned))] : []), ...flow.args]
+      const target = cliSpawnTarget(binary, args, { env, platform })
       child = spawnChild(target.file, target.args, {
         env,
         stdio: ['pipe', 'pipe', 'pipe'],

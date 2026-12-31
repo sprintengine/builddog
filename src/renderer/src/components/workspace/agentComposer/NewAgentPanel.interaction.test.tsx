@@ -848,6 +848,33 @@ test('NewAgentPanel interaction', async () => {
       resetNewChatDraftsForTests()
     })
 
+    await check(
+      'a draft with words keeps No worktree, and one that holds no choice opens with a worktree',
+      async () => {
+        seedStore()
+        const { resetNewChatDraftsForTests, writeNewChatDraft } = await import('./newChatDraft')
+        const props = { draftKey: 'win-off', initialSelection: { kind: 'conversation' } }
+        const chip = (view: Harness) =>
+          view.container.querySelector('[data-worktree-chip]')?.getAttribute('data-worktree-chip')
+        try {
+          resetNewChatDraftsForTests()
+          writeNewChatDraft('win-off', { prompt: 'Fix the login redirect', worktreeName: null })
+          const off = await render(props)
+          assert.equal(chip(off), 'off')
+          off.unmount()
+
+          // Written before drafts kept the switch.
+          resetNewChatDraftsForTests()
+          writeNewChatDraft('win-off', { prompt: 'Fix the login redirect' })
+          const old = await render(props)
+          assert.equal(chip(old), 'on')
+          old.unmount()
+        } finally {
+          resetNewChatDraftsForTests()
+        }
+      },
+    )
+
     await check('a parked draft keeps the worktree chip as it was left', async () => {
       seedStore()
       const { readNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')

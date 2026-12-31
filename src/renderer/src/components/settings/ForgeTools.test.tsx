@@ -28,6 +28,11 @@ vi.mock('../../studio/forgeSetup', () => ({
   waitForForgeSignIn: forge.wait,
   cancelForgeSignIn: forge.cancel,
 }))
+const managed = vi.hoisted(() => ({ policy: null as unknown }))
+vi.mock('../../studio/managedPolicy', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../studio/managedPolicy')>()),
+  useManagedPolicy: () => (managed.policy ? { policy: managed.policy, organization: 'Acme', supportUrl: null } : null),
+}))
 vi.mock('../../studio/agentSkills', () => ({ agentSkillsApi: { skillsListSources: async () => ({ ok: false }) } }))
 
 import { ConfirmActionHost } from '../actions/confirmAction'
@@ -150,4 +155,15 @@ test('a token whose state cannot be read keeps its row, with the way to ask agai
   git.status.mockResolvedValue({ configured: true, source: 'settings', encryptionAvailable: true })
   await press('Try again')
   expect(host.textContent).toContain('Saved')
+})
+
+test('where the policy lets BuildDog install nothing, a missing tool says so in its row', async () => {
+  managed.policy = { version: 1, organization: 'Acme', limits: { installs: { enabled: false } } }
+  try {
+    await show(<VersionControlSections githubToken={null} />)
+    expect(host.textContent).toContain('Acme doesn’t let BuildDog install or update programs on this machine.')
+    expect([...document.querySelectorAll('button')].some((each) => each.textContent === 'Install')).toBe(false)
+  } finally {
+    managed.policy = null
+  }
 })
