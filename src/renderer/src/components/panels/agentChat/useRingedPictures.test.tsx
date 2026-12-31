@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { quoteToken } from '../../../../../shared/chat-quotes'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
 import { visualCitation } from '../../../../../shared/visual-pick'
-import { RINGED_PICTURE_MS, useRingedPictures } from './useRingedPictures'
+import { RINGED_PICTURE_MS, useRingedPictures, type RingedPictures } from './useRingedPictures'
 
 const readRinged = vi.hoisted(() => vi.fn())
 vi.mock('./imageAttachments', () => ({ readRingedPicture: readRinged }))
@@ -29,6 +29,8 @@ let strip: string[] = []
 let attach: (images: ConversationImageAttachment[]) => void
 let tracked: Promise<void>[] = []
 const find = vi.fn(async (): Promise<string | null> => picture.content)
+let onScreen: string | null = null
+let ringed: RingedPictures
 const track = (work: Promise<void>) => {
   tracked.push(work)
   return work
@@ -38,7 +40,8 @@ function Probe({ draft, enabled }: { draft: string; enabled: boolean }) {
   const [attachments, setAttachments] = useState<ConversationImageAttachment[]>([])
   attach = setAttachments
   strip = attachments.map(({ id }) => id)
-  carried = useRingedPictures({ draft, enabled, attachments, setAttachments, find, track }).map(({ name }) => name!)
+  ringed = useRingedPictures({ draft, enabled, attachments, setAttachments, drawn: () => onScreen, find, track })
+  carried = ringed.carried.map(({ name }) => name!)
   return null
 }
 const draw = (draft: string, enabled = true) => act(async () => root.render(<Probe draft={draft} enabled={enabled} />))
@@ -46,6 +49,7 @@ const draw = (draft: string, enabled = true) => act(async () => root.render(<Pro
 beforeEach(() => {
   root = createRoot(document.createElement('div'))
   tracked = []
+  onScreen = null
   find.mockClear()
   readRinged.mockReset()
   readRinged.mockImplementation(async (_src: string, { imageName }: { imageName: string }, id: string) =>
@@ -97,6 +101,35 @@ test('a picture that is not found, cannot be read or takes too long lets the com
   await act(async () => vi.advanceTimersByTimeAsync(RINGED_PICTURE_MS))
   expect(settled).toHaveBeenCalled()
   expect(carried).toEqual([])
+})
+
+test('a picture that was not there yet is found once it is drawn, and not looked for in between', async () => {
+  find.mockResolvedValueOnce(null)
+  await draw(on(1, 10))
+  expect(carried).toEqual([])
+  await act(async () => ringed.lookDrawn())
+  expect(tracked, 'another picture was drawn').toHaveLength(1)
+  onScreen = picture.content
+  await act(async () => ringed.lookDrawn())
+  expect(carried).toEqual(['home.png · 1'])
+  await act(async () => {
+    ringed.lookDrawn()
+    ringed.lookAgain()
+  })
+  expect(tracked).toHaveLength(2)
+})
+
+test('a press looks once more for a missing picture, and not for one that no copy can be made of', async () => {
+  find.mockResolvedValueOnce(null).mockResolvedValueOnce(null)
+  await draw(on(1, 10))
+  await act(async () => ringed.lookAgain())
+  expect([carried, tracked.length]).toEqual([[], 2])
+  await act(async () => ringed.lookAgain())
+  expect([carried, tracked.length]).toEqual([['home.png · 1'], 3])
+  readRinged.mockRejectedValueOnce(new Error('too large'))
+  await draw(on(2, 10))
+  await act(async () => ringed.lookAgain())
+  expect([carried, tracked.length]).toEqual([[], 4])
 })
 
 test('a message that comes back brings its marked copy back to the comment, not to the strip', async () => {

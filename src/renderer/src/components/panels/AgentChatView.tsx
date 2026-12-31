@@ -1206,14 +1206,21 @@ function ConversationChatBodyAt({
   const refusedAttaching = attachmentHold.refused
   // What the message carries: those, and a marked copy of each picture that a
   // comment in the draft is on. Set further down is where such a picture is.
-  const findPictureRef = useRef<(key: string) => Promise<string | null>>(async () => null)
-  const findPicture = useCallback((key: string) => findPictureRef.current(key), [])
-  const carriedPictures = useRingedPictures({
+  const findPictureRef = useRef<{
+    drawn: (key: string) => string | null
+    find: (key: string) => Promise<string | null>
+  }>({ drawn: () => null, find: async () => null })
+  const {
+    carried: carriedPictures,
+    lookDrawn,
+    lookAgain,
+  } = useRingedPictures({
     draft,
     enabled: capabilities?.images === true && transport.capabilities.quotes && hydrated,
     attachments,
     setAttachments,
-    find: findPicture,
+    drawn: (key) => findPictureRef.current.drawn(key),
+    find: (key) => findPictureRef.current.find(key),
     track: trackAttaching,
   })
   const whileAddingFiles = <T,>(count: number, work: Promise<T>): Promise<T> => {
@@ -2675,13 +2682,19 @@ function ConversationChatBodyAt({
   // The one it declined when a send was pressed that waits (`waitsToSend`).
   const heldDeclineRef = useRef<string | null>(null)
   // Whether a send has to wait: for dictated words, then for a picture or a
-  // file that is still being added.
-  const waitsToSend = useCallback((action: DictationSendAction): boolean => {
-    const ready = !dictationRef.current || dictationRef.current.requestSend(action)
-    if (ready && !attachmentHoldRef.current.holds(action)) return false
-    heldDeclineRef.current = declinesRef.current
-    return true
-  }, [])
+  // file that is still being added. A press looks once more for the picture of
+  // a comment that was not found; the send that waited for that does not.
+  const waitedRef = useRef(false)
+  const waitsToSend = useCallback(
+    (action: DictationSendAction): boolean => {
+      if (!waitedRef.current) lookAgain()
+      const ready = !dictationRef.current || dictationRef.current.requestSend(action)
+      if (ready && !attachmentHoldRef.current.holds(action)) return false
+      heldDeclineRef.current = declinesRef.current
+      return true
+    },
+    [lookAgain],
+  )
 
   // Composer submit (Enter or the send affordance). Sends immediately when the
   // session is idle. While a turn runs the message queues by default, where it
@@ -3649,11 +3662,16 @@ function ConversationChatBodyAt({
   waitedSendRef.current = (action) => {
     // Another card is up than the one that was there at the press: the words decline neither.
     if (heldDeclineRef.current !== declinesRef.current) declinesRef.current = null
-    if (action === 'queue') submitQueued()
-    else if (action === 'now') commitComposerNow()
-    else if (action === 'sendAndNew') {
-      if (submitComposer()) runAppCommand('chat.new')
-    } else submitComposer()
+    waitedRef.current = true
+    try {
+      if (action === 'queue') submitQueued()
+      else if (action === 'now') commitComposerNow()
+      else if (action === 'sendAndNew') {
+        if (submitComposer()) runAppCommand('chat.new')
+      } else submitComposer()
+    } finally {
+      waitedRef.current = false
+    }
   }
   const [dictationUnsupported] = useState(() => dictationUnsupportedReason())
   const dictation = useDictation({
@@ -4126,8 +4144,10 @@ function ConversationChatBodyAt({
       if (!openUrlInPane(workspaceId, url)) void window.api.openExternal(url)
     },
   })
-  findPictureRef.current = async (key) =>
-    chatQuotes.pictureOf(key) ?? (await findArtifactPicture(transport, chatKey, key))
+  findPictureRef.current = {
+    drawn: chatQuotes.pictureOf,
+    find: (key) => findArtifactPicture(transport, chatKey, key),
+  }
   // A chat on another machine quotes as a chat here does where that machine
   // says it expands a quote's token for its agent. It sends the token back to
   // this client, so the chip and the mark survive the wire. Any other keeps the
@@ -6424,6 +6444,7 @@ function ConversationChatBodyAt({
             ) : null}
             <div
               ref={transcriptRef}
+              onLoadCapture={lookDrawn}
               // Under a replay the live chat keeps running, out of reach.
               inert={replay !== null}
               role="log"

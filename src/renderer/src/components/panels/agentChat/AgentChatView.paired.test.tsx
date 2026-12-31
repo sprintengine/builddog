@@ -4644,13 +4644,20 @@ test('a sent message that comes back with its token is drawn as the chip', async
   }
 })
 
-/** A picture that the transcript shows, and a comment on a spot of it in the draft. */
-async function commentOnPicture(chat: Awaited<ReturnType<typeof mountRemote>>) {
+/** Draws a picture in the transcript, as one is once its file has been read. */
+function drawPicture(chat: Awaited<ReturnType<typeof mountRemote>>): string {
   const src = 'data:image/png;base64,iVBORw0KGgo='
   const picture = chat.document.createElement('img')
   picture.setAttribute('data-chat-picture', 'home.png')
   picture.src = src
   chat.document.querySelector('[role="log"]')!.append(picture)
+  picture.dispatchEvent(new chat.document.defaultView!.Event('load'))
+  return src
+}
+
+/** A picture that the transcript shows, and a comment on a spot of it in the draft. */
+async function commentOnPicture(chat: Awaited<ReturnType<typeof mountRemote>>) {
+  const src = drawPicture(chat)
   const token = quoteToken({
     ...visualCitation({ content: src, name: 'home.png', kind: 'picture' }, { spot: { x: 10, y: 20 }, pick: null }),
     n: 1,
@@ -4706,6 +4713,39 @@ test('a comment queued for a machine takes the marked copy along, and comes back
     await chat.act(async () => chat.type(''))
   } finally {
     await chat.unmount()
+  }
+})
+
+test('a comment that waited in the draft takes its picture along when the chat is opened again', async () => {
+  for (const comes of ['drawn', 'by the press', 'never'] as const) {
+    const before = await mountRemote({ access: 'operate', quotes: true })
+    const token = await commentOnPicture(before)
+    await before.unmount()
+    const chat = await mountRemote({ access: 'operate', quotes: true })
+    try {
+      await settleTurn(chat)
+      await chat.settleReads()
+      expect(chat.draft(), comes).toBe(token)
+      // Its file is read only after the chat was drawn, and its draft with it.
+      if (comes === 'drawn') await chat.act(async () => void drawPicture(chat))
+      if (comes === 'by the press') {
+        const muted = (event: Event) => event.stopImmediatePropagation()
+        chat.document.defaultView!.addEventListener('load', muted, true)
+        drawPicture(chat)
+        chat.document.defaultView!.removeEventListener('load', muted, true)
+      }
+      await chat.act(async () => chat.enter())
+      await chat.settleReads()
+      expect(chat.far['conversation.send'], comes).toHaveBeenCalledExactlyOnceWith({
+        key: ref,
+        message: token,
+        ...(comes === 'never' ? {} : { uploadIds: ['upload-1'] }),
+        localTurnId: expect.any(String),
+      })
+      expect(chat.draft()).toBe('')
+    } finally {
+      await chat.unmount()
+    }
   }
 })
 
