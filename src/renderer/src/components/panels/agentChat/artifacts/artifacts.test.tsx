@@ -564,3 +564,27 @@ test('a visual in a document’s preview card, or in a reply, leaves a right-cli
     expect(menuItems()).toEqual([])
   }
 })
+
+test('a double-click comments on an open picture, and selects a word in an open document', async () => {
+  const doubleClick = (on: Element) =>
+    act(
+      async () =>
+        void on.dispatchEvent(
+          new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 50, clientY: 25, detail: 2 }),
+        ),
+    )
+  const words = await openToComment('Read this first', 'document')
+  await doubleClick(document.querySelector('[data-artifact-open] p')!)
+  expect(words.comment).not.toHaveBeenCalled()
+  words.done()
+  act(() => root.unmount())
+  root = createRoot(host)
+  const picture = await openToComment('data:image/png;base64,iVBORw0KGgo=', 'picture')
+  await doubleClick(document.querySelector('[data-artifact-open] img')!)
+  expect(picture.comment).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ visual: expect.objectContaining({ spot: { x: 25, y: 25 } }) }),
+    expect.anything(),
+    { emptyGoes: true },
+  )
+  picture.done()
+})

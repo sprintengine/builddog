@@ -47,6 +47,8 @@ type VisualFrameProps = {
   onHeight?: (height: number) => void
   pickerRef?: VisualPickerRef
   onRightClick?: (at: { x: number; y: number }) => void
+  /** Only a visual without a script of its own tells of these. */
+  onDoubleClick?: (at: { x: number; y: number }) => void
 }
 
 /**
@@ -96,7 +98,7 @@ export function useDrawnVisual(code: string, visual: boolean, streaming?: boolea
       state: 'drawn',
       title: sealed.title,
       heightKey: sealed.html,
-      frame: (props) => (
+      frame: ({ onDoubleClick: _its, ...props }) => (
         <SealedVisualFrame html={sealed.html} title={sealed.title} appearance={appearance} {...props} />
       ),
     }
@@ -184,8 +186,8 @@ export function useVisualDrawing(
         source={code}
         heightKey={drawn.heightKey}
         measureWidth={measureWidth}
-        frame={(onHeight, pickerRef, onRightClick) =>
-          drawn.frame({ maxHeight: VISUAL_VIEWER_MAX_HEIGHT, onHeight, pickerRef, onRightClick })
+        frame={(onHeight, pickerRef, onRightClick, onDoubleClick) =>
+          drawn.frame({ maxHeight: VISUAL_VIEWER_MAX_HEIGHT, onHeight, pickerRef, onRightClick, onDoubleClick })
         }
       />
     ),

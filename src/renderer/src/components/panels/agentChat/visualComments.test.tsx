@@ -58,9 +58,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function Viewer({ content, pick }: { content: string; pick?: PickOnVisual }) {
+function Viewer({ content, pick, words }: { content: string; pick?: PickOnVisual; words?: boolean }) {
   const [visual] = useState({ content, name: 'Checkout', kind: 'drawing' as const, turnId: 'turn-3' })
-  const { actions, layer } = useVisualComments(visual, onClose, pick)
+  const { actions, layer } = useVisualComments(visual, onClose, pick, !words)
   return (
     <>
       {actions}
@@ -72,8 +72,14 @@ function Viewer({ content, pick }: { content: string; pick?: PickOnVisual }) {
   )
 }
 
-function render(options: { content?: string; pick?: PickOnVisual; inChat?: boolean } = {}) {
-  const viewer = <Viewer content={options.content ?? '<button>'} {...(options.pick ? { pick: options.pick } : {})} />
+function render(options: { content?: string; pick?: PickOnVisual; inChat?: boolean; words?: boolean } = {}) {
+  const viewer = (
+    <Viewer
+      content={options.content ?? '<button>'}
+      {...(options.pick ? { pick: options.pick } : {})}
+      words={options.words ?? false}
+    />
+  )
   act(() =>
     root.render(
       options.inChat === false ? viewer : <VisualCommentsProvider value={chat}>{viewer}</VisualCommentsProvider>,
@@ -327,4 +333,48 @@ test('from the keyboard, on the viewer around the visual, the comment is on the 
   expect(rightClick(0, 0, container, { button: 0 })).toBe(true)
   await choose('Leave a comment')
   expect(collectQuotes(draft)[0]?.visual?.spot).toBeUndefined()
+})
+
+async function doubleClick(on: string, x = 50, y = 25) {
+  const event = new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 2 })
+  await act(async () => {
+    container.querySelector(on)!.dispatchEvent(event)
+    await Promise.resolve()
+  })
+  return event.defaultPrevented
+}
+
+test('a double-click starts a comment on the part under it, without Comment on, and an empty one goes', async () => {
+  const pick = vi.fn(async () => ({ pick: button, size: { width: 200, height: 100 } }))
+  render({ pick, content: '<p>Pay now</p>' })
+  document.getSelection()!.selectAllChildren(container.querySelector('p')!)
+  expect(await doubleClick('p')).toBe(true)
+  expect(pick).toHaveBeenCalledExactlyOnceWith({ x: 0.25, y: 0.25 }, { x: 50, y: 25 })
+  expect(collectQuotes(draft)).toHaveLength(1)
+  expect(collectQuotes(draft)[0]).toMatchObject({
+    quote: 'Pay now',
+    visual: { spot: { x: 25, y: 25 }, element: { selector: '#pay' } },
+  })
+  expect(chat.comment).toHaveBeenCalledWith(
+    expect.anything(),
+    { left: 50, right: 50, top: 5, bottom: 25 },
+    { emptyGoes: true },
+  )
+  expect(cover()).toBeUndefined()
+  expect(menuItems()).toEqual([])
+  expect(document.getSelection()!.isCollapsed, 'the word under it is not left selected').toBe(true)
+})
+
+test('a double-click is a word’s in a document, and a link’s, a pin’s and the comment layer’s own', async () => {
+  render({ words: true, content: '<p>Pay now</p>' })
+  expect(await doubleClick('p')).toBe(false)
+  render({ content: '<p><a href="https://example.com">the source</a></p>' })
+  expect(await doubleClick('a')).toBe(false)
+  act(() => named('Comment')!.click())
+  await clickAt(100, 40)
+  expect(await doubleClick('[data-visual-pin]')).toBe(false)
+  expect(await doubleClick('[aria-label="Comment on the whole of this"]')).toBe(false)
+  expect(collectQuotes(draft)).toHaveLength(1)
+  render({ inChat: false, content: '<p>Pay now</p>' })
+  expect(await doubleClick('p')).toBe(false)
 })

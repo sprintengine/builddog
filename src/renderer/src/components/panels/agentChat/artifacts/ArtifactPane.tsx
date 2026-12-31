@@ -130,7 +130,7 @@ function Shown({ artifact, opened, owner, view, onOpenAgent, leading }: InChat &
     }),
     [artifact.id, version, title, format, turnId],
   )
-  const comments = useVisualComments(visual, stay, pick)
+  const comments = useVisualComments(visual, stay, pick, format === 'picture' || format === 'diagram')
   const says = view.comments ? words.commentsGoTo(view.name) : words.madeIn(view.name)
   return (
     <>

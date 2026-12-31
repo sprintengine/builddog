@@ -57,6 +57,8 @@ type Editing = {
   spaces: { before: boolean; after: boolean }
   /** Made in a visual's viewer, which keeps the keyboard when the editor closes. */
   away: boolean
+  /** Closed by a click elsewhere with nothing written, it takes its quote with it. */
+  emptyGoes: boolean
 }
 
 type Placed = Omit<Editing, 'initial'>
@@ -87,7 +89,7 @@ export type ChatQuotesInput = {
   openPage?: (url: string) => void
 }
 
-type CiteOptions = { above?: boolean; away?: boolean }
+type CiteOptions = { above?: boolean; away?: boolean; emptyGoes?: boolean }
 
 export type ChatQuotes = {
   /**
@@ -212,6 +214,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
         anchor: options?.above
           ? { left: anchor.left, bottom: anchor.top, above: anchor.top }
           : { left: anchor.left, bottom: anchor.bottom },
+        emptyGoes: options?.emptyGoes ?? false,
         fresh: true,
         spaces: { before: lead, after: true },
         away: options?.away ?? false,
@@ -277,6 +280,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
       if (away) return
       latest.current.pendingCaretRef.current =
         spaces.before && draft[quote.from - 1] === ' ' ? quote.from - 1 : quote.from
+      emptyGoes: false,
     },
     [],
   )
@@ -372,7 +376,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
     () => ({
       subscribe: visualStore.subscribe,
       read: visualStore.read,
-      comment: (citation, anchor) => cite(citation, anchor, { away: true }),
+      comment: (citation, anchor, options) => cite(citation, anchor, { away: true, ...options }),
       edit: (token, from, options) => edit(token, from, true, options?.fresh),
       send: () => sendRef.current(),
     }),
@@ -472,6 +476,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
 
 /** The draft with a quote's token at the caret, and where the caret goes after it. */
 function withTokenAt(
+      emptyGoes={editing.emptyGoes}
   draft: string,
   token: string,
   caret: number | undefined,

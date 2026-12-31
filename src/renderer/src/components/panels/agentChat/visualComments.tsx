@@ -43,6 +43,10 @@ import { VisualCommentsContext, type VisualComment, type VisualCommentState } fr
 // answers itself, such as a file link, is left to it. One inside a page's frame
 // never reaches this page, so the frame hands on its place (`onRightClick`).
 //
+// A double-click on a drawing or a picture starts the comment at once. In a
+// document or a page it selects a word, as it does anywhere else, and in a
+// visual that runs a script it is the script's.
+//
 // Outside a chat, or in one that cannot take quotes, there is nothing to
 // comment into and the viewer offers none of this.
 
@@ -54,8 +58,8 @@ export type PickOnVisual = (
 
 type Point = { x: number; y: number }
 
-/** Leaves the comment that a right-click was for, once its menu item is chosen. */
-export type LeaveComment = () => void
+/** Leaves the comment that a right-click or a double-click was for. */
+export type LeaveComment = (options?: { emptyGoes: boolean }) => void
 
 /** What a right-click can copy: each is null where there is none. */
 type Copyable = {
@@ -98,11 +102,15 @@ export function useVisualComments(
   visual: CommentedVisual,
   onClose: () => void,
   pick?: PickOnVisual,
+  /** Whether a double-click on it starts a comment there: not where it selects a word. */
+  byDoubleClick = true,
 ): {
   actions: ReactNode
   layer: ReactNode
   /** Opens the menu for a right-click in a frame, at a point of the window. */
   onRightClick?: (at: Point) => void
+  /** Starts a comment for a double-click in a frame, at a point of the window. */
+  onDoubleClick?: (at: Point) => void
   /** What a menu's own "Leave a comment" does, asked for at the right-click. */
   commentAt?: (at: Point) => LeaveComment | null
 } {
@@ -149,7 +157,7 @@ export function useVisualComments(
     if (!chat || !share) return null
     // Asked now and not when the item is chosen: the visual may have moved on by then.
     const found = pick ? pick(share, at) : Promise.resolve(null)
-    return () =>
+    return (options) =>
       void found.then((answer) => {
         const box = layerRef.current?.getBoundingClientRect()
         if (!box) return
@@ -158,6 +166,7 @@ export function useVisualComments(
         chat.comment(
           visualCitation(visual, { spot: visualSpot(share, WHOLE), pick: answer?.pick ?? null }),
           clearOfPin(now),
+          ...(options ? [options] : []),
         )
       })
   }
@@ -202,17 +211,34 @@ export function useVisualComments(
       },
     })
   }
-  // On the document, so that whatever in the visual answers a right-click has done so first.
-  const heard = useRef(onContextMenu)
+  const onDoubleClick = (at: Point) => commentAt(at)?.({ emptyGoes: true })
+  const onDoubleClicked = (event: globalThis.MouseEvent) => {
+    const layer = layerRef.current
+    const area = layer?.parentElement
+    if (!byDoubleClick || !layer || !area || event.defaultPrevented || !(event.target instanceof Element)) return
+    // With Comment on the layer takes the clicks itself, and a pin or a link answers its own.
+    if (!area.contains(event.target) || layer.contains(event.target) || event.target.closest('a, button')) return
+    event.preventDefault()
+    // The press selected the word under it, which nobody asked for.
+    document.getSelection()?.removeAllRanges()
+    onDoubleClick({ x: event.clientX, y: event.clientY })
+  }
+  // On the document, so that whatever in the visual answers a click has done so first.
+  const heard = useRef({ onContextMenu, onDoubleClicked })
   useEffect(() => {
-    heard.current = onContextMenu
+    heard.current = { onContextMenu, onDoubleClicked }
   })
   const inChat = chat !== null
   useEffect(() => {
     if (!inChat) return
-    const listener = (event: globalThis.MouseEvent) => heard.current(event)
-    document.addEventListener('contextmenu', listener)
-    return () => document.removeEventListener('contextmenu', listener)
+    const contextMenu = (event: globalThis.MouseEvent) => heard.current.onContextMenu(event)
+    const doubleClick = (event: globalThis.MouseEvent) => heard.current.onDoubleClicked(event)
+    document.addEventListener('contextmenu', contextMenu)
+    document.addEventListener('dblclick', doubleClick)
+    return () => {
+      document.removeEventListener('contextmenu', contextMenu)
+      document.removeEventListener('dblclick', doubleClick)
+    }
   }, [inChat])
 
   if (!chat) return { actions: null, layer: null }
@@ -251,6 +277,7 @@ export function useVisualComments(
       </>
     ),
     onRightClick: (at) => onRightClick(at),
+    ...(byDoubleClick ? { onDoubleClick } : {}),
     commentAt,
     layer: (
       <CommentLayer

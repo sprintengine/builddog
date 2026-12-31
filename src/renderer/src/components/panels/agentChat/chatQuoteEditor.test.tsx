@@ -64,3 +64,38 @@ test('a quote comment reopens with the caret after what was written', async () =
   act(() => root.unmount())
   host.remove()
 })
+
+test('a comment that a double-click started goes when nothing was typed, and is kept once something is', async () => {
+  const React = await import('react')
+  const { act } = React
+  const { createRoot } = await import('react-dom/client')
+  const { QuoteCommentEditor } = await import('./chatQuotes')
+  const after = async (typed: string, emptyGoes: boolean) => {
+    const heard: string[] = []
+    const host = document.body.appendChild(document.createElement('div'))
+    const root = createRoot(host)
+    await act(async () =>
+      root.render(
+        <QuoteCommentEditor
+          n={1}
+          initial={typed}
+          anchor={{ left: 10, bottom: 10 }}
+          emptyGoes={emptyGoes}
+          onSave={(comment) => heard.push(`saved ${comment}`)}
+          onCancel={() => heard.push('gone')}
+        />,
+      ),
+    )
+    await act(async () => {
+      for (const type of ['pointerdown', 'mousedown'])
+        host.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }))
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    await act(async () => root.unmount())
+    host.remove()
+    return heard
+  }
+  assert.deepEqual(await after('', true), ['gone'])
+  assert.deepEqual(await after('Too small', true), ['saved Too small'])
+  assert.deepEqual(await after('', false), ['saved '])
+})

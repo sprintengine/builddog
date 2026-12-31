@@ -39,6 +39,7 @@ export type VisualViewerFrame = (
   onHeight: (height: number) => void,
   pickerRef: VisualPickerRef,
   onRightClick: ((at: { x: number; y: number }) => void) | undefined,
+  onDoubleClick: ((at: { x: number; y: number }) => void) | undefined,
 ) => ReactNode
 
 /** The header action that opens a drawn visual larger. */
@@ -135,7 +136,7 @@ export function VisualViewer({
         >
           {/* Scaled as a whole: the frame inside keeps the width it was laid out at. */}
           <div style={{ width, transform: `scale(${scale})`, transformOrigin: '0 0' }}>
-            {frame(onHeight, pickerRef, comments.onRightClick)}
+            {frame(onHeight, pickerRef, comments.onRightClick, comments.onDoubleClick)}
           </div>
           {comments.layer}
         </div>

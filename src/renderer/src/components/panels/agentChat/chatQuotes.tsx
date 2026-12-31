@@ -219,12 +219,14 @@ export function QuotePopover({
  * nothing typed, a quote just made goes with it, since Escape on the editor
  * that opened with it is changing one's mind about the quote. Once something
  * was typed Escape keeps it, as a click anywhere else does, because there is
- * no way to get lost words back.
+ * no way to get lost words back. With `emptyGoes`, a click elsewhere takes an
+ * empty one back too.
  */
 export function QuoteCommentEditor({
   n,
   initial,
   anchor,
+  emptyGoes = false,
   onSave,
   onCancel,
 }: {
@@ -232,6 +234,7 @@ export function QuoteCommentEditor({
   initial: string
   /** Opens under `bottom`, or over `above` when it is given and there is room there. */
   anchor: { left: number; bottom: number; above?: number }
+  emptyGoes?: boolean
   onSave: (comment: string, send: boolean) => void
   onCancel: () => void
 }): JSX.Element {
@@ -273,7 +276,9 @@ export function QuoteCommentEditor({
       {...(anchor.above !== undefined ? { above: anchor.above - OVERLAY_GAP } : {})}
       ariaLabel={appCopy.panels.agentChat.chatQuotes.commentOnQuote(n)}
       popupRole="dialog"
-      onClose={() => finish(() => onSave(valueRef.current, false))}
+      onClose={() =>
+        finish(() => (emptyGoes && !valueRef.current.trim() ? onCancel() : onSave(valueRef.current, false)))
+      }
     >
       <div data-quote-editor={n} className="flex w-[20rem] max-w-[calc(100vw-2rem)] flex-col gap-1 p-2">
         <Textarea
