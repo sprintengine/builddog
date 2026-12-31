@@ -130,9 +130,11 @@ import {
   type NewChatDraft,
   type NewChatDraftImage,
   type SentNewChatDraft,
+  currentNewChatDraftId,
   holdsWords,
   sentNewChatDraft,
 } from './newChatDraft'
+import { containerSetupOf, setContainerSetup, useContainerSetup } from './containerSetups'
 import {
   heldTabDraft,
   holdTabLaunch,
@@ -966,8 +968,8 @@ export default function NewAgentPanel({
     [editing, scheduleLayoutTemplateId, lastLayoutTemplateId, setLastLayoutTemplate],
   )
   const pickedLayoutTemplateId = layoutTemplateChoice.pickedId
-  const [freshPlace, setFreshPlace] = React.useState<ContainerHost | null>(null)
-  const freshPicked = React.useRef(false)
+  const [freshPlace, setFreshPlace] = React.useState<ContainerHost | null>(draft?.container ?? null)
+  const freshPicked = React.useRef(draft?.container !== undefined)
   // While the machine is asked which CLIs it has, it offers the ones that it
   // had last time, so the picker does not change under the person.
   const cliMachine = remoteTarget?.target.route ?? (isWslHostId(hostId) && windowHasStudio() ? hostId : null)
@@ -1240,10 +1242,13 @@ export default function NewAgentPanel({
   const [launchingHere, setRemoteLaunching] = React.useState(false)
   // A tab that was left and opened again is still waiting on what it sent.
   const tabStarting = React.useSyncExternalStore(subscribeTabLaunches, () => Boolean(tabId && tabLaunchStarting(tabId)))
-  const remoteLaunching = launchingHere || tabStarting
   // A fresh container being set up for the chat, step by step, and why it failed if it did:
-  // shown in the space above the box from the Enter that starts it.
-  const [containerSetup, setContainerSetup] = React.useState<{ steps: string[]; failed: string | null } | null>(null)
+  // shown in the space above the box from the Enter that starts it. It is the draft's, so that
+  // New chat left and opened again on that draft still shows it, and waits for it.
+  const ownSetupKey = React.useId()
+  const setupKeyNow = () => (draftKey ? currentNewChatDraftId(draftKey) : ownSetupKey)
+  const containerSetup = useContainerSetup(setupKeyNow)
+  const remoteLaunching = launchingHere || tabStarting || containerSetup?.failed === null
   const remoteCapable = Boolean(onLaunchRemote)
   const joinsChat = Boolean(inChat)
   // The remembered machine is applied once: in the first render when the
@@ -1699,6 +1704,7 @@ export default function NewAgentPanel({
       // moment: the offer waits on the engine list, and a draft must not turn
       // into a chat because it was written before that arrived.
       schedule: mode === 'scheduled' ? { cron, once } : null,
+      ...(freshPicked.current ? { container: freshPlace } : {}),
     })
   }, [
     draftKey,
@@ -1713,6 +1719,7 @@ export default function NewAgentPanel({
     mode,
     cron,
     once,
+    freshPlace,
   ])
 
   const insertPromptPath = (dropped: string) => {
@@ -2624,7 +2631,18 @@ export default function NewAgentPanel({
     if (!chatHasMessage(text)) return
     const fresh = containerMenu?.fresh.selected ?? null
     // A container that failed to set up is said until the next start, of any chat.
-    if (!remoteLaunching) setContainerSetup(null)
+    const setupKey = setupKeyNow() ?? ownSetupKey
+    if (!remoteLaunching) setContainerSetup(setupKey, null)
+    // A container picked is never swapped for this computer without the person knowing.
+    if (freshPlace && !fresh && !extensionMode) {
+      const words = appCopy.workspace.agentComposer.containerMenu
+      if (containerMenu) warn(words.theContainerIsNotReady, words.tryAgainOrPickAnotherPlace)
+      else {
+        warn(words.containersAreOff, words.sendAgainToStartOnThisComputer)
+        setFreshPlace(null)
+      }
+      return
+    }
     if (fresh) {
       const confirm = buildLaunchConfirm(selection)
       const words = appCopy.workspace.agentComposer.containerMenu
@@ -2642,7 +2660,7 @@ export default function NewAgentPanel({
       const folder = workspaceRoot && !projectless ? workspaceRoot : null
       // Said at once, so that the Enter is seen to have started it; the machine's own steps follow.
       const first = words.settingUpAFreshContainerOn(fresh.where)
-      setContainerSetup({ steps: [first], failed: null })
+      setContainerSetup(setupKey, { steps: [first], failed: null })
       // Asked of this computer's own server, which asks the shell to make the
       // container, clone the project there and start the chat in it.
       launchRemotely({
@@ -2653,17 +2671,22 @@ export default function NewAgentPanel({
         container: { place: fresh.place },
         // A failure comes with no steps of its own: the ones already shown stay above it.
         onContainerSetup: ({ steps, failed }) =>
-          setContainerSetup((shown) => ({
-            steps: steps.length > 0 ? steps : (shown?.steps ?? [first]),
+          setContainerSetup(setupKey, {
+            steps: steps.length > 0 ? steps : (containerSetupOf(setupKey)?.steps ?? [first]),
             failed: failed ?? null,
-          })),
+          }),
         ...(folder !== null ? { folder } : { noProject: true as const }),
         remoteWorkspaceId: '',
         remoteWorkspaceName: folder !== null ? basename(folder) : fresh.where,
         remoteWorkspaceRoot: null,
         branch: null,
         remoteRepository: null,
-      }).catch(() => {})
+      })
+        .catch(() => {})
+        // Started, so there is nothing more to say; a failure stays until the next start.
+        .finally(() => {
+          if (containerSetupOf(setupKey)?.failed === null) setContainerSetup(setupKey, null)
+        })
       return
     }
     // A shell beside another machine's chat is the host's to open, on that machine.
@@ -3689,7 +3712,7 @@ export default function NewAgentPanel({
             onRetry={() => launch(prompt)}
             onWithoutContainer={() => {
               containerMenu?.pick(null)
-              setContainerSetup(null)
+              setContainerSetup(setupKeyNow() ?? ownSetupKey, null)
               promptRef.current?.focus()
             }}
           />

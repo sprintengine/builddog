@@ -1518,6 +1518,86 @@ test('NewAgentPanel launch paths', async () => {
     )
 
     await check(
+      'New chat left while its container is set up comes back to the setup, and starts nothing twice',
+      async () => {
+        seedStore()
+        const drafts = await import('./newChatDraft')
+        drafts.resetNewChatDraftsForTests()
+        const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+        api.containersEnabled = true
+        api.sshEnvironmentsList = async () => []
+        api.containerDockerStatus = async () => ({ state: 'ready', words: '', imageReady: true, canStart: null })
+        forgetPlaceAnswer(api, { kind: 'local' })
+        const sent: Array<{
+          container?: unknown
+          onContainerSetup: (setup: { steps: string[]; failed?: string }) => void
+          done: () => void
+        }> = []
+        const props = scheduleProps({
+          draftKey: 'window-a',
+          onLaunchRemote: (launch: (typeof sent)[number]) =>
+            new Promise<void>((resolve) => sent.push({ ...launch, done: resolve })),
+        })
+        const ready = (view: Harness) => !(sendOf(view) as HTMLButtonElement).disabled
+        try {
+          const first = await render(props)
+          await settle()
+          await click((await openOptions(first))!.querySelector('[data-composer-container="true"]')!)
+          await settle()
+          await click(dom.window.document.querySelector('[data-container-fresh="local"]')!)
+          await settle()
+          await typePrompt(first, 'Upgrade the bundler.')
+          await click(sendOf(first)!)
+          assert.deepEqual(sent[0]?.container, { place: { kind: 'local' } })
+          first.unmount()
+          sent[0]!.onContainerSetup({ steps: ['Cloning the project…'] })
+
+          const back = await render(props)
+          await settle()
+          assert.match(back.text(), /Cloning the project…/u, 'the setup is shown where it has got to')
+          assert.equal(ready(back), false, 'and the message cannot be sent again')
+          await pressEnter(back)
+          assert.equal(sent.length, 1)
+          assert.equal(back.launches.length, 0, 'nor started on this computer')
+          back.unmount()
+
+          // It fails while the person is away: the next look says so, and Try again asks for a container.
+          sent[0]!.onContainerSetup({ steps: [], failed: 'Docker stopped.' })
+          sent[0]!.done()
+          await settle()
+          const failed = await render(props)
+          await settle()
+          assert.match(failed.text(), /Docker stopped\./u)
+          assert.ok(ready(failed))
+          await click(sendOf(failed)!)
+          assert.equal(sent.length, 2)
+          assert.deepEqual(sent[1]?.container, { place: { kind: 'local' } }, 'still in a container')
+          assert.equal(failed.launches.length, 0)
+          sent[1]!.done()
+          await settle()
+          assert.doesNotMatch(failed.text(), /Setting up a fresh container/u, 'a chat that started leaves no setup')
+          failed.unmount()
+
+          // Docker no longer answers: the chat is refused, never started on this computer.
+          api.containerDockerStatus = async () => ({ state: 'stopped', words: '', imageReady: false, canStart: null })
+          forgetPlaceAnswer(api, { kind: 'local' })
+          const stopped = await render(props)
+          await settle()
+          await click(sendOf(stopped)!)
+          assert.equal(stopped.launches.length, 0)
+          assert.equal(sent.length, 2)
+          stopped.unmount()
+        } finally {
+          delete api.containersEnabled
+          delete api.sshEnvironmentsList
+          delete api.containerDockerStatus
+          drafts.resetNewChatDraftsForTests()
+          resetRememberedMachineForTests()
+        }
+      },
+    )
+
+    await check(
       '"+" ▸ Container: a container is a machine, picked from its page or the machine chip, the cube takes the machine chip\'s place, and nothing makes one by hand',
       async () => {
         seedStore()

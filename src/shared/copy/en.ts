@@ -19612,6 +19612,10 @@ export const en = {
         freshChipLabel: (where: string) => `A fresh container, on ${where}`,
         onlyAChatRunsInAFreshContainer: 'Only a chat runs in a fresh container',
         pickAChatOrThisComputer: 'Pick a chat, or run this one on this computer.',
+        theContainerIsNotReady: 'A fresh container can’t be made yet',
+        tryAgainOrPickAnotherPlace: 'Docker hasn’t answered. Try again in a moment, or pick where this chat runs.',
+        containersAreOff: 'Containers aren’t available here any more',
+        sendAgainToStartOnThisComputer: 'Send it again to start the chat on this computer instead.',
         removeTheAttachedFilesPicturesAndSkills:
           'Remove the attached files, pictures and skills, or run the chat on this computer.',
         // The first line that New chat shows once Enter starts a fresh container, before its machine says a step.

@@ -487,7 +487,9 @@ drawn under the create's command id (`src/renderer/src/components/workspace/mana
 its pane in the starting pane's. A refusal takes the row away and opens New chat again on the draft, or keeps the draft
 in Drafts when the person has moved on. A fresh container keeps New chat open on its setup steps instead, and its chat
 opens there only if New chat still shows the draft that it was sent from. The answer to a container or a schedule
-forgets that draft alone, and only while it says what was sent (`sentNewChatDraft` in `newChatDraft.ts`). The phone
+forgets that draft alone, and only while it says what was sent (`sentNewChatDraft` in `newChatDraft.ts`). The setup is
+the draft's (`containerSetups.ts`), so New chat opened again on it shows the steps and holds the send, and a container
+that fails while the person is elsewhere says so as a toast. The phone
 shows the same chat as starting over New (`StartingChatScreen` in
 `mobile/src/features/conversations/ConversationScreen.tsx`, `routesAfterRefusedStart` in
 `mobile/src/features/conversations/launchLogic.ts`), for a chat with no pictures or files. Tests:

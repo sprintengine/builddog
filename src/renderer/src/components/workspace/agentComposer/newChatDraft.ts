@@ -1,5 +1,6 @@
 import type { WorkspaceSkill } from '../../../../../shared/electron-api'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
+import { parseContainerHost, type ContainerHost } from '../../../../../shared/containers'
 import type { AgentCli } from '../../../../../shared/workspace'
 import type { AgentComposerConnector, AgentComposerSelection } from './useAgentComposer'
 import { indexedDbImageVault, memoryImageVault, type PromptStashImageVault } from '../../panels/agentChat/promptStash'
@@ -65,6 +66,11 @@ export type NewChatDraft = {
    * or null for a chat.
    */
   schedule?: NewChatDraftSchedule | null
+  /**
+   * Where the chat gets a fresh container of its own, or null for none. Absent
+   * until it is picked, which leaves it to the default in Settings.
+   */
+  container?: ContainerHost | null
 }
 
 /** A scheduled agent's draft schedule: a cron, or one moment (`once`, epoch ms) instead of its repeats. */
@@ -170,6 +176,7 @@ function fromStored(stored: StoredDraft): NewChatDraft {
     skills: Array.isArray(stored.skills) ? stored.skills : [],
     mcpServers: Array.isArray(stored.mcpServers) ? stored.mcpServers : [],
     schedule: storedSchedule(stored.schedule),
+    ...(stored.container ? { container: parseContainerHost(stored.container) ?? undefined } : {}),
     // Bytes follow from the vault; until they do an image is not shown.
     images: [],
   }

@@ -108,6 +108,7 @@ function harness(sent: RemoteNewChatLaunch = launch) {
       if (shown) newChatOpen = false
       return shown
     },
+    newChatShows: (draftId) => newChatOpen && currentNewChatDraftId(WINDOW) === draftId,
     showStarting: (starting) => {
       inFront = starting
       calls.push('show starting')
@@ -426,6 +427,26 @@ test("a person who left New chat for another chat stays there when the container
   assert.deepEqual(draftWords(), [], 'the draft was sent, so it is not offered again')
   assert.deepEqual(chat.opened, [])
   assert.equal(chat.toasts[0]?.tone, 'good')
+})
+
+test('a container that fails says so in New chat, and as a toast to a person who has left it', async () => {
+  const told: Array<string | undefined> = []
+  const failing = { ...inContainer, onContainerSetup: (setup: { failed?: string }) => void told.push(setup.failed) }
+  const refusal: EnvironmentChatCreated = { ok: false, code: 'container_failed', message: 'Docker stopped.' }
+  const staying = harness(failing)
+  staying.answer(refusal)
+  await answered()
+  assert.deepEqual(told, ['Docker stopped.'])
+  assert.deepEqual(staying.toasts, [], 'the steps on screen say it')
+
+  const left = harness(failing)
+  left.parkNewChat()
+  left.answer(refusal)
+  await answered()
+  assert.equal(left.toasts.length, 1)
+  assert.equal(left.toasts[0]?.tone, 'error')
+  assert.match(left.toasts[0]?.description ?? '', /Docker stopped\. Your message is in Drafts\./u)
+  assert.deepEqual(draftWords(), ['Fix the login redirect'])
 })
 
 test('a folder that a WSL or fresh-container chat started in is kept as a project; another machine keeps its own', async () => {

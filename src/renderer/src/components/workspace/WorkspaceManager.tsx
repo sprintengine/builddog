@@ -3807,6 +3807,7 @@ export default function WorkspaceManager() {
         create: createEnvironmentChat,
         closeNewChat: closeNewChatPanel,
         closeSentNewChat,
+        newChatShows,
         showStarting: (starting) => {
           startingElsewhereChunk.preload()
           setStartingInFront(starting)
@@ -3831,7 +3832,15 @@ export default function WorkspaceManager() {
         },
         rememberLayout: rememberLaunchedLayout,
       }),
-    [closeNewChatPanel, closeSentNewChat, openEnvironmentChatAt, recordProjectUse, showNewChatPanel, workspaceWindowId],
+    [
+      closeNewChatPanel,
+      closeSentNewChat,
+      newChatShows,
+      openEnvironmentChatAt,
+      recordProjectUse,
+      showNewChatPanel,
+      workspaceWindowId,
+    ],
   )
 
   // A panel command sent with a workspace id reaches that workspace's panel only.

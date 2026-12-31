@@ -65,6 +65,8 @@ export type EnvironmentNewChatDeps = {
    * since, and close New chat if it shows that draft. Answers whether it did.
    */
   closeSentNewChat: (sent: SentNewChatDraft) => boolean
+  /** Whether New chat is open on this draft. */
+  newChatShows: (draftId: string | null) => boolean
   /** Draw the starting chat in front of the window. */
   showStarting: (starting: StartingInFront) => void
   /** Let the starting chat go, when it is still the one in front. */
@@ -179,6 +181,13 @@ export async function startEnvironmentNewChat(
   // A container that could not be set up is said in New chat, after the steps that it took.
   if (!created.ok && launch.container && launch.onContainerSetup) {
     launch.onContainerSetup({ steps: [], failed: created.message })
+    // A person who has left it meanwhile is told where they are.
+    if (!deps.newChatShows(sent.id))
+      deps.toast({
+        tone: 'error',
+        title: appCopy.workspace.workspaceManager.couldNotStartAChat(launch.machineName),
+        description: appCopy.workspace.workspaceManager.yourMessageIsInDrafts(created.message),
+      })
     return
   }
   if (!created.ok) {
