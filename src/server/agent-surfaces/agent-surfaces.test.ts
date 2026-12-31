@@ -64,11 +64,12 @@ function follow(
   surfaceId: string,
   invoker: AgentSurfaceInvoker | null = { name: null, mayAnswer: true },
   connectionId = 'c1',
+  chat = CHAT,
 ) {
   const pushed: StudioAgentSurfacePush[] = []
   const opened = f.surfaces.open({
     connectionId,
-    chat: CHAT,
+    chat,
     surfaceId,
     invoker: () => invoker,
     push: (p) => pushed.push(p),
@@ -477,4 +478,51 @@ test('an answer with a secret that was held for the agent is not taken back once
     f.withdrawn.map(({ id }) => id),
     ['held-1'],
   )
+})
+
+test('a fork has its chat’s surfaces as they were by then, closed, with what was pressed', async () => {
+  const f = fixture()
+  const forked = { ...CHAT, agentId: 'fork' }
+  const press = async (surfaceId: string) => {
+    const viewer = follow(f, surfaceId)
+    await until(() => viewer.state())
+    viewer.press('go', 'deploy')
+    await f.surfaces.settled()
+  }
+  for (const [surfaceId, mode] of [
+    ['answered', 'ask'],
+    ['pressed', 'show'],
+    ['unanswered', 'ask'],
+  ] as const)
+    await f.surfaces.show(CHAT, { surfaceId, components: COMPONENTS, data: {}, mode })
+  f.setRunning(true)
+  await press('answered')
+  await press('pressed')
+  const at = Date.now()
+  while (Date.now() === at) await tick()
+  await press('unanswered')
+  await f.surfaces.show(CHAT, { surfaceId: 'later', components: COMPONENTS, data: {}, mode: 'ask' })
+  const sent = f.delivered.length
+
+  await f.surfaces.fork(CHAT, forked, at)
+  const there = async (surfaceId: string) => {
+    const viewer = follow(f, surfaceId, undefined, surfaceId, forked)
+    await until(() => viewer.pushed.length)
+    await f.surfaces.settled()
+    viewer.press('go', 'deploy')
+    await f.surfaces.settled()
+    return viewer
+  }
+  for (const surfaceId of ['answered', 'pressed']) {
+    const state = (await there(surfaceId)).state()
+    assert.ok(state?.type === 'state' && state.state === 'closed' && state.choice?.label === 'Deploy', surfaceId)
+  }
+  // It was answered in its own chat after the point that was forked at.
+  const unanswered = await there('unanswered')
+  assert.deepEqual(unanswered.state(), { type: 'state', state: 'closed' })
+  assert.equal(unanswered.refusals().length, 1)
+  assert.equal((await there('later')).pushed.at(-1)?.type, 'unavailable')
+  assert.equal(f.delivered.length, sent, 'no press in the fork reaches an agent')
+  // The chat that was forked goes on with its own.
+  assert.equal((await f.surfaces.pack(CHAT)).packed.find((each) => each.surfaceId === 'later')?.state, 'open')
 })

@@ -7890,7 +7890,7 @@ export const en = {
         choseOn: (name: string, label: string) => `${name} chose “${label}”.`,
         sent: (label: string) => `Sent “${label}” to the agent.`,
         sentWaiting: (label: string) => `Sent “${label}”. The agent sees it when it finishes.`,
-        closed: 'The agent closed this.',
+        closed: 'This is closed.',
         loading: 'Opening…',
         actionTooLarge: 'That was too much to send to the agent at once.',
         tooLarge: 'This is too big to show here.',

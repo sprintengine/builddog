@@ -274,8 +274,11 @@ const pressOf = (press: StudioAgentSurfacePress): StudioAgentSurfacePress => ({
 function statePush(record: SurfaceRecord): StudioAgentSurfacePush {
   if (record.state === 'answered' && record.choice)
     return { type: 'state', state: 'answered', choice: pressOf(record.choice) }
-  if (record.state === 'closed')
-    return { type: 'state', state: 'closed', ...(record.choice ? { choice: pressOf(record.choice) } : {}) }
+  if (record.state === 'closed') {
+    // A shown surface has no answer, but its last press says what the person did with it.
+    const pressed = record.choice ?? record.sent
+    return { type: 'state', state: 'closed', ...(pressed ? { choice: pressOf(pressed) } : {}) }
+  }
   return { type: 'state', state: 'open', mode: record.mode, ...(record.sent ? { sent: pressOf(record.sent) } : {}) }
 }
 
@@ -806,6 +809,24 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
         if (await entryOf(chat, surface.surfaceId)) continue
         await keepNew(hold(key, { version: RECORD_VERSION, chat, ...surface, revision: 1, updatedAt: now() }))
       }
+    },
+
+    /**
+     * Give a fork the surfaces that its chat had by the time that it was
+     * forked at. They are closed, since the question of each is the first
+     * chat's to answer, and they show what was pressed by then.
+     */
+    async fork(from: AgentSurfaceChat, to: AgentSurfaceChat, until: number): Promise<void> {
+      const { packed } = await this.pack(from, Number.POSITIVE_INFINITY)
+      const copies = packed
+        .filter((surface) => surface.createdAt <= until)
+        .map(({ choice, sent, ...surface }): MovedSurface => ({
+          ...surface,
+          state: 'closed',
+          ...(choice && choice.at <= until ? { choice } : {}),
+          ...(sent && sent.at <= until ? { sent: pressOf({ ...sent, waiting: false }) } : {}),
+        }))
+      await this.unpack(to, copies)
     },
 
     /** Delete a chat's surfaces, as its transcript is deleted for good. */

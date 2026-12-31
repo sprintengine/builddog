@@ -841,7 +841,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     secretMask,
     // Set below, once what it stands on is built; no chat starts before then.
     chatAway: (chat) => chatTransfers.away(chat),
-    chatForked: (from, to, until) => artifacts.fork(from, to, until),
+    chatForked: async (from, to, until) => {
+      await Promise.all([artifacts.fork(from, to, until), agentSurfaces.fork(from, to, until)])
+    },
     transcriptDeleted: (chat) => agentSurfaces.remove(chat),
     beforeSessionStart: beforeChatSessionStart({
       noteAgentLaunch: () => noteAgentLaunch(),

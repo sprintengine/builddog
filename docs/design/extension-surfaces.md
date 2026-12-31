@@ -1129,7 +1129,9 @@ The surface is a record of its chat, kept in the data folder's database
 gave it, the newest 2,000 kept). It is deleted when the chat's transcript is
 deleted for good. The secrets that a person saved for their agents are masked
 in what is kept and in what is drawn, as they are in an artifact, while an
-answer reaches its agent as the person gave it. A chat that moves to another machine takes its
+answer reaches its agent as the person gave it. A fork gets the surfaces that
+its chat had by the point that it was forked at, closed, with what was pressed
+by then, so that no question is answered twice. A chat that moves to another machine takes its
 surfaces along, up to 16 MB with the newest first, and the person and the agent
 are told which ones stayed behind. Every client that follows the chat draws the
 same surface, after a reconnect, on a paired machine and in a browser tab. A

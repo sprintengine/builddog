@@ -637,7 +637,7 @@ export type ConversationRuntimeOptions = {
   starterInvoker?: (starter: AgentStarter) => ExtensionInvoker
   /** Why a chat takes no session here, in words: it went to another machine (chat-transfer-domain.ts). */
   chatAway?: (chat: { workspaceId: string; agentId: string }) => Promise<string | null>
-  /** Give a fork what its chat has beside its transcript, as it was at `until`: its artifacts (server/artifacts). */
+  /** Give a fork what its chat has beside its transcript, as it was at `until`: its artifacts and surfaces. */
   chatForked?: (
     from: { workspaceId: string; agentId: string },
     to: { workspaceId: string; agentId: string },
