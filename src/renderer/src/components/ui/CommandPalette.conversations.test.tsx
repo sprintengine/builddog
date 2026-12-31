@@ -26,7 +26,6 @@ const fixtures = vi.hoisted(() => ({
     chatViews: [] as unknown[],
     activeChat: null as string | null,
     workspaceWindows: [] as unknown[],
-    setActiveWorkspaceForWindow: () => {},
     setActiveFile: () => {},
     openExtensionsSurface: () => {},
   },
@@ -142,6 +141,7 @@ async function answer(query: string, hits: Record<string, ConversationSearchHit[
 
 const onStartChatWith = vi.fn()
 const onOpenProject = vi.fn()
+const onSelectWorkspace = vi.fn()
 const onNewProject = vi.fn()
 let root: Root
 let host: HTMLDivElement
@@ -236,6 +236,7 @@ async function render(
         onRunCommand={() => false}
         onStartChatWith={onStartChatWith}
         onOpenRemoteConnections={() => {}}
+        onSelectWorkspace={onSelectWorkspace}
         {...(options.onOpenEnvironmentChat ? { onOpenEnvironmentChat: options.onOpenEnvironmentChat } : {})}
         projects={options.projects}
         onOpenProject={onOpenProject}
@@ -412,29 +413,22 @@ test("another environment's chat is one row from its environment's list, and a r
 // sidebar's are: named as the list names them, and only the ones this window
 // holds. A record the list does not name is no row.
 test("this computer's chats are rows from its own Studio's list, the ones this window holds", async () => {
-  const selected: Array<[string, string]> = []
-  fixtures.state.setActiveWorkspaceForWindow = ((windowId: string, id: string) =>
-    void selected.push([windowId, id])) as never
   fixtures.environmentRows = [
     localRow({ ...workspaces[0]!, name: 'Renamed on the phone' }),
     localRow({ ...workspaces[2]!, id: 'ws-9' as WorkspaceId, name: 'Forecast in another window' }),
   ]
-  try {
-    await render('all')
-    await type('forecast')
-    await answer('forecast', {})
-    expect(row('Forecast page')).toBeUndefined()
-    expect(row('Forecast in another window')).toBeUndefined()
-    await type('renamed')
-    await answer('renamed', {})
-    const renamed = row('Renamed on the phone')!
-    expect(renamed.id).toBe('palette-option-switch-ws-1')
-    expect(options().some((option) => option.textContent?.includes('Pull requests to land'))).toBe(false)
-    await act(async () => renamed.click())
-    expect(selected).toEqual([['window-1', 'ws-1']])
-  } finally {
-    fixtures.state.setActiveWorkspaceForWindow = () => {}
-  }
+  await render('all')
+  await type('forecast')
+  await answer('forecast', {})
+  expect(row('Forecast page')).toBeUndefined()
+  expect(row('Forecast in another window')).toBeUndefined()
+  await type('renamed')
+  await answer('renamed', {})
+  const renamed = row('Renamed on the phone')!
+  expect(renamed.id).toBe('palette-option-switch-ws-1')
+  expect(options().some((option) => option.textContent?.includes('Pull requests to land'))).toBe(false)
+  await act(async () => renamed.click())
+  expect(onSelectWorkspace.mock.calls).toEqual([['ws-1']])
 })
 
 test("a thread of another machine's project has no row of its own", async () => {

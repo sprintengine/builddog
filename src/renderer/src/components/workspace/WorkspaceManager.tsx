@@ -3780,8 +3780,7 @@ export default function WorkspaceManager() {
   // One chat of the sidebar brought to the front, whichever machine it is on, as a click on its row opens it.
   const openRailChat = useStableCallback((chat: RailChat) => {
     if (chat.conversation) openRemoteSession(openSpecOfConversation(chat.conversation))
-    else if (!openThreadOfProjectRef.current({ environmentId: ownEnvironmentId, chatId: chat.key }))
-      setActiveWorkspaceForWindow(workspaceWindowId, chat.key)
+    else sidebarSelectWorkspace(chat.key as WorkspaceId)
   })
   // A failure that reaches the log says so in the corner, with Open chat or
   // Open the log, unless the chat on screen already shows it (utils/logEntries.ts).
@@ -4003,8 +4002,6 @@ export default function WorkspaceManager() {
           })
           return true
         }
-        // As a sidebar click on its row: New chat parks, a door gives way.
-        setNewChatPanelState(null)
         openRailChat(nextChat)
         return true
       }
@@ -4014,6 +4011,7 @@ export default function WorkspaceManager() {
           numberedChats(drawnSidebarChatKeys(document), railChatsNow(), windowActiveWorkspaceId),
           windowActiveWorkspaceId,
           commandId === 'workspace.switch.previous' ? -1 : 1,
+          newChatPanelOpen,
         )
         if (!nextChat) return false
         openRailChat(nextChat)
@@ -5586,6 +5584,7 @@ export default function WorkspaceManager() {
             onRunCommand={runPersonCommand}
             onStartChatWith={startChatWith}
             onOpenRemoteConnections={() => openSettings(false, 'remote')}
+            onSelectWorkspace={sidebarSelectWorkspace}
             onOpenEnvironmentChat={sidebarOpenRemoteSession}
             onOpenThread={openOwnThread}
             projects={windowProjects}

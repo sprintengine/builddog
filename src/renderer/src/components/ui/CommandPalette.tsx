@@ -220,6 +220,8 @@ interface Props {
   onStartChatWith: (text: string) => void
   /** Settings, opened on the Remote tab: the machines this one is paired with. */
   onOpenRemoteConnections: () => void
+  /** Open one of this computer's chats as its sidebar row does. */
+  onSelectWorkspace: (id: WorkspaceId) => void
   /** Open another environment's chat as its sidebar row does; the id of the chat here that shows it, or null. */
   onOpenEnvironmentChat?: (spec: RemoteSessionOpenSpec) => string | null
   /** Opens one of this computer's chats beside the project that it is a thread of; null for every other chat. */
@@ -268,6 +270,7 @@ export default function CommandPalette({
   onRunCommand,
   onStartChatWith,
   onOpenRemoteConnections,
+  onSelectWorkspace,
   onOpenEnvironmentChat,
   onOpenThread,
   projects = NO_PROJECTS,
@@ -307,7 +310,6 @@ export default function CommandPalette({
   const [skillsActiveOptionId, setSkillsActiveOptionId] = useState<string | undefined>(undefined)
   // One selector per action, never the whole store: destructuring
   // `useWorkspaceStore()` subscribed the open palette to every store write.
-  const setActiveWorkspaceForWindow = useWorkspaceStore((state) => state.setActiveWorkspaceForWindow)
   const setActiveFile = useWorkspaceStore((state) => state.setActiveFile)
   const openExtensionsSurface = useWorkspaceStore((state) => state.openExtensionsSurface)
   const keybindingSettings = useWorkspaceStore((state) => state.appSettings.keybindings)
@@ -808,7 +810,7 @@ export default function CommandPalette({
             group: 'agents',
             run: () => {
               if (project && onOpenProject) onOpenProject(project)
-              else if (here) setActiveWorkspaceForWindow(workspaceWindowId, row.workspaceId as WorkspaceId)
+              else if (here) onSelectWorkspace(row.workspaceId as WorkspaceId)
               else onOpenEnvironmentChat?.(openSpecOfConversation(row))
               onClose()
             },
@@ -949,12 +951,11 @@ export default function CommandPalette({
     chatFolderPath,
     chatProjectPath,
     openFiles,
-    setActiveWorkspaceForWindow,
+    onSelectWorkspace,
     setActiveFile,
     onClose,
     onRunCommand,
     onOpenRemoteConnections,
-    workspaceWindowId,
     keybindingPlatform,
     keybindingSettings,
     activeScopes,

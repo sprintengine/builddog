@@ -94,6 +94,7 @@ async function openOver(route: string, folderPath: string, scope: 'all' | 'files
         onRunCommand={onRunCommand}
         onStartChatWith={onStartChatWith}
         onOpenRemoteConnections={() => {}}
+        onSelectWorkspace={() => {}}
         workspaceWindowId={'window-1' as WorkspaceWindowId}
         workspaces={[]}
         activeWorkspaceId={key as WorkspaceId}

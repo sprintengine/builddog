@@ -55,10 +55,12 @@ export function getNextChat<Chat extends { layerId: string | null }>(
   chats: readonly Chat[],
   activeLayerId: string | null,
   step: 1 | -1,
+  // Whether New chat stands over the active chat: a lone chat is then somewhere to go.
+  covered = false,
 ): Chat | null {
   const activeIndex = activeLayerId === null ? -1 : chats.findIndex((chat) => chat.layerId === activeLayerId)
   if (activeIndex === -1) return chats[0] ?? null
-  if (chats.length < 2) return null
+  if (chats.length < 2) return covered ? chats[activeIndex]! : null
   return chats[(activeIndex + step + chats.length) % chats.length] ?? null
 }
 
