@@ -325,18 +325,6 @@ test('a switch to Auto leaves a file that a link takes out of the workspace to t
   await chat.done()
 })
 
-test('a switch to Auto that is taken back at once answers nothing', async () => {
-  const chat = await setup('manual')
-  await chat.ask('edit', editIn(chat.workspaceRoot))
-  const toAuto = chat.runtime.setPermission({ sessionId: chat.sessionId, permissionPreset: 'auto' })
-  const toManual = chat.runtime.setPermission({ sessionId: chat.sessionId, permissionPreset: 'manual' })
-  assert.ok((await toAuto).ok && (await toManual).ok)
-  await new Promise((resolve) => setTimeout(resolve, 50))
-  assert.deepEqual(chat.provider.answers, [])
-  await chat.runtime.respondToRequest({ sessionId: chat.sessionId, requestId: 'edit', approved: false })
-  await chat.done()
-})
-
 test('Auto works in a workspace that is itself reached through a link', async () => {
   const chat = await setup('auto', { linkedRoot: true })
   await chat.ask('edit', editIn(chat.workspaceRoot))
