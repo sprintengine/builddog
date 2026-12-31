@@ -183,7 +183,7 @@ export type AgentSurfaceChange = {
 
 export type AgentSurfacesDeps = {
   database: StudioDatabase
-  /** Takes this machine's secrets out of what goes to another one. */
+  /** Takes the secrets that a person gave this machine's agents out of what is kept, shown and sent to another one. */
   mask?: Pick<SecretMask, 'deep'>
   /**
    * Hold a message for the chat's agent, as the person's own words: sent once
@@ -295,6 +295,7 @@ export type AgentSurfaces = ReturnType<typeof createAgentSurfaces>
 export function createAgentSurfaces(deps: AgentSurfacesDeps) {
   const now = deps.now ?? Date.now
   const said = copy.server.agentSurfaces
+  const masked = <T>(value: T): T => deps.mask?.deep(value) ?? value
   const entries = new Map<string, Entry>()
   const loading = new Map<string, Promise<Entry | null>>()
   /** Every viewer by its id, with the surface that it follows once the surface is here. */
@@ -350,6 +351,24 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
     return run
   }
 
+  /**
+   * A record as its row keeps it. The one in memory has the answer as the
+   * person gave it, for its agent. The row has it without secrets, so a held
+   * message that has one is not noted there: read back, the row could not hand
+   * the agent the whole answer, and the message that does must not be taken back.
+   */
+  function stored(record: SurfaceRecord): SurfaceRecord {
+    const { components, data, choice, held, sent, ...rest } = record
+    return {
+      ...rest,
+      components: masked(components),
+      data: masked(data),
+      ...(choice ? { choice: masked(choice) } : {}),
+      ...(held && masked(held.text) === held.text ? { held } : {}),
+      ...(sent ? { sent: masked(sent) } : {}),
+    }
+  }
+
   async function save(entry: Entry, created = false): Promise<void> {
     entry.record.updatedAt = now()
     entry.saving += 1
@@ -358,7 +377,7 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
         {
           sql: `INSERT INTO agent_surfaces (id, updated_at, body) VALUES (?, ?, ?)
                 ON CONFLICT (id) DO UPDATE SET updated_at = excluded.updated_at, body = excluded.body`,
-          params: [entry.key, entry.record.updatedAt, JSON.stringify(entry.record)],
+          params: [entry.key, entry.record.updatedAt, JSON.stringify(stored(entry.record))],
         },
         // The oldest go once there are more than the bound, checked as a surface is made.
         ...(created
@@ -503,7 +522,7 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
       return answer(said.unreadablePress)
     const source = typeof action.sourceComponentId === 'string' ? action.sourceComponentId : ''
     const choice: AgentSurfaceChoice = {
-      label: labelOf(record.components, source, action.name),
+      label: masked(labelOf(record.components, source, action.name)),
       by: invoker.name,
       at: now(),
       action: action.name,
@@ -565,8 +584,8 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
         surfaceId: input.surfaceId,
         mode: input.mode,
         state: 'open',
-        components: cloneJson(input.components as JsonValue[]) as Record<string, unknown>[],
-        data: cloneJson(input.data),
+        components: masked(cloneJson(input.components as JsonValue[]) as Record<string, unknown>[]),
+        data: masked(cloneJson(input.data)),
         revision: 1,
         createdAt: at,
         updatedAt: at,
@@ -584,7 +603,11 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
       const entry = await entryOf(chat, surfaceId)
       if (!entry) return { ok: false, code: 'not_found', message: said.noSuchSurface(surfaceId) }
       return inTurn(entry, async () => {
-        const next = changed(entry.record, change)
+        const next = changed(entry.record, {
+          components: masked(change.components),
+          data: masked(change.data),
+          patches: change.patches?.map((patch) => ({ ...patch, value: masked(patch.value) })),
+        })
         if (typeof next === 'string') return { ok: false as const, code: 'invalid_arguments', message: next }
         const checked = await checkAgentSurface({ surfaceId, components: next.components, data: next.data })
         if (!checked.ok) return { ok: false as const, code: 'invalid_surface', message: checked.error }
@@ -770,7 +793,7 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
           ...(sent ? { sent } : {}),
           createdAt,
         }
-        packed.push(deps.mask?.deep(moved) ?? moved)
+        packed.push(masked(moved))
       }
       return { packed, missing }
     },

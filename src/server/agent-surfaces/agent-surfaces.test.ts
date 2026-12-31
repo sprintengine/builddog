@@ -7,6 +7,7 @@ import { test } from 'vitest'
 import type { StudioAgentSurfacePush } from '../../../packages/studio-protocol/src/public'
 import type { McpConnectionContext, McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { testDatabaseAt } from '../../../tests/studio-database'
+import { createSecretMask, type SecretMask } from '../agent-secrets/secret-mask'
 import { runGatewayCall } from '../tools/client-tool-gateway'
 import { surfaceSnapshotMessages } from './agent-surface-check'
 import { createAgentSurfaceTools } from './agent-surface-tools'
@@ -31,7 +32,7 @@ const COMPONENTS = [
   { id: 'stop', component: 'Button', text: 'Not now', onPress: { event: { name: 'cancel' } } },
 ]
 
-function fixture(dataDir = mkdtempSync(join(tmpdir(), 'agent-surfaces-'))) {
+function fixture(dataDir = mkdtempSync(join(tmpdir(), 'agent-surfaces-')), mask?: SecretMask) {
   const delivered: Array<{ text: string; source: string }> = []
   const withdrawn: Array<{ id: string; text: string }> = []
   let running = false
@@ -43,6 +44,7 @@ function fixture(dataDir = mkdtempSync(join(tmpdir(), 'agent-surfaces-'))) {
     },
     withdraw: (id, text) => withdrawn.push({ id, text }),
     turnRunning: () => running,
+    ...(mask ? { mask } : {}),
   })
   const tools = new Map(createAgentSurfaceTools({ surfaces }).map((tool) => [tool.name, tool]))
   // A refusal's code and message are read beside the rest of what a call answers.
@@ -399,4 +401,80 @@ test('a deleted chat’s surfaces go with it, for whoever follows or waits on on
     assert.deepEqual((await surfaces.pack(CHAT)).packed, [])
     assert.equal((await surfaces.pack(other)).packed.length, 1)
   }
+})
+
+const SECRET = 'madeUpKey1234567890abcdef'
+/** Everything that the surfaces keep in the database, as text. */
+const keptIn = async (dataDir: string) =>
+  JSON.stringify(await testDatabaseAt(dataDir).all('SELECT * FROM agent_surfaces', []))
+
+test('a saved secret is in no surface that is kept or shown, and its agent still gets the answer that holds one', async () => {
+  const mask = createSecretMask()
+  mask.add(SECRET)
+  const f = fixture(undefined, mask)
+  const components = [...COMPONENTS.slice(0, 1), { id: 'title', component: 'Text', text: `Use ${SECRET}?` }]
+  const drawn = [...components, ...COMPONENTS.slice(2)]
+  assert.equal((await f.call('surface.show', { surfaceId: 'plan', components: drawn, data: { env: SECRET } })).ok, true)
+  const shown = follow(f, 'plan')
+  await until(() => shown.state())
+  await f.surfaces.update(CHAT, 'plan', {
+    components: [{ id: 'title', component: 'Text', text: `Now ${SECRET}` }],
+    patches: [{ path: '/env', value: `new ${SECRET}` }],
+  })
+  await f.surfaces.update(CHAT, 'plan', { data: { env: SECRET } })
+  shown.press('go', 'deploy', { env: SECRET })
+  await f.surfaces.settled()
+  assert.match(f.delivered[0]!.text, new RegExp(SECRET, 'u'))
+
+  // One call that waits takes the answer, and a second reads it again.
+  const asking = f.call('surface.ask', { surfaceId: 'pick', components: COMPONENTS })
+  const asked = follow(f, 'pick')
+  await until(() => asked.state())
+  await tick()
+  asked.press('go', 'deploy', { env: SECRET })
+  assert.deepEqual((await asking).context, { env: SECRET })
+  const again = await f.surfaces.wait(CHAT, 'pick', 0)
+  assert.ok('kind' in again && again.kind === 'answered' && again.choice.context.env === SECRET)
+  await f.surfaces.settled()
+
+  assert.ok(shown.pushed.length > 4 && asked.state())
+  assert.ok(!JSON.stringify([shown.pushed, asked.pushed]).includes(SECRET))
+  const kept = await keptIn(f.dataDir)
+  assert.match(kept, /deploy/u)
+  assert.ok(!kept.includes(SECRET))
+})
+
+test('an answer with a secret that was held for the agent is not taken back once only its masked copy is left', async () => {
+  const mask = createSecretMask()
+  mask.add(SECRET)
+  const f = fixture(undefined, mask)
+  for (const [surfaceId, env] of [
+    ['secret', SECRET],
+    ['plain', 'prod'],
+  ] as const) {
+    await f.surfaces.show(CHAT, { surfaceId, components: COMPONENTS, data: {}, mode: 'ask' })
+    const viewer = follow(f, surfaceId)
+    await until(() => viewer.state())
+    viewer.press('go', 'deploy', { env })
+    await f.surfaces.settled()
+  }
+  assert.match(f.delivered[0]!.text, new RegExp(SECRET, 'u'))
+  assert.ok(!(await keptIn(f.dataDir)).includes(SECRET))
+
+  const restarted = fixture(f.dataDir, mask)
+  for (const surfaceId of ['secret', 'plain']) {
+    const waited = await restarted.surfaces.wait(CHAT, surfaceId, 0)
+    assert.ok('kind' in waited && waited.kind === 'answered')
+  }
+  assert.deepEqual(
+    restarted.withdrawn.map(({ id }) => id),
+    ['held-2'],
+  )
+  // The surfaces that still have the whole answer hand it over, and take the message back.
+  const waited = await f.surfaces.wait(CHAT, 'secret', 0)
+  assert.ok('kind' in waited && waited.kind === 'answered' && waited.choice.context.env === SECRET)
+  assert.deepEqual(
+    f.withdrawn.map(({ id }) => id),
+    ['held-1'],
+  )
 })
