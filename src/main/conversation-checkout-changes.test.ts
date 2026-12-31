@@ -3,14 +3,18 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, test } from 'vitest'
+import { afterEach, test, vi } from 'vitest'
 
 import {
   changedPathsOf,
   createConversationCheckoutChanges,
   type ConversationChangesSaid,
 } from './conversation-checkout-changes'
+import * as branchSteps from './branch-steps'
 import { CHECKPOINT_REFS_PREFIX } from './conversation-checkpoints'
+
+// Counted, with the real git behind it.
+vi.mock('./branch-steps', { spy: true })
 
 // A paired device reading a chat's changes in a real checkout: what the Diff
 // tab here reads, and nothing the change does not list.
@@ -90,6 +94,36 @@ test('a step lists its files, and a file reads as its two sides', async () => {
     step.modified.kind === 'content' && step.modified.content,
     'export const days = 7\nexport const weeks = 52\n',
   )
+})
+
+test('files read one after another list the step once, and an edit made by hand between two of them shows', async () => {
+  const { root } = repository()
+  writeFileSync(join(root, 'notes.md'), 'first\nsecond\n')
+  writeFileSync(join(root, 'fresh.ts'), 'new file\n')
+  const changes = createConversationCheckoutChanges({ checkoutOf: () => root })
+  const listings = vi.mocked(branchSteps.diffBranchSelection)
+  const modified = async (path: string, kind: 'uncommitted' | 'span' = 'uncommitted') => {
+    const read = await changes.file(chat, { kind }, path)
+    return read.ok ? read.modified : read.code
+  }
+
+  await changes.diff(chat, { kind: 'uncommitted' })
+  listings.mockClear()
+  assert.deepEqual(await modified('notes.md'), { kind: 'content', content: 'first\nsecond\n' })
+  assert.deepEqual(await modified('fresh.ts'), { kind: 'content', content: 'new file\n' })
+  assert.equal(listings.mock.calls.length, 0)
+
+  // Nothing watches this checkout, so only the reading itself can notice these.
+  writeFileSync(join(root, 'notes.md'), 'first\nby hand\n')
+  assert.deepEqual(await modified('notes.md'), { kind: 'content', content: 'first\nby hand\n' })
+  writeFileSync(join(root, 'calendar.ts'), 'export const days = 8\n')
+  assert.deepEqual(await modified('calendar.ts'), { kind: 'content', content: 'export const days = 8\n' })
+  writeFileSync(join(root, 'notes.md'), 'first\n')
+  assert.equal(await modified('notes.md'), 'not_found')
+
+  // Another step of the same checkout has its own list.
+  assert.equal(await modified('fresh.ts', 'span'), 'not_found')
+  assert.deepEqual(await modified('fresh.ts'), { kind: 'content', content: 'new file\n' })
 })
 
 test('nothing the change does not list is readable', async () => {
