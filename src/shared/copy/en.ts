@@ -14529,6 +14529,8 @@ export const en = {
         feeds: 'The lists that BuildDog reads from its own hosted feeds.',
         feedEnabled: 'Whether BuildDog reads this feed at all.',
         feedUrl: 'An https address of an internal mirror of this feed to read in its place.',
+        feedFolderUrl:
+          'An https address of a folder on an internal mirror that holds the files of this feed, such as official.json. It is not the address of one file.',
         feedSkillSources: 'The recommended skill sources.',
         feedModelManifest: 'The list of models that each agent CLI offers.',
         feedMarketplace: 'The marketplace of agent plugins.',
@@ -15845,6 +15847,8 @@ export const en = {
         `${file} is not a valid policy. ${count === 1 ? 'One thing is' : `${count} things are`} wrong with it:`,
       valid: (file: string, organization: string, fingerprint: string) =>
         `${file} is a valid policy for ${organization}. Its fingerprint is ${fingerprint}.`,
+      catalogueMirrorIsAFile: (key: string, url: string) =>
+        `Check ${key}: ${url} looks like the address of a file. BuildDog needs the address of the folder that holds official.json and the other files of the extension catalogue, and adds their names itself.`,
       wouldNotStart: 'BuildDog will not start on this machine until the policy is fixed or removed.',
       unmanaged: 'This machine has no managed policy, so BuildDog runs with every feature that it has.',
       managedBy: (organization: string) => `${organization} manages BuildDog on this machine.`,

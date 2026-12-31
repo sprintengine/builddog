@@ -150,7 +150,9 @@ default for a person who has not chosen a value.
 ### Hosted feeds
 
 BuildDog reads a few lists from its own hosted feeds. Each feed can be switched
-off, or pointed at a mirror on your own network that serves the same file.
+off, or pointed at a mirror on your own network that serves the same content.
+For four of the feeds, the address is that of one file. For the extension
+catalogue, it is that of a folder.
 
 | Key                                       | Type          | Default         | What it does                                                                                                                              |
 | ----------------------------------------- | ------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -161,9 +163,18 @@ off, or pointed at a mirror on your own network that serves the same file.
 | `limits.feeds.marketplace.enabled`        | true or false | true            | Whether BuildDog reads the marketplace of agent plugins.                                                                                  |
 | `limits.feeds.marketplace.url`            | https link    | BuildDog's feed | A mirror of the marketplace.                                                                                                              |
 | `limits.feeds.extensionCatalogue.enabled` | true or false | true            | Whether BuildDog reads the extension catalogue. This also stops the list of withdrawn extensions and the updates of installed extensions. |
-| `limits.feeds.extensionCatalogue.url`     | https link    | BuildDog's feed | A mirror of the extension catalogue.                                                                                                      |
+| `limits.feeds.extensionCatalogue.url`     | https link    | BuildDog's feed | A mirror of the extension catalogue. This is the address of a folder, which is described below the table.                                 |
 | `limits.feeds.agentRegistry.enabled`      | true or false | true            | Whether people can install agents from the public registry of the Agent Client Protocol. Off leaves adding an agent by its command.       |
 | `limits.feeds.agentRegistry.url`          | https link    | the registry    | A mirror of the registry's `registry.json`. Its entries still say where each agent is downloaded from.                                    |
+
+A mirror of the extension catalogue is a folder with the same files as
+BuildDog's own: `official.json`, `community.json`, `owners.json`,
+`release-lock.json` and `kill-list.json`, and the pictures that the catalogues
+name by their paths. Give the address of the folder, such as
+`https://mirror.example.com/builddog/extensions/`, and BuildDog adds the name of
+each file. With the address of one file instead, BuildDog can read neither the
+catalogue nor the list of withdrawn extensions. `policy check` warns about an
+address that ends in `.json`.
 
 While any policy is active, the environment variables that would otherwise
 point a feed somewhere else are ignored. Only the policy moves a feed, so a

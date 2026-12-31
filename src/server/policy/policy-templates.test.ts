@@ -122,6 +122,13 @@ test('an ADMX list names its values 1, 2 and so on, and a map keeps the names th
   assert.equal(variables?.hasAttribute('valuePrefix'), false)
 })
 
+test('each feed has an example address of its own, and the extension catalogue’s is a folder', () => {
+  const feeds = (examplePolicy()['limits'] as { feeds: Record<string, { url: string }> }).feeds
+  const urls = Object.values(feeds).map((feed) => feed.url)
+  assert.equal(new Set(urls).size, urls.length, urls.join('\n'))
+  assert.ok(feeds['extensionCatalogue']!.url.endsWith('/'))
+})
+
 test('the ADMX covers every key of the schema', () => {
   const { policies } = admxModel()
   const covered = new Set(policies.map((policy) => policy.displayName))
