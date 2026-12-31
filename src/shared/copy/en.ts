@@ -10679,6 +10679,7 @@ export const en = {
         thatTimeHasPassedPick: 'That time has passed. Pick a later one.',
         didNotScheduleIt: (desktopName: unknown) => `${desktopName} couldn’t schedule it.`,
         theChatDidNotStart: 'The chat didn’t start.',
+        yourMessageIsInNewChat: 'Your message is in New chat.',
         theFileCouldNotBe: 'Couldn’t add the file.',
         thePictureCouldNotBe: 'Couldn’t add the picture.',
         didnTAnswerIsTailscale: (name: unknown) => `${name} didn’t answer. Is Tailscale on for both devices?`,

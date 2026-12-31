@@ -89,6 +89,7 @@ import type { PlaceDesktop, ProjectPlaceRoutes } from "./ProjectPlaceButtons";
 import { useNewChatDesktops, type ProjectChoice } from "./useProjectChoices";
 import { providersByUse, recentSetups, sameSetup, setupsOfChats } from "./recentSetupLogic";
 import { rememberSentPhoto } from "./sentPhotos";
+import { dropUnsentChat, keepUnsentChat, nextUnsentChat } from "./unsentChats";
 import {
   DESKTOP_DEFAULT_LABEL,
   effortLabel,
@@ -265,7 +266,19 @@ export function NewChatScreen({
     offers.schedulesOff === null &&
     target.start.kind !== "none";
 
-  const [prompt, setPrompt] = useState("");
+  // What failed to start after New was closed on it, which New opens with once.
+  const unsentOf = project?.id ?? "";
+  const [unsent] = useState(() => nextUnsentChat(unsentOf));
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    if (unsent) dropUnsentChat(unsentOf, unsent);
+    return () => {
+      closed.current = true;
+    };
+  }, [unsent, unsentOf]);
+
+  const [prompt, setPrompt] = useState(unsent?.text ?? "");
   // The prompt is a draft until Start, so dictation can fill it; the words are
   // read and fixed before anything runs. It is turned into text on this phone
   // or on the desktop that the chat will run on, as Settings says.
@@ -281,7 +294,7 @@ export function NewChatScreen({
   const [finishingDictation, setFinishingDictation] = useState(false);
   // The photos and files the first message carries, in the order added; a
   // file is drawn by its name, a photo by its thumbnail.
-  const [images, setImages] = useState<(PickedImage & { file?: true })[]>([]);
+  const [images, setImages] = useState<(PickedImage & { file?: true })[]>(unsent?.images ?? []);
   const [picking, setPicking] = useState(false);
   // What New read on this desktop and at this place last time, so that it
   // opens whole in its first frame and reads them again behind it
@@ -336,7 +349,7 @@ export function NewChatScreen({
   // Written in this phone's zone, which is the person's.
   const [timezone] = useState(localTimeZone);
   const [scheduled, setScheduled] = useState<PickedSchedule | null>(() =>
-    initialScheduled ? { cron: DEFAULT_SCHEDULE_CRON, once: null } : null,
+    unsent?.scheduled ?? (initialScheduled ? { cron: DEFAULT_SCHEDULE_CRON, once: null } : null),
   );
   // A fresh container of the chat's own on the desktop's computer, picked in
   // the "+" (`chat-containers`). Only where the desktop offers it: behind
@@ -385,7 +398,7 @@ export function NewChatScreen({
   const launching = useRef(false);
   // How far a launch with pictures got, so a retry after a failed upload uses
   // the chat that was started rather than starting another.
-  const photoLaunch = useRef<PhotoLaunchProgress | null>(null);
+  const photoLaunch = useRef<PhotoLaunchProgress | null>(unsent?.progress ?? null);
 
   // The model list is the desktop's, never ours: `cli` and `cliModel` are blind
   // strings to the gateway, so a list kept here would be wrong the day the
@@ -619,6 +632,22 @@ export function NewChatScreen({
   const [photoDone, setPhotoDone] = useState<Record<string, number>>({});
   const photoProgress = (uri: string) => (done: number) => setPhotoDone((held) => ({ ...held, [uri]: done }));
 
+  // A start or a schedule that failed. New says so over the words that it still
+  // holds. Once the person has closed New, a notice says so instead, and the
+  // next New opens with the words. A chat that did start does not come back.
+  const failed = (
+    draft: string,
+    { title, message, code, started, returns }: { title: string; message?: string; code?: string; started?: boolean; returns?: boolean },
+  ) => {
+    setState({ status: "error", message: [title, message].filter(Boolean).join(" "), ...(code ? { code } : {}) });
+    // `returns`: New comes to the front again by itself.
+    if (!closed.current && (inFront.current || returns)) return;
+    if (closed.current && !started)
+      keepUnsentChat(unsentOf, { text: draft, images, scheduled, progress: photoLaunch.current });
+    const kept = started ? undefined : appCopy.phone.conversations.newChatScreen.yourMessageIsInNewChat;
+    toast.show({ title, message: [message, kept].filter(Boolean).join(" "), tone: "error" });
+  };
+
   const scheduleRun = async (paired: MobileSession, draft: string, picked: PickedSchedule, options: { worktree: boolean }) => {
     if (picked.once !== null && picked.once <= Date.now()) {
       setState({ status: "error", message: appCopy.phone.conversations.newChatScreen.thatTimeHasPassedPick });
@@ -650,7 +679,7 @@ export function NewChatScreen({
     });
     if (!result.ok) {
       // Nothing was scheduled, so the words stay where they are.
-      setState({ status: "error", message: result.message ?? appCopy.phone.conversations.newChatScreen.didNotScheduleIt(target.desktopName) });
+      failed(draft, { title: result.message ?? appCopy.phone.conversations.newChatScreen.didNotScheduleIt(target.desktopName) });
       return;
     }
     setState({ status: "editing" });
@@ -733,7 +762,7 @@ export function NewChatScreen({
       );
       photoLaunch.current = launched.progress;
       if (!launched.ok) {
-        setState({ status: "error", message: launched.message, ...(launched.code ? { code: launched.code } : {}) });
+        failed(draft, { title: launched.message, code: launched.code });
         return;
       }
       conversation = launched.conversation;
@@ -747,11 +776,7 @@ export function NewChatScreen({
       const result = await createConversation(launchTarget, { ...launchInput, prompt: text }, { commandId });
       if (!result.ok) {
         // Nothing was started, so the prompt stays where it is, and New comes back to it.
-        setState({
-          status: "error",
-          message: [result.title, result.message].filter(Boolean).join(" "),
-          ...(result.code ? { code: result.code } : {}),
-        });
+        failed(draft, { ...result, returns: true });
         onStartRefused?.(commandId);
         return;
       }
@@ -786,13 +811,13 @@ export function NewChatScreen({
       { onContainerSetup: setSetupSteps },
     );
     if (!result.ok) {
-      setState({ status: "error", message: [result.title, result.message].filter(Boolean).join(" ") });
+      failed(text, result);
       return;
     }
     rememberSetup();
     const environmentId = result.conversation.container?.environmentId;
     if (!environmentId) {
-      setState({ status: "error", message: appCopy.phone.conversations.newChatScreen.didNotSayWhereItsContainer(target.desktopName) });
+      failed(text, { title: appCopy.phone.conversations.newChatScreen.didNotSayWhereItsContainer(target.desktopName), started: true });
       return;
     }
     const deviceId = containerChatDeviceId(target.deviceId, environmentId);
@@ -810,11 +835,11 @@ export function NewChatScreen({
     haptics.tap();
     setPhotoDone({});
     setState({ status: "pending" });
+    let draft = prompt;
     try {
       // Started while the microphone listens: the microphone stops, the start
       // waits for the words it was still hearing to settle, and they go in
       // the prompt rather than reaching the box after it.
-      let draft = prompt;
       if (dictation.state !== "idle") {
         setFinishingDictation(true);
         const spoken = await dictation.finishForSend();
@@ -838,7 +863,7 @@ export function NewChatScreen({
       else await startChat(session, draft, { worktree: worktreeChosen });
     } catch (error) {
       haptics.error();
-      setState({ status: "error", message: errorMessage(error, appCopy.phone.conversations.newChatScreen.theChatDidNotStart) });
+      failed(draft, { title: errorMessage(error, appCopy.phone.conversations.newChatScreen.theChatDidNotStart) });
     } finally {
       launching.current = false;
     }

@@ -172,6 +172,11 @@ so nothing jumps when the chat starts, and the screen of a chat that is
 starting stands on the same painting. The keyboard opens when the box is
 tapped, not on arrival.
 
+A start or a schedule can fail after the person has gone back, most often a
+fresh container that took minutes. A notice then says so, and the next New
+opens with the words, the attachments and the schedule (`unsentChats.ts`). They
+are held in memory, and a chat that did start does not come back.
+
 Over the box, a row of raised pills says where the chat runs: the project,
 Worktree, and the branch (`ComposerStrip.tsx`). The project's pill leads with
 the desktop's mark when there is more than one desktop, and with the

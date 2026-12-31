@@ -493,10 +493,13 @@ the draft's (`containerSetups.ts`), so New chat opened again on it shows the ste
 that fails while the person is elsewhere says so as a toast. The phone
 shows the same chat as starting over New (`StartingChatScreen` in
 `mobile/src/features/conversations/ConversationScreen.tsx`, `routesAfterRefusedStart` in
-`mobile/src/features/conversations/launchLogic.ts`), for a chat with no pictures or files. Tests:
+`mobile/src/features/conversations/launchLogic.ts`), for a chat with no pictures or files. A start or a schedule that
+fails after the phone's New chat was closed is said in a notice, and the next New chat opens with its words
+(`mobile/src/features/conversations/unsentChats.ts`). Tests:
 `src/renderer/src/components/workspace/manager/environmentNewChat.test.ts`,
 `src/renderer/src/components/panels/agentChat/pendingFirstMessage.test.ts`,
-`mobile/src/features/conversations/launchLogic.regression.test.js`.
+`mobile/src/features/conversations/launchLogic.regression.test.js`,
+`mobile/src/features/conversations/newChatScreen.regression.test.js`.
 A chat in a WSL distribution takes its folder from this computer's project list, so a folder opened for one is kept
 there as a clone is: `browseNewChatProject` in `src/renderer/src/components/workspace/WorkspaceManager.tsx` as the
 folder is picked, and `rememberProject` in `environmentNewChat.ts` once the chat has started (a fresh container's
