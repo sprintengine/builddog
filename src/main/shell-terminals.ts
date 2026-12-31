@@ -27,6 +27,8 @@ export type ShellTerminals = {
     hookAs: Omit<ConversationPromptHookAs, 'starter'>,
   ): Promise<{ ok: true; text: string } | { ok: false; message: string }>
   launch(request: AgentLaunchRequest): Promise<AgentLaunchResult>
+  /** Hear each terminal agent whose process ended or was put to sleep, unless it runs on in another terminal. */
+  onAgentExit(listener: (agent: { workspaceId?: string; agentId?: string }) => void): void
 }
 
 /** A launch may cut a worktree and wait on its install first; past this the shell stops waiting. */
@@ -35,12 +37,22 @@ const LAUNCH_TIMEOUT_MS = 120_000
 /** The server's terminals: the list it pushes, and requests for the rest. */
 export function remoteShellTerminals(rpc: Pick<ControlRpc, 'on' | 'call'>): ShellTerminals {
   let sessions: TerminalSessionSnapshot[] = []
+  const exitListeners: Array<(agent: { workspaceId?: string; agentId?: string }) => void> = []
   rpc.on(SERVER_EVENTS.terminalSessions, (payload) => {
-    if (Array.isArray(payload)) sessions = payload as TerminalSessionSnapshot[]
+    if (!Array.isArray(payload)) return
+    const before = sessions
+    sessions = payload as TerminalSessionSnapshot[]
+    const live = sessions.filter((session) => session.processAlive)
+    for (const { kind, processAlive, sessionId, workspaceId, agentId } of before) {
+      if (kind !== 'agent' || !processAlive || live.some((session) => session.sessionId === sessionId)) continue
+      if (live.some((session) => session.workspaceId === workspaceId && session.agentId === agentId)) continue
+      for (const listener of exitListeners) listener({ workspaceId, agentId })
+    }
   })
   const unanswered = (error: unknown): string => copy.main.shellTerminals.theBuildDogServerDidNot(errorMessage(error))
   return {
     list: () => sessions,
+    onAgentExit: (listener) => void exitListeners.push(listener),
     write: (sessionId, data) => {
       void rpc.call(SERVER_METHODS.terminalWrite, { sessionId, data }).catch(() => undefined)
     },

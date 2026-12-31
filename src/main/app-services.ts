@@ -746,6 +746,8 @@ export function createAppServices(
     },
     onWorkingChanged: () => workingChats.changed(),
   })
+  // No phase says that a terminal agent's process ended in the middle of a turn.
+  shellTerminals.onAgentExit((agent) => agentKeepAwake.onAgentExit(agent))
   // What is working now, for the count in the menu bar and the tray's menu.
   const workingChats = createWorkingChats({
     environmentId: ownEnvironmentId,
