@@ -490,7 +490,9 @@ in Drafts when the person has moved on. A fresh container keeps New chat open on
 opens there only if New chat still shows the draft that it was sent from. The answer to a container or a schedule
 forgets that draft alone, and only while it says what was sent (`sentNewChatDraft` in `newChatDraft.ts`). The setup is
 the draft's (`containerSetups.ts`), so New chat opened again on it shows the steps and holds the send, and a container
-that fails while the person is elsewhere says so as a toast. The phone
+that fails while the person is elsewhere says so as a toast. A container that cannot be made refuses the send until the
+person picks another place by hand, which clears it from the draft (`pickPlaceOverContainer` in
+`NewAgentPanel.tsx`). A machine that New chat remembers does not. The phone
 shows the same chat as starting over New (`StartingChatScreen` in
 `mobile/src/features/conversations/ConversationScreen.tsx`, `routesAfterRefusedStart` in
 `mobile/src/features/conversations/launchLogic.ts`), for a chat with no pictures or files. A start or a schedule that

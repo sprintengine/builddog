@@ -971,6 +971,14 @@ export default function NewAgentPanel({
   const pickedLayoutTemplateId = layoutTemplateChoice.pickedId
   const [freshPlace, setFreshPlace] = React.useState<ContainerHost | null>(draft?.container ?? null)
   const freshPicked = React.useRef(draft?.container !== undefined)
+  // A place that the person picks replaces a container that cannot be made,
+  // which nothing on screen shows. A machine that New chat applies by itself
+  // does not, and a container that the cube shows stays until it is left.
+  const pickPlaceOverContainer = () => {
+    if (containerMenu?.fresh.selected) return
+    freshPicked.current = true
+    setFreshPlace(null)
+  }
   // While the machine is asked which CLIs it has, it offers the ones that it
   // had last time, so the picker does not change under the person.
   const cliMachine = remoteTarget?.target.route ?? (isWslHostId(hostId) && windowHasStudio() ? hostId : null)
@@ -1481,6 +1489,7 @@ export default function NewAgentPanel({
   // since listed its folders on its page, is asked again so that the project
   // chip drops the old "Unavailable".
   const chooseMachineFolder = (target: EnvironmentTarget, picked: RemoteProject, folder?: string): void => {
+    pickPlaceOverContainer()
     if (remoteTarget?.target.route !== target.route || remoteTarget.error !== null || !remoteTarget.reached) {
       pickRemoteMachine(target, activeIdentity, true, { picked, folder })
       return
@@ -3766,7 +3775,13 @@ export default function NewAgentPanel({
                 onDismiss={() => setClosedDriveHint(driveHintKey)}
                 actions={
                   hostChoosable && stillOffered(driveAdvisory.fasterHost) ? (
-                    <GhostButton size="xs" onClick={() => pickLocalHost(driveAdvisory.fasterHost)}>
+                    <GhostButton
+                      size="xs"
+                      onClick={() => {
+                        pickPlaceOverContainer()
+                        pickLocalHost(driveAdvisory.fasterHost)
+                      }}
+                    >
                       {driveAdvisory.fasterLabel}
                     </GhostButton>
                   ) : undefined
@@ -4248,6 +4263,7 @@ export default function NewAgentPanel({
                 selectedRoute={pickedRoute}
                 onSelect={(entry) => {
                   const route = environmentRouteOf(entry)
+                  pickPlaceOverContainer()
                   if (environmentOnThisComputer(entry)) {
                     // Any folder runs on the machine picked (owner ruling
                     // 2026-10-03): This PC opens a folder inside a

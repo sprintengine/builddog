@@ -1634,6 +1634,148 @@ test('NewAgentPanel launch paths', async () => {
     )
 
     await check(
+      'a place picked by hand replaces a container that cannot be made, and a remembered machine does not',
+      async () => {
+        const drafts = await import('./newChatDraft')
+        const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+        api.containersEnabled = true
+        api.sshEnvironmentsList = async () => [
+          {
+            id: 'ssh-1',
+            label: 'build-box',
+            destination: 'build-box',
+            resolved: null,
+            environmentId: null,
+            settings: {},
+            addedAt: 0,
+            state: 'connected',
+            stateText: 'Connected',
+            working: false,
+            action: null,
+            server: null,
+            notes: [],
+          },
+        ]
+        const docker = (state: 'ready' | 'stopped') => {
+          api.containerDockerStatus = async () => ({ state, words: '', imageReady: state === 'ready', canStart: null })
+          forgetPlaceAnswer(api, { kind: 'local' })
+        }
+        const props = scheduleProps({ draftKey: 'window-a' })
+        const heldContainer = () => drafts.readNewChatDraft('window-a')?.container
+        // New chat opened again on a draft whose container can no longer be made.
+        const reopened = async (door = props, meanwhile?: () => Promise<void>): Promise<Harness> => {
+          seedStore()
+          drafts.resetNewChatDraftsForTests()
+          docker('ready')
+          const first = await render(door)
+          await settle()
+          await click((await openOptions(first))!.querySelector('[data-composer-container="true"]')!)
+          await settle()
+          await click(dom.window.document.querySelector('[data-container-fresh="local"]')!)
+          await settle()
+          await typePrompt(first, 'Upgrade the bundler.')
+          first.unmount()
+          docker('stopped')
+          await meanwhile?.()
+          const back = await render(door)
+          await settle()
+          assert.deepEqual(heldContainer(), { kind: 'local' }, 'the draft still holds its container')
+          return back
+        }
+        try {
+          resetRememberedMachineForTests()
+          const here = await reopened()
+          await click(sendOf(here)!)
+          assert.equal(here.launches.length, 0, 'refused until the person picks a place')
+          await click(here.container.querySelector('[data-machine-trigger="true"]')!)
+          await click(dom.window.document.querySelector('[data-machine-route="local"]')!)
+          await settle()
+          assert.equal(heldContainer(), null, 'the draft lets the container go')
+          await click(sendOf(here)!)
+          await settle()
+          assert.equal(here.launches.length, 1, 'This device, picked by hand, starts the chat here')
+          here.unmount()
+
+          const sentBefore = remoteLaunches.length
+          const away = await reopened()
+          await pickMachineFolder(away, 'ssh:ssh-1', '/home/dev/app')
+          assert.equal(heldContainer(), null)
+          await click(sendOf(away)!)
+          await settle()
+          assert.equal(remoteLaunches.length, sentBefore + 1, 'the machine picked gets the chat')
+          assert.equal(away.launches.length, 0)
+          away.unmount()
+
+          // Another New chat picks the machine, so this one opens on it by itself.
+          const remembered = await reopened(props, async () => {
+            const other = await render(scheduleProps({ draftKey: 'window-b' }))
+            await settle()
+            await pickMachineFolder(other, 'ssh:ssh-1', '/home/dev/app')
+            other.unmount()
+          })
+          assert.match(
+            remembered.container.querySelector('[data-machine-trigger="true"]')?.textContent ?? '',
+            /build-box/u,
+          )
+          await click(sendOf(remembered)!)
+          await settle()
+          assert.equal(remoteLaunches.length, sentBefore + 1, 'which is no choice of the person, so it is refused')
+          assert.equal(remembered.launches.length, 0)
+          assert.deepEqual(heldContainer(), { kind: 'local' })
+          // A folder on it, picked in the project chip, is one.
+          await typeFolderOnChip(remembered, '/home/dev/site')
+          assert.equal(heldContainer(), null)
+          await click(sendOf(remembered)!)
+          await settle()
+          assert.equal(remoteLaunches.length, sentBefore + 2, 'the chat starts in the folder picked')
+          assert.equal(remembered.launches.length, 0)
+          remembered.unmount()
+
+          // The hint about a slow folder moves the chat to the faster machine.
+          resetRememberedMachineForTests()
+          hostsAnswer = {
+            hosts: [
+              { id: 'local', kind: 'windows', label: 'This PC (Windows)', pathStyle: 'windows', state: 'ready' },
+              { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', pathStyle: 'wsl', state: 'ready', enabled: true },
+            ],
+            wsl: { available: true },
+          }
+          const onDrive = scheduleProps({ draftKey: 'window-a', folderPath: 'C:\\Users\\dev\\repo' })
+          seedStore()
+          drafts.resetNewChatDraftsForTests()
+          const inUbuntu = await render(onDrive)
+          await settle()
+          await click(inUbuntu.container.querySelector('[data-machine-trigger="true"]')!)
+          await click(dom.window.document.querySelector('[data-machine-route="wsl:Ubuntu"]')!)
+          await settle()
+          inUbuntu.unmount()
+          const slow = await reopened(onDrive)
+          await click(sendOf(slow)!)
+          assert.equal(slow.launches.length, 0, 'refused before the hint is used')
+          const faster = [...slow.container.querySelectorAll('button')].find((button) =>
+            /Run on This PC/u.test(button.textContent ?? ''),
+          )
+          assert.ok(faster, 'the hint offers the faster machine')
+          await click(faster!)
+          await settle()
+          assert.equal(heldContainer(), null)
+          await click(sendOf(slow)!)
+          await settle()
+          assert.equal(slow.launches.length, 1, 'the chat starts on the faster machine')
+          assert.equal(slow.launches[0]?.hostId ?? 'local', 'local') // chat-locality-allow: the launch's machine
+          slow.unmount()
+        } finally {
+          hostsAnswer = { hosts: [], wsl: null }
+          delete api.containersEnabled
+          delete api.sshEnvironmentsList
+          delete api.containerDockerStatus
+          drafts.resetNewChatDraftsForTests()
+          resetRememberedMachineForTests()
+        }
+      },
+    )
+
+    await check(
       '"+" ▸ Container: a container is a machine, picked from its page or the machine chip, the cube takes the machine chip\'s place, and nothing makes one by hand',
       async () => {
         seedStore()
