@@ -294,7 +294,8 @@ test('the chat’s direct children are listed working first, with live status wo
     await tab.act(() => pause(500))
     expect(tab.names().slice(0, 2)).toEqual(['Find the router', 'Plan the migration'])
     expect(tab.row('Find the router')?.textContent).toContain('Working')
-    expect(tab.row('Plan the migration')?.textContent).toContain('Done')
+    // One that is done says so to a screen reader only: its row is its name.
+    expect(tab.row('Plan the migration')?.getAttribute('aria-label')).toContain('Done')
     expect(tab.panel().textContent).not.toContain('Read the routes')
   } finally {
     await tab.unmount()
