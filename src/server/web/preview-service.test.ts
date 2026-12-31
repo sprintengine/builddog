@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 
+import { setMachinePolicyForTests } from '../policy/machine-policy'
 import type { PreviewProxy, PreviewProxyOptions } from './preview-proxy'
 import { MAX_PREVIEWS_PER_SESSION, PREVIEW_IDLE_MS, createPreviewService, type PreviewService } from './preview-service'
 
@@ -62,6 +63,23 @@ test('a port under 1024 and the server’s own port are refused, typed or not', 
   expect((await service.open({ port: 4791, sessionId: 'session-a', typed: true })).ok).toBe(false)
   expect((await service.open({ port: '5173', sessionId: 'session-a' })).ok).toBe(false)
   expect(started).toHaveLength(0)
+})
+
+test('a policy that turns the browser off offers no port and opens no preview', async () => {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { browser: { enabled: false } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    expect(await service.list()).toEqual({ ports: [] })
+    const refused = await service.open({ port: 5173, sessionId: 'session-a', typed: true })
+    expect(refused.ok === false && refused.message).toMatch(/Acme has turned off the browser/u)
+    expect(started).toHaveLength(0)
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
 })
 
 test('the ninth preview in a session is refused with a sentence', async () => {

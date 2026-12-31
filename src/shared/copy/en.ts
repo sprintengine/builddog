@@ -17485,6 +17485,8 @@ export const en = {
       },
       // src/server/web/preview-service.ts
       previewService: {
+        offByPolicy: (organization: string) =>
+          `${organization} has turned off the browser in this BuildDog, so it opens no previews.`,
         aPreviewIsOfA: 'Enter a port number to preview.',
         portIsBuildDogsOwn: (port: unknown) => `Port ${port} is BuildDog's own.`,
         portsBelowAreNotPreviewed: (port: unknown) => `Ports below ${port} can't be previewed.`,
