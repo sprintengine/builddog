@@ -474,3 +474,18 @@ test('a project thread is found by what the person said and by its task, never b
     const [thread] = await index.list(key)
     expect(thread?.firstUserText).toBe('Pick a payment provider\n\nCompare Stripe and Adyen')
   }))
+
+test('an attempt at a reply that was taken back is not what the chat list shows of the chat', async () =>
+  fixture(async (key, path) => {
+    const lost = 'An attempt that died part way. '.repeat(20)
+    await seedChatLog(
+      path,
+      key.workspaceRoot,
+      lines([
+        event(1, 'user_message', { text: 'Go on' }),
+        event(2, 'content_delta', { turnId: 't', text: lost }),
+        event(3, 'content_delta', { turnId: 't', text: 'The answer.', withdraws: lost }),
+      ]),
+    )
+    expect((await makeIndex().list(key))[0]?.lastAssistantText).toBe('The answer.')
+  }))
