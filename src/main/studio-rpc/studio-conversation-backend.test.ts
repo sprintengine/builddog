@@ -386,6 +386,67 @@ for (const rest of ['restarted', 'stopped'] as const)
     }
   })
 
+// No list names a sub-agent, which belongs to its parent, but a person writes to
+// one as to any chat. A comment on a picture that a thread made carries that picture.
+test('a picture sent to a sub-agent is taken, and the send carries it', async () => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'studio-backend-subagent-'))
+  const adapter = createMockConversationProvider()
+  const runtime = new ConversationRuntime({
+    database: testChatDatabase(),
+    adapters: [adapter],
+    getProviderById: () => undefined,
+  })
+  const child = { workspaceRoot, workspaceId: 'workspace', agentId: 'child' }
+  const conversation = { providerId: adapter.id, modelId: adapter.listModels()[0]! }
+  try {
+    const started = await runtime.startSession({ ...child, ...conversation, permissionPreset: 'bypass' })
+    assert.ok(started.ok)
+    const host = createConversationGatewayHost(
+      runtime,
+      () => workspaceRoot,
+      () => [{ workspaceRoot, workspaceId: child.workspaceId }],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        workspaceOf: () => ({
+          name: 'Project',
+          createdAt: 1,
+          agents: {
+            parent: { conversation },
+            child: { conversation, subagentOf: { agentId: 'parent', startedAt: 1, task: 'Draw it' } },
+          },
+        }),
+      },
+    )
+    assert.ok(!(await host.list()).some(({ agentId }) => agentId === 'child'), 'no list names it')
+    const stage = createStudioConversationBackend({
+      host,
+      launch: async () => ({ ok: false, code: 'unused', message: 'unused' }),
+      listSessions: () => ({ ok: true, sessions: [] }),
+      stopSession: async () => ({ ok: true, session: session({ status: 'stopped' }) }),
+      getWorkspaceAgents: () => [],
+    }).followed!.stageUploads!
+    const picture = { purpose: 'picture' as const, mediaType: 'image/png', name: 'a.png', bytes: Buffer.from('png') }
+    const made = await stage(child, 'client:phone', [picture])
+    assert.ok(made.ok, made.ok ? '' : made.message)
+    const send = vi.spyOn(runtime, 'sendTurn')
+    const sent = await host.command(child, 'client:phone', 'c-1', {
+      kind: 'send',
+      message: 'look',
+      uploadIds: made.ids,
+    })
+    assert.equal(sent.ok, true, sent.ok ? '' : (sent.message ?? ''))
+    assert.equal(send.mock.calls[0]![0].attachments?.[0]?.dataBase64, Buffer.from('png').toString('base64'))
+    const gone = await stage({ ...child, agentId: 'gone' }, 'client:phone', [picture])
+    assert.equal(gone.ok ? null : gone.code, 'not_found')
+  } finally {
+    await runtime.shutdown()
+    rmSync(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
 test('a chat that its caller lists by an id and a name takes both, and an id that is taken is refused', async () => {
   const launched: unknown[] = []
   const { create } = createStudioConversationBackend({
