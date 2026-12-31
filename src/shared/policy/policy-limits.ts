@@ -166,6 +166,9 @@ export function policyAgentEnv(policy: ManagedPolicy | null, cliId: string): Rec
  *   finer switches, which the second one above already covers. They are set
  *   too, for versions that read only those.
  * - `GEMINI_TELEMETRY_ENABLED` is the Gemini CLI's.
+ * - `GROK_TELEMETRY_ENABLED` is Grok's main switch, and the two after it are
+ *   the parts that its configuration can switch on by themselves. Grok reads
+ *   `DISABLE_TELEMETRY` and `DISABLE_ERROR_REPORTING` too.
  * - `OPENCODE_DISABLE_AUTOUPDATE` is OpenCode's.
  * - `DO_NOT_TRACK` is the common convention that several CLIs read.
  *
@@ -178,6 +181,9 @@ export const AGENT_TELEMETRY_OFF_ENV: Readonly<Record<string, string>> = {
   DISABLE_ERROR_REPORTING: '1',
   DISABLE_AUTOUPDATER: '1',
   GEMINI_TELEMETRY_ENABLED: 'false',
+  GROK_TELEMETRY_ENABLED: 'false',
+  GROK_TELEMETRY_TRACE_UPLOAD: 'false',
+  GROK_TELEMETRY_MIXPANEL_ENABLED: 'false',
   OPENCODE_DISABLE_AUTOUPDATE: 'true',
   DO_NOT_TRACK: '1',
 }

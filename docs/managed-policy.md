@@ -469,12 +469,15 @@ When `limits.agentTelemetry.enabled` is false, every agent CLI is started with
 these environment variables: `DISABLE_TELEMETRY=1`,
 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `DISABLE_ERROR_REPORTING=1`,
 `DISABLE_AUTOUPDATER=1`, `GEMINI_TELEMETRY_ENABLED=false`,
+`GROK_TELEMETRY_ENABLED=false`, `GROK_TELEMETRY_TRACE_UPLOAD=false`,
+`GROK_TELEMETRY_MIXPANEL_ENABLED=false`,
 `OPENCODE_DISABLE_AUTOUPDATE=true` and `DO_NOT_TRACK=1`. A CLI ignores the
 variables that are not its own.
 
 These switches cover Claude Code, and so the `claude-code`, `kimi-claude` and
 `zai` CLIs, which all run the Claude Code CLI. For OpenCode they stop its
-update check. Codex, Cursor, Grok, Kimi Code, Muse and Antigravity document no
+update check. For Grok they are the switches that its own documentation names.
+Codex, Cursor, Kimi Code, Muse and Antigravity document no
 environment variable that turns their telemetry off, so this key does not
 cover them. If you need those CLIs to send nothing, leave them out of
 `limits.agents.allow`, or turn their telemetry off with their own
