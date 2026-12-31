@@ -1,6 +1,17 @@
+import { agentsAbove } from '../../../shared/conversation/subagentPath'
+import { openLinkedSubagent } from '../components/panels/agentChat/subagentViewStack'
 import { chatViewOfWorkspace } from '../store/windowChatViews'
 import { useWorkspaceStore } from '../store/workspaceStore'
-import { revealAgentTab, type AgentTabRevealTarget } from './modelRegistry'
+import { focusAgentTab, revealAgentTab, setSubagentOpener, type AgentTabRevealTarget } from './modelRegistry'
+
+setSubagentOpener((workspaceId, agentId) => {
+  const record = useWorkspaceStore.getState().workspaces.find((candidate) => candidate.id === workspaceId)
+  const above = agentsAbove(record?.agents ?? {}, agentId)
+  if (!above?.[0]) return false
+  focusAgentTab(workspaceId, above[0])
+  openLinkedSubagent(workspaceId, above, agentId)
+  return true
+})
 
 // The one store-bound "show me this agent's terminal" path.
 //

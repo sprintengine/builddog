@@ -7,6 +7,7 @@ import {
   meshConversationTab,
   type MeshConversationPaneSpec,
 } from '../../../shared/tailnet-mesh'
+import { isSubagentRecord } from '../../../shared/agent-state'
 import { copy } from '../../../shared/copy'
 
 export type AgentTabRevealTarget = {
@@ -164,6 +165,19 @@ export function revealAgentTabOnMount(workspaceId: string, agentId: string, name
   requestAgentReveal(workspaceId, agentId, name, viewKey)
 }
 
+/**
+ * A sub-agent has no tab: it opens at the side of the chat that it works for.
+ * Every way to an agent's tab passes here (a search match in what a thread
+ * said, a session's row, a link), so none of them can put one in the middle of
+ * a project. Set by `agentTabReveal.ts`, which reads who works for whom. False
+ * for an agent of the chat itself.
+ */
+let openSubagentInItsChat: (workspaceId: string, agentId: string) => boolean = () => false
+
+export function setSubagentOpener(open: (workspaceId: string, agentId: string) => boolean): void {
+  openSubagentInItsChat = open
+}
+
 setAgentRevealApplier((layerId, agentId, name) => focusOrAddAgentTab(layerId, agentId, name))
 
 /** Apply a reveal that waited for this layer's model, latched by its id or its view's key. */
@@ -276,6 +290,7 @@ export function focusOrAddAgentTab(
   name: string,
   config?: Record<string, unknown>,
 ): boolean {
+  if (openSubagentInItsChat(workspaceId, agentId)) return true
   const model = models.get(workspaceId)
   if (!model) return false
   const tab = firstTabWhere(model, isAgentTab(agentId))
@@ -340,9 +355,9 @@ export function seedAgentTabs(workspaceId: string, agents: readonly { agentId: s
  */
 export function layoutSeededFromAgents(
   layoutModel: IJsonModel,
-  agents: Readonly<Record<string, { name?: string }>>,
+  agents: Readonly<Record<string, { name?: string; subagentOf?: unknown }>>,
 ): IJsonModel | null {
-  const entries = Object.entries(agents)
+  const entries = Object.entries(agents).filter(([, agent]) => !isSubagentRecord(agent))
   if (entries.length === 0 || layoutHoldsTab(layoutModel.layout)) return null
   let layout = layoutModel
   for (const [agentId, agent] of entries) layout = ensureAgentTabInLayoutModel(layout, agentId, agent.name || agentId)

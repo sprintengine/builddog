@@ -137,6 +137,10 @@ const leadingTo = <P extends Partial<Pick<WindowProject, 'lastKnown' | 'away'>>>
 export const projectLeadingTo = (chat: { environmentId: string | null; chatId: string }) =>
   projectOfThreadElsewhere(leadingTo(knownProjects()), chat)
 
+/** Whether a chat is a project's own, as this window last read them. */
+export const isProjectsChat = (route: string, chatId: string): boolean =>
+  knownProjects().some((project) => project.route === route && project.chatId === chatId)
+
 /** A chat as a row, a link or a notice names it, and a sub-agent in it where a link does. */
 export type NamedChat = {
   environmentId: string | null
