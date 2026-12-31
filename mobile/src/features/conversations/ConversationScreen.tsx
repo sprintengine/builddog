@@ -48,7 +48,7 @@ import { SkeletonBlock } from "../../components/Skeleton";
 import { useReducedMotion } from "../../components/motion";
 import { useNow, useSecondsClock } from "../../components/useNow";
 import { ChatDesktopClock, useDesktopClock } from "./desktopClock";
-import { flushComposerDrafts, holdComposerDraft, loadComposerDrafts, peekComposerDraft, saveComposerDraft } from "../../storage/composerDrafts";
+import { changeComposerDraft, flushComposerDrafts, holdComposerDraft, loadComposerDrafts, peekComposerDraft, saveComposerDraft } from "../../storage/composerDrafts";
 import { chatCommentBox, holdOpenChat } from "./commentBox";
 import { draftKey } from "./composerDrafts";
 import { useSessionData } from "../../navigation/SessionDataProvider";
@@ -1033,7 +1033,12 @@ export function ConversationScreen({
           return;
         }
         const result = await chat.scheduleMessage(messageForDesktop(trimMessageText(message), chat.quoteTokens), sendAt);
-        if (!mounted.current) return;
+        if (!mounted.current) {
+          // The box is gone and its words are the chat's draft: those that the
+          // desktop now keeps leave it, or they would be sent a second time.
+          if (result.ok) void changeComposerDraft(draftId, (kept) => withoutSentWords(kept, message));
+          return;
+        }
         if (!result.ok) {
           chat.setNotice(result.message);
           return;
