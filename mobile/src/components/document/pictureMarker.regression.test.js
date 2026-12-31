@@ -28,7 +28,7 @@ function page(marker, { width = 400, height = 200, encode = () => "data:image/pn
   const world = vm.createContext({ window, Image, document: { createElement: () => canvas } });
   let resets = 0;
   marker.attach({ run: (script) => vm.runInContext(script, world), reset: () => resets++ });
-  vm.runInContext(/<script>([\s\S]*)<\/script>/u.exec(PICTURE_MARKER_PAGE)[1], world);
+  vm.runInContext(PICTURE_MARKER_PAGE.split("<script>")[1].split("</script>")[0], world);
   return { drawn, canvas, resets: () => resets };
 }
 
