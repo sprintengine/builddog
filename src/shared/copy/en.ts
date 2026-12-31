@@ -14555,6 +14555,9 @@ export const en = {
         feedAgentRegistry:
           'The public registry of agents that speak the Agent Client Protocol, which people can install agents from. Turning it off leaves adding an agent by its command, which agents.allowCustom turns off.',
         extensions: 'Which extensions may be installed and run.',
+        skills: 'The skills and plugins that people install from repositories and folders.',
+        skillsAllowSources:
+          'The only repositories that skills and plugins may come from, as owner/name, or every repository of an owner as owner/*. An agent does not start where it would read a skill that BuildDog installed from another one.',
         extensionsEnabled: 'Whether extensions may be installed and run at all.',
         extensionsAllow: 'The only extensions that may run, by id, or by publisher as publisher/*.',
         extensionsCatalogueOnly: 'Whether extensions may only be installed from the catalogue, and not from a folder.',
@@ -15921,6 +15924,18 @@ export const en = {
       notAPlainFile: 'The policy is not a plain file. A link or a folder there is not read.',
       notOwnedByRoot: 'The policy does not belong to the administrator (root), so it was not put there by IT.',
       writableByOthers: 'Accounts other than the administrator (root) can change the policy.',
+      skillSourceRefused: (organization: string, source: string) =>
+        `${organization} doesn’t allow skills and plugins from ${source} on this machine.`,
+      skillSourcesOnly: (organization: string, sources: string) =>
+        `${organization} allows skills and plugins only from ${sources}.`,
+      skillSourcesNone: (organization: string) =>
+        `${organization} doesn’t allow skills and plugins from other sources on this machine.`,
+      skillSourceMoved: (organization: string, source: string, now: string) =>
+        `${source} has moved to ${now}, and ${organization} doesn’t allow skills and plugins from there.`,
+      skillSourceUnchecked: (source: string) =>
+        `BuildDog could not check that ${source} is still at this address, so it read nothing from it. Try again when GitHub can be reached.`,
+      refusedSkillInstalled: (refusal: string, skill: string, path: string, machine: string, others: number) =>
+        `${refusal} The skill “${skill}” came from there, so the agent did not start. To remove it, open Extensions in BuildDog on ${machine}, then Skills, then Installed. Or delete the folder ${path} there.${others === 0 ? '' : others === 1 ? ' One other skill has to go too.' : ` ${others} other skills have to go too.`}`,
       remoteControlOff: (organization: string) =>
         `${organization} has turned off remote control on this machine, so you can’t reach, share or pair it over Tailscale.`,
       pairedMachinesOff: (organization: string) =>

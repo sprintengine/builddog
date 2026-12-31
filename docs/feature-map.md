@@ -2673,7 +2673,9 @@ in `src/main/agent-policy.ts`, `src/main/terminal-launch.ts`, `src/main/conversa
 and the containers ask, with what a window leaves out in `src/renderer/src/studio/installsPolicy.ts`; the hosted feeds in `src/server/policy/feed-policy.ts`; extensions in
 `src/server/extensions/extension-policy.ts` and `src/server/extensions/extension-plan.ts` (the `policy_blocked`
 reason), with what a window leaves out in `src/renderer/src/studio/extensionsPolicy.ts` and the words that both use in
-`src/shared/policy/extension-refusal.ts`; remote control in `src/server/policy/remote-control-policy.ts` and
+`src/shared/policy/extension-refusal.ts`; the sources of skills and plugins in `src/server/policy/skill-sources-policy.ts`,
+`src/shared/policy/skill-sources.ts`, `src/main/skills/refused-skills.ts` (what was installed before) and
+`src/main/skills/moved-repository.ts`, with what a window leaves out in `src/renderer/src/studio/skillSourcesPolicy.ts`; remote control in `src/server/policy/remote-control-policy.ts` and
 `src/main/automation/tailnet/tailnet-service.ts`; the home machine in `src/server/policy/home-machine-policy.ts`; work at a set time in
 `src/server/policy/schedules-policy.ts`, which `src/server/core/studio-scheduled-agents.ts`,
 `src/server/residents/routine-book.ts`, `src/server/projects/project-routines.ts`,

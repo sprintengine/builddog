@@ -159,6 +159,11 @@ for them. Each goes only where the person pointed it.
   the person's own `gh`, which keeps checking the open ones every one to ten
   minutes while their chats are recent. The token is never put into an agent's
   environment by BuildDog.
+  With the policy's `limits.skills.allowSources`, skill and plugin repositories
+  that the list leaves out are not read, not even to look for updates. Before
+  BuildDog reads one that is on the list, it asks `github.com` for the
+  repository's page, or `api.github.com` with the token, to learn whether the
+  repository has moved.
 - **GitLab and Gitea.** BuildDog lists repositories and opens merge requests and
   pull requests there through the person's own `glab` and `tea`, which talk to
   the servers that the person signed in to. BuildDog holds no token for them.

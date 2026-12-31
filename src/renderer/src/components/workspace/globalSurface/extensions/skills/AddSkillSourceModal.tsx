@@ -36,6 +36,7 @@ import { addedRepoKeys } from './discoverModel'
 import { SkillsDiscover } from './SkillsDiscover'
 import { isImeKey } from '../../../../../utils/imeKey'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
+import { useSkillSourcesPolicy } from '../../../../../studio/skillSourcesPolicy'
 import { copy as appCopy } from '../../../../../../../shared/copy'
 import { orThrow, plainReason, reportFailure } from '../../../../../utils/reportFailure'
 import { extensionsFailed } from '../../../../extensions/extensionsFailed'
@@ -99,6 +100,8 @@ export function AddSkillSourceModal({
   const waiting = useRef<number | null>(null)
   const [removeFailure, setRemoveFailure] = useState<string | null>(null)
   const [discovering, setDiscovering] = useState(false)
+  const policy = useSkillSourcesPolicy()
+  const refused = repo.trim() !== '' && policy.refuses(repo)
   const slow = useSlow(phase.kind === 'scanning')
   const added = useMemo(() => addedRepoKeys([...addedRepos]), [addedRepos])
 
@@ -128,7 +131,7 @@ export function AddSkillSourceModal({
 
   const scan = async (): Promise<void> => {
     const value = repo.trim()
-    if (value.length === 0) return
+    if (value.length === 0 || refused) return
     const read = ++reads
     waiting.current = read
     setPhase({ kind: 'scanning' })
@@ -177,7 +180,7 @@ export function AddSkillSourceModal({
     <Modal open={open} onClose={onClose} labelledBy="add-skill-source-title" size="standard">
       <ModalHeader titleId="add-skill-source-title" title={copy.addASourceFromA} onClose={onClose} />
       <ModalBody className="flex flex-col gap-4">
-        <Field label={copy.repositoryAddress} htmlFor="add-source-repository" help={copy.addressHelp}>
+        <Field label={copy.repositoryAddress} htmlFor="add-source-repository" help={policy.words ?? copy.addressHelp}>
           <Input
             value={repo}
             autoFocus
@@ -275,7 +278,7 @@ export function AddSkillSourceModal({
               size="md"
               onClick={() => void scan()}
               busy={phase.kind === 'scanning'}
-              disabled={repo.trim().length === 0}
+              disabled={repo.trim().length === 0 || refused}
             >
               {phase.kind === 'scanning' ? copy.adding : phase.kind === 'failed' ? appCopy.actions.tryAgain : copy.add}
             </PrimaryButton>

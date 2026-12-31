@@ -119,6 +119,11 @@ export const MANAGED_POLICY_SCHEMA: Extract<PolicyField, { kind: 'object' }> = {
             autoUpdate: { kind: 'boolean', doc: words.extensionsAutoUpdate },
           },
         },
+        skills: {
+          kind: 'object',
+          doc: words.skills,
+          fields: { allowSources: { kind: 'list', doc: words.skillsAllowSources } },
+        },
         remoteControl: switchOnly(words.remoteControl, words.remoteControlEnabled),
         homeMachine: switchOnly(words.homeMachine, words.homeMachineEnabled),
         sshMachines: switchOnly(words.sshMachines, words.sshMachinesEnabled),
@@ -187,6 +192,7 @@ export type ManagedPolicy = {
       allowWorkers?: boolean
       autoUpdate?: boolean
     }
+    skills?: { allowSources?: string[] }
     remoteControl?: { enabled?: boolean }
     homeMachine?: { enabled?: boolean }
     sshMachines?: { enabled?: boolean }

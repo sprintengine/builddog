@@ -132,6 +132,7 @@ import { readDiscoveredCliModelCatalogs } from '../../main/model-discovery/servi
 import { sharedModelManifest } from '../../main/model-discovery/model-manifest-client'
 import { getPluginRegistry, listPluginRegistryEntries } from '../../main/plugin-registry-instance'
 import { powerActivity } from '../../main/power-activity'
+import { refusedSourcesGate } from '../../main/skills/refused-skills'
 import { getSharedCredentialStore } from '../../main/secret-store'
 import { createWorkspaceRegistryService } from '../../main/workspace-registry-service'
 import { createWorkspaceRegistryStore } from '../../main/workspace-registry-store'
@@ -531,6 +532,16 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     agentLaunchSettings,
     ...(options.agentSkills ? { skills: options.agentSkills } : {}),
   })
+  const machineName = () =>
+    agentLaunchSettings.get().machineMarks?.[LOCAL_MACHINE_MARK_ID]?.name?.trim() || shortHostName(readHostName())
+  /** Whether an agent may start in a folder, by where the skills and MCP servers that it would read came from. */
+  const sourcesGate = (workspaceRoot: string) =>
+    refusedSourcesGate({
+      workspaceRoot,
+      settings: agentLaunchSettings.get().mcp,
+      mcpConfig: agents.services.mcpConfig,
+      machine: machineName(),
+    })
 
   // The authoritative workspace registry. Routing lives in the record, so no
   // side-map of names, folders or modes is needed beside it.
@@ -911,7 +922,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     ...(options.resolveStudioMcpServer ? { resolveStudioMcpServer: options.resolveStudioMcpServer } : {}),
     // Every session start and turn, whoever sent it, finds the chat's folder
     // where it should be first: a slot the pool gave back is brought back.
-    prepareChatFolder: worktrees.prepareChatFolder,
+    // Nor does it start where it would read a skill from a source that the policy refuses.
+    prepareChatFolder: async (input) => {
+      const folder = await worktrees.prepareChatFolder(input)
+      if (!folder.ok) return folder
+      return sourcesGate(input.workspaceRoot)
+    },
     knowledgeBaseFor: async (chat) => {
       // A long-lived agent's chat is given its prompt and notes where a
       // project's chat is given its knowledge base, which every chat runtime
@@ -1121,6 +1137,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   agentTerminals = createStudioAgentTerminals({
     platform,
     mcpServerValues,
+    sourcesGate,
     // A desktop that could not take the directory carries on as builds
     // before the lock did, its reporter included; any other process listens
     // only with the lock, so two never share the socket.
@@ -1479,8 +1496,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       // News of its pull requests that came along with it goes after this message.
       pullRequests.pruneWatches()
     },
-    name: () =>
-      agentLaunchSettings.get().machineMarks?.[LOCAL_MACHINE_MARK_ID]?.name?.trim() || shortHostName(readHostName()),
+    name: machineName,
     installed: (cli) =>
       knownCliAvailability({ cliRuntimes: agentLaunchSettings.get().cliRuntimes })[cli]?.installed !== false,
     log: log('Chat transfer', { level: 'warning' }),

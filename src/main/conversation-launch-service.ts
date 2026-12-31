@@ -67,6 +67,7 @@ import { executionHostLabel, isWslHostId, workspaceHostIdOf, type ExecutionHostI
 import { resolveConnectorLaunchFrom } from '../shared/connector-launch'
 import { conversationCliRuntimesForHost } from '../shared/conversation-cli-runtimes'
 import type { McpServerConfig } from '../shared/ipc/mcp'
+import { mcpServersUnderPolicy } from '../server/policy/skill-sources-policy'
 import { SOLO_CHAT_TEMPLATE_AGENT_ID, SOLO_CHAT_TEMPLATE_ID } from '../shared/layouts/templates'
 import { deriveWorkspaceTitle, nextNewChatName } from '../shared/workspace-title'
 import { agentWorktreePaths, newChatWorktreeName, workspaceProjectRootOf } from '../shared/worktree-paths'
@@ -711,7 +712,10 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     ] as string[]
     const mcpServers: ConversationMcpServer[] = []
     for (const connectorId of connectorIds) {
-      const connector = resolveConnectorLaunchFrom({ connectorId, installedServers: settings.mcp?.servers })
+      const connector = resolveConnectorLaunchFrom({
+        connectorId,
+        installedServers: mcpServersUnderPolicy(settings.mcp?.servers ?? {}),
+      })
       if (!connector.ok) return { ok: false, code: 'connector_unavailable', message: connector.message }
       for (const server of Object.values(connector.resolved.mcpSettings.servers))
         mcpServers.push(await (deps.mcpServer ?? conversationMcpServer)(server))
@@ -1257,7 +1261,7 @@ export function userWideChatMcpServers(
   servers: Readonly<Record<string, McpServerConfig>> | undefined,
   asChatServer: (server: McpServerConfig) => ConversationMcpServer = conversationMcpServer,
 ): ConversationMcpServer[] {
-  return Object.values(servers ?? {})
+  return Object.values(mcpServersUnderPolicy(servers ?? {}))
     .filter((server) => server.enabled && forEveryProject(server))
     .map((server) => ({ ...asChatServer(server), addedByPerson: true as const }))
 }

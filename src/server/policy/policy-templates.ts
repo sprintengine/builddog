@@ -61,6 +61,7 @@ const EXAMPLE_VALUES: Readonly<Record<string, unknown>> = {
   'limits.extensions.allowDevelopment': false,
   'limits.extensions.allowWorkers': false,
   'limits.extensions.autoUpdate': true,
+  'limits.skills.allowSources': ['example-organisation/*', 'example-publisher/skills'],
   'limits.remoteControl.enabled': false,
   'limits.homeMachine.enabled': false,
   'limits.sshMachines.enabled': false,

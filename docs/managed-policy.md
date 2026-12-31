@@ -201,6 +201,61 @@ the MCP servers of each extension that the desktop carried there. The panels
 and the worker of those extensions do not run in the container, because its
 BuildDog server cannot check where they came from.
 
+### Skills and plugins
+
+| Key                          | Type         | Default | What it does                                                                                                              |
+| ---------------------------- | ------------ | ------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `limits.skills.allowSources` | list of text | any     | The only repositories that skills and plugins may come from. Name one as `owner/name`, or all of an owner's as `owner/*`. |
+
+A repository on github.com needs no host. Name one on another host with its
+host, such as `git.example.com/team/skills` or `git.example.com/team/*`. Capital
+letters, a `.git` ending, and an https or ssh address make no difference. An
+empty list allows no source. In the Windows registry, an empty key counts as a
+list that is not set, as it does for the other lists. To allow no source there,
+use an empty `REG_MULTI_SZ` value.
+
+The machine refuses to add, read, update or install from any other source,
+whoever asks: a window, a browser tab, a paired desktop or an agent. Folders on
+the machine are refused too, because they are in no repository. The two sources
+that BuildDog always lists, `sprintengine/studio-releases` and
+`anthropics/claude-plugins-official`, are held to the list like any other. The
+skills that BuildDog comes with and gives to agents itself always work.
+
+A plugin that a source lists can be in another repository. It is judged by the
+source that lists it, so allow a source only if you trust what it links to.
+
+A skill that BuildDog installed earlier from a source that is refused now stops
+agents from starting where they would read it: in their folder, in the folders
+above it up to the root of the checkout, and in the home folder. This includes
+the skills of a plugin. BuildDog never moves or deletes such a skill by itself.
+The message names the skill, its source and its folder. The person removes it on
+that machine, in Extensions, under Skills and then Installed, or deletes the
+folder. When you allow the source again, agents start again.
+
+The MCP servers of a refused plugin do not stop an agent. They are left out of
+new chats and terminals, and are taken out of the MCP files that BuildDog wrote
+them to, in the project and in the home folder. If BuildDog cannot change such a
+file, the agent does not start.
+
+github.com still answers for a repository under its old name after it was
+renamed or given to another account. While there is a list, BuildDog asks
+github.com where a repository is now before it reads from it, and reads nothing
+if the new name is not on the list or if it cannot find out. It follows no
+redirect from another host. Over ssh, it cannot tell that a host has moved a
+repository.
+
+The key does not cover these:
+
+- Skills and plugins that an extension brings, which `limits.extensions`
+  governs.
+- A skill that someone copies into a folder by hand, or that a project's own
+  repository holds, unless BuildDog installed it there.
+- A plugin that someone installs with an agent CLI's own commands.
+
+`limits.feeds.skillSources` stops only the list of recommended sources and the
+hourly check for updates. A BuildDog that is older than `limits.skills` refuses a
+policy that has it, so update BuildDog first.
+
 ### Remote control, containers, the browser and the spellchecker
 
 | Key                                    | Type          | Default                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                              |

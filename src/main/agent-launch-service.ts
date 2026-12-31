@@ -74,6 +74,7 @@ import { isMachinePath } from '../shared/machine-paths'
 import type { CliPermissionPreset } from '../shared/cli-permission-preset'
 import type { TerminalSpawnPayload } from './terminal-spawn-payload'
 import { activeInvoker } from './module-host/extension-invocation'
+import { mcpServersUnderPolicy } from '../server/policy/skill-sources-policy'
 import { copy } from '../shared/copy'
 
 /**
@@ -244,7 +245,7 @@ export function createAgentLaunchService(deps: AgentLaunchServiceDeps): AgentLau
     const connector = request.connectorId
       ? resolveConnectorLaunchFrom({
           connectorId: request.connectorId,
-          installedServers: settings.mcp?.servers,
+          installedServers: mcpServersUnderPolicy(settings.mcp?.servers ?? {}),
         })
       : null
     if (connector && !connector.ok) {

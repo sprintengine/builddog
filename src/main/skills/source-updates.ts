@@ -37,6 +37,7 @@ import { sourceHasUpdate, sourceUpdateIntervalMs, sourceUpdateSkipMessage, type 
 import { parseSkillRepoRef, resolveSkillRepoCommit, skillRepoName, type SkillGithubOptions } from './github-tree'
 import type { SkillRepoReader, SkillRepoTransport } from './repo-reader'
 import type { SkillSourceStore } from './source-store'
+import { skillSourceRefusal } from '../../server/policy/skill-sources-policy'
 import { copy } from '../../shared/copy'
 import { errorMessage } from '../../shared/errors'
 
@@ -102,7 +103,9 @@ export function createSourceUpdateChecker(deps: SourceUpdateCheckerDeps): Source
   async function run(): Promise<SkillSourceUpdateCheck> {
     await deps.refreshTransport?.()
     const transport = transportNow()
-    const sources = (await deps.store.listSources()).filter((source) => source.kind === 'github')
+    const sources = (await deps.store.listSources()).filter(
+      (source) => source.kind === 'github' && skillSourceRefusal(source.id) === null,
+    )
     const token = await deps.resolveToken().catch(() => '')
     const hasToken = token.trim() !== ''
     const intervalMs = sourceUpdateIntervalMs(hasToken, transport)

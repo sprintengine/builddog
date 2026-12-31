@@ -61,6 +61,7 @@ import { INSTALLED_TAB_ID, catalogueMonogram, type CatalogueTab } from './catalo
 import { CatalogueViewSwitchContext } from './catalogueViewSwitch'
 import { InstalledStack } from './InstalledStack'
 import { SourceAvatar } from './SourceAvatar'
+import { useSkillSourcesPolicy } from '../../../../../studio/skillSourcesPolicy'
 import { copy } from '../../../../../../../shared/copy'
 import { useSizeAttributes, type SizeAttributes } from '../../../../../hooks/useSizeAttributes'
 
@@ -583,12 +584,14 @@ function UpdateMark(): JSX.Element {
  * writing a menu of its own.
  */
 function AddSourceMenu({ add }: { add: CatalogueAddMenu }): JSX.Element {
+  // A list of allowed sources names repositories, so it never allows a folder.
+  const listed = useSkillSourcesPolicy().words !== null
   return (
     <OverflowMenu
       ariaLabel={copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.addSource}
       align="end"
       items={[
-        { id: 'file', label: ADD_LOCAL_SKILL_SOURCE_LABEL, onSelect: add.onAddFromFile },
+        ...(listed ? [] : [{ id: 'file', label: ADD_LOCAL_SKILL_SOURCE_LABEL, onSelect: add.onAddFromFile }]),
         {
           id: 'github',
           label: copy.workspace.globalSurface.extensions.catalogue.catalogueSurface.addSkillSourceFromGitHub,
