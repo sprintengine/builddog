@@ -37,6 +37,7 @@ const KEPT_OUT = {
   'src/renderer/src/components/panels/agentChat/subagentResult.tsx': "the chat view's subagent report",
   'src/renderer/src/components/panels/ComposerAttachmentStrip.tsx': 'the strip of attached pictures',
   'src/renderer/src/utils/markdownClipboardHtml.tsx': "the clipboard's own copy of React's HTML renderer",
+  'src/renderer/src/components/ui/mcpBrandIcons.ts': 'the brand marks of MCP servers',
   'packages/surface-reader/src/reader.ts': "the reader that draws an extension's surface",
 }
 

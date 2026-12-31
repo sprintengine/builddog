@@ -2222,7 +2222,8 @@ installed and shows or hides each catalogue (`shownListings` in
 
 **Extension artwork** (the marks that extensions, MCP servers, plugins and skill sources wear, drawn without a window
 reaching an outside host): the slot in `src/renderer/src/components/ui/ExtensionIcon.tsx`; MCP brand marks that ship
-with the app in `src/renderer/src/components/ui/mcpBrandIcons.ts`, picked by `src/renderer/src/components/ui/mcpIconSlug.ts`;
+with the app in `src/renderer/src/components/ui/mcpBrandIcons.ts`, fetched after the first paint by
+`mcpBrandIconsLoader.ts` there, and picked by `src/renderer/src/components/ui/mcpIconSlug.ts`;
 a picture that a catalogue names at an https address (a plugin's logo, a source owner's GitHub avatar) read by the
 window's own BuildDog in `src/server/extensions/catalogue/remote-artwork.ts` and asked for by
 `src/renderer/src/studio/remoteArtwork.ts` (`useArtworkSrc`, a paired window and a browser tab too). Wire:
