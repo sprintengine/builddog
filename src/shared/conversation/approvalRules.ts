@@ -701,14 +701,19 @@ export function approvalRulePaths(request: ApprovalRuleRequest, workspaceRoot: s
   return words.slice(1).flatMap((word) => possibleFiles(word).map((file) => pathAsWritten(file, workspaceRoot)))
 }
 
-/** The file names that one word of a command may hold: the word, or what follows an option in it. */
+/**
+ * The file names that one word of a command may hold: the word itself, and what
+ * follows an option in it. A word that starts with a dash is a name as well,
+ * after a bare `--` (`cat -- -x`) or as the value of an option (`grep -f -x`).
+ */
 function possibleFiles(word: string): string[] {
-  if (!word.startsWith('-')) return word ? [word] : []
+  if (!word) return []
+  if (!word.startsWith('-')) return [word]
   const equals = word.indexOf('=')
-  if (equals !== -1) return equals + 1 < word.length ? [word.slice(equals + 1)] : []
-  if (word.startsWith('--')) return []
+  if (equals !== -1) return equals + 1 < word.length ? [word, word.slice(equals + 1)] : [word]
+  if (word.startsWith('--')) return [word]
   // `-nfnotes.txt`: only the program knows where its letters end.
-  return Array.from(word.slice(2), (_, index) => word.slice(index + 2))
+  return [word, ...Array.from(word.slice(2), (_, index) => word.slice(index + 2))]
 }
 
 export function isPathWithinApprovalRoot(path: string, root: string): boolean {

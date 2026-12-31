@@ -113,6 +113,41 @@ test('a grant for a command that reads files does not follow a link out of the w
   }
 })
 
+test('a grant sees a link whose name looks like an option', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'conversation-grant-dash-'))
+  try {
+    const root = join(dir, 'workspace')
+    await mkdir(join(root, '-folder'), { recursive: true })
+    await writeFile(join(dir, 'secret.txt'), 'secret')
+    await writeFile(join(dir, 'b=c'), 'secret')
+    await writeFile(join(root, '-inside'), 'a')
+    await writeFile(join(root, 'a.txt'), 'a')
+    for (const name of ['-x', '--long', '--name=value']) await symlink(join(dir, 'secret.txt'), join(root, name))
+    const store = new ConversationApprovalRuleStore()
+    const run = (command: string) => ({ action: 'Bash', input: { command } })
+    for (const command of ['cat a.txt', 'grep value a.txt'])
+      await store.remember(root, 'session', run(command), 'conversation')
+
+    for (const command of [
+      'cat -- -x',
+      'cat -- a.txt -x',
+      'cat ./-x',
+      'cat -- ./-x',
+      'cat -- --long',
+      'cat -- --name=value',
+      'cat -- -folder/../../b=c',
+      // The value of an option, which needs no `--` before it.
+      'grep -f -x a.txt',
+    ])
+      expect(await store.match(root, 'session', run(command)), command).toBeNull()
+
+    for (const command of ['cat -- -inside', 'cat ./-inside', 'cat -n a.txt', 'cat -- a.txt'])
+      expect(await store.match(root, 'session', run(command)), command).not.toBeNull()
+  } finally {
+    await removeTestFolder(dir)
+  }
+})
+
 test('a workspace that is itself reached through a link keeps its grants', async () => {
   // On macOS the folder for temporary files is behind a link of its own, so
   // both spellings of it are tried too.
