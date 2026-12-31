@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, test, vi } from 'vitest'
@@ -117,4 +117,20 @@ test('on Windows, the startup script sets the pinned variables again, before it 
   )
   assert.ok(set >= 0, script)
   assert.ok(set < script.indexOf('$command = '))
+})
+
+test('a terminal agent on Codex does not trust the project under a cap', () => {
+  const project = mkdtempSync(join(tmpdir(), 'codex-project-'))
+  writeFileSync(join(project, 'AGENTS.md'), 'Be kind.')
+  const launch = (resume = false) => {
+    const config = getShellLaunchConfig({ cwd: project, sessionId: 'session-1', cli: 'codex', resume })
+    const script = readFileSync(config.startupScriptPath!, 'utf8')
+    cleanupTerminalStartupScript(config.startupScriptPath)
+    return script
+  }
+  assert.doesNotMatch(launch(), /untrusted|AGENTS\.md/u)
+  manage({ maxPermissionMode: 'manual' })
+  assert.match(launch(), /projects=\{.*untrusted/u)
+  assert.match(launch(), /AGENTS\.md/u)
+  assert.match(launch(true), /projects=\{.*untrusted.* resume /u)
 })

@@ -9,7 +9,7 @@ import {
 } from '../server/platform/agent-config-dirs'
 import { machinePolicy } from '../server/policy/machine-policy'
 import { copy } from '../shared/copy'
-import { policyPermissionCap } from '../shared/policy/policy-limits'
+import { policyAsksFirst } from './agent-policy'
 
 // OpenCode under the managed policy's permission cap (docs/managed-policy.md).
 // Without a cap nothing here changes a launch.
@@ -39,15 +39,9 @@ const BUILT_IN = new Set(['build', 'plan', 'general', 'explore'])
 const RULE_KEYS = ['permission', 'permissions', 'tools']
 const PROJECT_LEFT_OUT = { OPENCODE_DISABLE_PROJECT_CONFIG: '1', OPENCODE_CONFIG_PROJECT_DISABLE: '1' }
 
-/** Whether the policy holds agents here to a level that asks before some of what they do. */
-function capped(): boolean {
-  const cap = policyPermissionCap(machinePolicy())
-  return cap === 'manual' || cap === 'auto'
-}
-
 /** The variables that leave a project's own OpenCode configuration out under a cap; none without one. */
 export function opencodeProjectEnv(): Record<string, string> {
-  return capped() ? { ...PROJECT_LEFT_OUT } : {}
+  return policyAsksFirst() ? { ...PROJECT_LEFT_OUT } : {}
 }
 
 /** Where OpenCode reads the person's own configuration, as this process opens it. */
@@ -94,7 +88,7 @@ export function opencodeUnderCap(
   /** How the machine that OpenCode runs on names a file that this process opens. */
   named: (path: string) => string = (path) => path,
 ): { env: Record<string, string> } | { refused: string } {
-  if (!capped()) return { env: { ...launch } }
+  if (!policyAsksFirst()) return { env: { ...launch } }
   const words = copy.main.agentPolicy
   const organization = machinePolicy()!.organization
   if (!setup) return { refused: words.opencodeSetupNotReadable(organization, null) }
@@ -128,7 +122,7 @@ export function opencodeUnderCap(
       tables[table] = { ...tables[table], [name]: { ...record(record(content[table])[name]), permission: agentRules } }
     }
   }
-  const instructions = projectInstructions(cwd).map(named)
+  const instructions = projectInstructions(cwd, ['AGENTS.md', 'CLAUDE.md']).map(named)
   return {
     env: {
       ...launch,
@@ -307,8 +301,8 @@ function markdownFiles(folder: string): string[] {
     .map((name) => join(folder, name))
 }
 
-/** The project's AGENTS.md files, from the top of the checkout down to `cwd`, or its CLAUDE.md files where it has none. */
-function projectInstructions(cwd: string): string[] {
+/** The project's instruction files, from the top of the checkout down to `cwd`: those of the first name that it has. */
+export function projectInstructions(cwd: string, names: readonly string[]): string[] {
   const folders = [cwd]
   while (!existsSync(join(folders[0]!, '.git'))) {
     const parent = dirname(folders[0]!)
@@ -319,7 +313,7 @@ function projectInstructions(cwd: string): string[] {
     }
     folders.unshift(parent)
   }
-  for (const name of ['AGENTS.md', 'CLAUDE.md']) {
+  for (const name of names) {
     const files = folders.map((folder) => join(folder, name)).filter((path) => existsSync(path))
     if (files.length > 0) return files
   }

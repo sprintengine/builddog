@@ -87,6 +87,9 @@
   "src/main/cli-version-advisory.ts": {
     "fs": 2
   },
+  "src/main/codex-cap.ts": {
+    "fs": 1
+  },
   "src/main/command-on-path.ts": {
     "fs": 1
   },

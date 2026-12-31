@@ -48,6 +48,7 @@ import { ensureManagedRuntimeShims, withManagedRuntimePath } from './managed-run
 import { AGENT_IDENTITY_ENV_KEYS, MCP_CHANNEL_TOKEN_ENV, studioEnvEntry, withoutStudioEnv } from '../shared/studio-env'
 import { withoutInheritedSessionEnv } from './inherited-session-env'
 import { mergeJsonEnvValue } from './json-env-value'
+import { codexCapArgs, codexProjectNote } from './codex-cap'
 import { localOpencodeSetup, opencodeUnderCap } from './opencode-cap'
 import {
   lastKnownLoginShellPath,
@@ -1548,6 +1549,9 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
   // the document goes with the startup script, into the distribution.
   const hostFiles: HostLaunchFile[] = []
   const onHost = launchHost.kind === 'wsl' ? { dir: requireWslSessionDir(launchHost), files: hostFiles } : undefined
+  const toHost = launchHost.kind === 'wsl' ? toWslPath : undefined
+  const projectNote = cli === 'codex' ? codexProjectNote(cwd, toHost) : null
+  const contextSections = [...(input.agentContext ?? []), ...(projectNote ? [projectNote] : [])]
   const hostContext = resolveHostContextDelivery({
     cwd,
     sessionId,
@@ -1556,7 +1560,7 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
     ...(input.knowledgeRelativeRoot ? { knowledgeRelativeRoot: input.knowledgeRelativeRoot } : {}),
     ...(onHost ? { onHost } : {}),
     ...(input.editorTools ? { editorTools: true } : {}),
-    ...(input.agentContext?.length ? { extensionSections: input.agentContext } : {}),
+    ...(contextSections.length ? { extensionSections: contextSections } : {}),
   })
   const launchPrompt = applyHostContextToPrompt(hostContext, input.initialPrompt)
   const ownSettings = withIntegrationSettings(launchSettingsForLaunch(cli, cwd, launchHost), integration)
@@ -1590,7 +1594,7 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
       cwd,
       knowledgeRootPath,
     ]),
-    ...(integration?.args?.length ? { integrationArgs: integration.args } : {}),
+    integrationArgs: [...(integration?.args ?? []), ...(cli === 'codex' ? codexCapArgs(cwd, toHost) : [])],
   }
   const planOptions = launchPlanOptions(launchHost, sessionId, cwd, onHost)
 

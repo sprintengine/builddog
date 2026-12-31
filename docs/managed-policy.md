@@ -443,6 +443,14 @@ whatever they denied stays denied, and a rule that allows more than the level
 does is held to the level. When an agent that they added there has permission
 rules of its own, OpenCode does not start, and BuildDog names the agent. A plugin that the person installed in OpenCode still runs its own code.
 
+Under the same two values, Codex treats every project as untrusted, because a
+project's `.codex/rules` could otherwise let commands run without asking. So
+nobody gets the settings, hooks, rules and MCP servers from a project's `.codex`
+folder. Skills still load. Codex does not read an untrusted project's
+`AGENTS.md` by itself, so BuildDog tells the agent where the file is and to read
+it first. In a terminal, Codex first shows a screen that says the folder is
+restricted, and a person presses Enter to go on.
+
 A CLI can keep allow rules of its own, in its own configuration. In a chat on
 Claude Code or OpenCode, those rules do not skip a request at `manual`. BuildDog
 cannot switch them off for a chat on Codex or Grok, or for any CLI in a

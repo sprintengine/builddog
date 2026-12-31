@@ -5,6 +5,7 @@ import { join, posix, win32 } from 'node:path'
 
 import { agentPolicyRefusal, withPolicyAgentEnv } from '../main/agent-policy'
 import { privateSettingsFile, withPinnedVariables } from '../main/claude-pinned-settings'
+import { codexCapArgs } from '../main/codex-cap'
 import { redactSecrets } from '../main/redact-secrets'
 import { policyPermissionCap } from '../shared/policy/policy-limits'
 import { machinePolicy } from './policy/machine-policy'
@@ -172,6 +173,7 @@ export function triageLaunch(
     args: [
       ...(pinned ? ['--settings', privateSettingsFile(JSON.stringify(pinned))] : []),
       ...(policyPermissionCap(machinePolicy()) ? ASKS_FIRST[agent] : []),
+      ...(agent === 'codex' ? codexCapArgs(process.cwd()) : []),
       prompt,
     ],
     env: withPolicyAgentEnv(cli, env),

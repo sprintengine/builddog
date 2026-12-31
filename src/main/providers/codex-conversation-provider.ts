@@ -1,6 +1,7 @@
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import { errorMessage } from '../../shared/errors'
 import { agentPolicyRefusal, withPolicyAgentEnv } from '../agent-policy'
+import { codexCapArgs, codexProjectNote } from '../codex-cap'
 import { AgentFailureError, agentFailureOf } from './agent-failure-error'
 import { answerMcpElicitation, type McpElicitation } from './mcp-elicitation'
 import { STUDIO_MCP_SERVER_ID, STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
@@ -1927,7 +1928,12 @@ export function createCodexConversationProvider(
         command,
         cwd: state.input.workspaceRoot ?? '',
         env: { ...env, ...mcp.env },
-        args: [...codexAppServerArgs(env.BUILDDOG_CODEX_APP_SERVER_ARGS), ...CODEX_MCP_STARTUP_GRACE_ARGS, ...mcp.args],
+        args: [
+          ...codexAppServerArgs(env.BUILDDOG_CODEX_APP_SERVER_ARGS),
+          ...CODEX_MCP_STARTUP_GRACE_ARGS,
+          ...mcp.args,
+          ...codexCapArgs(state.input.workspaceRoot ?? ''),
+        ],
         onMessage: (message) => onMessage(state, message),
         onToolFailure: (reason) => toolFailure(state, reason),
         onClose: (error) => {
@@ -1972,7 +1978,9 @@ export function createCodexConversationProvider(
             config,
             leasesWorktrees,
             Boolean(gateway),
-            state.input.knowledgeBase?.instruction,
+            [state.input.knowledgeBase?.instruction, codexProjectNote(state.input.workspaceRoot ?? '')]
+              .filter(Boolean)
+              .join('\n\n'),
           ),
         }
         let resumeLost = false
