@@ -1675,6 +1675,7 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
       { ...launch, initialPrompt },
       windowsCwd,
       planOptions,
+      mergedLaunchExports(providerLaunchEnv, env),
     )
     const startupScriptPath = createTerminalStartupScript(sessionId, 'ps1', script)
 
@@ -1803,6 +1804,8 @@ export function buildNativeAgentLaunchPowerShellScript(
   input: AgentLaunchRenderInput,
   cwd: string,
   planOptions: AgentLaunchPlanOptions = { budget: launchArgBudgetFor('windows') },
+  /** The variables that the launch sets, which the script sets again after the person's profile. */
+  launchEnv: Record<string, string> = {},
 ): { script: string; promptDelivery: AgentPromptDelivery } {
   const { argv, binary, typedPromptEnv, promptDelivery } = planAgentLaunch(input, planOptions)
   // Codex needs an explicit workspace, and its npm shim unwrapped.
@@ -1817,6 +1820,7 @@ export function buildNativeAgentLaunchPowerShellScript(
   // not-copy: This is a PowerShell script that the terminal runs, not words for a person.
   const script = [
     `$ErrorActionPreference = 'Continue'`,
+    ...powerShellLaunchEnvLines(launchEnv),
     `Set-Location -LiteralPath ${powerShellSingleQuoted(cwd)}`,
     `$command = ${powerShellSingleQuoted(binary)}`,
     `$arguments = @(${args.map((arg) => powerShellBase64Literal(arg)).join(', ')})`,
@@ -1844,6 +1848,21 @@ const CODEX_NPM_SHIM_LINES = [
   `  $env:BUILDDOG_LAUNCH_ARGS = '"' + $codexJs + '" ' + $env:BUILDDOG_LAUNCH_ARGS`,
   `}`,
 ]
+
+// The launch's own variables, as `buildLaunchShellBootstrap` exports them on
+// POSIX. PowerShell runs the person's profile before the script, so a variable
+// that is only in the terminal's environment loses to one that a profile sets.
+// The values are encoded, because Windows PowerShell reads a script with no
+// byte order mark in the machine's own code page.
+function powerShellLaunchEnvLines(env: Record<string, string>): string[] {
+  return [
+    // not-copy: a PowerShell line that the shell runs.
+    ...(redirectsAnthropicEndpoint(env) ? ['Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue'] : []),
+    ...Object.entries(env)
+      .filter(([name]) => !PROTECTED_LAUNCH_ENV_KEYS.has(name) && POSIX_ENV_NAME.test(name))
+      .map(([name, value]) => `$env:${name} = ${powerShellBase64Literal(value)}`),
+  ]
+}
 
 // The environment a launch whose first message is typed in adds (see
 // `PlannedAgentLaunch.typedPromptEnv`), set for the CLI the script is about to

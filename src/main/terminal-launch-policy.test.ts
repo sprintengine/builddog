@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, test, vi } from 'vitest'
@@ -88,4 +88,32 @@ test('a terminal agent on OpenCode is held to the cap whatever the project or th
   vi.stubEnv('OPENCODE_CONFIG_CONTENT', '{"agent":{"helper":{"permission":{"bash":"allow"}}}}')
   assert.throws(launch, /Acme.*“helper”/u)
   vi.stubEnv('OPENCODE_CONFIG_CONTENT', undefined)
+})
+
+// PowerShell runs the person's profile before the startup script. Nothing here
+// runs PowerShell: the test holds the script to setting the variables itself.
+test('on Windows, the startup script sets the pinned variables again, before it starts the agent', () => {
+  manage({ env: { codex: { OPENAI_BASE_URL: 'https://models.acme.example/ü' } } })
+  // A folder with a Windows name, which any other system finds in the one that it works in.
+  const before = process.cwd()
+  const cwd = process.platform === 'win32' ? tmpdir() : 'C:\\project'
+  if (process.platform !== 'win32') {
+    process.chdir(mkdtempSync(join(tmpdir(), 'terminal-launch-policy-')))
+    mkdirSync(cwd)
+  }
+  const config = (() => {
+    try {
+      return getShellLaunchConfig({ cwd, sessionId: 'session-1', cli: 'codex', launchHost: { kind: 'windows' } })
+    } finally {
+      process.chdir(before)
+    }
+  })()
+  const script = readFileSync(config.startupScriptPath!, 'utf8')
+  cleanupTerminalStartupScript(config.startupScriptPath)
+  const value = Buffer.from('https://models.acme.example/ü', 'utf8').toString('base64')
+  const set = script.indexOf(
+    `$env:OPENAI_BASE_URL = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${value}'))`,
+  )
+  assert.ok(set >= 0, script)
+  assert.ok(set < script.indexOf('$command = '))
 })
