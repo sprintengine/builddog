@@ -8,6 +8,8 @@ import { confirmAction } from '../actions/confirmAction'
 import { UnreadableRow, WaitingLine } from '../actions/StateRows'
 import { useAction } from '../actions/useAction'
 import { studioModuleSwitchStore, useWorkspaceStore } from '../../store/workspaceStore'
+import { extensionInstallRefusalOf, listingRefusalOf } from '../../studio/extensionsPolicy'
+import { useMachineManagedPolicy } from '../../studio/machineManagedPolicy'
 import { useManagedPolicy } from '../../studio/managedPolicy'
 import { windowModuleSwitches } from '../../studio/moduleSwitches'
 import { schedulesRefusalOf } from '../../studio/schedulesPolicy'
@@ -18,6 +20,7 @@ import {
   EmptyState,
   FilterMenu,
   InboxSearchInput,
+  InlineNotice,
   LinkButton,
   MENU_LIST_CLASS,
   MenuItem,
@@ -38,6 +41,7 @@ import {
   ExtensionCatalogueApiContext,
   ExtensionCataloguePage,
   type CatalogueInstallSource,
+  type ListingRefusal,
 } from './ExtensionCatalogueBrowse'
 import { fromHiddenCatalogue, shownListings } from './extensionCatalogueModel'
 import { onExtensionPageRequest, takeExtensionPageRequest, type ExtensionPageRequest } from './extensionPageRequest'
@@ -67,6 +71,7 @@ import { extensionsMachineReason, useExtensionsMachines, useMachineExtensions } 
 import { MachineScopePicker } from '../workspace/agentComposer/MachineScopePicker'
 import { environmentRouteOf } from '../../../../shared/environments'
 import { WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../studio/environmentStudio'
+import { policyAllows } from '../../../../shared/policy/policy-limits'
 import { copy as appCopy } from '../../../../shared/copy'
 
 // Settings → Extensions (route id `modules`, kept so every deep link still
@@ -281,6 +286,14 @@ export function ModulesSettingsTab(): JSX.Element {
     machineTarget !== null && machines.some((entry) => environmentRouteOf(entry) === machineTarget.route)
   const far = useMachineExtensions(machineListed ? machineTarget : null)
   const extensions = useThirdPartyExtensions(setModuleEnabled, far)
+  // What the managed policy of the machine shown lets a person install there.
+  const machineManaged = useMachineManagedPolicy(
+    machineListed ? machineTarget.route : null,
+    machineListed ? machineTarget.name : '',
+  )
+  const extensionsOff = machineManaged !== null && !policyAllows(machineManaged.policy, 'extensions')
+  const folderRefusal = extensionInstallRefusalOf(machineManaged, { origin: 'folder' })
+  const developmentRefusal = extensionInstallRefusalOf(machineManaged, { origin: 'development' })
   // Another machine's switches are that machine's; this window's copy is for its own Studio.
   const overrides = extensions.farSwitches ?? windowOverrides
 
@@ -325,7 +338,7 @@ export function ModulesSettingsTab(): JSX.Element {
   // extension's page. Either way the catalogue is read again afterwards:
   // installed, or refused because it lists another release now.
   const [installingId, setInstallingId] = useState<string | null>(null)
-  const installFrom = extensions.installFrom
+  const installFrom = extensionsOff ? null : extensions.installFrom
   const installFromCatalogue = installFrom
     ? (from: CatalogueInstallSource): Promise<void> => {
         setInstallingId(from.id)
@@ -340,7 +353,7 @@ export function ModulesSettingsTab(): JSX.Element {
           })
       }
     : null
-  const update = extensions.update
+  const update = extensionsOff ? null : extensions.update
   const updateFromCatalogue = update
     ? (id: string, version: string) => {
         const module = extensions.modules.find((candidate) => candidate.manifest.id === id)
@@ -348,7 +361,8 @@ export function ModulesSettingsTab(): JSX.Element {
       }
     : null
   const { confirm: confirmDialog, prompt: promptDialog } = useConfirmDialog()
-  const addCatalogue = catalogueState.add
+  // Where only the BuildDog catalogue may be installed from, one that the person adds could install nothing.
+  const addCatalogue = folderRefusal ? null : catalogueState.add
   // Adding a catalogue asks first: Studio reads it from then on, and labels
   // what it lists with its name and owner.
   const askToAddCatalogue = useCallback(
@@ -405,7 +419,7 @@ export function ModulesSettingsTab(): JSX.Element {
   // From a git URL: the URL and an optional folder. A refusal comes back to
   // the dialog, with a marketplace's plugin folders to pick from.
   const [gitDialog, setGitDialog] = useState<{ url: string; folders: string[]; message?: string } | null>(null)
-  const installFromGit = extensions.installFrom ? () => setGitDialog({ url: '', folders: [] }) : null
+  const installFromGit = extensions.installFrom && !folderRefusal ? () => setGitDialog({ url: '', folders: [] }) : null
   const submitGitInstall = async (request: GitInstallRequest) => {
     setGitDialog(null)
     const outcome = await extensions.installFrom?.(request)
@@ -447,6 +461,15 @@ export function ModulesSettingsTab(): JSX.Element {
   const builtInVisible = BUILT_IN_MANIFESTS.filter((manifest) =>
     matchesQuery(query, manifest.displayName, manifest.summary, manifest.id),
   )
+  // With extensions off, the line above the list says it once for every row.
+  const refusalOf: ListingRefusal = (catalogueId, listing) =>
+    extensionsOff
+      ? null
+      : listingRefusalOf(
+          machineManaged,
+          catalogues.find((catalogue) => catalogue.id === catalogueId)?.kind ?? 'added',
+          listing,
+        )
   const searching = query.trim().length > 0
   const showBuiltIn = !far && builtInVisible.length > 0
   const rowCount = visibleReview.length + visibleInstalled.length + listings.length
@@ -485,10 +508,10 @@ export function ModulesSettingsTab(): JSX.Element {
       : null,
     onReveal: extensions.reveal ? (module) => void extensions.reveal?.(module) : null,
     // The details close first: an update that asks again opens its review, which the popover would cover.
-    onUpdate: extensions.update
+    onUpdate: update
       ? (module) => {
           setDetailsFor(null)
-          void extensions.update?.(module)
+          void update(module)
         }
       : null,
     onCopyId: (module) => void copyToClipboardWithToast(module.manifest.id),
@@ -582,7 +605,7 @@ export function ModulesSettingsTab(): JSX.Element {
   ]
 
   // Adding and removing a catalogue ask first; see askToAddCatalogue.
-  const promptToAddCatalogue = catalogueState.add
+  const promptToAddCatalogue = addCatalogue
     ? () =>
         void promptDialog({
           title: appCopy.settings.modulesSettingsTab.addACatalogue,
@@ -691,9 +714,13 @@ export function ModulesSettingsTab(): JSX.Element {
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
           <InstallMenu
             installing={extensions.installing}
-            onFromFolder={extensions.installFromFolder ? () => void extensions.installFromFolder?.() : null}
+            onFromFolder={
+              extensions.installFromFolder && !folderRefusal ? () => void extensions.installFromFolder?.() : null
+            }
             onDevelopmentFolder={
-              extensions.installFromFolder ? () => void extensions.installFromFolder?.('development') : null
+              extensions.installFromFolder && !developmentRefusal
+                ? () => void extensions.installFromFolder?.('development')
+                : null
             }
             onFromGit={installFromGit ? () => void installFromGit() : null}
           />
@@ -705,6 +732,9 @@ export function ModulesSettingsTab(): JSX.Element {
         </div>
       </div>
 
+      {(folderRefusal ?? developmentRefusal) ? (
+        <InlineNotice tone="warn">{folderRefusal ?? developmentRefusal}</InlineNotice>
+      ) : null}
       <ActionResultMessage message={extensions.message} />
       {extensions.listError ? (
         <SettingCard>
@@ -722,6 +752,7 @@ export function ModulesSettingsTab(): JSX.Element {
             catalogue={page.catalogue}
             id={page.id}
             busy={extensions.installing || extensions.pendingId === page.id}
+            refusalOf={refusalOf}
             onBack={() => setPage(null)}
             onInstall={installFromCatalogue}
             onUpdate={updateFromCatalogue}
@@ -767,6 +798,7 @@ export function ModulesSettingsTab(): JSX.Element {
                     listings={listings}
                     onOpen={(catalogue, id) => setPage({ catalogue, id })}
                     busyId={extensions.pendingId ?? (extensions.installing ? installingId : null)}
+                    refusalOf={refusalOf}
                     onInstall={installFromCatalogue}
                     onUpdate={updateFromCatalogue}
                   />

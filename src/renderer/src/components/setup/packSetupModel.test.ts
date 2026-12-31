@@ -177,6 +177,19 @@ test('extension choices come from the official catalogue only, without what cann
   assert.equal(choices[0]!.sentence, 'a.board adds a panel.')
 })
 
+test('an extension that the managed policy refuses says so on its card', () => {
+  const managed = {
+    policy: { version: 1 as const, organization: 'Acme', limits: { extensions: { allow: ['a.board'] } } },
+    organization: 'Acme',
+    supportUrl: null,
+  }
+  const choices = setupExtensionChoices([catalogue('official', [listing('a.board'), listing('a.other')])], managed)
+  assert.deepEqual(
+    choices.map((choice) => choice.refused),
+    [undefined, 'Acme does not allow this extension on this machine.'],
+  )
+})
+
 test('an empty catalogue offers nothing', () => {
   assert.deepEqual(setupExtensionChoices([catalogue('official', []), catalogue('community', [])]), [])
 })

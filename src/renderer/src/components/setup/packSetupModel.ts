@@ -8,6 +8,8 @@ import {
   type SkillSource,
 } from '../../../../shared/skills'
 import { STUDIO_PLUGIN_ID } from '../../../../shared/studio-plugin'
+import { listingRefusalOf } from '../../studio/extensionsPolicy'
+import type { WindowManagedPolicy } from '../../studio/managedPolicy'
 import { installState } from '../settings/extensionCatalogueModel'
 import { orderCatalogueSources } from '../workspace/globalSurface/extensions/catalogue/catalogueTabs'
 import { derivePluginRows } from '../workspace/globalSurface/extensions/plugins/pluginsSurfaceModel'
@@ -33,6 +35,8 @@ export type SetupExtensionChoice = {
   sentence: string
   /** Installed from this catalogue already, so there is nothing to tick. */
   installed: boolean
+  /** Why the managed policy refuses it, in words; absent when it may be installed. */
+  refused?: string
 }
 
 /**
@@ -44,7 +48,10 @@ export type SetupExtensionChoice = {
  * installed here (too new, withdrawn, or installed from somewhere else) is
  * left out rather than shown as a card that does nothing.
  */
-export function setupExtensionChoices(catalogues: readonly StudioCatalogueView[]): SetupExtensionChoice[] {
+export function setupExtensionChoices(
+  catalogues: readonly StudioCatalogueView[],
+  managed: WindowManagedPolicy | null = null,
+): SetupExtensionChoice[] {
   const seen = new Set<string>()
   const choices: SetupExtensionChoice[] = []
   for (const catalogue of catalogues) {
@@ -54,12 +61,14 @@ export function setupExtensionChoices(catalogues: readonly StudioCatalogueView[]
       const state = installState(listing)
       if (state.kind !== 'install' && state.kind !== 'installed' && state.kind !== 'update') continue
       seen.add(listing.id)
+      const refused = listingRefusalOf(managed, catalogue.kind, listing)
       choices.push({
         catalogue: catalogue.id,
         id: listing.id,
         name: listing.name,
         sentence: firstSentence(listing.description),
         installed: state.kind !== 'install',
+        ...(refused && state.kind === 'install' ? { refused } : {}),
       })
     }
   }

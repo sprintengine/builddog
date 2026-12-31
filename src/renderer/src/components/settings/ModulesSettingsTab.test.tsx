@@ -745,6 +745,50 @@ test('the Scheduled agents switch is off and locked where the policy lets nothin
   }
 })
 
+test('what the managed policy lets nobody install is not offered, and the page names the organisation', async () => {
+  const under = async (extensions: object) => {
+    window_.managed = {
+      policy: { version: 1, organization: 'Acme', limits: { extensions } },
+      organization: 'Acme',
+      supportUrl: null,
+    }
+    await act(async () => root?.unmount())
+    host?.remove()
+    await mount()
+  }
+  const installMenu = () =>
+    buttons(panel()).find((each) => each.textContent?.trim() === 'Install' && each.getAttribute('aria-haspopup'))
+  const more = async () => {
+    await click(button('More', panel()))
+    const items = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim())
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    return items
+  }
+  try {
+    await under({ enabled: false })
+    expect(panel().textContent).toContain('Acme has switched extensions off on this machine.')
+    expect(installMenu()).toBeUndefined()
+    expect(button('Install Notes')).toBeUndefined()
+    expect(await more()).not.toContain('Add catalogue')
+
+    // The catalogue stays open to install from, and nowhere else does.
+    await under({ catalogueOnly: true })
+    expect(panel().textContent).toContain('Acme only allows extensions from the BuildDog catalogue on this machine.')
+    expect(installMenu()).toBeUndefined()
+    expect(button('Install Notes')).toBeTruthy()
+
+    // An extension that is not on the list says so in its own row.
+    await under({ allow: ['other/*'] })
+    expect(installMenu()).toBeTruthy()
+    expect(button('Install Notes')).toBeUndefined()
+    expect(list('Available')?.textContent).toContain('Acme does not allow this extension on this machine.')
+  } finally {
+    window_.managed = null
+  }
+})
+
 test('a module added from a folder is uninstalled by the Studio, and forgotten here', async () => {
   await mount()
   await click(button('More for Decision Log'))
