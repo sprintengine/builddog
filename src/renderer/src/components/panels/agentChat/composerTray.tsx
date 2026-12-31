@@ -36,13 +36,13 @@ import { ChevronDownIcon } from '../../AppIcons'
 import { CloseIconButton, GhostButton, LifecycleGlyph, MinimiseButton, RowButton } from '../../ui'
 import { MarkdownAlertGlyph } from '../../ui/MarkdownAlertGlyph'
 import { copy } from '../../../../../shared/copy'
+import { orderTrayNotices, resolveActiveTrayNoticeId, type TrayNoticeTone } from '../../../../../shared/tray-notices'
 
 export type ComposerTrayTone = 'warn' | 'error' | 'neutral'
-export type ComposerTrayAlertTone = Exclude<ComposerTrayTone, 'neutral'>
 
 export type TrayNoticeEntry = {
   id: string
-  tone: ComposerTrayAlertTone
+  tone: TrayNoticeTone
   glyph?: React.ReactNode
   actions?: React.ReactNode
   onDismiss?: () => void
@@ -140,48 +140,6 @@ export function mostUrgentTrayRow(rows: readonly TrayRowSummary[]): TrayRowSumma
   let best: TrayRowSummary | null = null
   for (const row of rows) if (!best || TONE_RANK[row.tone] < TONE_RANK[best.tone]) best = row
   return best
-}
-
-/**
- * Orders active warnings/errors with errors first, preserving registration
- * order within each tone so the most urgent notice surfaces by default.
- */
-export function orderTrayNotices<T extends { tone: ComposerTrayAlertTone }>(entries: readonly T[]): T[] {
-  const errors: T[] = []
-  const warnings: T[] = []
-  for (const entry of entries) {
-    if (entry.tone === 'error') errors.push(entry)
-    else warnings.push(entry)
-  }
-  return [...errors, ...warnings]
-}
-
-/**
- * Picks which warning/error is shown in the single warning area:
- * - On initial mount (nothing seen yet), shows the first ordered notice (errors first).
- * - A newly arrived error always surfaces immediately.
- * - A newly arrived warning surfaces when no error is currently active.
- * - Otherwise the user's current choice stays active while still present.
- * - When the shown notice resolves or is dismissed, falls back to the first
- *   remaining notice.
- */
-export function resolveActiveTrayNoticeId<T extends { id: string; tone: ComposerTrayAlertTone }>(
-  ordered: readonly T[],
-  selectedId: string | null,
-  seenIds: ReadonlySet<string>,
-): string | null {
-  if (ordered.length === 0) return null
-  const current = selectedId ? ordered.find((entry) => entry.id === selectedId) : undefined
-  if (seenIds.size > 0) {
-    const arrivedError = ordered.find((entry) => entry.tone === 'error' && !seenIds.has(entry.id))
-    if (arrivedError) return arrivedError.id
-    if (current?.tone !== 'error') {
-      const arrivedWarning = ordered.find((entry) => entry.tone === 'warn' && !seenIds.has(entry.id))
-      if (arrivedWarning) return arrivedWarning.id
-    }
-  }
-  if (current) return current.id
-  return ordered[0].id
 }
 
 function sameIdSet(a: ReadonlySet<string>, entries: readonly { id: string }[]): boolean {
@@ -563,7 +521,7 @@ export function ComposerTrayRow({
 }) {
   const store = useContext(ComposerTrayNoticeContext)
   const id = useId()
-  const alertTone: ComposerTrayAlertTone | null = store !== null && tone !== 'neutral' && role !== 'group' ? tone : null
+  const alertTone: TrayNoticeTone | null = store !== null && tone !== 'neutral' && role !== 'group' ? tone : null
   const said = summary ?? extractPlainText(children)
 
   // Every row says what it says, for the minimised tray's one line.

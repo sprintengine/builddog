@@ -78,6 +78,7 @@
     "src/api/scheduledAgents.ts",
     "src/api/pairingGrant.ts",
     "../src/shared/schedule-editor.ts",
+    "../src/shared/tray-notices.ts",
     "src/features/scheduled/schedulePick.ts",
     "src/features/scheduled/sendTime.ts",
     "src/features/scheduled/scheduledMessages.ts",

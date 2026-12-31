@@ -4,7 +4,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { OutlineButton } from '../../ui'
-import { ComposerTray, ComposerTrayRow, orderTrayNotices, resolveActiveTrayNoticeId } from './composerTray'
+import { orderTrayNotices, resolveActiveTrayNoticeId } from '../../../../../shared/tray-notices'
+import { ComposerTray, ComposerTrayRow } from './composerTray'
 
 let root: Root
 let host: HTMLDivElement
