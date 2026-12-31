@@ -63,6 +63,7 @@ const { ConfirmDialogProvider } = await import('../ui/ConfirmDialog')
 const { useWorkspaceStore } = await import('../../store/workspaceStore')
 const { chatViewOfWorkspace } = await import('../../store/windowChatViews')
 const { getEditorBuffer } = await import('../../utils/editorBuffers')
+const { openFileSurface } = await import('../../utils/openFileSurface')
 
 const template: LayoutTemplate = {
   id: 'editor-disk-test',
@@ -359,4 +360,38 @@ test('Close other editor tabs asks before it closes a file with unsaved edits', 
   await settle()
   assert.equal(disk.get(other), 'typed\n')
   assert.equal(getEditorBuffer(workspaceId, other), '', 'saved, then closed')
+})
+
+test('opening a file that is already open keeps its unsaved edits, and moves to the line asked for', async () => {
+  const { workspaceId, editor } = await mountEditor('one\ntwo\n')
+  const moved: unknown[] = []
+  Object.assign(editor, {
+    setPosition: (position: unknown) => moved.push(position),
+    revealPositionInCenter: () => {},
+    revealLineInCenter: () => {},
+  })
+  await act(async () => editor.type('one\ntwo, typed\nthree\n'))
+  // As the Files list, the search palette and a terminal link do: with the text on disk.
+  await act(async () =>
+    openFileSurface({ workspaceId, path: FILE, name: 'app.ts', content: disk.get(FILE)!, inPane: true, lineNumber: 3 }),
+  )
+  await settle()
+  assert.equal(editor.text, 'one\ntwo, typed\nthree\n')
+  assert.equal(getEditorBuffer(workspaceId, FILE), 'one\ntwo, typed\nthree\n')
+  assert.equal(isDirty(workspaceId), true)
+  assert.deepEqual(moved, [{ lineNumber: 3, column: 1 }])
+  assert.equal(
+    chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.editorState?.activeFilePath,
+    FILE,
+    'and it is the file in front',
+  )
+})
+
+test('opening a file that is already open without unsaved edits takes the copy on disk', async () => {
+  const { workspaceId, editor } = await mountEditor('old\n')
+  disk.set(FILE, 'new\n')
+  await act(async () => openFileSurface({ workspaceId, path: FILE, name: 'app.ts', content: 'new\n', inPane: true }))
+  await settle()
+  assert.equal(editor.text, 'new\n')
+  assert.equal(isDirty(workspaceId), false)
 })
