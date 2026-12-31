@@ -13,7 +13,7 @@ import { useWorkspaceCheckoutFacts } from './useWorkspaceCheckoutFacts'
 import { copy } from '../../../../../../shared/copy'
 
 // What a chat's work came to and where it is: its changes, its branch, its pull
-// request and the servers it runs. The agent's card draws it, and so does a
+// request and the servers it runs. The Work tab's home page draws it, and so does a
 // subagent's chat above its transcript (subagentWork.tsx), so the two say the
 // same and open the same.
 

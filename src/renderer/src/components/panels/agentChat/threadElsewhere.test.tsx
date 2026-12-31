@@ -129,6 +129,10 @@ let place: HTMLElement
 const { followEnvironmentChats } = await import('../../../studio/environmentChats')
 const { default: AgentChatView } = await import('../AgentChatView')
 const { WorkTab } = await import('../../workspace/pane/WorkTab')
+const { useWorkspaceStore } = await import('../../../store/workspaceStore')
+const { farViewOf } = await import('../../../utils/windowViews.test-helper')
+const { HasSideContext } = await import('./workTabViews')
+const { placeChatSide, resetChatSides } = await import('../../workspace/pane/chatSide')
 const { openSubagentView, resetSubagentViews } = await import('./subagentViewStack')
 const { resetRemoteChats } = await import('./remoteChatRegistry')
 const { useFollowProjectThreads, useProjectThreads } = await import('./projectThreads')
@@ -155,11 +159,13 @@ function Window() {
   made = useProjectThreads('layer', PROJECT.agentId)?.artifacts ?? []
   return (
     <>
-      <AgentChatView
-        workspaceId="layer"
-        agentId={PROJECT.agentId}
-        chat={{ environment: MINI, chatId: PROJECT.workspaceId, listed: { title: 'Storefront' } }}
-      />
+      <HasSideContext.Provider value={true}>
+        <AgentChatView
+          workspaceId="layer"
+          agentId={PROJECT.agentId}
+          chat={{ environment: MINI, chatId: PROJECT.workspaceId, listed: { title: 'Storefront' } }}
+        />
+      </HasSideContext.Provider>
       <WorkTab workspaceId="layer" active />
     </>
   )
@@ -196,6 +202,15 @@ const openThread = () =>
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  useWorkspaceStore.setState({ chatViews: [{ ...farViewOf(MINI.route, PROJECT.workspaceId), key: 'layer' }] })
+  placeChatSide('layer', {
+    narrow: false,
+    strips: true,
+    behind: false,
+    alone: false,
+    ofProject: true,
+    agentId: PROJECT.agentId,
+  })
   place = document.body.appendChild(document.createElement('div'))
   const listed = { ...THREAD, title: 'Tax, as build-box calls it', phase: 'running', updatedAt: 1, createdAt: 1 }
   const api = { platform: 'darwin' }
@@ -219,6 +234,7 @@ beforeEach(() => {
   for (const served of ['conversation-sessions', 'artifacts']) studio.capabilities.add(served)
 })
 afterEach(async () => {
+  resetChatSides()
   await act(async () => root.unmount())
   place.remove()
   resetSubagentViews()

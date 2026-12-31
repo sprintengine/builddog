@@ -319,7 +319,7 @@ test('a new chat opened on Files and terminal has a fresh Files and a new shell,
     ['files', 'terminal'],
   )
   assert.ok(tabs[1]!.terminalId, 'the terminal has a shell of its own')
-  assert.equal(view.paneState!.open, false, "the agent's card stays as the person has it")
+  assert.equal(view.paneState!.open, false, 'the right side stays as the person has it')
   const model = Model.fromJson(view.layoutModel)
   assert.equal(dockOfTabset(model, stripOf(model, paneTabNodeId(tabs[0]!.id))), 'left')
   assert.equal(dockOfTabset(model, stripOf(model, paneTabNodeId(tabs[1]!.id))), 'bottom')
@@ -512,7 +512,7 @@ test('a template applied to an open chat keeps the tools that it has, with their
       'Files and the first terminal are kept, a Document stays, and Git, the Library, the other terminal and the Diff close',
     )
     assert.equal(pane.tabs.find((tab) => tab.id === 't1')?.terminalId, 'p1', 'the same shell, with its process')
-    assert.equal(pane.open, true, "the agent's card stays as the person has it")
+    assert.equal(pane.open, true, 'the right side stays as the person has it')
     const model = Model.fromJson(seeded.swapped()!)
     assert.equal(dockOfTabset(model, stripOf(model, paneTabNodeId('f'))), 'left')
     assert.equal(dockOfTabset(model, stripOf(model, paneTabNodeId('t1'))), 'bottom')

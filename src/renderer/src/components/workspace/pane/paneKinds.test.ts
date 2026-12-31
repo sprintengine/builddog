@@ -32,7 +32,6 @@ test('paneKinds', async () => {
   console.log('pane kinds composition tests passed')
 })
 
-test('only a project’s chat offers the Work tab', () => {
-  expect(composePaneKinds(() => true).map((kind) => kind.kind)).not.toContain('work')
-  expect(composePaneKinds(() => true, [], true)[0]).toMatchObject({ kind: 'work', label: 'Work' })
+test('every chat offers the Work tab first', () => {
+  expect(composePaneKinds(() => true)[0]).toMatchObject({ kind: 'work', label: 'Work' })
 })

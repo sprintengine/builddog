@@ -68,7 +68,7 @@ test('workspacePaneSlice', async () => {
     takePaneReveal(WS)
     const files = slice.openPaneTab(WS, { kind: 'files' })
     assert.ok(files)
-    assert.equal(pane().open, false, "opening a tool does not open the agent's card")
+    assert.equal(pane().open, false, 'opening a tool does not say by itself that the side is shown')
     assert.equal(pane().activeTabId, files)
     assert.equal(takePaneReveal(WS), files)
     const again = slice.openPaneTab(WS, { kind: 'files' })

@@ -9,12 +9,20 @@ import { useChatProject } from '../../projects/projectsModel'
 import { tabsets } from './paneDock'
 import { requestPaneReveal } from './paneReveal'
 import { notifyPaneSlotsMoved } from './paneSlots'
-import { isSideStrip, placeProjectSide, readProjectSide, SIDE_MIN_WIDTH, useProjectSide } from './projectSide'
+import {
+  agentOfSide,
+  isSideStrip,
+  placeChatSide,
+  readChatSide,
+  SIDE_MIN_WIDTH,
+  useChatSide,
+  useSideAgent,
+} from './chatSide'
 
 /**
  * Whether the chat of this workspace is a project's. The projects are listed a
- * moment after the window opens, and a chat that was given its Work tab before
- * is a project's until then too.
+ * moment after the window opens, and a chat that was shown as a project's once
+ * is one until then too.
  */
 export function useIsProjectChat(workspaceId: WorkspaceId): boolean {
   const { environment, chatId } = usePaneChat(workspaceId)
@@ -27,63 +35,75 @@ export function useIsProjectChat(workspaceId: WorkspaceId): boolean {
 export type SideState = 'hidden' | 'over' | null
 
 /**
- * Keeps a project's layout and its right side (projectSide.ts) in step: how
- * wide the layout is, which strips stand in the side, and, the first time that
- * a project's chat is drawn, its Work tab. `follow` is called after each
- * change to the layout.
+ * Keeps a chat's layout and its right side (chatSide.ts) in step: how wide the
+ * layout is, which strips stand in the side, and, the first time that the chat
+ * is drawn, its Work tab.
  */
-export function useProjectSideLayout(
+export function useChatSideLayout(
   workspaceId: WorkspaceId,
   model: Model | null,
   rootRef: RefObject<HTMLElement | null>,
-): { ofProject: boolean; state: SideState; follow: () => void } {
+): SideState {
   const ofProject = useIsProjectChat(workspaceId)
-  const side = useProjectSide(workspaceId)
+  const side = useChatSide(workspaceId)
+  const hasChat = useSideAgent(workspaceId) !== null
 
   const place = useCallback(() => {
     const width = rootRef.current?.getBoundingClientRect().width ?? 0
     // A workspace out of view has no size, and keeps the side that it had.
-    if (!ofProject || !model || width < 1) return
+    if (!model || width < 1) return
     const all = tabsets(model).filter((tabset) => tabset.getChildren().length > 0)
+    const inSide = all.filter((tabset) => isSideStrip(model, tabset))
     const maximised = model.getMaximizedTabset()
-    placeProjectSide(workspaceId, {
+    placeChatSide(workspaceId, {
       narrow: width < SIDE_MIN_WIDTH,
-      strips: all.some((tabset) => isSideStrip(model, tabset)),
+      strips: inSide.length > 0,
       behind: maximised instanceof TabSetNode && !isSideStrip(model, maximised),
+      alone: inSide.length > 0 && inSide.length === all.length,
+      ofProject,
+      agentId: agentOfSide(workspaceId, model),
     })
   }, [model, ofProject, rootRef, workspaceId])
 
-  // Before the first paint, so a project never shows a frame of a side that it hides.
+  // Before the first paint, so a chat never shows a frame of a side that it hides.
   useLayoutEffect(() => {
     const element = rootRef.current
     place()
-    if (!element || !ofProject || typeof ResizeObserver !== 'function') return undefined
-    const observer = new ResizeObserver(place)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [ofProject, place, rootRef])
-  useEffect(() => () => placeProjectSide(workspaceId, null), [workspaceId])
+    // Heard here and not from the drawn layout, which hears nothing of the tools that are docked as it is first drawn.
+    model?.addChangeListener(place)
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null
+    if (element) observer?.observe(element)
+    return () => {
+      model?.removeChangeListener(place)
+      observer?.disconnect()
+    }
+  }, [model, place, rootRef])
+  useEffect(() => () => placeChatSide(workspaceId, null), [workspaceId])
 
   // Once: a person who closes the tab has it back from the "+", and not by itself.
   const wantsWork = useWorkspaceStore((state) => {
     const view = chatViewOfWorkspace(state, workspaceId)
-    return ofProject && view !== undefined && view !== null && !view.paneState?.workSeeded
+    if (!view || !hasChat) return false
+    return ofProject ? !view.paneState?.workSeeded : !view.paneState?.sideSeeded
   })
-  useEffect(() => {
+  // Before the paint too: a chat from before it had a side had its tools in view, and keeps them there.
+  useLayoutEffect(() => {
     if (!wantsWork) return
     const store = useWorkspaceStore.getState()
-    store.seedWorkTab(workspaceId)
+    const hadTools = model !== null && tabsets(model).some((tabset) => isSideStrip(model, tabset))
+    store.seedWorkTab(workspaceId, ofProject ? 'project' : hadTools ? 'shown' : 'hidden')
+    if (!ofProject) return
     const work = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.paneState?.tabs.find(
       (tab) => tab.kind === 'work',
     )
     // In a narrow window the side would come up over the chat that the person opened.
-    if (work && readProjectSide(workspaceId)?.narrow === false) requestPaneReveal(workspaceId, work.id)
-  }, [wantsWork, workspaceId])
+    if (work && readChatSide(workspaceId)?.narrow === false) requestPaneReveal(workspaceId, work.id)
+  }, [model, ofProject, wantsWork, workspaceId])
 
-  const state: SideState = !ofProject || !side ? null : !side.shown ? 'hidden' : side.narrow ? 'over' : null
+  const state: SideState = !side?.shown ? (side ? 'hidden' : null) : side.narrow ? 'over' : null
   // The tools are drawn in layers over their slots, which have just moved.
   useLayoutEffect(() => {
     notifyPaneSlotsMoved(workspaceId)
   }, [state, workspaceId])
-  return { ofProject, state, follow: place }
+  return state
 }

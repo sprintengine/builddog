@@ -2,8 +2,8 @@ import { useEffect, useSyncExternalStore } from 'react'
 
 import { NO_FAMILY, type SubagentFamily } from './subagentFamilyMember'
 
-// The family of the chat each tab is viewing, for the agent's card, which
-// stands in the pane column, outside every chat's context. `SubagentChatHost`
+// The family of the chat each tab is viewing, for the Work tab, which
+// stands beside the chat, outside every chat's context. `SubagentChatHost`
 // publishes, for a chat here and a chat on a paired machine alike, keyed by the
 // chat the tab holds, so the panel cannot tell where a chat runs or how its
 // children were found. `chatPanelStore` is the pattern, and holds what a chat

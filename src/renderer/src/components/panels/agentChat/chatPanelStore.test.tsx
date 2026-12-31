@@ -23,15 +23,12 @@ const facts = (patch: Partial<ChatPanelFacts> = {}): ChatPanelFacts => ({
   harnessLabel: 'Claude Code',
   modelLabel: 'Opus 5.5',
   machine: null,
-  environmentLabel: null,
   project: null,
   branch: null,
   changes: null,
   pullRequests: NO_PULL_REQUESTS,
   createPullRequest: null,
   localServers: null,
-  permissions: null,
-  permissionLabel: null,
   ...patch,
 })
 

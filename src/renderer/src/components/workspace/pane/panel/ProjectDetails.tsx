@@ -1,4 +1,4 @@
-import React, { memo, useId, useState } from 'react'
+import { useId, useState } from 'react'
 
 import type { ConversationSubagent } from '../../../../../../../packages/conversation-protocol/src/public'
 import { copy } from '../../../../../../shared/copy'
@@ -10,9 +10,7 @@ import {
 import { folderNamesApart } from '../../../../../../shared/paths'
 import { cliForConversationProvider } from '../../../../../../shared/conversation-harness'
 import type { AgentCli } from '../../../../../../shared/workspace'
-import { ArtifactBody } from '../../../panels/agentChat/artifacts/ArtifactBody'
 import { ArtifactGlyph } from '../../../panels/agentChat/artifacts/ArtifactGlyph'
-import { useArtifactContent } from '../../../panels/agentChat/artifacts/chatArtifacts'
 import { openArtifact } from '../../../panels/agentChat/artifacts/openArtifact'
 import type { ChatPanelFacts } from '../../../panels/agentChat/chatPanelStore'
 import { usePaneChat } from '../../../panels/agentChat/paneChat'
@@ -26,9 +24,10 @@ import { SubagentIcon } from '../../../panels/agentChat/subagentIcon'
 import { openSubagentView } from '../../../panels/agentChat/subagentViewStack'
 import { useChatProject } from '../../../projects/projectsModel'
 import { ProjectMark } from '../../../projects/ProjectTile'
-import { CardButton, GhostButton, LinkButton, PullRequestGlyph, RowButton, Tooltip, TruncatedText } from '../../../ui'
+import { GhostButton, LinkButton, PullRequestGlyph, RowButton, TruncatedText } from '../../../ui'
 import { Chevron, Disclosure } from '../../../ui/Disclosure'
 import { openPullRequestExternally } from '../../PullRequestMark'
+import { ArtifactTiles } from './ArtifactTiles'
 import { ChatPanelSubagents } from './ChatPanelSubagents'
 import { PanelMachine } from './PanelMachine'
 import { PanelGroup } from './PanelRow'
@@ -42,8 +41,6 @@ import { ProjectRoutines } from './ProjectRoutines'
 const words = copy.projects.threads
 
 const HEAD_TILE = 52
-/** How many artifacts are drawn before the rest are asked for. */
-const ARTIFACTS_SHOWN = 4
 
 type Opens = {
   thread: (thread: Pick<ConversationSubagent, 'agentId' | 'title'>) => void
@@ -121,7 +118,7 @@ export function ProjectDetails({
         )}
         {inside.length > 0 ? <ChatPanelSubagents family={{ ...family, children: inside, hasMore: false }} /> : null}
       </div>
-      {now ? <ProjectArtifacts artifacts={now.artifacts} open={opens.artifact} /> : null}
+      {now ? <ArtifactTiles artifacts={now.artifacts} open={opens.artifact} /> : null}
       {project ? <ProjectRoutines project={project} /> : null}
     </>
   )
@@ -236,79 +233,5 @@ function ThreadRow({
         </div>
       ) : null}
     </div>
-  )
-}
-
-function ProjectArtifacts({
-  artifacts,
-  open,
-}: {
-  artifacts: readonly ProjectArtifact[]
-  open: (artifact: ProjectArtifact) => void
-}) {
-  const [all, setAll] = useState(false)
-  if (artifacts.length === 0) return null
-  const shown = all ? artifacts : artifacts.slice(0, ARTIFACTS_SHOWN)
-  const artifactWords = copy.panels.agentChat.artifacts
-  return (
-    <section aria-label={artifactWords.artifacts} data-project-artifacts="">
-      <h3 className={`${HEADING} mb-1.5`}>{artifactWords.artifacts}</h3>
-      <div className="grid grid-cols-2 gap-2">
-        {shown.map((each) => (
-          <ArtifactTile key={`${each.agentId}\n${each.artifact.id}`} made={each} open={() => open(each)} />
-        ))}
-      </div>
-      {shown.length < artifacts.length ? (
-        <GhostButton size="inline" tone="subtle" align="start" onClick={() => setAll(true)} className="mt-1.5">
-          {artifactWords.showAll(artifacts.length)}
-        </GhostButton>
-      ) : null}
-    </section>
-  )
-}
-
-/** The width an artifact is laid out at before it is drawn small, and how small. */
-const PREVIEW_WIDTH = 560
-const PREVIEW_SCALE = 0.225
-
-/**
- * A whole document, page or diagram, so it is drawn again only when it is
- * another one: the threads say each of their steps to the page around it.
- */
-const Preview = memo(ArtifactBody)
-
-function ArtifactTile({ made, open }: { made: ProjectArtifact; open: () => void }) {
-  const { artifact, transport, key } = made
-  const version = artifact.versions[0]!.version
-  const { read } = useArtifactContent(transport, key, artifact.id, version)
-  const artifactWords = copy.panels.agentChat.artifacts
-  return (
-    // The picture alone: its name is said on hover, and to a screen reader.
-    <Tooltip content={artifact.title} wrapperClassName="flex min-w-0">
-      <CardButton
-        variant="bordered"
-        onClick={open}
-        aria-label={artifactWords.open(artifact.title, version)}
-        className="flex w-full min-w-0 flex-col overflow-hidden !p-0 text-left"
-        data-project-artifact={artifact.id}
-      >
-        <span className="relative block h-[72px] w-full overflow-hidden bg-[color:var(--bg-surface-raised)]">
-          {read?.ok ? (
-            // Drawn at a page's own width and made small, so that it is the artifact and not a cut of its corner.
-            <span
-              inert
-              className="pointer-events-none absolute left-1/2 top-0 block origin-top p-4"
-              style={{ width: PREVIEW_WIDTH, marginLeft: -PREVIEW_WIDTH / 2, transform: `scale(${PREVIEW_SCALE})` }}
-            >
-              <Preview title={artifact.title} format={artifact.format} read={read.read} preview />
-            </span>
-          ) : (
-            <span className="grid h-full place-items-center text-[color:var(--text-muted)]">
-              <ArtifactGlyph format={artifact.format} className="icon-sm" />
-            </span>
-          )}
-        </span>
-      </CardButton>
-    </Tooltip>
   )
 }

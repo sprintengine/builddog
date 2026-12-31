@@ -6,8 +6,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { publishChatPanelFacts } from '../../../panels/agentChat/chatPanelStore'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import type { Workspace } from '../../../../../../shared/workspace'
-import { ChatPanel } from './ChatPanel'
 import { ChatWorkRows } from './ChatWorkRows'
+import { WorkHome } from './WorkHome'
 import { panelFacts } from './panelFactsFixture'
 import { publishRemoteChat } from '../../../panels/agentChat/remoteChatRegistry'
 import type { ChatBinding } from '../../../panels/agentChat/chatBinding'
@@ -58,7 +58,7 @@ function render(workspaceId = WS, agentId: string | null = AGENT) {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  act(() => root!.render(<ChatPanel workspaceId={workspaceId} agentId={agentId} />))
+  act(() => root!.render(<WorkHome workspaceId={workspaceId} rootAgentId={agentId ?? ''} shows />))
   return host
 }
 
@@ -99,7 +99,6 @@ test('a chat on a paired machine names the machine and its project there, not an
       WS,
       AGENT,
       panelFacts({
-        environmentLabel: 'mac-mini.tail1234.ts.net',
         project: 'demo-app',
         machine: { name: 'mac-mini.tail1234.ts.net', identity: MACHINE },
       }),
@@ -114,11 +113,7 @@ test("an SSH machine's chat names its project there as a paired one does, and th
   seed()
   render()
   act(() =>
-    publishChatPanelFacts(
-      WS,
-      AGENT,
-      panelFacts({ environmentLabel: 'build-box', project: 'api', machine: { name: 'build-box', identity: MACHINE } }),
-    ),
+    publishChatPanelFacts(WS, AGENT, panelFacts({ project: 'api', machine: { name: 'build-box', identity: MACHINE } })),
   )
   expect(host.querySelector('header')?.textContent).toContain('api')
   act(() => publishChatPanelFacts(WS, AGENT, panelFacts({ project: null })))
@@ -136,7 +131,6 @@ test('a paired machine’s chat opens its Changes and Branch there, as an SSH ma
       layer,
       AGENT,
       panelFacts({
-        environmentLabel: 'mac-mini',
         machine: { name: 'mac-mini', identity: MACHINE },
         branch: { name: 'agent/calendar', worktree: false, onOpen: null },
         changes: { added: 3, removed: 1, phrase: '3 files added, 1 removed' },
@@ -175,7 +169,7 @@ test('on a paired machine that reads them, Changes opens the chat’s changes fr
       publishChatPanelFacts(
         layer,
         AGENT,
-        panelFacts({ environmentLabel: 'mac-mini', machine: { name: 'mac-mini', identity: MACHINE }, changes: null }),
+        panelFacts({ machine: { name: 'mac-mini', identity: MACHINE }, changes: null }),
       ),
     )
     // Shown with no count to say, as a chat here shows it: the tab says what there is.
@@ -200,7 +194,6 @@ test('on a paired machine that does not read them, Changes opens its checkout’
         layer,
         AGENT,
         panelFacts({
-          environmentLabel: 'mac-mini',
           machine: { name: 'mac-mini', identity: MACHINE },
           changes: { added: 3, removed: 1, phrase: '3 files added, 1 removed' },
         }),
@@ -224,7 +217,6 @@ test('an SSH machine’s chat opens its Changes and Branch there', () => {
       layer,
       AGENT,
       panelFacts({
-        environmentLabel: 'dev@build-box',
         machine: { name: 'dev@build-box', identity: MACHINE },
         branch: { name: 'agent/calendar', worktree: false, onOpen: null },
         changes: { added: 3, removed: 1, phrase: '3 files added, 1 removed' },
@@ -258,7 +250,6 @@ test('an SSH machine’s chat kept by its address alone opens its changes from t
         layer,
         AGENT,
         panelFacts({
-          environmentLabel: 'dev@build-box',
           machine: { name: 'dev@build-box', identity: MACHINE },
           changes: null,
         }),
@@ -275,13 +266,7 @@ test('an SSH machine’s chat kept by its address alone opens its changes from t
 test('a WSL distribution’s chat opens its Changes, asked of the distribution', () => {
   const layer = seedFar('wsl:Ubuntu', 'far-workspace')
   render(layer)
-  act(() =>
-    publishChatPanelFacts(
-      layer,
-      AGENT,
-      panelFacts({ environmentLabel: 'WSL: Ubuntu', machine: { name: 'WSL: Ubuntu', identity: MACHINE } }),
-    ),
-  )
+  act(() => publishChatPanelFacts(layer, AGENT, panelFacts({ machine: { name: 'WSL: Ubuntu', identity: MACHINE } })))
   expect(row('Changes')?.getAttribute('data-panel-row')).toBe('action')
 })
 
@@ -297,7 +282,7 @@ test('a tab with no chat to say still reads its checkout', () => {
   expect(row('Changes')?.textContent).toContain('+2')
 })
 
-test('the card has no list of what is open, no row that opens an empty tool, and no headings', () => {
+test('the home page has no list of what is open, no row that opens an empty tool, and no headings', () => {
   seed({
     paneState: {
       open: true,
@@ -309,11 +294,12 @@ test('the card has no list of what is open, no row that opens an empty tool, and
     },
   } as never)
   render()
-  act(() => publishChatPanelFacts(WS, AGENT, panelFacts({ permissionLabel: 'Auto' })))
+  act(() => publishChatPanelFacts(WS, AGENT, panelFacts()))
   for (const name of ['Files', 'Terminal', 'Library', 'Project']) expect(row(name), name).toBeUndefined()
   expect(host.querySelector('[data-open-now-tab]')).toBeNull()
   expect(host.querySelectorAll('h3')).toHaveLength(0)
-  for (const words of ['Open now', 'Subagents', 'Session', 'This chat']) expect(host.textContent).not.toContain(words)
+  for (const words of ['Open now', 'Subagents', 'Session', 'This chat', 'Permissions'])
+    expect(host.textContent).not.toContain(words)
 })
 
 test('the rows come in the settled order, and the head has no close of its own', () => {
@@ -327,12 +313,11 @@ test('the rows come in the settled order, and the head has no close of its own',
         name: 'Calendar',
         branch: { name: 'agent/calendar', worktree: false, onOpen: null },
         changes: { added: 3, removed: 1, phrase: '3 files added, 1 removed' },
-        permissionLabel: 'Auto',
       }),
     ),
   )
   const text = host.textContent ?? ''
-  const at = ['Calendar', 'Changes', 'Branch', 'Permissions'].map((words) => text.indexOf(words))
+  const at = ['Calendar', 'Changes', 'Branch'].map((words) => text.indexOf(words))
   expect(at.every((index) => index >= 0)).toBe(true)
   expect([...at].sort((a, b) => a - b)).toEqual(at)
   expect(host.querySelector('header button')).toBeNull()

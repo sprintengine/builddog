@@ -20,11 +20,11 @@ import { BandPanelToggle } from '../BandPanelToggle'
 import { openSubagentList } from '../../panels/agentChat/subagentViewStack'
 import { dockOfTabset, paneTabIdOfNode, paneTabNodes, tabsets } from './paneDock'
 import { partializeWorkspacePaneState } from '../../../store/slices/workspacePaneSlice'
-import { isSideStrip, readProjectSide, resetProjectSides } from './projectSide'
+import { isSideStrip, readChatSide, resetChatSides } from './chatSide'
 import { usePaneTabDocking } from './usePaneTabDocking'
-import { useProjectSideLayout, type SideState } from './useProjectSideLayout'
+import { useChatSideLayout, type SideState } from './useChatSideLayout'
 
-// The right side of a project's chat: what stands in it, how the band's button
+// The right side of a chat, a project's and any other: what stands in it, how the band's button
 // hides and shows it, and what a narrow window does with it.
 
 const WS = 'ws-side'
@@ -54,18 +54,13 @@ let state: SideState = null
 
 function Layout() {
   const ref = useRef<HTMLDivElement>(null)
-  const side = useProjectSideLayout(WS, model, ref)
+  state = useChatSideLayout(WS, model, ref)
   const changed = usePaneTabDocking(WS, model)
-  state = side.state
-  const { follow } = side
   useLayoutEffect(() => {
-    const heard = (action: Actions) => {
-      follow()
-      changed(model, action as never)
-    }
+    const heard = (action: Actions) => changed(model, action as never)
     model.addChangeListener(heard as never)
     return () => model.removeChangeListener(heard as never)
-  }, [changed, follow])
+  }, [changed])
   return <div ref={ref} />
 }
 function Window({ projects }: { projects: readonly WindowProject[] }) {
@@ -79,13 +74,17 @@ function Window({ projects }: { projects: readonly WindowProject[] }) {
 }
 
 const pane = () => chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState
-function draw(paneState?: WorkspacePaneState, projects: readonly WindowProject[] = LISTED) {
+function draw(
+  paneState?: WorkspacePaneState,
+  projects: readonly WindowProject[] = LISTED,
+  layout: IJsonModel = LAYOUT,
+) {
   useWorkspaceStore.setState({
     ...windowViewsOf([
       { id: WS, name: 'storefront', folderPath: null, agents: {}, ...(paneState ? { paneState } : {}) },
     ] as unknown as SeedRecord[]),
   })
-  model = Model.fromJson(LAYOUT)
+  model = Model.fromJson(layout)
   registerModel(WS, model)
   root = createRoot(host)
   act(() => root.render(<Window projects={projects} />))
@@ -127,7 +126,7 @@ afterEach(() => {
   act(() => root.unmount())
   host.remove()
   unregisterModel(WS)
-  resetProjectSides()
+  resetChatSides()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -137,15 +136,45 @@ const resize = (to: number) =>
     for (const each of measure) each()
   })
 
-test('a project’s chat opens with its Work tab at the right, and any other chat has none', () => {
+test('a project’s chat opens with its side shown, and any other chat with it hidden', () => {
   draw()
   expect(inSide()).toEqual(['work'])
-  expect(readProjectSide(WS)).toEqual({ shown: true, narrow: false })
+  expect(readChatSide(WS)).toEqual({ shown: true, narrow: false })
   act(() => root.unmount())
-  resetProjectSides()
+  resetChatSides()
   draw(undefined, NONE)
-  expect(pane()?.tabs ?? []).toEqual([])
-  expect(readProjectSide(WS)).toBeNull()
+  expect(inSide()).toEqual(['work'])
+  expect(readChatSide(WS)).toEqual({ shown: false, narrow: false })
+  press()
+  expect(state).toBeNull()
+  expect(front()).toBe('Work')
+  press()
+  expect(state).toBe('hidden')
+})
+
+test('an ordinary chat shows its side when something is opened in it', () => {
+  draw(undefined, NONE)
+  act(() => void store().openPaneTab(WS, { kind: 'browser', activate: false }))
+  expect(state).toBe('hidden')
+  act(() => void store().openPaneTab(WS, { kind: 'browser' }))
+  expect(state).toBeNull()
+  expect(front()).not.toBe('Work')
+})
+
+test('an ordinary chat from before it had a side keeps the tools that it had in view, with the Work tab behind them', () => {
+  const [chats] = LAYOUT.layout.children!
+  const page = { type: 'tab', id: 'pane-b', component: 'pane-tab', config: { paneTabId: 'b' } }
+  const layout = {
+    ...LAYOUT,
+    layout: { type: 'row', children: [chats, { type: 'tabset', id: 'tools', children: [page] }] },
+  } as IJsonModel
+  draw({ open: false, activeTabId: 'b', tabs: [{ id: 'b', kind: 'browser' }] }, NONE, layout)
+  expect(inSide()).toEqual(['work', 'browser'])
+  expect(front()).not.toBe('Work')
+  expect(state).toBeNull()
+  act(() => store().closePaneTab(WS, pane()!.tabs.find((tab) => tab.kind === 'work')!.id))
+  // What is saved says that it was given, so a restart does not bring it back.
+  expect(partializeWorkspacePaneState(pane())).toMatchObject({ sideSeeded: true, open: true })
 })
 
 test('a project from before the tab was there gets it once, beside the tools that it has', () => {
@@ -176,10 +205,10 @@ test('the button hides the whole side and brings it back as it was', () => {
 test('with every tab of the side closed, the button brings back the Work tab', () => {
   draw()
   act(() => store().closePaneTab(WS, pane()!.tabs[0]!.id))
-  expect(readProjectSide(WS)?.shown).toBe(false)
+  expect(readChatSide(WS)?.shown).toBe(false)
   press()
   expect(inSide()).toEqual(['work'])
-  expect(readProjectSide(WS)?.shown).toBe(true)
+  expect(readChatSide(WS)?.shown).toBe(true)
 })
 
 test('what comes forward in a hidden side shows it, and what opens behind does not', () => {

@@ -171,7 +171,7 @@ function WorkGlyph({ className }: { className?: string }) {
   )
 }
 
-/** A project's threads, and what they made. Only a project's chat has any, so only it offers the tab. */
+/** The home page of a chat's right side: its agents, what they made, and what its work came to. */
 const WORK_PANE_KIND: PaneKindDefinition = {
   kind: 'work',
   label: copy.workspace.pane.paneKinds.work,
@@ -194,11 +194,9 @@ const TAB_ONLY_PANE_KINDS: readonly PaneKindDefinition[] = [
 export function composePaneKinds(
   moduleEnabled: (moduleId: string) => boolean,
   extensionPanels: readonly ExtensionPanelRow[] = [],
-  /** The chat is a project's. */
-  ofProject = false,
 ): PaneKindDefinition[] {
   // The browser is left out where the managed policy turns it off.
-  const kinds = [...(ofProject ? [WORK_PANE_KIND] : []), ...STATIC_PANE_KINDS].filter(
+  const kinds = [WORK_PANE_KIND, ...STATIC_PANE_KINDS].filter(
     (definition) =>
       (!definition.moduleId || moduleEnabled(definition.moduleId)) &&
       (definition.kind !== 'browser' || windowPolicyAllows('browser')),

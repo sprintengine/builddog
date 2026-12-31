@@ -16,8 +16,8 @@ import { NEW_AGENT_TAB_COMPONENT } from '../../../utils/modelRegistry'
 /** A tool tab's node: its body is the workspace pane's layer over this slot (paneSlots.ts). */
 export const PANE_TAB_COMPONENT = 'pane-tab'
 /**
- * The tab that the agent's summary had before it became a card over the chat
- * (panel/ChatCardHost.tsx). Layouts that were saved then still hold it.
+ * The tab that the agent's summary had before the Work tab said the same.
+ * Layouts that were saved then still hold it.
  */
 const RETIRED_AGENT_CARD_COMPONENT = 'agent-card'
 
@@ -65,15 +65,25 @@ export function paneTabJson(tab: Pick<WorkspacePaneTab, 'id'>, name: string): IJ
 }
 
 /**
- * A saved layout without the tab that the agent's summary used to have, or
- * null when it has none. The layout's own delete takes the tab away, so a
+ * A saved layout without the tabs that no chat has any more, or null when it
+ * has none: the one that the agent's summary used to have, and one of a
+ * sub-agent, which opens at the side of its chat. The layout's own delete takes the tab away, so a
  * strip that held nothing else goes with it and its neighbours take its room.
  */
-export function layoutWithoutAgentCard(layout: IJsonModel): IJsonModel | null {
+export function layoutWithoutRetiredTabs(
+  layout: IJsonModel,
+  isSubagent: (agentId: string) => boolean = () => false,
+): IJsonModel | null {
   const model = Model.fromJson(layout)
   const retired: string[] = []
   model.visitNodes((node) => {
-    if (node instanceof TabNode && node.getComponent() === RETIRED_AGENT_CARD_COMPONENT) retired.push(node.getId())
+    if (!(node instanceof TabNode)) return
+    const { agentId } = (node.getConfig() ?? {}) as { agentId?: string }
+    if (
+      node.getComponent() === RETIRED_AGENT_CARD_COMPONENT ||
+      (node.getComponent() === 'agent' && agentId !== undefined && isSubagent(agentId))
+    )
+      retired.push(node.getId())
   })
   if (retired.length === 0) return null
   for (const id of retired) model.doAction(Actions.deleteTab(id))
@@ -200,13 +210,14 @@ function settleNewTabset(
 
 /**
  * Adds a tool's tab to the layout at `dock`: into the strip already there, or
- * a new one made for it. Returns whether it went in.
+ * a new one made for it. `index` is its place in the strip, the end for none.
+ * Returns whether it went in.
  */
-export function dockTab(model: Model, json: IJsonTabNode, dock: PaneDock, select: boolean): boolean {
+export function dockTab(model: Model, json: IJsonTabNode, dock: PaneDock, select: boolean, index = -1): boolean {
   // The layout answers with the tab that it added. Looking it up by `json.id`
   // would miss an open file's tab, which has no id until the layout gives it one.
   const add = (toNodeId: string, location: DockLocation): unknown =>
-    model.doAction(Actions.addTab(json, toNodeId, location, -1, select))
+    model.doAction(Actions.addTab(json, toNodeId, location, index, select))
   // A strip that is made for the tab is made with its place. The layout tells
   // its listeners of the tab before `doAction` returns, and they ask which side
   // the strip is on while it still has no size to be placed by.

@@ -14,7 +14,6 @@ import { WorkspacePaneAddMenu } from './WorkspacePaneAddMenu'
 import { showChatStrip } from './paneDockActions'
 import { registerPaneSlot } from './paneSlots'
 import { openPaneTabInStrip } from './usePaneTabDocking'
-import { useIsProjectChat } from './useProjectSideLayout'
 import { copy } from '../../../../../shared/copy'
 
 /**
@@ -50,17 +49,15 @@ function usePaneKinds(workspaceId: string) {
   const paneChat = usePaneChat(workspaceId)
   const machinePanels = useMachineSurfacePanelRows(paneChat.environment)
   const { noTerminal } = usePaneReach(workspaceId)
-  const ofProject = useIsProjectChat(workspaceId)
   const kinds = useMemo(
     () =>
       composePaneKinds(
         (moduleId) => selectModuleEnabled(moduleOverrides, moduleId),
         machinePanels ?? extensionPanelRows(),
-        ofProject,
       ),
     // moduleRegistryGeneration: a late third-party load re-derives the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [moduleOverrides, moduleRegistryGeneration, machinePanels, ofProject],
+    [moduleOverrides, moduleRegistryGeneration, machinePanels],
   )
   return useMemo(() => withoutTerminal(kinds, noTerminal), [kinds, noTerminal])
 }

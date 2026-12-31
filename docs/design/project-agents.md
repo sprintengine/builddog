@@ -193,7 +193,7 @@ talking has moved on. In a long chat the person's last message can be further ba
 was made before the first message that is read then counts as seen.
 
 The button at the top right hides the whole right side and brings it back, with its tabs and the open thread as they were
-(`projectSide.ts`). Whether it is shown is kept with the chat's view (`paneState.open`), and so are its tabs, so a
+(`chatSide.ts`). Whether it is shown is kept with the chat's view (`paneState.open`), and so are its tabs, so a
 restart finds them. The open thread is not kept: after a restart the tab is on its home page. Under 860 pixels there is
 no room for the chat and its right side, so the side takes the chat's place when it is asked for, and a project always
 opens on its chat there.

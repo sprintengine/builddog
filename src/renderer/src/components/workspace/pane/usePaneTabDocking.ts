@@ -18,7 +18,7 @@ import {
 import { paneTabLabel } from './paneTabItem'
 import { subscribePaneReveal, takePaneReveal } from './paneReveal'
 import { notifyPaneSlotsMoved } from './paneSlots'
-import { followSelectedNode, readProjectSide } from './projectSide'
+import { followSelectedNode, sideIsProjects } from './chatSide'
 
 // Keeps a chat's layout in step with its tool tabs. The store says which tools
 // are open and what each holds; the layout says where each one is. A tool
@@ -54,7 +54,7 @@ function syncPaneTabs(model: Model, workspaceId: WorkspaceId): void {
   const tabs = pane?.tabs ?? []
   const docks = store.appSettings.paneDocks
   // A project's tools start out in its right side, beside its Work tab.
-  const ofProject = readProjectSide(workspaceId) !== null
+  const ofProject = sideIsProjects(workspaceId)
   const nodes = paneTabNodes(model)
   for (const tab of tabs) {
     const label = paneTabLabel(tab)
@@ -73,7 +73,8 @@ function syncPaneTabs(model: Model, workspaceId: WorkspaceId): void {
     if (strip) model.doAction(Actions.addTab(paneTabJson(tab, label), strip.getId(), DockLocation.CENTER, -1, false))
     else {
       const dock = docks[tab.kind] ?? (ofProject ? 'beside' : DEFAULT_PANE_DOCKS[tab.kind])
-      dockTab(model, paneTabJson(tab, label), dock, false)
+      // The Work tab is the first of the side. A project keeps the order that its tools were in.
+      dockTab(model, paneTabJson(tab, label), dock, false, tab.kind === 'work' && !ofProject ? 0 : -1)
     }
   }
   const open = new Set(tabs.map((tab) => tab.id))

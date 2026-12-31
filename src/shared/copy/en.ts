@@ -21160,7 +21160,6 @@ export const en = {
       panel: {
         // src/renderer/src/components/workspace/pane/panel/ChatPanel.tsx
         chatPanel: {
-          agentDetails: 'Agent details',
           changes: 'Changes',
           changes2: (phrase: unknown) => `Changes, ${phrase}`,
           branch: 'Branch',
@@ -21173,12 +21172,10 @@ export const en = {
           localServer: (title: unknown) => `Local server ${title}`,
           localServersFromThisConversation: 'Local servers from this conversation',
           server: 'Server',
-          permissions: 'Permissions',
           tokens: 'Tokens',
         },
         // src/renderer/src/components/workspace/pane/panel/chatPanelLaneFacts.ts
         chatPanelLaneFacts: {
-          setByItsParent: 'Set by its parent',
           subagent: 'Subagent',
         },
         // src/renderer/src/components/workspace/pane/panel/ChatPanelSubagents.tsx
@@ -22065,9 +22062,6 @@ export const en = {
     },
     // src/renderer/src/components/workspace/BandPanelToggle.tsx
     bandPanelToggle: {
-      hideCard: 'Hide agent details',
-      showCard: 'Show agent details',
-      // In a project's chat the button is for the whole right side.
       hideSide: 'Hide the right side',
       showSide: 'Show the right side',
     },

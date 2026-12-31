@@ -130,7 +130,7 @@ type SendTurn = (input: {
 // Mounts the whole chat view against a scripted conversation API, the way a
 // person meets it: a transcript arrives over the session subscription and the
 // composer and rows are driven through the DOM.
-// The agent's card, over the chat as the window has it, for the tests of
+// The Work tab's home page, beside the chat, for the tests of
 // what a chat publishes. Its own reading of a checkout is the terminal's path.
 vi.mock('../../workspace/pane/panel/useWorkspaceCheckoutFacts', () => ({
   useWorkspaceCheckoutFacts: () => ({ branch: null, changes: null }),
@@ -170,7 +170,7 @@ async function mountChat({
   cliModelCatalog?: Record<string, unknown>
   /** Draw the chat only while it is the window's active one, as the window does. */
   whenActive?: boolean
-  /** Draw the agent's card with the chat. */
+  /** Draw the Work tab's home page with the chat. */
   withPanel?: boolean
   /** The chat's folder, which keys the transcript the window keeps for it. */
   folderPath?: string | null
@@ -314,12 +314,13 @@ async function mountChat({
     )
   }
   if (whenActive) useWorkspaceStore.setState({ activeChat: null })
-  const { ChatPanel } = await import('../../workspace/pane/panel/ChatPanel')
+  const { WorkHome } = await import('../../workspace/pane/panel/WorkHome')
   useWorkspaceStore.setState({ focusedAgentByWorkspaceId: { workspace: 'agent' } } as never)
   const panel = withPanel
-    ? createElement(ChatPanel, {
+    ? createElement(WorkHome, {
         workspaceId: 'workspace',
-        agentId: 'agent',
+        rootAgentId: 'agent',
+        shows: true,
       })
     : null
   await act(async () =>
@@ -3797,7 +3798,7 @@ test('the panel names the branch the agent is on and opens Git from it; no workt
   const chat = await mountChat({ withPanel: true, api: gitApi('fix/cli-update-output') })
   try {
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-    const panel = chat.host.querySelector('[data-chat-panel]')!
+    const panel = chat.host.querySelector('[data-work-home]')!
     const branch = panel.querySelector<HTMLButtonElement>('[data-panel-branch]')
     expect(branch?.getAttribute('data-panel-branch')).toBe('fix/cli-update-output')
     expect(branch?.getAttribute('aria-label')).toBe('Branch fix/cli-update-output')
@@ -3822,7 +3823,7 @@ test('an agent in a worktree of its own says so on its branch', async () => {
   })
   try {
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-    const branch = chat.host.querySelector('[data-chat-panel] [data-panel-branch]')
+    const branch = chat.host.querySelector('[data-work-home] [data-panel-branch]')
     expect(branch?.getAttribute('aria-label')).toBe('Branch agent/rename-module, in a worktree')
   } finally {
     await chat.unmount()
@@ -3833,7 +3834,7 @@ test('the panel’s diff counts open the Diff tab, and a clean checkout draws no
   const chat = await mountChat({ withPanel: true, api: gitApi('main', { added: 1, updated: 2, removed: 2 }) })
   try {
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-    const pill = chat.host.querySelector<HTMLElement>('[data-chat-panel] [data-diff-stat-pill]')
+    const pill = chat.host.querySelector<HTMLElement>('[data-work-home] [data-diff-stat-pill]')
     expect(pill?.getAttribute('aria-label')).toBe('1 file added, 2 updated, 2 removed')
     expect(pill?.textContent).toBe('+3−2')
     const { useWorkspaceStore } = await import('../../../store/workspaceStore')

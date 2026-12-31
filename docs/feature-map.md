@@ -131,8 +131,8 @@ to end, with the stand-in agent in `tests/docker/bin/opencode`), `src/server/pro
 `mobile/src/features/projects/phoneProjects.regression.test.js`.
 
 **A project's right side and its Work tab** (the tabs beside a project's chat, one of which holds the project's threads):
-the side is `src/renderer/src/components/workspace/pane/projectSide.ts` (shown, hidden, or in the chat's place in a
-narrow window) with `src/renderer/src/components/workspace/pane/useProjectSideLayout.ts`, which follows the layout and
+the side is `src/renderer/src/components/workspace/pane/chatSide.ts` (shown, hidden, or in the chat's place in a
+narrow window) with `src/renderer/src/components/workspace/pane/useChatSideLayout.ts`, which follows the layout and
 gives a project its Work tab once (`seedWorkTab` in `src/renderer/src/store/slices/workspacePaneSlice.ts`). The tab is
 `src/renderer/src/components/workspace/pane/WorkTab.tsx`, a pane kind (`work` in
 `src/renderer/src/components/workspace/pane/paneKinds.tsx`), and its home page is
@@ -144,7 +144,7 @@ left last stay drawn out of sight (`KEPT_THREADS` in
 view that is shown again takes in what came meanwhile before it is painted
 (`src/renderer/src/components/panels/agentChat/useShownAgain.ts`). The button that hides
 the side is `src/renderer/src/components/workspace/BandPanelToggle.tsx`. Doc: `docs/design/project-agents.md`, sections 7
-and 8. Tests: `src/renderer/src/components/workspace/pane/projectSide.test.tsx`,
+and 8. Tests: `src/renderer/src/components/workspace/pane/chatSide.test.tsx`,
 `src/renderer/src/components/workspace/pane/panel/WorkHome.test.tsx`,
 `src/renderer/src/components/panels/agentChat/useShownAgain.test.tsx`,
 `src/renderer/src/components/panels/agentChat/subagentBeside.test.tsx`,

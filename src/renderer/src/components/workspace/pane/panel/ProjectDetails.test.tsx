@@ -165,7 +165,7 @@ test('the threads stand by what the person has to do, each with one line of wher
   press('Done · 1')
   expect(group('done')).toContain('Rename a file')
   // An artifact is its picture, with no words under it.
-  const tile = place.querySelector('[data-project-artifact="plan"]')
+  const tile = place.querySelector('[data-work-artifact="plan"]')
   expect(tile?.textContent).toBe('')
   expect(tile?.getAttribute('aria-label')).toContain('Launch plan')
 })

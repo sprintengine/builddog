@@ -324,6 +324,7 @@ export function normalizeWorkspacePaneState(input: unknown): WorkspacePaneState 
   return {
     open: raw.open === true,
     ...(raw.workSeeded === true ? { workSeeded: true as const } : {}),
+    ...(raw.sideSeeded === true ? { sideSeeded: true as const } : {}),
     activeTabId,
     tabs,
     ...(recentUrls.length > 0 ? { recentUrls } : {}),
@@ -414,12 +415,15 @@ export interface WorkspacePaneSliceActions {
   setActivePaneTab: (id: WorkspaceId, tabId: string, options?: { reveal?: boolean }) => void
   updatePaneTab: (id: WorkspaceId, tabId: string, patch: Partial<Omit<WorkspacePaneTab, 'id' | 'kind'>>) => void
   /**
-   * Whether the person keeps the agent's card open over the chat
-   * (chatCardStore.ts), or the right side of a project's chat (projectSide.ts).
+   * Whether the person keeps the right side of the chat open (chatSide.ts).
    */
   setPaneOpen: (id: WorkspaceId, open: boolean) => void
-  /** Give a project's chat its Work tab and show its right side, the first time that the chat is drawn. */
-  seedWorkTab: (id: WorkspaceId) => void
+  /**
+   * Give a chat its Work tab, the first time that the chat is drawn. A
+   * project's right side is shown with it. Any other chat's stays as it is,
+   * unless the chat had tools in view there already (`shown`).
+   */
+  seedWorkTab: (id: WorkspaceId, as: 'project' | 'shown' | 'hidden') => void
   /**
    * The shortcut semantics of the old rail switches, for the singleton kinds.
    * When the kind's tab is on screen in the layout, its tab closes. When the
@@ -693,14 +697,15 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
         if (pane.open !== open) pane.open = open
       }),
 
-    seedWorkTab: (id) =>
+    seedWorkTab: (id, as) =>
       set((state) => {
         const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
-        if (pane.workSeeded) return
-        pane.workSeeded = true
-        pane.open = true
+        const mark = as === 'project' ? 'workSeeded' : 'sideSeeded'
+        if (pane[mark]) return
+        pane[mark] = true
+        if (as !== 'hidden') pane.open = true
         if (!pane.tabs.some((tab) => tab.kind === 'work') && pane.tabs.length < MAX_PANE_TABS)
           pane.tabs.push({ id: nanoid(8), kind: 'work' })
         pane.activeTabId ??= pane.tabs.at(-1)?.id ?? null

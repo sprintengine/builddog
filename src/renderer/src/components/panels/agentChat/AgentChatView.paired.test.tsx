@@ -143,16 +143,13 @@ type PlayedFrame =
 // The pane is mounted against that machine's Studio, as this window's own
 // client of it reaches it (`fakePairedStudios`). The local conversation API is
 // absent altogether: nothing in this view may reach it.
-// The agent's card, over the chat as the window has it. It reads the chat
+// The Work tab's home page, beside the chat. It reads the chat
 // only through what the chat publishes, so a paired machine's facts reach it
 // the way a local chat's do. Its reading of a local checkout is not in play.
 vi.mock('../../workspace/pane/panel/useWorkspaceCheckoutFacts', () => ({
   useWorkspaceCheckoutFacts: () => ({ branch: null, changes: null }),
 }))
-const panelProps = (workspaceId: string) => ({
-  workspaceId,
-  agentId: key.agentId,
-})
+const panelProps = (workspaceId: string) => ({ workspaceId, rootAgentId: key.agentId, shows: true })
 
 /**
  * What a call to that machine's Studio was asked, its command id left out (a
@@ -640,7 +637,7 @@ async function mountRemote({
   resetConversationCommandsCache()
   // Edit from here and Revert ask before they act, as the app's own root lets them.
   const { ConfirmDialogProvider } = await import('../../ui/ConfirmDialog')
-  const { ChatPanel } = await import('../../workspace/pane/panel/ChatPanel')
+  const { WorkHome } = await import('../../workspace/pane/panel/WorkHome')
   const { ResidentChatContext } = await import('../../residents/residentChat')
   const { EditorView } = await import('@codemirror/view')
   const host = dom.window.document.createElement('div')
@@ -651,7 +648,7 @@ async function mountRemote({
       createElement(
         ConfirmDialogProvider,
         null,
-        createElement(ChatPanel, panelProps('local-workspace')),
+        createElement(WorkHome, panelProps('local-workspace')),
         createElement(
           ResidentChatContext.Provider,
           { value: resident },
@@ -781,7 +778,7 @@ test('the strip under a paired machine’s chat names its branch, its changed fi
     },
   })
   try {
-    const panel = chat.host.querySelector('[data-chat-panel]')!
+    const panel = chat.host.querySelector('[data-work-home]')!
     expect(panel.querySelector('[data-panel-branch="agent/chat-5v54"]')).not.toBeNull()
     expect(panel.querySelector('[data-panel-pull-request-slot]')?.textContent).toContain('283')
     // The files that machine counted, as "+5 −1", and the worktree it names.
@@ -824,10 +821,10 @@ test('a conversation on a paired machine renders in the chat view and is driven 
     expect(chat.host.querySelector('[data-composer-options]')).not.toBeNull()
     // The panel's head names the machine the chat runs on; this computer has
     // no checkout of it, so no branch and no counts.
-    const machine = chat.host.querySelector('[data-chat-panel] [data-panel-machine]')
+    const machine = chat.host.querySelector('[data-work-home] [data-panel-machine]')
     expect(machine?.textContent).toContain('mac-mini')
-    expect(chat.host.querySelector('[data-chat-panel] [data-panel-branch]')).toBeNull()
-    expect(chat.host.querySelector('[data-chat-panel] [data-diff-stat-pill]')).toBeNull()
+    expect(chat.host.querySelector('[data-work-home] [data-panel-branch]')).toBeNull()
+    expect(chat.host.querySelector('[data-work-home] [data-diff-stat-pill]')).toBeNull()
     // A turn's changes can be read, but its files are on the other machine's
     // disk, and this machine does not say it reverts them itself, so nothing
     // offers to.
@@ -4019,7 +4016,7 @@ const farChild = {
 }
 
 const panelRow = (host: HTMLElement, name: string) =>
-  [...host.querySelectorAll<HTMLElement>('[data-chat-panel] [data-panel-row]')].find((row) =>
+  [...host.querySelectorAll<HTMLElement>('[data-work-home] [data-panel-row]')].find((row) =>
     row.textContent?.startsWith(name),
   )
 
@@ -4054,7 +4051,7 @@ test('a sub-agent over there opens from the panel as a chat of its own: its tran
     expect(chat.host.textContent).toContain('The week view overflows.')
 
     // The panel went with it: its name, a way back, and no children of its own.
-    const panel = chat.host.querySelector<HTMLElement>('[data-chat-panel]')!
+    const panel = chat.host.querySelector<HTMLElement>('[data-work-home]')!
     expect(panel.querySelector('h2')?.textContent).toBe('Reviewer')
     expect(panel.querySelector('[data-panel-parent]')?.textContent).toContain('Main chat')
     expect(panel.querySelector('[data-panel-parent]')?.textContent).toContain('Fix the flaky upload test')

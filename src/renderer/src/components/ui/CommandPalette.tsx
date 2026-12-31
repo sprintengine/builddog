@@ -625,7 +625,7 @@ export default function CommandPalette({
             shortcut: shortcutFor('panel.git.toggle'),
             run: runShellCommand('panel.git.toggle'),
           },
-          // The agents the focused chat sent off to work, on the agent's card.
+          // The agents the focused chat sent off to work, in its Work tab.
           ...(panelCommandEnabled('panel.subagents.show')
             ? [
                 {

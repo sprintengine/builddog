@@ -146,7 +146,7 @@ async function mountPanel({
   const { createRoot } = await import('react-dom/client')
   const { useWorkspaceStore } = await import('../../../../store/workspaceStore')
   const { SubagentChatHost } = await import('../../../panels/agentChat/SubagentChatHost')
-  const { ChatPanel } = await import('./ChatPanel')
+  const { WorkHome } = await import('./WorkHome')
   const { resetSubagentViews } = await import('../../../panels/agentChat/subagentViewStack')
   useWorkspaceStore.setState({
     workspaces: [
@@ -190,14 +190,15 @@ async function mountPanel({
           children: createElement('p', null, 'The main chat'),
         }),
       ),
-      createElement(ChatPanel, {
+      createElement(WorkHome, {
         workspaceId: 'workspace',
-        agentId: onScreen ? rootAgentId : null,
+        rootAgentId: onScreen ? rootAgentId : '',
+        shows: true,
       }),
     )
   await act(async () => root.render(tree()))
   await settleStudio(act)
-  const panel = () => host.querySelector<HTMLElement>('[data-chat-panel]')!
+  const panel = () => host.querySelector<HTMLElement>('[data-work-home]')!
   return {
     host,
     act,
@@ -302,7 +303,6 @@ test('the panel follows a lane: its head, the way back, and only its children, a
   try {
     await chatSays(tab, 'agent', {
       name: 'Router work',
-      permissionLabel: 'Auto',
       changes: { added: 105, removed: 12, phrase: '3 files added' },
     })
     await tab.deliver([...transcript, ...nested()])
@@ -340,7 +340,6 @@ test('a lane has no record of its own, so nothing the chat measured is said of i
   try {
     await chatSays(tab, 'agent', {
       name: 'Router work',
-      permissionLabel: 'Auto',
       changes: { added: 105, removed: 12, phrase: '3 files added' },
     })
     await tab.deliver(transcript)
@@ -349,7 +348,6 @@ test('a lane has no record of its own, so nothing the chat measured is said of i
     await tab.act(async () => tab.row('Find the router')!.click())
     await tab.act(() => pause(500))
     expect(tab.row('Changes')?.textContent, 'the chat’s changes are not the lane’s').not.toContain('105')
-    expect(tab.row('Permissions')?.textContent).toContain('Set by its parent')
     expect(tab.row('Tokens')?.textContent, 'what it spent is its own').toContain('9')
   } finally {
     await tab.unmount()

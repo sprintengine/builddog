@@ -171,7 +171,7 @@ export default [
   },
   {
     // With its right side put away, the counts above the composer say how much goes on.
-    name: 'project-side-hidden',
+    name: 'chat-side-hidden',
     group: 'Projects',
     run: async (ui) => {
       await handOutWork(ui)

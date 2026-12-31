@@ -282,7 +282,7 @@ import { createNewChatStay, NEW_CHAT_STAY_WATCH_MS, type NewChatStay } from './n
 import { WorkspaceBand, WorkspaceBandGround } from './WorkspaceBand'
 import { CardCover } from './CardCover'
 import { isPaneTabOnScreen } from './pane/paneSlots'
-import { toggleChatCard } from './pane/panel/chatCardStore'
+import { toggleChatSide } from './pane/chatSide'
 import {
   activateFocusedPaneTabset,
   closeActiveToolTab,
@@ -4075,9 +4075,9 @@ export default function WorkspaceManager() {
         return reopenLastClosedTab(windowActiveWorkspaceId)
       }
       if (commandId === 'pane.toggle' && windowActiveWorkspaceId) {
-        // Behind New chat or a door there is no chat to stand the card on.
+        // Behind New chat or a door there is no chat to have a side.
         if (newChatPanelOpen || activeGlobalSurface) return false
-        toggleChatCard(windowActiveWorkspaceId)
+        toggleChatSide(windowActiveWorkspaceId)
         return true
       }
       if (commandId === 'pane.maximise') {

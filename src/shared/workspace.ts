@@ -767,10 +767,12 @@ export type WorkspacePaneTab = {
 }
 
 export type WorkspacePaneState = {
-  /** The agent's card floats over the chat, or, in a project's chat, the right side is shown (projectSide.ts). */
+  /** The right side of the chat is shown (chatSide.ts). */
   open: boolean
   /** A project's chat was given its Work tab, once: a person who closes it is not given it again. */
   workSeeded?: true
+  /** The same for a chat that is no project's, whose right side starts hidden. */
+  sideSeeded?: true
   activeTabId: string | null
   tabs: WorkspacePaneTab[]
   // The URLs this workspace's browser tabs visited last, newest first, for the

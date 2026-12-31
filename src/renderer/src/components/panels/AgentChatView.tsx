@@ -114,7 +114,6 @@ import {
   usePermissionMenuShortcut,
   usePermissionModeOptions,
 } from '../workspace/agentComposer/spawnFooter'
-import type { PermissionModeOption } from '../workspace/agentComposer/agentSpawnShared'
 import { labelForCliRuntime } from '../workspace/newWorkspace/cliRuntimeOptions'
 import {
   PRESET_CHIP_LABEL,
@@ -162,7 +161,7 @@ import {
   rememberConversationScroll,
   setConversationDisclosures,
 } from './agentChat/conversationViewState'
-import { uncoverProjectChat } from '../workspace/pane/projectSide'
+import { giveChatItsPlace } from '../workspace/pane/chatSide'
 import {
   openSubagentView,
   uncoverChat,
@@ -227,7 +226,7 @@ import { ContextComposerButton, type ContextBreakdownSource } from './agentChat/
 import { useConversationStripFacts } from './agentChat/conversationStripFacts'
 import { usePublishChatChanges } from './agentChat/chatActivityStore'
 import { SubagentWork } from './agentChat/subagentWork'
-import { usePublishChatPanelFacts, type ChatPanelPermissions } from './agentChat/chatPanelStore'
+import { usePublishChatPanelFacts } from './agentChat/chatPanelStore'
 import { localServerShareOf, type LocalServersElsewhere } from '../workspace/LocalServersMenu'
 import { shortMachineName } from '../remote/machineRowModel'
 import { machineNameOf } from '../../../../shared/machine-identity'
@@ -325,7 +324,6 @@ import { errorMessage } from '../../../../shared/errors'
 import { settleDisclosureResize, useStickToBottom } from './agentChat/useStickToBottom'
 import {
   END_FOLLOW_TRIGGERS,
-  CARD_CLEAR_CLASS,
   FLOAT_CLEAR_BOTTOM_CLASS,
   sentMessageFallsInView,
   sentMessageRestOffset,
@@ -1874,7 +1872,7 @@ function ConversationChatBodyAt({
         if (!stackScope) return
         uncoverChat(stackScope.workspaceId, stackScope.rootAgentId)
         // A project's own chat, and not a thread in the side that covers it.
-        if (!stackDepth) uncoverProjectChat(stackScope.workspaceId)
+        if (!stackDepth) giveChatItsPlace(stackScope.workspaceId)
       },
       openFolds: (ids) => setConversationDisclosures(conversationKey, ids, true),
       openLane: stackScope
@@ -5596,7 +5594,7 @@ function ConversationChatBodyAt({
     listed: binding.listed ?? null,
   })
   // ── What the agent changed ───────────────────────────────────────────────
-  // Published for the agent's card, whose Changes row counts what the strip
+  // Published for the Work tab, whose Changes row counts what the strip
   // counts, so the two never disagree.
   usePublishChatChanges({
     workspaceId,
@@ -6319,47 +6317,16 @@ function ConversationChatBodyAt({
     () => ({ minimised: trayMinimised, onChange: setTrayMinimised }),
     [trayMinimised, setTrayMinimised],
   )
-  // ── What the agent's card says about this chat ──────────────────────────
-  // Published rather than drawn here: the panel stands beside the chat. Each
+  // ── What the Work tab says about this chat ──────────────────────────────
+  // Published rather than drawn here: the tab stands beside the chat. Each
   // field holds still from render to render unless it changed, so a streamed
   // token wakes nothing over there.
-  const changePermissionPresetRef = useRef(changePermissionPreset)
-  changePermissionPresetRef.current = changePermissionPreset
-  const selectPanelPermission = useCallback(
-    (next: PermissionModeOption) => void changePermissionPresetRef.current(next.value, next.mode),
-    [],
-  )
-  const permissionRefusalsKey = JSON.stringify(permissionDisabledReasons ?? null)
-  const panelPermissions = useMemo<ChatPanelPermissions | null>(
-    () =>
-      chatCli && permissionsEditable
-        ? {
-            options: permissionOptions,
-            preset: permissionPreset,
-            mode: permissionMode,
-            disabled: permissionChanging,
-            disabledReasons: JSON.parse(permissionRefusalsKey) ?? undefined,
-            onSelect: selectPanelPermission,
-          }
-        : null,
-    [
-      chatCli,
-      permissionsEditable,
-      permissionOptions,
-      permissionPreset,
-      permissionMode,
-      permissionChanging,
-      permissionRefusalsKey,
-      selectPanelPermission,
-    ],
-  )
   usePublishChatPanelFacts(workspaceId, agentId, {
     name: label,
     cli: chatCli,
     harnessLabel: chatCli ? labelForCliRuntime(chatCli) : assistantName,
     modelLabel: currentModelLabel,
     machine: stripFacts.machine,
-    environmentLabel: environment.label,
     project: chatProject,
     branch: stripFacts.branch,
     changes: stripFacts.changes,
@@ -6367,8 +6334,6 @@ function ConversationChatBodyAt({
     ...(unwatch ? { onStopWatchingPullRequest: stopWatchingPullRequest } : {}),
     createPullRequest,
     localServers: stripLocalServers,
-    permissions: panelPermissions,
-    permissionLabel: chatCli ? agentPermissionChipLabel(permissionOptions, permissionPreset, permissionMode) : null,
   })
   // What this chat's agent made is read, and commented on, through its view.
   const artifactFolder = workspaceRoot ?? ''
@@ -6486,7 +6451,7 @@ function ConversationChatBodyAt({
                   // first message; a chat with none yet only says so.
                   <div
                     data-chat-empty=""
-                    className={`flex h-full items-center justify-center ${CARD_CLEAR_CLASS} ${FLOAT_CLEAR_BOTTOM_CLASS}`}
+                    className={`flex h-full items-center justify-center ${FLOAT_CLEAR_BOTTOM_CLASS}`}
                   >
                     <p className="max-w-[280px] text-center text-meta leading-5 text-[color:var(--text-muted)]">
                       {/* Opened while its machine is away: nothing of it was ever read, which is not an empty chat. */}

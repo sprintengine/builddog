@@ -5,8 +5,8 @@ import { SubagentStatusWords, type StudioSubagent } from './chatSubagents'
 import type { TranscriptToolEntry } from './conversationProjection'
 import { LaneStatus } from './subagentStatus'
 
-// What a chat's family is made of, and how one member of it stands. The agent's
-// card draws a family at launch, so this imports nothing of the chat view, which
+// What a chat's family is made of, and how one member of it stands. The Work
+// tab draws a family at launch, so this imports nothing of the chat view, which
 // reads the family (subagentFamily.tsx) and arrives in a chunk of its own
 // (scripts/lint-startup-graph.mjs).
 

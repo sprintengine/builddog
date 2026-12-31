@@ -129,14 +129,14 @@ import { filesApi } from '../../studio/files'
 import { chatAgentTitle, isFirstChatAgent, terminalAgentTabName } from '../../../../shared/agent-state'
 import { copy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
-import { PANE_TAB_COMPONENT, isConversationTab, layoutWithoutAgentCard, paneTabIdOfNode } from './pane/paneDock'
-import { ChatCardHost } from './pane/panel/ChatCardHost'
-import { toggleChatCard } from './pane/panel/chatCardStore'
+import { PANE_TAB_COMPONENT, isConversationTab, layoutWithoutRetiredTabs, paneTabIdOfNode } from './pane/paneDock'
 import { PaneStripAddMenu, PaneTabSlot } from './pane/PaneLayoutTabs'
 import { paneKindPopsOut } from './pane/paneKinds'
-import { isSideStrip } from './pane/projectSide'
+import { isSideStrip, toggleChatSide } from './pane/chatSide'
 import { usePaneTabDocking } from './pane/usePaneTabDocking'
-import { useProjectSideLayout } from './pane/useProjectSideLayout'
+import { useChatSideLayout } from './pane/useChatSideLayout'
+import { isSubagentRecord } from '../../../../shared/agent-state'
+import { HasSideContext } from '../panels/agentChat/workTabViews'
 import { useOptionalConfirmDialog } from '../ui/ConfirmDialog'
 import { FileTreeFileIcon } from '../ui/FileTree'
 import { paneTabItem } from './pane/paneTabItem'
@@ -312,12 +312,13 @@ function isToolStrip(tabset: unknown): boolean {
 
 // Count the live tabs in a model. A workspace whose last tab was closed leaves
 // FlexLayout with an empty grid (sometimes empty tabsets), so we look for real
-// TabNodes rather than trusting tabset presence.
-function countOpenTabs(model: Model | null): number {
+// TabNodes rather than trusting tabset presence. The Work tab says something of
+// the others, and is nothing to open a workspace on by itself.
+function countOpenTabs(model: Model | null, workTabId: string | null): number {
   if (!model) return 0
   let count = 0
   model.visitNodes((node) => {
-    if (node instanceof TabNode) count += 1
+    if (node instanceof TabNode && (workTabId === null || paneTabIdOfNode(node) !== workTabId)) count += 1
   })
   return count
 }
@@ -823,16 +824,16 @@ function WorkspaceLayoutBody({
       view && pairing
         ? layoutHealedOwnChatTabs(layoutModel ?? EMPTY_LAYOUT_MODEL, { connectionId: pairing, chatId: view.chatId })
         : null
-    // A layout saved while the agent's summary was a tab opens without it.
+    // A layout saved while the agent's summary or a sub-agent was a tab opens without it.
     const saved = healed ?? layoutModel ?? EMPTY_LAYOUT_MODEL
-    const withoutCard = layoutWithoutAgentCard(saved)
+    const withoutRetired = layoutWithoutRetiredTabs(saved, (agentId) => isSubagentRecord(record?.agents?.[agentId]))
     const agentsToSeed =
       Object.keys(record?.agents ?? {}).length > 0 || !view?.route
         ? (record?.agents ?? {})
         : Object.fromEntries(listedAgentsOfChat(view.route, view.chatId).map((agent) => [agent.agentId, agent]))
-    const seeded = view?.layoutEditedAt === 0 ? layoutSeededFromAgents(withoutCard ?? saved, agentsToSeed) : null
-    seededLayoutRef.current = seeded ?? withoutCard ?? healed
-    modelRef.current = Model.fromJson(seeded ?? withoutCard ?? saved)
+    const seeded = view?.layoutEditedAt === 0 ? layoutSeededFromAgents(withoutRetired ?? saved, agentsToSeed) : null
+    seededLayoutRef.current = seeded ?? withoutRetired ?? healed
+    modelRef.current = Model.fromJson(seeded ?? withoutRetired ?? saved)
     // Applied to EVERY model, not just newly-built ones: a persisted layout
     // carries its own `global` block. The splitter's width and grab area are
     // CSS (`--fl-splitter-size` in index.css), not model attributes.
@@ -1039,7 +1040,7 @@ function WorkspaceLayoutBody({
       switch (component) {
         case 'agent':
           return (
-            <ChatCardHost workspaceId={workspaceId} agentId={agentIdOfNode(node)}>
+            <HasSideContext.Provider value={true}>
               {timedPanel(
                 'AgentPanel',
                 <AgentPanel
@@ -1049,7 +1050,7 @@ function WorkspaceLayoutBody({
                   shouldKillTerminalOnUnmount={shouldKillTerminalOnUnmount}
                 />,
               )}
-            </ChatCardHost>
+            </HasSideContext.Provider>
           )
         case 'file-editor':
           return devToolsEnabled && config?.filePath
@@ -1108,7 +1109,7 @@ function WorkspaceLayoutBody({
         case MESH_CONVERSATION_COMPONENT: {
           const opened = paneChatOfPairedTab(config as PairedChatTabConfig | undefined)
           return opened ? (
-            <ChatCardHost workspaceId={workspaceId} agentId={opened.agentId}>
+            <HasSideContext.Provider value={true}>
               {timedPanel(
                 'AgentChatView',
                 <ChatViewErrorBoundary
@@ -1117,7 +1118,7 @@ function WorkspaceLayoutBody({
                   <AgentChatView workspaceId={workspaceId} agentId={opened.agentId} chat={opened.chat} />
                 </ChatViewErrorBoundary>,
               )}
-            </ChatCardHost>
+            </HasSideContext.Provider>
           ) : (
             DISABLED_SURFACE
           )
@@ -1307,12 +1308,12 @@ function WorkspaceLayoutBody({
     [cleanupNode, closeTab, setActiveFile, workspaceId],
   )
 
-  // A project's chat has a right side, which its tools dock in, so it is placed before they are.
+  // The chat has a right side, which its tools dock in, so it is placed before they are.
   const layoutRef = useRef<HTMLDivElement | null>(null)
-  const projectSide = useProjectSideLayout(workspaceId, modelRef.current, layoutRef)
-  const marksSide = projectSide.ofProject
+  const sideState = useChatSideLayout(workspaceId, modelRef.current, layoutRef)
   const onPaneLayoutChange = usePaneTabDocking(workspaceId, modelRef.current)
   const paneTabs = useWorkspaceStore((s) => selectChatViewOfWorkspace(s, workspaceId)?.paneState?.tabs)
+  const workTabId = paneTabs?.find((tab) => tab.kind === 'work')?.id ?? null
   const paneDiffCount = usePaneDiffCount(workspaceId)
   const agentPresentPaneTabIds = useAgentPresentTabIds(workspaceId, paneTabs ?? [])
 
@@ -1332,11 +1333,11 @@ function WorkspaceLayoutBody({
   const handleClickCapture = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
       const tab = (event.target as Element).closest?.('.flexlayout__tab_button')
-      // The card is about the chat, so the pill of a file or of New chat's tab does not open it.
+      // The side is the chat's, so the pill of a file or of New chat's tab does not open it.
       if (!tab?.querySelector('[data-tab-pill="chat"]')) return
       // The pill's close, shown while its strip is fanned out, closes the tab.
       if ((event.target as Element).closest('.flexlayout__tab_button_trailing')) return
-      toggleChatCard(workspaceId)
+      toggleChatSide(workspaceId)
     },
     [workspaceId],
   )
@@ -1748,7 +1749,7 @@ function WorkspaceLayoutBody({
 
       // A remote pane's tab says its agent's name, and the machine mark after
       // it says where it runs (`remotePaneTabLabel`).
-      if (isMeshConversationPane(tabComponent) && countOpenTabs(modelRef.current) > 1)
+      if (isMeshConversationPane(tabComponent) && countOpenTabs(modelRef.current, workTabId) > 1)
         renderValues.content = remotePaneTabLabel(node.getName(), meshConfig?.machineName)
 
       // A chat's tab says its chat's title, never the name that the app gave its
@@ -1773,7 +1774,7 @@ function WorkspaceLayoutBody({
 
       // The selected tab of a strip on the top row is the pill floating on the
       // card (owner rulings 2026-11-07 and 2026-11-08): the chat's name, centred,
-      // which toggles the agent's card. The strip's other tabs fold behind it and a notch
+      // which toggles the chat's right side. The strip's other tabs fold behind it and a notch
       // says they are there; hovering the pill fans them out. They are the same
       // tabs restyled, never a strip turned off: `enableTabStrip` persists through
       // the model and would refit every terminal as the tab count changed.
@@ -1801,7 +1802,7 @@ function WorkspaceLayoutBody({
           draggable={canDragOut}
           onDragStart={handleTabDragStart}
           onContextMenu={(event) => openTabContextMenu(event, node)}
-          // Pressed, the pill toggles the agent's card, so a second press is not a
+          // Pressed, the pill toggles the chat's right side, so a second press is not a
           // rename: that is on the tab's menu.
           onDoubleClick={canRenameTab && !pill ? (event) => startRename(event, node) : undefined}
         >
@@ -2279,6 +2280,7 @@ function WorkspaceLayoutBody({
       agentTabTitle,
       chatProject,
       renameable,
+      workTabId,
       paneTabs,
       paneDiffCount,
       agentPresentPaneTabIds,
@@ -2310,14 +2312,11 @@ function WorkspaceLayoutBody({
       const rect = tabSetNode.getRect()
       const marks = bandStripMarks(rect, tabSetNode.getModel().getRootRow()?.getRect() ?? rect)
       const toolStrip = isToolStrip(tabSetNode)
-      // A project's strips say which side of its chat they are on, for hiding the right one.
-      const sideMark = !marksSide
-        ? null
-        : isSideStrip(tabSetNode.getModel(), tabSetNode)
-          ? { 'data-side-strip': '' }
-          : { 'data-main-strip': '' }
-      if (marks || toolStrip || sideMark)
-        values.leading = <span hidden {...marks} {...sideMark} {...(toolStrip ? { 'data-tool-strip': '' } : {})} />
+      // Every strip says which side of the chat it is on, for hiding the right one.
+      const sideMark = isSideStrip(tabSetNode.getModel(), tabSetNode)
+        ? { 'data-side-strip': '' }
+        : { 'data-main-strip': '' }
+      values.leading = <span hidden {...marks} {...sideMark} {...(toolStrip ? { 'data-tool-strip': '' } : {})} />
       if (!offersTools || workspaceMode !== 'standard') return
       if (tabSetNode.getChildren().length === 0) return
       const hostsAgents = tabSetNode.getChildren().some((child) => {
@@ -2337,10 +2336,10 @@ function WorkspaceLayoutBody({
         />,
       )
     },
-    [marksSide, offersTools, onNewAgentTab, workspaceId, workspaceMode],
+    [offersTools, onNewAgentTab, workspaceId, workspaceMode],
   )
 
-  const isEmpty = countOpenTabs(modelRef.current) === 0
+  const isEmpty = countOpenTabs(modelRef.current, workTabId) === 0
 
   // Another machine's chat no record here keeps opens on the agents its
   // machine lists. They may be listed after it is first drawn (a chat just
@@ -2355,7 +2354,7 @@ function WorkspaceLayoutBody({
   if (!isEmpty) heldTabsRef.current = true
   useEffect(() => {
     const model = modelRef.current
-    if (!model || !opensOnListedAgents || countOpenTabs(model) > 0) return
+    if (!model || !opensOnListedAgents || countOpenTabs(model, workTabId) > 0) return
     if (!heldTabsRef.current) {
       seedAgentTabs(workspaceId, listedAgents)
       return
@@ -2363,7 +2362,7 @@ function WorkspaceLayoutBody({
     const lastFocused = useWorkspaceStore.getState().focusedAgentByWorkspaceId[workspaceId]
     const agent = listedAgents.find((candidate) => candidate.agentId === lastFocused) ?? listedAgents[0]
     if (agent) seedAgentTabs(workspaceId, [agent])
-  }, [isEmpty, listedAgents, opensOnListedAgents, workspaceId])
+  }, [isEmpty, listedAgents, opensOnListedAgents, workspaceId, workTabId])
   // With nothing listed to open on, its floor is a door to New chat, never nothing.
   const showsListedFloorDoor = opensOnListedAgents && isEmpty && listedAgents.length === 0
 
@@ -2409,7 +2408,7 @@ function WorkspaceLayoutBody({
     <div
       ref={layoutRef}
       className="relative flex h-full flex-col"
-      {...(projectSide.state ? { 'data-project-side': projectSide.state } : {})}
+      {...(sideState ? { 'data-chat-side': sideState } : {})}
       onDragStartCapture={handleTabDragStartCapture}
       onDragEndCapture={handleTabDragEndCapture}
       onMouseDownCapture={cancelMiddlePress}
@@ -2447,7 +2446,6 @@ function WorkspaceLayoutBody({
           onModelChange={(model, action) => {
             updateLayout(workspaceId, model.toJson())
             followSelectedAgentTab(model)
-            projectSide.follow()
             onPaneLayoutChange(model, action)
             dropClosedTabLaunches(workspaceId)
           }}
