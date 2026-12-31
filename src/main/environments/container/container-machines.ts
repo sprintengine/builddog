@@ -245,6 +245,9 @@ export class ContainerMachines {
 
   private async dockerStatus(host: ContainerHost, context: string | null, quiet = false): Promise<DockerStatus> {
     const where = this.deps.hostLabel(host)
+    // Said as the place's own words, so nothing is offered, installed or started there.
+    const off = containerPolicyRefusal()
+    if (off) return { ...parseDockerStatus('', where), state: 'unusable', words: off }
     const refused = host.kind === 'ssh' ? sshMachinesRefusal() : null
     if (refused) return { ...parseDockerStatus('', where), words: refused }
     const planned = await this.plannedImage()

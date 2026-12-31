@@ -487,6 +487,7 @@ function NewChatPlace({ machines }: { machines: readonly SshEnvironmentSummary[]
   const places = useFreshPlaces(window.api, machines)
   const saved = useWorkspaceStore((s) => s.appSettings.newChatContainer ?? null)
   const setSaved = useWorkspaceStore((s) => s.setNewChatContainer)
+  const managed = useManagedPolicy()
   const words = copy.settings.machinesSettingsTab
   const listed = [
     ...places,
@@ -494,7 +495,8 @@ function NewChatPlace({ machines }: { machines: readonly SshEnvironmentSummary[]
       ? [{ place: saved, where: containerHostWords(saved, machines) }]
       : []),
   ]
-  if (listed.length === 0) return null
+  // A policy that turns containers off is said on each place above, and leaves nothing to pick.
+  if (listed.length === 0 || !policyAllows(managed?.policy ?? null, 'containers')) return null
   // not-copy: a select's value, never shown
   const here = 'here'
   return (

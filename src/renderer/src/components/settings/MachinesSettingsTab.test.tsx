@@ -357,6 +357,20 @@ test('where containers can be made and adding an SSH machine both show in the de
   } finally {
     managed.policy = null
   }
+
+  // A place picked for new chats before stays listed, unless a policy turns containers off.
+  const settings = fixtures.state.appSettings as Record<string, unknown>
+  settings.newChatContainer = { kind: 'local' }
+  try {
+    await again()
+    expect(host.textContent).toContain('New chats start')
+    managed.policy = { version: 1, organization: 'Acme', limits: { containers: { enabled: false } } }
+    await again()
+    expect(host.textContent).not.toContain('New chats start')
+  } finally {
+    managed.policy = null
+    delete settings.newChatContainer
+  }
 })
 
 test('every machine but this one wears its mark, and the mark itself opens its name, kind and colour', async () => {

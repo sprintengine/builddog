@@ -22,7 +22,7 @@ export type DockerStatus = {
    * engine does not answer. `missing`: no Docker. `unreachable`: the SSH
    * machine could not be asked. `unusable`: Docker answers, but BuildDog
    * cannot make containers with it, as `words` says (on Windows, Docker set
-   * to Windows containers).
+   * to Windows containers), or the managed policy turns containers off.
    */
   state: 'ready' | 'stopped' | 'not-running' | 'missing' | 'unreachable' | 'unusable'
   /** The sentence shown: "Docker 29.2 is running on this Mac (Colima)." */
