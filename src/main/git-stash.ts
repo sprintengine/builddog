@@ -87,6 +87,21 @@ async function resolveStashSelector(
   return { selector }
 }
 
+/**
+ * Puts one entry back and then takes it out of the stash, naming it by its
+ * hash throughout. Every worktree of a repository shares one stash, so by the
+ * time the changes are back, the entry's position can belong to work that was
+ * put aside in another worktree. An entry that did not go back cleanly stays.
+ */
+export async function restoreGitStash(repoRoot: string, hash: string): Promise<GitCommandResult> {
+  const applied = await runGitCommand(repoRoot, ['stash', 'apply', hash])
+  if (!applied.ok) return applied
+  const entry = (await listGitStashes(repoRoot)).stashes.find((stash) => stash.hash === hash)
+  // Something else may have deleted it already, and the changes are back either way.
+  if (entry) await runGitCommand(repoRoot, ['stash', 'drop', entry.ref])
+  return applied
+}
+
 export async function applyGitStash(
   repoRoot: string,
   index: number,
@@ -96,7 +111,8 @@ export async function applyGitStash(
   const resolved = await resolveStashSelector(repoRoot, index, expectedHash)
   if ('error' in resolved) return resolved.error
 
-  const result = await runGitCommand(repoRoot, ['stash', pop ? 'pop' : 'apply', resolved.selector])
+  const hash = expectedHash.trim()
+  const result = pop ? await restoreGitStash(repoRoot, hash) : await runGitCommand(repoRoot, ['stash', 'apply', hash])
   if (!result.ok && pop && /conflict/i.test(`${result.stdout}\n${result.stderr}`)) {
     return {
       ...result,

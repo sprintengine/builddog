@@ -3769,7 +3769,7 @@ export const en = {
       fetchStopped: 'Fetch stopped.',
       pullStopped: 'Pull stopped. Your files haven’t changed.',
       stashReapplyDidNotFinish: (message: string | null) =>
-        `${message ?? 'Git reapplied the stash with conflicts.'}\n\nThe pull finished, but your stashed changes couldn't be put back cleanly. Resolve any conflicts in your files. If there are conflicts, Git also keeps your changes in the stash.`,
+        `${message ?? 'Git reapplied the stash with conflicts.'}\n\nThe pull finished, but your stashed changes couldn't be put back cleanly. Resolve any conflicts in your files. Your changes are also still in the stash. Find them under Stashes.`,
       refNamesCannotStartWithDash: (kind: 'branch' | 'tag') =>
         `${kind === 'branch' ? 'Branch' : 'Tag'} names cannot start with a dash.`,
       cannotFindBranchOrCommit: (target: unknown) => `Cannot find branch or commit "${target}".`,
@@ -3790,7 +3790,7 @@ export const en = {
         `You're not on a branch (HEAD is detached), so you can't ${operation}. Check out a branch first.`,
       commitStashOrDiscardBefore: (operation: 'merge' | 'rebase' | 'cherry-pick' | 'revert') =>
         `Commit, stash, or discard your tracked changes ${{ merge: 'before merging', rebase: 'before rebasing', 'cherry-pick': 'before cherry-picking', revert: 'before reverting a commit' }[operation]}.`,
-      autoStashBeforePull: 'BuildDog auto-stash before pull',
+      autoStashBeforePull: (id: string) => `BuildDog auto-stash before pull (${id})`,
       chooseADifferentBranchToMerge: 'Choose a different branch or commit to merge.',
       chooseADifferentBranchToRebaseOnto: 'Choose a different branch or commit to rebase onto.',
       cherryPickingAMergeCommit:
