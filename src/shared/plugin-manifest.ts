@@ -578,6 +578,12 @@ export type PluginRenderContext = {
   // caller supplies the rest (the status line). Absent or empty renders no
   // flag beyond the theme the launch already passed.
   launchSettings?: Record<string, unknown>
+  /**
+   * Keeps the finished document in a file and answers its path, which goes on
+   * the command line in its place. Set when the document holds a value that
+   * other users of the machine must not read there.
+   */
+  launchSettingsFile?: (document: string) => string
   // What the app hands this one launch beyond its plugin directories: the
   // CLI's own per-launch flags for the MCP servers and hooks it would
   // otherwise read from the repository (`--mcp-config <file>`, Codex's

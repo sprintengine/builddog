@@ -66,6 +66,7 @@ import {
   terminalCapRefusal,
   withPolicyAgentEnv,
 } from './agent-policy'
+import { privateSettingsFile, settingsFileName, withPinnedVariables } from './claude-pinned-settings'
 
 export type ShellLaunchConfig = {
   command: string
@@ -1557,7 +1558,19 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
     ...(input.agentContext?.length ? { extensionSections: input.agentContext } : {}),
   })
   const launchPrompt = applyHostContextToPrompt(hostContext, input.initialPrompt)
-  const launchSettings = withIntegrationSettings(launchSettingsForLaunch(cli, cwd, launchHost), integration)
+  const ownSettings = withIntegrationSettings(launchSettingsForLaunch(cli, cwd, launchHost), integration)
+  // Claude Code lets the person's settings file replace a variable that is only
+  // in its environment, so the policy's variables go in the settings that rank
+  // above that file too, and never on the command line.
+  const pinnedSettings = manifest?.launchSettings ? withPinnedVariables(cli, ownSettings) : null
+  const launchSettings = pinnedSettings ?? ownSettings
+  const launchSettingsFile = (document: string): string => {
+    if (!onHost) return privateSettingsFile(document)
+    // Named by the session as well: the distribution removes a session's files when it ends.
+    const path = `${onHost.dir}/${sessionId.replace(/[^A-Za-z0-9._-]/g, '_')}-${settingsFileName(document)}`
+    if (!hostFiles.some((file) => file.path === path)) hostFiles.push({ path, content: document })
+    return path
+  }
 
   // What every kind of machine renders alike; each adds its own prompt below.
   const launch: AgentLaunchRenderInput = {
@@ -1571,6 +1584,7 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
     colorScheme: getColorScheme(),
     pluginDirs: withIntegrationPluginDirs(pluginDirsForLaunch(cli, launchHost, input.launchSkills), integration),
     ...(launchSettings ? { launchSettings } : {}),
+    ...(pinnedSettings ? { launchSettingsFile } : {}),
     ...hostContextRenderInputs(hostContext, launchHost.kind === 'posix' ? null : launchHost.kind, [
       cwd,
       knowledgeRootPath,

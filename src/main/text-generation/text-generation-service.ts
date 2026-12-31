@@ -50,12 +50,14 @@ import {
   readPullRequestTextOutput,
 } from '../../shared/text-generation/pull-request-text'
 import { agentPolicyRefusal, withPolicyAgentEnv } from '../agent-policy'
+import { privateSettingsFile, withPinnedVariables } from '../claude-pinned-settings'
 import { detectAgentCliAvailability } from '../cli-availability'
 import { defaultProbeEnv } from '../cli-runtime-install'
 import { prepareAgentConfigLaunchEnv } from '../../server/platform/agent-config-dirs'
 import { listPluginRegistryEntries } from '../plugin-registry-instance'
 import { STRIPPED_ANTHROPIC_AUTH_ENV_KEYS } from '../providers/claude-agent-provider'
 import {
+  CLAUDE_TEXT_SETTINGS,
   claudeInvocation,
   codexInvocation,
   codexMcpListInvocation,
@@ -283,8 +285,15 @@ async function runHeadless<T>(
     } else {
       if (job.maxOutputTokens !== undefined) env.CLAUDE_CODE_MAX_OUTPUT_TOKENS = String(job.maxOutputTokens)
       const managedMcpConfig = (deps.managedMcpConfig ?? hasClaudeManagedMcpConfig)()
+      const pinned = withPinnedVariables(cli, CLAUDE_TEXT_SETTINGS)
       outcome = await run({
-        ...claudeInvocation({ ...invocation, schemaJson, system: job.system, managedMcpConfig }),
+        ...claudeInvocation({
+          ...invocation,
+          schemaJson,
+          system: job.system,
+          managedMcpConfig,
+          ...(pinned ? { settingsFile: privateSettingsFile(JSON.stringify(pinned)) } : {}),
+        }),
         ...context,
         stdin: job.prompt,
         timeoutMs: deadlineMs,

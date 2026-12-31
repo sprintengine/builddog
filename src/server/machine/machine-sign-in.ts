@@ -12,6 +12,7 @@ import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent
 import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../platform/agent-config-dirs'
 import { codexSharedLoginFolder } from '../../main/environments/container/container-logins'
 import { agentPolicyRefusal, withPolicyAgentEnv } from '../../main/agent-policy'
+import { privateSettingsFile, withPinnedVariables } from '../../main/claude-pinned-settings'
 import { cliSpawnTarget } from '../../main/providers/cli-child-process'
 import { errorMessage } from '../../shared/errors'
 
@@ -320,7 +321,9 @@ export function createSignIns(deps: SignInDeps) {
     // (`codex.cmd`), which is started as a chat starts it.
     let child: ChildProcessWithoutNullStreams
     try {
-      const target = cliSpawnTarget(binary, [...flow.args], { env, platform })
+      const pinned = cli === 'claude-code' ? withPinnedVariables(cli) : null
+      const args = [...(pinned ? ['--settings', privateSettingsFile(JSON.stringify(pinned))] : []), ...flow.args]
+      const target = cliSpawnTarget(binary, args, { env, platform })
       child = spawnChild(target.file, target.args, {
         env,
         stdio: ['pipe', 'pipe', 'pipe'],

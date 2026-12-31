@@ -149,11 +149,18 @@ test('triage starts no agent that the managed policy refuses, and holds the othe
   try {
     const refused = triageLaunch('codex', 'the prompt', env)
     assert.match(refused.ok ? '' : refused.message, /Acme manages BuildDog on this computer and doesn’t allow codex/u)
-    assert.deepEqual(triageLaunch('claude', 'the prompt', env), {
-      ok: true,
-      args: ['--permission-mode', 'default', 'the prompt'],
-      env: { PATH: '/bin', CLAUDE_CODE_USE_BEDROCK: '1' },
-    })
+    const launch = triageLaunch('claude', 'the prompt', env)
+    // The pinned variables are in a settings file as well (claude-pinned-settings.test.ts).
+    const [flag, , ...args] = launch.ok ? launch.args : []
+    assert.equal(flag, '--settings')
+    assert.deepEqual(
+      { ...launch, args },
+      {
+        ok: true,
+        args: ['--permission-mode', 'default', 'the prompt'],
+        env: { PATH: '/bin', CLAUDE_CODE_USE_BEDROCK: '1' },
+      },
+    )
   } finally {
     setMachinePolicyForTests({ state: 'unmanaged' })
   }

@@ -354,6 +354,13 @@ own spellchecker and downloads nothing.
 | `limits.agents.maxPermissionMode` | `manual`, `auto` or `bypass` | none    | The most that an agent may do without asking. A launch that asks for more is started at this level. A launch that leaves the level to the CLI's own configuration starts at `manual`, because the policy cannot tell how much that configuration allows. `manual` asks before every change, `auto` allows more, as the table for each CLI says, and `bypass` never asks. |
 | `limits.agentTelemetry.enabled`   | true or false                | true    | Whether agent CLIs may send telemetry to their vendors. When it is false, BuildDog starts every agent CLI with the switches that turn its telemetry off.                                                                                                                                                                                                                 |
 
+Claude Code also reads variables from its own settings files, and those replace
+the ones that it was started with. So BuildDog gives the variables of the policy
+to `claude-code`, `kimi-claude` and `zai` a second time, in the settings that
+rank above the files of the person and of the project. The values are in a file
+that only the person's own account can read, and never on a command line. Claude
+Code's own managed settings still rank above all of these.
+
 An agent that a person added has an id that starts with `acp-` and is made from
 the name that they gave it. With `limits.agents.allow` set, such an agent runs
 only when the list has its id. That id names the entry in BuildDog and not a

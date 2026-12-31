@@ -6,6 +6,7 @@ import type { ConversationCommand } from '../../shared/conversation/commands'
 import type { ConversationCliRuntimeOverrides } from '../../shared/conversation-runtime'
 import { isWslHostId } from '../../shared/execution-host'
 import { hasClaudeManagedMcpConfig } from '../claude-managed-mcp'
+import { claudeSettingsOption } from '../claude-pinned-settings'
 import { stageProjectCommands } from '../claude-project-commands'
 import { claudeProbeSpawn } from '../providers/claude-local-process'
 import { copy } from '../../shared/copy'
@@ -183,7 +184,7 @@ export async function probeClaudeConversationCommands(
         pathToClaudeCodeExecutable: executable,
         ...claudeProbeSpawn(),
         settingSources: ['user'],
-        settings: { disableAllHooks: true },
+        ...claudeSettingsOption({ disableAllHooks: true }),
         // Claude refuses strict MCP mode beside an administrator's
         // managed-mcp.json, which already keeps the person's own servers out.
         ...((deps.managedMcpConfig ?? hasClaudeManagedMcpConfig)() ? {} : { strictMcpConfig: true }),

@@ -4,6 +4,7 @@ import { arch, homedir, release } from 'node:os'
 import { join, posix, win32 } from 'node:path'
 
 import { agentPolicyRefusal, withPolicyAgentEnv } from '../main/agent-policy'
+import { privateSettingsFile, withPinnedVariables } from '../main/claude-pinned-settings'
 import { redactSecrets } from '../main/redact-secrets'
 import { policyPermissionCap } from '../shared/policy/policy-limits'
 import { machinePolicy } from './policy/machine-policy'
@@ -165,9 +166,14 @@ export function triageLaunch(
   const cli = agent === 'claude' ? 'claude-code' : 'codex'
   const refused = agentPolicyRefusal(cli)
   if (refused) return { ok: false, message: refused }
+  const pinned = agent === 'claude' ? withPinnedVariables(cli) : null
   return {
     ok: true,
-    args: [...(policyPermissionCap(machinePolicy()) ? ASKS_FIRST[agent] : []), prompt],
+    args: [
+      ...(pinned ? ['--settings', privateSettingsFile(JSON.stringify(pinned))] : []),
+      ...(policyPermissionCap(machinePolicy()) ? ASKS_FIRST[agent] : []),
+      prompt,
+    ],
     env: withPolicyAgentEnv(cli, env),
   }
 }
