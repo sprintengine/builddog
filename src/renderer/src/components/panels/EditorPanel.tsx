@@ -73,6 +73,7 @@ import { EditorViewPicker } from '../extensions/EditorViewPicker'
 import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
+import { plainPathOf } from '../../../../shared/machine-paths'
 import { usePaneFolder } from './agentChat/paneFolder'
 import { usePaneChat } from './agentChat/paneChat'
 import { clientSupports } from '../../clientCapabilities'
@@ -746,7 +747,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
         <InlineNotice
           tone="error"
           title={appCopy.panels.editorPanel.couldnTLoadThisFile}
-          hint={<span className="break-all font-mono">{activeFilePath}</span>}
+          hint={<span className="break-all font-mono">{plainPathOf(activeFilePath)}</span>}
           detail={contentLoadError.message}
           className="w-full max-w-[46rem]"
           action={<RetryButton onClick={() => setLoadAttempt((count) => count + 1)} />}

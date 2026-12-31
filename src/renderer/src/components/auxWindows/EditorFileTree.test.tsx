@@ -206,3 +206,28 @@ test('reading and opening writes nothing to the shared store or the settings key
     window.localStorage.setItem = setItem
   }
 })
+
+test("the folder's tooltip gives its path as the machine that holds it spells it", async () => {
+  await act(async () =>
+    root.render(
+      <ConfirmDialogProvider>
+        <EditorFileTree
+          rootPath="paired://pair-1/Users/dev/app"
+          activePath={null}
+          onOpenFile={() => {}}
+          onReturnFocus={() => {}}
+        />
+      </ConfirmDialogProvider>,
+    ),
+  )
+  await settle()
+  const name = Array.from(host.querySelectorAll<HTMLElement>('span'))
+    .filter((span) => span.textContent === 'app')
+    .at(-1)
+  assert.ok(name, 'the folder is named')
+  await act(async () => {
+    name.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }))
+  })
+  await settle(900)
+  assert.equal(document.querySelector('[role="tooltip"]')?.textContent, '/Users/dev/app')
+})

@@ -122,6 +122,7 @@ import { filesApi } from '../../studio/files'
 import { useManagedPolicy } from '../../studio/managedPolicy'
 import { schedulesRefusalOf } from '../../studio/schedulesPolicy'
 import { copy as appCopy } from '../../../../shared/copy'
+import { plainPathOf } from '../../../../shared/machine-paths'
 
 const NO_PULL_REQUESTS: readonly BranchPullRequest[] = []
 const NO_LAYOUT_TEMPLATES: readonly ChatLayoutTemplate[] = []
@@ -912,7 +913,7 @@ export default function CommandPalette({
             {
               id: 'git.worktrees.open',
               label: appCopy.ui.commandPalette.gitManageWorktrees,
-              description: chatFolderPath ?? appCopy.ui.commandPalette.openTheGitPanel,
+              description: chatFolderPath ? plainPathOf(chatFolderPath) : appCopy.ui.commandPalette.openTheGitPanel,
               shortcut: shortcutFor('git.worktrees.open'),
               mark: commandMark('git.worktrees.open'),
               group: 'commands' as const,
@@ -928,7 +929,7 @@ export default function CommandPalette({
         ? openFiles.map((file): Command => ({
             id: `file-${file.path}`,
             label: file.name,
-            description: file.path,
+            description: plainPathOf(file.path),
             file: file.name,
             group: 'files',
             run: () => {

@@ -180,3 +180,17 @@ test('removing a ready slot from the pool asks first, as Settings does', async (
   await click(byText(dialog!, 'button', 'Remove'))
   expect(actions).toEqual([{ kind: 'evict', repoRoot: REPO, slotId: 'pool-01' }])
 })
+
+test("a paired machine's worktree shows its path as that machine spells it", async () => {
+  const there = 'paired://pair-1/code/app'
+  const api = window.api as unknown as Record<string, unknown>
+  api.listGitWorktrees = async () => ({
+    ok: true,
+    data: { repoRoot: there, worktrees: [listed(there, 'main')], updatedAt: 0 },
+    message: null,
+  })
+  await open()
+  const titles = [...host.querySelectorAll('[title]')].map((element) => element.getAttribute('title'))
+  expect(titles).toContain('/code/app')
+  expect(titles).not.toContain(there)
+})
