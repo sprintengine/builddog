@@ -30,6 +30,8 @@ import type { ConversationLaunchRequest, ConversationLaunchResult } from '../con
 import { createProjectlessChatFolder } from '../projectless-chat-folders'
 import type { ConversationLifecycle } from '../automation/conversation-lifecycle'
 import { copy } from '../../shared/copy'
+import { policyAllows } from '../../shared/policy/policy-limits'
+import { machinePolicy } from '../../server/policy/machine-policy'
 
 // The conversations the Studio RPC serves, in main: the conversation host the
 // tailnet lane wraps (list, follow, reads and commands, with its session
@@ -312,7 +314,8 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
       }
       return null
     },
-    ...(deps.chatContainers ? { chatContainers: true } : {}),
+    // Offered only where the managed policy allows it, so that a phone leaves the choice out before anyone presses it.
+    ...(deps.chatContainers && policyAllows(machinePolicy(), 'containers') ? { chatContainers: true } : {}),
     ...(deps.chatContainers?.watchSetup ? { watchContainerSetup: deps.chatContainers.watchSetup } : {}),
     async create(request, launchCommandId, startedBy, limit, project) {
       // An agent's id is its own in every chat, so one that is taken is refused, whoever names it.

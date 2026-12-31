@@ -12,6 +12,7 @@ import { createTailnetFileUploads } from '../automation/tailnet/tailnet-file-upl
 import { ConversationRuntime } from '../conversation-runtime'
 import { createMockConversationProvider } from '../providers/mock-conversation-provider'
 import { createStudioConversationBackend } from './studio-conversation-backend'
+import { setMachinePolicyForTests } from '../../server/policy/machine-policy'
 
 const key = { workspaceRoot: '/Users/dev/app', workspaceId: 'ws-1', agentId: 'agent-1' }
 const session = (extra: Partial<ConversationSessionSummary> = {}): ConversationSessionSummary => ({
@@ -36,6 +37,30 @@ function backend(sessions: ConversationSessionSummary[]) {
     getWorkspaceAgents: () => [],
   })
 }
+
+test('a fresh container is offered to clients only while the managed policy allows containers', () => {
+  const offered = () =>
+    createStudioConversationBackend({
+      host: {} as never,
+      launch: async () => ({ ok: false, code: 'unused', message: 'unused' }),
+      listSessions: () => ({ ok: true, sessions: [] }),
+      stopSession: async () => ({ ok: true, session: session() }),
+      getWorkspaceAgents: () => [],
+      chatContainers: { create: async () => ({ ok: false, code: 'unused', message: 'unused' }) } as never,
+    }).chatContainers === true
+  assert.equal(offered(), true)
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { containers: { enabled: false } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: 'test',
+  })
+  try {
+    assert.equal(offered(), false)
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+})
 
 test("a command's limit reaches the conversation host, which holds the command to it as it runs", async () => {
   const asked: unknown[] = []
