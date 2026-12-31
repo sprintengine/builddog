@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { applyGitStash, dropGitStash, listGitStashes, pushGitStash } from './git-stash'
 import { test } from 'vitest'
+import { copy } from '../shared/copy'
 
 test('git-stash', async () => {
   const suiteRun = main()
@@ -105,4 +106,40 @@ test('git-stash', async () => {
   }
 
   await suiteRun
+})
+
+test('stashing is refused while a resolved merge waits to be finished, and the merge is still there', async () => {
+  const repo = mkdtempSync(join(tmpdir(), 'builddog-git-stash-merge-'))
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=Dev', '-c', 'user.email=dev@example.com', ...args], {
+      cwd: repo,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+  const commit = (content: string) => {
+    writeFileSync(join(repo, 'file.txt'), content)
+    git('add', 'file.txt')
+    git('commit', '-q', '-m', content.trim())
+  }
+  try {
+    git('init', '-q', '--initial-branch=main')
+    git('config', 'user.name', 'Dev')
+    git('config', 'user.email', 'dev@example.com')
+    commit('base\n')
+    git('switch', '-q', '-c', 'side')
+    commit('side\n')
+    git('switch', '-q', 'main')
+    commit('main\n')
+    assert.throws(() => git('merge', 'side'))
+    writeFileSync(join(repo, 'file.txt'), 'both, resolved by hand\n')
+    git('add', 'file.txt')
+
+    const stashed = await pushGitStash(repo, '')
+    assert.ok(existsSync(join(repo, '.git', 'MERGE_HEAD')), 'git still knows about the merge')
+    assert.equal(stashed.ok, false)
+    assert.equal(stashed.message, copy.main.gitStash.finishBeforeStashing('merge'))
+    assert.equal((await listGitStashes(repo)).stashes.length, 0)
+  } finally {
+    rmSync(repo, { force: true, recursive: true })
+  }
 })

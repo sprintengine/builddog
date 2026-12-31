@@ -1,4 +1,5 @@
 import type { GitCommandResult, GitStashEntry, GitStashListSnapshot } from './git'
+import { getGitOperationInProgress } from './git-status'
 import { gitRefusal, runGitCommand } from './git-utils'
 import { copy } from '../shared/copy'
 
@@ -49,6 +50,10 @@ export async function pushGitStash(
   if (statusResult.stdout.length === 0) {
     return gitRefusal(copy.main.gitStash.noLocalChangesToStash)
   }
+
+  // Stashing makes git forget the merge that the changes belong to.
+  const operation = await getGitOperationInProgress(repoRoot)
+  if (operation) return gitRefusal(copy.main.gitStash.finishBeforeStashing(operation))
 
   const args = ['stash', 'push']
   if (includeUntracked) args.push('--include-untracked')

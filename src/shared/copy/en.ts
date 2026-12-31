@@ -3807,6 +3807,8 @@ export const en = {
       appliedWithConflicts: (message: string | null) =>
         `${message ?? 'Git applied the stash with conflicts.'}\n\nYour changes were applied with conflicts, and Git kept the stash entry. Resolve the conflicts, then delete that stash. Popping it again would apply the same changes twice.`,
       noLocalChangesToStash: 'No local changes to stash.',
+      finishBeforeStashing: (operation: 'merge' | 'rebase' | 'cherry-pick' | 'revert') =>
+        `A ${operation} isn’t finished yet. Finish it or abort it, then stash your changes.`,
       chooseAStashEntry: 'Choose a stash entry.',
       theStashListChangedSince: 'The stash list has changed, so we refreshed it. Try again.',
     },
