@@ -451,6 +451,9 @@ folder. Skills still load. Codex does not read an untrusted project's
 it first. In a terminal, Codex first shows a screen that says the folder is
 restricted, and a person presses Enter to go on.
 
+A person can switch off the question that Kimi Code asks before a dangerous
+command. BuildDog switches it on again for a chat while the key is `auto`.
+
 A CLI can keep allow rules of its own, in its own configuration. In a chat on
 Claude Code or OpenCode, those rules do not skip a request at `manual`. BuildDog
 cannot switch them off for a chat on Codex or Grok, or for any CLI in a

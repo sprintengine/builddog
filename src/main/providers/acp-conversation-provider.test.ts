@@ -122,7 +122,7 @@ createInterface({input:process.stdin}).on('line',async line=>{
  prompt=m.id;const text=p.prompt[0].text;
  if(text.startsWith('/')){if(text==='/refresh')update({sessionUpdate:'available_commands_update',availableCommands:[{name:'fresh',description:'Replaced list'}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'ran '+text}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  if(text.includes('inspect history')){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text}});result(m.id,{stopReason:'end_turn'});return}
- if(text==='argv'){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:JSON.stringify({argv:process.argv.slice(2),opened,model,mode,pid:process.pid,projectLeftOut:process.env.OPENCODE_DISABLE_PROJECT_CONFIG??null,permission:process.env.OPENCODE_PERMISSION??null,configContent:process.env.OPENCODE_CONFIG_CONTENT??null,autoUpdateOff:process.env.AGY_CLI_DISABLE_AUTO_UPDATE??null})}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
+ if(text==='argv'){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:JSON.stringify({argv:process.argv.slice(2),opened,model,mode,pid:process.pid,projectLeftOut:process.env.OPENCODE_DISABLE_PROJECT_CONFIG??null,commandGuard:process.env.KIMI_CODE_DANGEROUS_COMMAND_GUARD??null,permission:process.env.OPENCODE_PERMISSION??null,configContent:process.env.OPENCODE_CONFIG_CONTENT??null,autoUpdateOff:process.env.AGY_CLI_DISABLE_AUTO_UPDATE??null})}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // As Kimi Code asks its AskUserQuestion with no form support: a permission request, one option per answer.
  if(text==='question'){const asked=await request('session/request_permission',{sessionId:'native',toolCall:{toolCallId:'1:ask',title:'AskUserQuestion',content:[{type:'content',content:{type:'text',text:'Which suite?'}}]},options:[{optionId:'q0_opt_0',name:'Unit',kind:'allow_once'},{optionId:'q0_opt_1',name:'End to end',kind:'allow_once'},{optionId:'q0_skip',name:'Skip',kind:'reject_once'}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:asked.outcome?.optionId??asked.outcome?.outcome}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // 'play <steps>' sends the steps as given, so a test can use the exact messages an agent sends: an update, or a permission request ('ask').
@@ -309,6 +309,7 @@ async function launched(f: { provider: ReturnType<typeof createAcpConversationPr
     permission: string | null
     configContent: string | null
     projectLeftOut: string | null
+    commandGuard: string | null
     autoUpdateOff: string | null
   }
 }
@@ -3606,5 +3607,28 @@ test('under a permission cap, an OpenCode chat leaves the configuration of the p
     setMachinePolicyForTests({ state: 'unmanaged' })
     vi.unstubAllEnvs()
     await rm(setup, { recursive: true, force: true })
+  }
+})
+
+test('under a permission cap, a Kimi chat asks before a dangerous command whatever the person configured', async () => {
+  const guard = async (): Promise<string | null> => {
+    const f = await presetFixture('kimi-code-agent', 'auto', KIMI)
+    try {
+      return (await launched(f)).commandGuard
+    } finally {
+      await f.cleanup()
+    }
+  }
+  expect(await guard()).toBeNull()
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { agents: { maxPermissionMode: 'auto' } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    expect(await guard()).toBe('true')
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
   }
 })
