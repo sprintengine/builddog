@@ -64,6 +64,15 @@ test('an agent that has said nothing has no line, and one that failed says so', 
   assert.equal(conversationLineText(failed), 'Failed')
 })
 
+test('an agent whose question still waits for an answer says so, with or without a reply', () => {
+  for (const replyPreview of [null, 'The lexer keeps offsets now.']) {
+    const [asking] = listedOf(agent({ replyPreview, phase: 'waiting_for_input' }))
+    assert.ok(asking)
+    assert.equal(asking.phase, 'waiting_for_input')
+    assert.equal(conversationLineText(asking), 'Asked a question')
+  }
+})
+
 test('a session says its chat first: the list fills in only a reply that it has not said', () => {
   const listed = listedOf(agent(), agent({ sessionId: 'listed-2', remoteAgentId: 'agent-2', replyPreview: 'Second.' }))
   const fresh = withListedAgents([session({ lastAssistantText: 'Newer.' })], listed)

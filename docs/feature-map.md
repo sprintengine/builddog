@@ -669,7 +669,10 @@ the rows draw them in `src/renderer/src/components/workspace/sidebar/WorkspaceRo
 `src/renderer/src/components/workspace/sidebar/rowParts.tsx` (`ProjectLine`, `RowPieces`) and
 `src/renderer/src/components/workspace/sidebar/rowSeat.tsx`. What a row of this computer says of a chat with no session
 (after a restart, or a move to another agent) is in `src/renderer/src/components/workspace/sidebar/restingChats.ts`, with
-`src/renderer/src/components/workspace/sidebar/restingChats.test.ts`. The By connection
+`src/renderer/src/components/workspace/sidebar/restingChats.test.ts`. A chat whose agent asked a question and ended its
+turn still waits for the answer then: `awaitsAnswer` in `src/main/conversation-runtime.ts` reads that off the
+transcript for the list, and `src/renderer/src/components/workspace/otherMachines/useChatsAskingAtRest.ts` marks the
+chat in the window. The By connection
 folds are in `src/renderer/src/components/workspace/sidebar/connectionSections.ts`. The phone's own settings are in
 `mobile/src/features/conversations/chatGrouping.ts`. Tests:
 `src/renderer/src/components/workspace/sidebar/chatRowLayout.test.ts`,

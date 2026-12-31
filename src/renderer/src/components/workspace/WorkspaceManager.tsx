@@ -148,6 +148,8 @@ import { ArtifactHost } from '../panels/agentChat/artifacts/ArtifactHost'
 import { goToResidentOfLink } from '../residents/residentsPlace'
 import { watchResidentDesktops } from '../../studio/residents'
 import { workingChatsReport } from './otherMachines/workingChatsReport'
+import { useChatsAskingAtRest } from './otherMachines/useChatsAskingAtRest'
+import { withListedAgents } from './sidebar/restingChats'
 import { ResidentsRailButton } from '../residents/ResidentsRailButton'
 import { AppRail, railDoorsOf, railSurfacesOf, type RailSection, type RailSurface } from './AppRail'
 import { useRailBadges } from './useRailBadges'
@@ -2577,20 +2579,25 @@ export default function WorkspaceManager() {
   // A sub-agent's failure does not mark its chat failed (`combinedAgentActivity`).
   const subagentIdList = useWorkspaceStore(useShallow((s) => selectSubagentIds(s.workspaces)))
   const subagentIds = useMemo(() => new Set(subagentIdList), [subagentIdList])
+  // A chat whose session is gone may still wait for an answer.
+  const chatsAskingAtRest = useChatsAskingAtRest()
   const activityByWorkspaceIdRef = useRef<Record<string, WorkspaceActivity> | null>(null)
   const activityByWorkspaceId = useMemo(() => {
     const map: Record<string, WorkspaceActivity> = {}
     for (const workspace of workspaces) {
       map[workspace.id] = combinedAgentActivity(
         getWorkspaceActivity(workspace, terminalSessions),
-        conversationSessionsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATION_SESSIONS,
+        withListedAgents(
+          conversationSessionsByWorkspaceId.get(workspace.id) ?? NO_CONVERSATION_SESSIONS,
+          chatsAskingAtRest[workspace.id] ?? NO_CONVERSATION_SESSIONS,
+        ),
         subagentIds,
       )
     }
     const stable = stableRecord(map, activityByWorkspaceIdRef.current)
     activityByWorkspaceIdRef.current = stable
     return stable
-  }, [workspaces, terminalSessions, conversationSessionsByWorkspaceId, subagentIds])
+  }, [workspaces, terminalSessions, conversationSessionsByWorkspaceId, chatsAskingAtRest, subagentIds])
 
   // Workspaces whose agents are resident (live PTY) right now, so the sidebar can
   // bold them as "hot" — instant to switch into, versus suspended/exited rows that

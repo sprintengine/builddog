@@ -49,9 +49,12 @@ function hostFor(input: {
   sessions?: ConversationSessionSummary[]
   records: Record<string, ConversationListWorkspace>
   registry?: ConversationRegistryLink
+  /** The agents whose question still waits for an answer. */
+  asking?: string[]
 }) {
   const runtime = {
     listSessions: () => ({ ok: true, sessions: input.sessions ?? [] }),
+    awaitsAnswer: async (key: { agentId: string }) => input.asking?.includes(key.agentId) ?? false,
     listThreads: async (key: { workspaceId: string }) => ({ ok: true, threads: input.threads[key.workspaceId] ?? [] }),
     getProviderCapabilities: () => undefined,
   } as unknown as ConversationBackend
@@ -82,6 +85,17 @@ test('a settled chat is not listed, whether its history or a live session would 
     listed.map((thread) => thread.workspaceId),
     ['open'],
   )
+})
+
+test('a chat with no session is listed as waiting while its question is open, and one with a session as it says', async () => {
+  const host = hostFor({
+    threads: { chat: [indexed('asking'), indexed('done'), indexed('working')] },
+    sessions: [session('chat', 'working', { phase: 'running' })],
+    records: { chat: { name: 'Chat', createdAt: 1 } },
+    asking: ['asking', 'working'],
+  })
+  const phases = Object.fromEntries((await host.list()).map((thread) => [thread.agentId, thread.phase]))
+  assert.deepEqual(phases, { asking: 'waiting_for_input', done: 'completed', working: 'running' })
 })
 
 test('each chat names its sidebar title and its clocks, and lists its title as `title`', async () => {
@@ -295,6 +309,7 @@ function sendingRuntime(answer: 'accept' | 'busy') {
   const listeners = new Set<(event: ConversationEvent) => void>()
   const runtime = {
     listSessions: () => ({ ok: true, sessions: [session('chat', 'agent-1')] }),
+    awaitsAnswer: async () => false,
     listThreads: async () => ({ ok: true, threads: [] }),
     getProviderCapabilities: () => undefined,
     onEvent: (listener: (event: ConversationEvent) => void) => {
@@ -369,6 +384,7 @@ test('a send through a host for Studio’s own messages is recorded as Studio’
   const sent: Array<{ origin?: unknown }> = []
   const runtime = {
     listSessions: () => ({ ok: true, sessions: [session('chat', 'agent-1')] }),
+    awaitsAnswer: async () => false,
     listThreads: async () => ({ ok: true, threads: [] }),
     getProviderCapabilities: () => undefined,
     sendTurn: async (input: { origin?: unknown }) => {
@@ -399,6 +415,7 @@ test('a send through a host for Studio’s own messages is recorded as Studio’
 test('each chat says whether it compacts by itself, as this machine reads it', async () => {
   const runtime = {
     listSessions: () => ({ ok: true, sessions: [] }),
+    awaitsAnswer: async () => false,
     listThreads: async () => ({ ok: true, threads: [indexed('agent-1')] }),
     getProviderCapabilities: () => undefined,
   } as unknown as ConversationBackend

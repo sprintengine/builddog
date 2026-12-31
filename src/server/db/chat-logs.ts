@@ -164,6 +164,15 @@ export function createChatLogs(options: { database: StudioDatabase }) {
       )
       return row?.body
     },
+    /** Whether a log has ever held a question that its agent did not wait for: by the log's type index. */
+    async hasOpenQuestions(path: string): Promise<boolean> {
+      const row = await db.get(
+        `SELECT 1 FROM chat_events WHERE log_key = ? AND type = 'approval_requested'
+           AND instr(body, '"blocking":false') > 0 LIMIT 1`,
+        [chatLogKey(path)],
+      )
+      return row !== undefined
+    },
     /** Every receipt of a log, oldest first. */
     async receipts(path: string, _root: string): Promise<ChatReceiptRow[]> {
       const rows = await db.all<{ body: string }>(

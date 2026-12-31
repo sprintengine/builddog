@@ -6033,6 +6033,34 @@ export class ConversationRuntime {
     return asked.openQuestions.size > 0
   }
 
+  // What `awaitsAnswer` found, by transcript, for as long as the chat has nothing new.
+  private readonly awaitedAnswers = new Map<string, { lastSeq: number; awaits: boolean }>()
+
+  /**
+   * Whether a chat with no session still waits for the person to answer a
+   * question that its agent did not wait for. A session knows that itself, and
+   * is gone once the server restarts, so this is read off the transcript, once
+   * for each `lastSeq` that the chat list has for the chat.
+   */
+  async awaitsAnswer(key: ConversationKey, lastSeq: number): Promise<boolean> {
+    const path = transcriptPath(key)
+    const known = this.awaitedAnswers.get(path)
+    if (known?.lastSeq === lastSeq) return known.awaits
+    try {
+      let awaits = false
+      // Few chats have ever asked one, and only those are read.
+      if (await this.history.hasOpenQuestions(path)) {
+        const stored = await this.transcripts.tail(key.workspaceRoot, path, { compact: true })
+        // A turn that a stop cut short takes its question with it, as the chat's cards do.
+        awaits = this.asksOpenQuestion([...stored, ...syntheticTurnClosures(stored, lastSeq)])
+      }
+      this.awaitedAnswers.set(path, { lastSeq, awaits })
+      return awaits
+    } catch {
+      return false
+    }
+  }
+
   /** Write an event of the runtime's own into a chat, after whatever is on its way there. */
   private async commitMark(
     key: ConversationTranscriptInput,

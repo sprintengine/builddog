@@ -1943,7 +1943,11 @@ export function createConversationGatewayHost(
             workspaceId: workspace.workspaceId,
             agentId: thread.agentId,
             title: thread.title,
-            phase: summary?.phase ?? 'completed',
+            phase:
+              summary?.phase ??
+              ((await runtime.awaitsAnswer({ ...key, workspaceRoot: workspace.workspaceRoot }, thread.lastSeq))
+                ? 'waiting_for_input'
+                : 'completed'),
             updatedAt: thread.updatedAt,
             createdAt: thread.createdAt,
             providerId: thread.providerId,
