@@ -7669,6 +7669,7 @@ export const en = {
       artifacts: {
         artifact: 'Artifact',
         artifacts: 'Artifacts',
+        chat: 'Chat',
         showAll: (count: number) => `Show all ${count}`,
         version: (n: number) => `Version ${n}`,
         versionWithNote: (n: number, note: string) => `Version ${n}: ${note}`,
