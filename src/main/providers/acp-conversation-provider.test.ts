@@ -1771,13 +1771,8 @@ test('every OpenCode preset carries its rule set in the config document OpenCode
   for (const preset of ['manual', 'auto', 'bypass'] as const) {
     const env = acpLaunchEnv(opencode, preset)
     const content = JSON.parse(env.OPENCODE_CONFIG_CONTENT!) as { permission: Record<string, string> }
-    // An agent's own rules come after the global ones, so OpenCode's own agents are given them as well.
-    const held = { permission: JSON.parse(env.OPENCODE_PERMISSION!) }
-    expect(content).toEqual({
-      ...held,
-      agent: { build: held, plan: held, general: held, explore: held },
-      mode: { build: held, plan: held },
-    })
+    // Nothing for an agent by name: that would replace what the person denied it.
+    expect(content).toEqual({ permission: JSON.parse(env.OPENCODE_PERMISSION!) })
     // Key order is the rule order: the wildcard still leads.
     expect(Object.keys(content.permission)[0]).toBe('*')
   }
@@ -1832,7 +1827,7 @@ test('an OpenCode chat and an OpenCode terminal agent are held to the same rule 
     for (const name of ['OPENCODE_PERMISSION', 'OPENCODE_CONFIG_CONTENT'])
       expect(JSON.parse(manifest.permissionPresets[preset]!.env![name]!)).toEqual(
         // A chat alone has the short list of our tools, whose search asks nothing.
-        JSON.parse(acpLaunchEnv(opencode, preset)[name]!.replaceAll('"builddog_tool_search":"allow",', '')),
+        JSON.parse(acpLaunchEnv(opencode, preset)[name]!.replace('"builddog_tool_search":"allow",', '')),
       )
 })
 

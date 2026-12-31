@@ -47,7 +47,7 @@ import { getColorScheme } from './color-scheme-store'
 import { ensureManagedRuntimeShims, withManagedRuntimePath } from './managed-runtime'
 import { AGENT_IDENTITY_ENV_KEYS, MCP_CHANNEL_TOKEN_ENV, studioEnvEntry, withoutStudioEnv } from '../shared/studio-env'
 import { withoutInheritedSessionEnv } from './inherited-session-env'
-import { mergeJsonEnv, mergeJsonEnvValue } from './json-env-value'
+import { mergeJsonEnvValue } from './json-env-value'
 import { localOpencodeSetup, opencodeUnderCap } from './opencode-cap'
 import {
   lastKnownLoginShellPath,
@@ -1401,7 +1401,7 @@ function withOpencodeCap(
   const held = opencodeUnderCap(
     cwd,
     host.kind !== 'wsl'
-      ? localOpencodeSetup(mergeProviderLaunchEnv(getTerminalEnv(), env), setup)
+      ? localOpencodeSetup(getTerminalEnv(), setup)
       : wslContext
         ? {
             folders: [
@@ -1411,10 +1411,11 @@ function withOpencodeCap(
             ],
           }
         : null,
+    env,
     host.kind === 'wsl' ? toWslPath : undefined,
   )
   if ('refused' in held) throw new Error(held.refused)
-  return mergeJsonEnv(env, held.env)
+  return held.env
 }
 
 const DEFAULT_WSL_TARGET: WslLaunchTarget = { kind: 'wsl', distro: null, env: {} }

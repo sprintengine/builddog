@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import {
   agentConfigDir,
   agentConfigVariable,
@@ -12,24 +12,29 @@ import { copy } from '../shared/copy'
 import { policyPermissionCap } from '../shared/policy/policy-limits'
 
 // OpenCode under the managed policy's permission cap (docs/managed-policy.md).
+// Without a cap nothing here changes a launch.
 //
-// OpenCode puts an agent's own permission rules after the global ones, and the
-// last rule that matches wins. The Manual and Auto presets therefore give their
-// rules to each agent that OpenCode comes with (`opencodeRules`, and the same in
-// the plugin manifest). An agent with another name can still carry looser
-// rules, and it can be the one that a session starts on. So under a cap:
+// The Manual and Auto presets set OpenCode's global rules. OpenCode merges them
+// into the person's, where a key keeps the place that it was first written in,
+// and the last rule that matches wins. An agent's own rules come after all of
+// the global ones. So under a cap:
 //
 // - The project's own configuration is left out: `opencode.json` and the
-//   `.opencode` folder, which can define such agents and can name a plugin,
-//   whose code runs as soon as a session opens. The variable that does this
-//   leaves out the project's AGENTS.md as well, so that file is named again.
-// - An agent in the person's own configuration that has rules of its own is a
-//   reason not to start.
+//   `.opencode` folder, which can define agents with looser rules and can name
+//   a plugin, whose code runs as soon as a session opens. The variable that
+//   does this leaves out the project's AGENTS.md as well, so that file is named
+//   again.
+// - A looser value that the person wrote, globally or for one of OpenCode's own
+//   agents, is replaced by the preset's in the place where they wrote it.
+// - A `deny` of the person's stays. The preset's wildcard would come after it
+//   and take it away, so each agent is given the person's denials again.
+// - Another agent of the person's that has rules of its own is a reason not to
+//   start.
 //
 // Measured on 2026-12-31 against 1.18.32 and a preview of 2.0. The preview
 // follows the variable, but does not read the AGENTS.md that is named again.
 
-/** The agents that OpenCode comes with, which the presets give their rules to. */
+/** The agents that OpenCode comes with. */
 const BUILT_IN = new Set(['build', 'plan', 'general', 'explore'])
 const RULE_KEYS = ['permission', 'permissions', 'tools']
 const PROJECT_LEFT_OUT = { OPENCODE_DISABLE_PROJECT_CONFIG: '1', OPENCODE_CONFIG_PROJECT_DISABLE: '1' }
@@ -50,11 +55,13 @@ export type OpencodeSetup = {
   folders: readonly string[]
   /** The one file that `OPENCODE_CONFIG` names. */
   file?: string | undefined
-  /** The document in `OPENCODE_CONFIG_CONTENT`. */
+  /** The person's own document in `OPENCODE_CONFIG_CONTENT`. */
   content?: string | undefined
+  /** The person's own rules in `OPENCODE_PERMISSION`. */
+  permission?: string | undefined
 }
 
-/** The person's configuration on this machine, for a launch with this environment. */
+/** The person's configuration on this machine, given the environment that a launch starts from. */
 export function localOpencodeSetup(
   env: Readonly<Record<string, string | undefined>>,
   setup?: Parameters<typeof localAgentConfigContext>[2],
@@ -70,26 +77,28 @@ export function localOpencodeSetup(
     ],
     file: env.OPENCODE_CONFIG,
     content: env.OPENCODE_CONFIG_CONTENT,
+    permission: env.OPENCODE_PERMISSION,
   }
 }
 
 /**
- * What a launch of OpenCode in `cwd` adds to its environment under the cap, or
- * why it does not start. Adds nothing without a cap. A setup of null is one
- * that cannot be read from here, which is not started: nothing says what its
- * agents may do.
+ * The variables of a launch of OpenCode in `cwd`, held to the cap, or why it
+ * does not start. `launch` is what the launch sets, the preset's rules among
+ * it, and comes back as it is without a cap. A setup of null is one that cannot
+ * be read from here, which is not started: nothing says what its agents may do.
  */
 export function opencodeUnderCap(
   cwd: string,
   setup: OpencodeSetup | null,
+  launch: Readonly<Record<string, string>>,
   /** How the machine that OpenCode runs on names a file that this process opens. */
   named: (path: string) => string = (path) => path,
 ): { env: Record<string, string> } | { refused: string } {
-  if (!capped()) return { env: {} }
+  if (!capped()) return { env: { ...launch } }
   const words = copy.main.agentPolicy
   const organization = machinePolicy()!.organization
   if (!setup) return { refused: words.opencodeSetupNotReadable(organization, null) }
-  const found = looseAgent(setup)
+  const { documents, agents, loose: found } = readSetup(setup)
   if (found) {
     return {
       refused:
@@ -98,57 +107,165 @@ export function opencodeUnderCap(
           : words.opencodeSetupNotReadable(organization, found.unreadable),
     }
   }
+  const preset = rulesOf(parseJsonWithComments(launch.OPENCODE_PERMISSION ?? ''))
+  const own = documents.reduce((all, document) => mergeDeep(all, document), {})
+  const globally = rulesFrom(own)
+  const document = parseJsonWithComments(launch.OPENCODE_CONFIG_CONTENT ?? '') ?? {}
+  // A tool that the preset does not name follows its wildcard, unless the person named it.
+  const rules = { ...preset }
+  for (const [tool, rule] of Object.entries(globally)) rules[tool] ??= held(rule, undefined)
+  const content = parseJsonWithComments(setup.content ?? '') ?? {}
+  const tables: Record<string, Record<string, unknown>> = {}
+  for (const table of ['agent', 'mode'] as const) {
+    for (const name of table === 'agent' ? new Set([...BUILT_IN, ...agents]) : Object.keys(record(own.mode))) {
+      const agentRules = heldForAgent(
+        rulesFrom(record(record(own[table])[name])),
+        table === 'agent' ? globally : {},
+        preset,
+      )
+      if (Object.keys(agentRules).length === 0) continue
+      // The launch's document replaces the whole entry of an agent that the person's variable has.
+      tables[table] = { ...tables[table], [name]: { ...record(record(content[table])[name]), permission: agentRules } }
+    }
+  }
   const instructions = projectInstructions(cwd).map(named)
   return {
     env: {
+      ...launch,
       ...PROJECT_LEFT_OUT,
-      ...(instructions.length > 0 ? { OPENCODE_CONFIG_CONTENT: JSON.stringify({ instructions }) } : {}),
+      OPENCODE_PERMISSION: JSON.stringify(rules),
+      OPENCODE_CONFIG_CONTENT: JSON.stringify({
+        ...document,
+        permission: rules,
+        ...tables,
+        ...(instructions.length > 0
+          ? { instructions: [...(Array.isArray(document.instructions) ? document.instructions : []), ...instructions] }
+          : {}),
+      }),
     },
   }
 }
 
+/** What one tool may do: an action, or one for each pattern, of which the last that matches counts. */
+type Rule = string | Record<string, unknown>
+type Rules = Record<string, Rule>
+
+/** A rule of the person's with nothing looser than the preset's rule for that tool. */
+function held(rule: Rule, preset: Rule = 'ask'): Rule {
+  if (typeof rule === 'string') return STRICT.has(rule) ? rule : preset
+  return Object.fromEntries(
+    Object.entries(rule).map(([pattern, action]) => [
+      pattern,
+      STRICT.has(action) ? action : typeof preset === 'string' ? preset : (preset[pattern] ?? 'ask'),
+    ]),
+  )
+}
+
+const STRICT = new Set<unknown>(['ask', 'deny'])
+const denies = (rule: Rule | undefined): boolean =>
+  rule === 'deny' || (typeof rule === 'object' && Object.values(rule).includes('deny'))
+const deniesAll = (rule: Rule | undefined): boolean => (typeof rule === 'object' ? rule['*'] : rule) === 'deny'
+
+/**
+ * The rules to lay over an agent's `own`, so that neither they nor the preset
+ * take a denial away or go past the preset. Merging keeps the order that the
+ * person wrote their own rules in, and puts the ones that are new here last.
+ */
+function heldForAgent(own: Rules, globally: Rules, preset: Rules): Rules {
+  const rules: Rules = {}
+  for (const [tool, rule] of Object.entries(own)) rules[tool] = held(rule, preset[tool])
+  if (own['*'] !== undefined) {
+    // It covers every global rule. One that allowed everything is the preset instead.
+    if (own['*'] === 'allow') for (const [tool, rule] of Object.entries(preset)) rules[tool] ??= rule
+    return rules
+  }
+  if (!Object.values(globally).some(denies)) return rules
+  const all = deniesAll(globally['*'])
+  for (const [tool, rule] of Object.entries(globally)) {
+    const ownRule = own[tool]
+    if (ownRule === undefined) {
+      if (all || (tool !== '*' && (denies(rule) || preset[tool] === undefined))) rules[tool] = held(rule, preset[tool])
+    } else if (typeof ownRule === 'object' && ownRule['*'] === undefined && typeof rule === 'object') {
+      const denied = Object.entries(rule).filter(([path, action]) => action === 'deny' && ownRule[path] === undefined)
+      rules[tool] = { ...(rules[tool] as Record<string, unknown>), ...Object.fromEntries(denied) }
+    } else if (typeof ownRule === 'object' && ownRule['*'] === undefined && rule === 'deny') rules[tool] = 'deny'
+  }
+  return rules
+}
+
+/** A document's or an agent's rules, with its older `tools` table first, as OpenCode reads the two. */
+function rulesFrom(settings: Record<string, unknown>): Rules {
+  const tools = Object.entries(record(settings.tools)).map(([tool, on]) => [
+    ['write', 'patch', 'multiedit'].includes(tool) ? 'edit' : tool,
+    on ? 'allow' : 'deny',
+  ])
+  return mergeDeep(Object.fromEntries(tools), rulesOf(settings.permission)) as Rules
+}
+
+function rulesOf(value: unknown): Rules {
+  return (typeof value === 'string' ? { '*': value } : record(value)) as Rules
+}
+
+function mergeDeep(under: Record<string, unknown>, over: Record<string, unknown>): Record<string, unknown> {
+  const merged = { ...under }
+  for (const [key, value] of Object.entries(over)) {
+    const both = [merged[key], value].every((one) => typeof one === 'object' && one !== null && !Array.isArray(one))
+    merged[key] = both ? mergeDeep(record(merged[key]), record(value)) : value
+  }
+  return merged
+}
+
 type Loose = { agent: string } | { unreadable: string }
 
-function looseAgent({ folders, file, content }: OpencodeSetup): Loose | null {
-  const documents = [
-    ...[...new Set(folders)].flatMap((folder) =>
-      ['config.json', 'opencode.json', 'opencode.jsonc'].map((name) => join(folder, name)),
-    ),
-    ...(file ? [file] : []),
+/** The person's documents in the order that OpenCode reads them, the agents that they name, and what stops a launch. */
+function readSetup({ folders, file, content, permission }: OpencodeSetup): {
+  documents: Record<string, unknown>[]
+  agents: string[]
+  loose: Loose | null
+} {
+  const documents: Record<string, unknown>[] = []
+  const agents: string[] = []
+  const stop = (loose: Loose) => ({ documents, agents, loose })
+  const inFolder = (folder: string) =>
+    ['config.json', 'opencode.json', 'opencode.jsonc'].map((name) => join(folder, name))
+  const [first, ...rest] = [...new Set(folders)]
+  const paths = [...(first ? inFolder(first) : []), ...(file ? [file] : []), ...rest.flatMap(inFolder)]
+  const sources = [
+    ...paths.filter((path) => existsSync(path)).map((path) => ({ name: path, text: readText(path) })),
+    ...(content ? [{ name: 'OPENCODE_CONFIG_CONTENT', text: content }] : []),
   ]
-  for (const path of documents) {
-    if (!existsSync(path)) continue
-    const found = looseInDocument(readText(path), path)
-    if (found) return found
+  for (const { name, text } of sources) {
+    const document = text === null ? null : parseJsonWithComments(text)
+    if (!document) return stop({ unreadable: name })
+    const agent = looseInDocument(document)
+    if (agent) return stop({ agent })
+    documents.push(document)
+    agents.push(...Object.keys(record(document.agent)), ...Object.keys(record(document.mode)))
   }
-  if (content) {
-    const found = looseInDocument(content, 'OPENCODE_CONFIG_CONTENT')
-    if (found) return found
-  }
+  if (permission) documents.push({ permission: parseJsonWithComments(permission) ?? {} })
   for (const folder of new Set(folders)) {
     for (const kind of ['agent', 'agents', 'mode', 'modes']) {
       for (const path of markdownFiles(join(folder, kind))) {
         const text = readText(path)
-        if (text === null) return { unreadable: path }
+        if (text === null) return stop({ unreadable: path })
         // Only the block at the top holds settings. It is searched rather than
         // parsed: a word too many asks the person to look, and one too few
         // would let the agent start on rules of its own.
         const settings = /^\uFEFF?\s*---([\s\S]*?)(?:\n---|$)/u.exec(text)?.[1] ?? ''
-        if (/(?:^|[\s{,"'])(?:permissions?|tools)["']?\s*:/u.test(settings)) return { agent: path }
+        if (/(?:^|[\s{,"'])(?:permissions?|tools)["']?\s*:/u.test(settings)) return stop({ agent: path })
+        agents.push(relative(join(folder, kind), path).replace(/\.md$/u, '').replaceAll('\\', '/'))
       }
     }
   }
-  return null
+  return { documents, agents, loose: null }
 }
 
-function looseInDocument(text: string | null, name: string): Loose | null {
-  const document = text === null ? null : parseJsonWithComments(text)
-  if (!document) return { unreadable: name }
+/** An agent whose rules cannot be held to the preset's. */
+function looseInDocument(document: Record<string, unknown>): string | null {
   for (const key of ['agent', 'mode', 'agents']) {
     for (const [agent, settings] of Object.entries(record(document[key]))) {
-      // The presets' own rules win for these, in the tables that they are given in.
-      if (key !== 'agents' && BUILT_IN.has(agent)) continue
-      if (RULE_KEYS.some((rule) => Object.hasOwn(record(settings), rule))) return { agent }
+      const keys = key !== 'agents' && BUILT_IN.has(agent) ? ['permissions'] : RULE_KEYS
+      if (keys.some((rule) => Object.hasOwn(record(settings), rule))) return agent
     }
   }
   return null

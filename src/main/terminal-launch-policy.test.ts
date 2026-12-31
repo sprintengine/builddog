@@ -76,14 +76,15 @@ test('a terminal agent on OpenCode is held to the cap whatever the project or th
     cleanupTerminalStartupScript(config.startupScriptPath)
     return config.env ?? {}
   }
+  vi.stubEnv('OPENCODE_CONFIG_CONTENT', '{"agent":{"build":{"permission":{"bash":"allow","edit":"deny"}}}}')
   assert.equal(launch().OPENCODE_DISABLE_PROJECT_CONFIG, undefined)
+  assert.equal(JSON.parse(launch().OPENCODE_CONFIG_CONTENT!).agent.build.permission.edit, 'deny')
 
   manage({ maxPermissionMode: 'manual' })
   const env = launch()
   assert.equal(env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
   const content = JSON.parse(env.OPENCODE_CONFIG_CONTENT!)
-  for (const agent of ['build', 'plan', 'general', 'explore'])
-    assert.equal(content.agent[agent].permission.bash, 'ask', agent)
+  assert.deepEqual(content.agent.build.permission, { bash: 'ask', edit: 'deny' })
 
   vi.stubEnv('OPENCODE_CONFIG_CONTENT', '{"agent":{"helper":{"permission":{"bash":"allow"}}}}')
   assert.throws(launch, /Acme.*“helper”/u)

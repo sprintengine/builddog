@@ -438,9 +438,10 @@ While the key is `manual` or `auto`, OpenCode runs without the project's own
 OpenCode configuration: its `opencode.json` and its `.opencode` folder. Those
 files can define agents with looser rules, and can name a plugin, whose code
 runs without asking. The project's `AGENTS.md` is still read, except by the
-previews of OpenCode 2. When an agent in the person's own OpenCode configuration
-has permission rules of its own, OpenCode does not start, and BuildDog names the
-agent. A plugin that the person installed in OpenCode still runs its own code.
+previews of OpenCode 2. In the person's own OpenCode configuration,
+whatever they denied stays denied, and a rule that allows more than the level
+does is held to the level. When an agent that they added there has permission
+rules of its own, OpenCode does not start, and BuildDog names the agent. A plugin that the person installed in OpenCode still runs its own code.
 
 A CLI can keep allow rules of its own, in its own configuration. In a chat on
 Claude Code or OpenCode, those rules do not skip a request at `manual`. BuildDog
