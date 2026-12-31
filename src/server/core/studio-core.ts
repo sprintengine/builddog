@@ -681,10 +681,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   const deleteChatWithItsAgents = async (
     workspaceId: string,
   ): Promise<{ ok: true } | { ok: false; message: string }> => {
-    // The sub-agents that wait for their turn first: each one stopped below
-    // would hand its place to the next of them.
-    for (const [agentId, agent] of Object.entries(workspaceRegistry.getRecord(workspaceId)?.agents ?? {}))
-      if (agent.subagentQueued) await subagents.stop({ workspaceId, agentId })
+    // The sub-agents that wait for their turn first, the ones for another
+    // machine or a container too: each one stopped below would hand its place
+    // to the next of them.
+    for (const [agentId, agent] of Object.entries(everySubagentHere.agentsOf(workspaceId) ?? {}))
+      if (agent.subagentQueued) await everySubagentHere.stop({ workspaceId, agentId })
     const listed = conversations.listSessions({ workspaceId })
     for (const session of listed.ok ? listed.sessions : [])
       if (session.status !== 'stopped') await conversations.stopSession({ sessionId: session.sessionId })
