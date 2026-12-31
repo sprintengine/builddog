@@ -4018,7 +4018,7 @@ export default function WorkspaceManager() {
           return true
         }
         if (closeActiveToolTab(windowActiveWorkspaceId)) return true
-        return closeActiveLayoutTab(windowActiveWorkspaceId, terminalSessions)
+        return closeActiveLayoutTab(windowActiveWorkspaceId, terminalSessions, dialog)
       }
       if (commandId === 'layout.tab.reopen') {
         if (!windowActiveWorkspaceId) return false

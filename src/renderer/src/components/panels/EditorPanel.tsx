@@ -29,6 +29,7 @@ import {
 } from '../../utils/editorDiskSync'
 import { watchFileOnDisk } from '../../utils/fileDiskWatch'
 import { removeFileTabsForPath } from '../../utils/modelRegistry'
+import { closeTabsAsking } from '../workspace/pane/closeFileTabs'
 import { EDITOR_FOCUS_EVENT } from '../../utils/editorFocus'
 import {
   onEditorLandingQueued,
@@ -155,7 +156,8 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
   const markFileClean = useWorkspaceStore((s) => s.markFileClean)
   const closeFile = useWorkspaceStore((s) => s.closeFile)
   const { repoRoot, status: gitStatus, refresh: refreshGitStatus } = useGitStatus(folderPath)
-  const { confirm } = useConfirmDialog()
+  const dialog = useConfirmDialog()
+  const { confirm } = dialog
   // The save command is bound once, at mount; it asks through whatever the
   // provider hands out now.
   const confirmRef = useRef(confirm)
@@ -631,12 +633,16 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
   const closeOtherEditorTabs = () => {
     setEditorMenu(null)
     if (!activeFilePath) return
-    openFiles
+    const others = openFiles
       .filter((file) => file.path !== activeFilePath)
-      .forEach((file) => {
-        closeFile(workspaceId, file.path)
-        removeFileTabsForPath(workspaceId, file.path)
-      })
+      .map(({ path }) => ({
+        path,
+        close: () => {
+          closeFile(workspaceId, path)
+          removeFileTabsForPath(workspaceId, path)
+        },
+      }))
+    void closeTabsAsking(workspaceId, others, dialog)
   }
 
   useEffect(() => {

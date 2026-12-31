@@ -1401,7 +1401,9 @@ a Markdown file drawn a part at a time, there, in the editor window and in a Doc
 **Unsaved files** (asked about before a window that holds some is closed or reloaded, and before a quit or a
 restart to update): each window says which it holds, `src/renderer/src/utils/unsavedFiles.ts`; the desktop app's
 main process asks, `src/main/unsaved-files.ts`, and names them in the quit question, `src/main/quit-confirmation.ts`.
-A browser tab shows the browser's own question. Tests: `src/renderer/src/utils/unsavedFiles.test.ts`,
+A browser tab shows the browser's own question. Closing a tab, or the other tabs, asks about each file with unsaved
+edits: `src/renderer/src/components/workspace/pane/closeFileTabs.ts`. Tests: `src/renderer/src/utils/unsavedFiles.test.ts`,
+`src/renderer/src/components/workspace/WorkspaceLayout.middleClose.test.tsx`,
 `src/main/unsaved-files.test.ts`, `src/main/quit-confirmation.test.ts`.
 
 **Editor window** (a file beside its folder's tree, in a window of its own): `src/renderer/src/components/auxWindows/ExternalEditorWindow.tsx`,

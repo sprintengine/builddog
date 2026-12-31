@@ -333,3 +333,30 @@ test('a save that fails says why and keeps the edits, and Try again writes them'
   assert.deepEqual(writes, [{ path: FILE, content: 'v1 mine\n' }])
   assert.equal(host?.textContent?.includes(said), false)
 })
+
+test('Close other editor tabs asks before it closes a file with unsaved edits', async () => {
+  const other = `${ROOT}/src/other.ts`
+  const { workspaceId } = await mountEditor('const a = 1\n')
+  const store = useWorkspaceStore.getState()
+  await act(async () => {
+    store.openFile(workspaceId, other, 'other.ts', 'saved\n')
+    store.updateFileContent(workspaceId, other, 'typed\n')
+    store.setActiveFile(workspaceId, FILE)
+  })
+  const surface = document.querySelector('[data-fake-monaco]')!
+  await act(async () => {
+    surface.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+  })
+  await settle()
+  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((candidate) =>
+    candidate.textContent?.includes(copy.panels.editorPanel.closeOtherEditorTabs),
+  )
+  assert.ok(item, 'the menu closes the other files')
+  await act(async () => item.click())
+  await settle()
+  assert.equal(getEditorBuffer(workspaceId, other), 'typed\n', 'nothing is lost before the answer')
+  await act(async () => button('Save').click())
+  await settle()
+  assert.equal(disk.get(other), 'typed\n')
+  assert.equal(getEditorBuffer(workspaceId, other), '', 'saved, then closed')
+})
