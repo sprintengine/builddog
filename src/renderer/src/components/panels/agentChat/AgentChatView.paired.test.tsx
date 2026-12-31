@@ -1418,7 +1418,7 @@ test("an agent at work in a chat over there has a Stop on its row in the panel's
     await startAgent(chat)
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 450)))
     const rowStop = chat.host.querySelector<HTMLButtonElement>(
-      '[data-subagent-row] button[aria-label="Stop this agent"]',
+      'section[aria-label="Subagents"] button[aria-label="Stop this agent"]',
     )
     expect(rowStop).not.toBeNull()
     await chat.act(async () => rowStop!.click())
@@ -4559,7 +4559,7 @@ test("the strip under a paired machine's chat names its agents' local servers, a
   }
 })
 
-/** Selects a word of the reply and presses the toolbar's Quote, as the person does. */
+/** Selects the words of the reply and saves the box that opens under them, as the person does. */
 async function quoteReply(chat: Awaited<ReturnType<typeof mountRemote>>) {
   // A chat's draft outlives its pane, and these tests share one chat.
   await chat.act(async () => chat.type(''))
@@ -4574,10 +4574,10 @@ async function quoteReply(chat: Awaited<ReturnType<typeof mountRemote>>) {
   const view = chat.document.defaultView!
   const range = chat.document.createRange()
   range.selectNodeContents(words)
-  const box = { left: 0, right: 10, top: 0, bottom: 10, width: 10, height: 10, x: 0, y: 0, toJSON: () => '' }
+  const place = { left: 0, right: 10, top: 0, bottom: 10, width: 10, height: 10, x: 0, y: 0, toJSON: () => '' }
   Object.assign(view.Range.prototype, {
-    getClientRects: () => [box],
-    getBoundingClientRect: () => box,
+    getClientRects: () => [place],
+    getBoundingClientRect: () => place,
   })
   const selection = view.getSelection()!
   selection.removeAllRanges()
@@ -4586,8 +4586,8 @@ async function quoteReply(chat: Awaited<ReturnType<typeof mountRemote>>) {
     chat.document.dispatchEvent(new view.Event('selectionchange'))
     await new Promise((resolve) => setTimeout(resolve, 40))
   })
-  const toolbar = chat.document.querySelector('[data-quote-toolbar]')
-  await chat.act(async () => toolbar!.querySelector('button')!.click())
+  const box = chat.document.querySelector('[data-quote-box]')
+  await chat.act(async () => box!.querySelector('button')!.click())
 }
 
 test('a machine that expands a quote gets a chip in the composer, as a chat here does', async () => {
