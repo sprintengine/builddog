@@ -341,3 +341,28 @@ test('a commit that is refused says why, with git’s own words under it', async
   const refused = await commitGitChanges(ours, 'mine')
   assert.equal(refused.message, `${words.checkRefused}\n\n2 problems in file.txt`)
 })
+
+test('a pull is refused while a merge or a cherry-pick waits to be finished, and leaves it as it is', async () => {
+  for (const [operation, marker] of [
+    ['merge', 'MERGE_HEAD'],
+    ['cherry-pick', 'CHERRY_PICK_HEAD'],
+  ] as const) {
+    const { ours, theirs } = clones()
+    git(ours, 'switch', '-q', '-c', 'side')
+    commit(ours, 'file.txt', 'side\n')
+    git(ours, 'switch', '-q', 'main')
+    commit(ours, 'file.txt', 'main\n')
+    commit(theirs, 'theirs.txt', 'theirs\n')
+    git(theirs, 'push', '-q')
+    assert.throws(() => git(ours, operation, 'side'))
+    writeFileSync(join(ours, 'file.txt'), 'both, resolved by hand\n')
+    git(ours, 'add', 'file.txt')
+
+    const result = await pullGitBranchWithStash(ours)
+    assert.equal(result.ok, false)
+    assert.equal(result.message, copy.main.gitBranchActions.finishBeforePulling(operation))
+    assert.ok(existsSync(join(ours, '.git', marker)))
+    assert.equal(git(ours, 'diff', '--cached', '--name-only'), 'file.txt\n')
+    assert.equal(git(ours, 'stash', 'list'), '')
+  }
+})

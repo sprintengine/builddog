@@ -3765,6 +3765,8 @@ export const en = {
         `${message ?? 'Git pull failed.'}\n\nYour changes are safe in the Git stash, but they couldn’t be put back cleanly. Find them under Stashes.`,
       pullStoppedOnConflictsChangesStashed: (message: string | null) =>
         `${message ?? 'The merge stopped on conflicts.'}\n\nYour uncommitted changes are safe in the Git stash. Once the conflicts are resolved, put them back from Stashes.`,
+      finishBeforePulling: (operation: 'merge' | 'rebase' | 'cherry-pick' | 'revert') =>
+        `A ${operation} isn’t finished yet. Finish it or abort it, then pull.`,
       pushStopped: 'Push stopped. If it had already reached the remote, Fetch will show it.',
       fetchStopped: 'Fetch stopped.',
       pullStopped: 'Pull stopped. Your files haven’t changed.',

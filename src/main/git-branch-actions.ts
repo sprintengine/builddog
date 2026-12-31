@@ -7,6 +7,7 @@ import { gitPushTarget, originDefaultBranch } from './git-push-target'
 import { getGitBranches, gitRemotes, NOT_ON_A_REMOTE } from './git-read-models'
 import { explainCommitFailure, explainRemoteFailure } from './git-remote-failure'
 import { listGitStashes, restoreGitStash } from './git-stash'
+import { getGitOperationInProgress } from './git-status'
 import { gitRefusal, runGitCommand, toFilesystemPath } from './git-utils'
 import { readBranchName } from './git-branch-span'
 import { copy } from '../shared/copy'
@@ -220,6 +221,9 @@ export async function pullGitBranchWithStash(
   const mergeArgs = (await upstreamWasFetched(repoRoot))
     ? ['merge', '--ff', '--no-edit', '@{upstream}']
     : ['pull', '--no-rebase', '--ff', '--no-edit']
+  // Putting changes aside makes git forget the merge that they belong to.
+  const operation = await getGitOperationInProgress(repoRoot)
+  if (operation) return gitRefusal(copy.main.gitBranchActions.finishBeforePulling(operation))
   const statusResult = await runGitCommand(repoRoot, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])
   if (!statusResult.ok) return statusResult
   if (stop.signal.aborted) return stopped(fetchResult)
