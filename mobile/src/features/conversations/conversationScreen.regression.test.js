@@ -131,7 +131,7 @@ function scheduling({ text = "Check the build", uploads = [] } = {}) {
   const said = [];
   const asked = [];
   const drafts = new Map([["draft", text]]);
-  const words = { thatTimeHasPassedPick: "passed", couldNotQueueTheMessage: "failed" };
+  const words = { thatTimeHasPassedPick: "passed", aScheduledMessageCarriesText: "text only", couldNotQueueTheMessage: "failed" };
   const mounted = { current: true };
   const scope = {
     canOperate: true,
@@ -186,4 +186,41 @@ test("words scheduled by a chat that was left before the desktop answered are no
   refused.answer({ ok: false, message: "no" });
   await tried;
   assert.equal(refused.drafts.get("draft"), "Check the build", "a refused one is kept");
+});
+
+test("Edit on a scheduled message keeps the pictures and the words that are in the box", async () => {
+  const box = { text: "And the logs", uploads: [{ id: "u1", name: "shot.png" }], sendAt: null };
+  const discarded = [];
+  const change = (key) => (next) => (box[key] = typeof next === "function" ? next(box[key]) : next);
+  const at = Date.now() + 60_000;
+  const scope = {
+    chat: { cancelScheduled: async () => ({ ok: true }), setNotice: () => {} },
+    mounted: { current: true },
+    apiNow: { current: { discardUploads: (ids) => discarded.push(...ids) } },
+    uploads: box.uploads,
+    setText: change("text"),
+    setUploads: change("uploads"),
+    setSendAt: change("sendAt"),
+    defaultSendAt: (now) => now,
+  };
+  scope.returnToBox = run(valueOf("returnToBox"), scope);
+  run(valueOf("editScheduled"), scope)("s1", "Check the build", at);
+  await new Promise(setImmediate);
+  assert.equal(box.text, "And the logs\nCheck the build");
+  assert.equal(box.sendAt, at);
+  assert.deepEqual(discarded, []);
+  assert.deepEqual(box.uploads.map((upload) => upload.id), ["u1"]);
+});
+
+test("Schedule with a picture in the box can be pressed, and says that a scheduled message is text", async () => {
+  const chat = scheduling({ uploads: [{ id: "u1", name: "shot.png" }] });
+  void chat.send();
+  await new Promise(setImmediate);
+  assert.deepEqual(chat.said, ["text only"]);
+  assert.deepEqual(chat.asked, []);
+  assert.equal(chat.box.text, "Check the build");
+  assert.notEqual(chat.box.sendAt, null, "the time is kept too");
+
+  const disabled = find((node) => ts.isPropertyAssignment(node) && node.name.getText() === "disabled" && node.initializer.getText().includes("!hasText"));
+  assert.equal(run(disabled.initializer.getText(), { uploading: false, sending: false, hasText: true, sendAt: 1, uploads: [{}], adding: [] }), false);
 });

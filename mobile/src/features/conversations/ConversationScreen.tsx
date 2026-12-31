@@ -1028,6 +1028,10 @@ export function ConversationScreen({
         // Scheduled: the desktop keeps the words and sends them at the time,
         // whether or not this phone is awake then. Words alone, as the
         // desktop's Schedule takes them.
+        if (uploads.length) {
+          chat.setNotice(appCopy.phone.conversations.conversationScreen.aScheduledMessageCarriesText);
+          return;
+        }
         if (sendAt <= Date.now()) {
           chat.setNotice(appCopy.phone.conversations.conversationScreen.thatTimeHasPassedPick);
           return;
@@ -1124,8 +1128,8 @@ export function ConversationScreen({
     });
   };
   // A scheduled message is taken back from the desktop first, then its words
-  // return to the composer still set for its time, as the desktop's Edit
-  // does; Delete lets it go, and Send now (Retry, for one refused) sends it.
+  // return to the composer still set for its time, beside whatever is there,
+  // as the desktop's Edit does; Delete lets it go, and Send now (Retry, for one refused) sends it.
   const editScheduled = (scheduledId: string, words: string, at: number) => {
     void chat.cancelScheduled(scheduledId).then((result) => {
       if (!mounted.current) return;
@@ -1134,8 +1138,6 @@ export function ConversationScreen({
         return;
       }
       returnToBox(words);
-      apiNow.current?.discardUploads(uploads.map((upload) => upload.id));
-      setUploads([]);
       setSendAt(at > Date.now() ? at : defaultSendAt(Date.now()));
     });
   };
@@ -2871,8 +2873,7 @@ export function ConversationScreen({
                               : chat.state === "offline"
                                 ? appCopy.phone.conversations.conversationScreen.sendWhenOnline
                                 : appCopy.phone.conversations.conversationScreen.send,
-                          // A scheduled message is its words alone.
-                          disabled: uploading || sending || !hasText || (sendAt !== null && uploads.length + adding.length > 0),
+                          disabled: uploading || sending || !hasText,
                           onPress: () => void send(),
                           ...(sendAt !== null
                             ? { schedule: true }

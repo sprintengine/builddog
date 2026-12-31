@@ -10380,6 +10380,8 @@ export const en = {
       },
       // mobile/src/features/conversations/ConversationScreen.tsx
       conversationScreen: {
+        aScheduledMessageCarriesText:
+          'Scheduled messages can only have text. Remove the pictures and files first, or send it now.',
         getsTheConversation: 'gets this conversation with your next message',
         commandOutput: 'Command output',
         chat: 'Chat',
