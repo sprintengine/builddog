@@ -6,9 +6,10 @@ import type { ArtifactRead, ConversationTransport } from '../conversationTranspo
 
 // What each chat's agent saved under a name, as this window follows it: one
 // subscription for a chat however many of its cards are drawn, over the
-// chat's own transport, so a chat on any machine reads the same. A version
-// never changes once it is saved, so what was read of one is kept while its
-// chat is followed.
+// chat's own transport, so a chat on any machine reads the same. What was said
+// of a chat, and the versions that were read, which never change once they are
+// saved, stay for the chats that were followed last, so one that is drawn again
+// shows its artifacts at once.
 
 /** How long a chat is followed after its last reader: a row that scrolls away and back asks nothing again. */
 const LINGER_MS = 15_000
@@ -16,6 +17,8 @@ const LINGER_MS = 15_000
 const ASK_AGAIN_MS = 5_000
 /** The most versions kept read of one chat. */
 const MAX_READ = 12
+/** How many chats that nobody follows any more keep what was read of them. */
+const RESTING_KEPT = 8
 
 type Followed = {
   artifacts: readonly StudioArtifact[] | null
@@ -27,12 +30,18 @@ type Followed = {
   again: ReturnType<typeof setTimeout> | null
 }
 
-const byTransport = new WeakMap<ConversationTransport, Map<string, Followed>>()
+// Under the window's way to the chat's machine, and not under the transport: a
+// paired chat's is made again with each view of the chat, and a card, a tile and
+// a link may each hold another one.
+const byMachine = new WeakMap<object, Map<string, Followed>>()
+
+const idOf = (key: ConversationKey) => JSON.stringify([key.workspaceId, key.agentId])
 
 function followedOf(transport: ConversationTransport, key: ConversationKey): Followed {
-  let chats = byTransport.get(transport)
-  if (!chats) byTransport.set(transport, (chats = new Map()))
-  const id = JSON.stringify([key.workspaceId, key.agentId])
+  const under = transport.keptUnder ?? transport
+  let chats = byMachine.get(under)
+  if (!chats) byMachine.set(under, (chats = new Map()))
+  const id = idOf(key)
   let followed = chats.get(id)
   if (!followed)
     chats.set(
@@ -74,10 +83,23 @@ function follow(transport: ConversationTransport, key: ConversationKey, listener
     if (followed.listeners.size) return
     followed.linger = setTimeout(() => {
       followed.stop?.()
+      followed.stop = null
       if (followed.again) clearTimeout(followed.again)
-      byTransport.get(transport)?.delete(JSON.stringify([key.workspaceId, key.agentId]))
+      followed.again = null
+      followed.linger = null
+      rest(transport, key, followed)
     }, LINGER_MS)
   }
+}
+
+/** Keeps a chat that nobody follows, as the newest of the few that are kept so. */
+function rest(transport: ConversationTransport, key: ConversationKey, followed: Followed): void {
+  const chats = byMachine.get(transport.keptUnder ?? transport)
+  if (!chats) return
+  chats.delete(idOf(key))
+  chats.set(idOf(key), followed)
+  const resting = [...chats].filter(([, each]) => each.stop === null && each.listeners.size === 0)
+  for (const [id] of resting.slice(0, -RESTING_KEPT)) chats.delete(id)
 }
 
 const NOTHING = () => () => undefined
