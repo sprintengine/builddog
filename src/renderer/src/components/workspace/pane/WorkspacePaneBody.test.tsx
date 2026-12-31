@@ -222,13 +222,13 @@ test('a hidden browser layer is parked outside the window, or under the app whil
 })
 
 test('a browser tab recording behind another stays in place, out of reach', async () => {
-  const { useRecordingTabsStore } = await import('./browser/recordingTabs')
+  const { usePaintingTabsStore } = await import('./browser/paintingTabs')
   const paneTabs = [
     { id: 'front', kind: 'browser' },
     { id: 'recorded', kind: 'browser' },
     { id: 'idle', kind: 'browser' },
   ] as WorkspacePaneTab[]
-  act(() => useRecordingTabsStore.getState().begin('rec-1', 'recorded', 'ws-popped'))
+  act(() => usePaintingTabsStore.getState().begin('rec-1', 'recorded', 'ws-popped'))
   try {
     const body = await renderBody(paneTabs, 'front')
     const recorded = body.querySelector<HTMLElement>('#pane-ws-popped-panel-recorded')!
@@ -239,10 +239,10 @@ test('a browser tab recording behind another stays in place, out of reach', asyn
     assert.equal(recorded.getAttribute('aria-hidden'), 'true')
     assert.equal(idle.style.transform, 'translateX(-100000px)')
 
-    act(() => useRecordingTabsStore.getState().end('rec-1'))
+    act(() => usePaintingTabsStore.getState().end('rec-1'))
     assert.equal(recorded.style.transform, 'translateX(-100000px)', 'parked again once the recording ends')
   } finally {
-    act(() => useRecordingTabsStore.getState().end('rec-1'))
+    act(() => usePaintingTabsStore.getState().end('rec-1'))
   }
 })
 

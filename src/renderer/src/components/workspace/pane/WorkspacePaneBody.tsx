@@ -15,7 +15,7 @@ import { PanelUnavailable } from './PanelUnavailable'
 import { clientSupports } from '../../../clientCapabilities'
 import { AgentEdge, EmptyState, OpenInWindowGlyph, OutlineButton, PrimaryButton } from '../../ui'
 import { bringBackPaneTab, showPanePopOut } from './popout/panePopOutHost'
-import { useRecordingTabIds } from './browser/recordingTabs'
+import { usePaintingTabIds } from './browser/paintingTabs'
 import { useAgentPresentTabIds } from './agentPresence'
 import { createPairedDiffSource } from '../../auxWindows/diffViewerSource'
 import { useChatTurnReader } from '../../auxWindows/useChatTurnReader'
@@ -71,16 +71,18 @@ const OFFSCREEN_LAYER_STYLE: React.CSSProperties = {
   pointerEvents: 'none',
 }
 
-// Parked outside the window, a guest paints nothing, so a tab being recorded
-// out of view gave its recording no frames and the video froze on the last
-// one. While it records it waits where it is instead, all but transparent:
+// Parked outside the window, a guest paints nothing. A tab that is recorded out
+// of view would give its recording no frames, and an agent's screenshot of one
+// would never come. While either needs it (`paintingTabs.ts`) it waits where it
+// is instead, all but transparent:
 // Chromium still composites a layer that is not fully transparent, and the
 // tools' layers are drawn over the chats, so a lower tier would not hide it.
-// Nothing of it shows or takes a click.
+// Nothing of it shows or takes a click: at one hundredth the page was faintly
+// there behind an empty sidebar, and at a thousandth no pixel changes.
 const BEHIND_APP_LAYER_STYLE: React.CSSProperties = {
   visibility: 'visible',
   zIndex: 'var(--z-parked)',
-  opacity: 0.01,
+  opacity: 0.001,
   pointerEvents: 'none',
 }
 
@@ -88,9 +90,9 @@ const BEHIND_APP_LAYER_STYLE: React.CSSProperties = {
 // layers, so they fade to let that show through.
 const DRAGGING_LAYER_OPACITY = 0.25
 
-/** How a browser layer out of view is hidden: behind the app while it records, else outside the window. */
-export function hiddenBrowserLayerStyle(recording: boolean): React.CSSProperties {
-  return recording ? BEHIND_APP_LAYER_STYLE : OFFSCREEN_LAYER_STYLE
+/** How a browser layer out of view is hidden: behind the app while something needs its frames, else outside the window. */
+export function hiddenBrowserLayerStyle(painting: boolean): React.CSSProperties {
+  return painting ? BEHIND_APP_LAYER_STYLE : OFFSCREEN_LAYER_STYLE
 }
 
 /** An extension's panel in a pane: one whose chat is on another machine asks that machine for a panel this window lacks. */
@@ -510,7 +512,7 @@ type WorkspacePaneBodyProps = {
 }
 
 export function WorkspacePaneBody({ workspaceId, tabs, visible, fill, onDiffCountChange }: WorkspacePaneBodyProps) {
-  const recordingTabIds = useRecordingTabIds()
+  const paintingTabIds = usePaintingTabIds()
   const agentPresentTabIds = useAgentPresentTabIds(workspaceId, tabs)
   // Each tab is drawn over its slot in the layout, where the layout has it
   // in front; one behind another tab, or in a workspace out of view, parks.
@@ -559,8 +561,8 @@ export function WorkspacePaneBody({ workspaceId, tabs, visible, fill, onDiffCoun
             style={
               offscreen
                 ? fill
-                  ? hiddenBrowserLayerStyle(recordingTabIds.has(tab.id))
-                  : { ...hiddenBrowserLayerStyle(recordingTabIds.has(tab.id)), ...parkedSize, left: 0, top: 0 }
+                  ? hiddenBrowserLayerStyle(paintingTabIds.has(tab.id))
+                  : { ...hiddenBrowserLayerStyle(paintingTabIds.has(tab.id)), ...parkedSize, left: 0, top: 0 }
                 : fill
                   ? { pointerEvents: selected ? 'auto' : 'none' }
                   : slot

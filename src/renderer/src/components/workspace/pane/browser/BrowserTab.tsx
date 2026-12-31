@@ -41,6 +41,7 @@ import { BrowserToolbar, type BrowserToolbarHandle } from './BrowserToolbar'
 import { BrowserViewMenu } from './BrowserViewMenu'
 import { BrowserRecordingIndicator } from './BrowserRecordingIndicator'
 import { useTabRecording } from './useTabRecording'
+import { usePaintingTabsStore } from './paintingTabs'
 import {
   buildBrowserElementBlock,
   guestBoxOnScreen,
@@ -196,6 +197,15 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
   // An agent's recording of this tab is captured and encoded here, where the
   // guest is (browser.record_start).
   useTabRecording(tab.id, workspaceId)
+  // While an agent works in the page it goes on painting out of view, or the
+  // agent's screenshots of it would never come.
+  const agentWorksIn = state?.controller === 'agent'
+  useEffect(() => {
+    if (!agentWorksIn) return
+    const { begin, end } = usePaintingTabsStore.getState()
+    begin(`agent:${tab.id}`, tab.id, workspaceId)
+    return () => end(`agent:${tab.id}`)
+  }, [agentWorksIn, tab.id, workspaceId])
   const [picking, setPicking] = useState(false)
   // What a pick does: quote the element (a click on the picker), or copy it
   // (the picker's right-click menu).
