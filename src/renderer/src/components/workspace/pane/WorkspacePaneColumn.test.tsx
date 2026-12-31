@@ -63,7 +63,7 @@ afterEach(() => {
   host = null
 })
 
-async function renderColumn(suppressed: boolean, options: { floating?: boolean } = {}): Promise<HTMLElement> {
+async function renderColumn(suppressed: boolean): Promise<HTMLElement> {
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
   useWorkspaceStore.setState({
     ...windowViewsOf([
@@ -75,10 +75,7 @@ async function renderColumn(suppressed: boolean, options: { floating?: boolean }
         paneState: {
           open: true,
           activeTabId: 't1',
-          tabs: [
-            { id: 't1', kind: 'library' },
-            ...(options.floating ? [{ id: 't2', kind: 'browser', url: 'http://localhost:3000/', floating: true }] : []),
-          ],
+          tabs: [{ id: 't1', kind: 'library' }],
         },
       } as unknown as Workspace,
     ] as SeedRecord[]),
@@ -117,23 +114,6 @@ test('the New chat door parks the pane of the workspace behind it, and keeps it 
   const stub = paneLayer(await renderColumn(true))
   assert.equal(stub.getAttribute('data-active'), 'false', 'its tools are told they are out of sight')
   assert.equal(stub.parentElement?.getAttribute('aria-hidden'), 'true')
+  assert.match(stub.parentElement?.style.transform ?? '', /translateX/, 'they are parked outside the window')
   assert.equal(stub.parentElement?.hasAttribute('inert'), true, 'and leave the tab order')
-})
-
-test('behind the door the pane is parked like any hidden one, floating player and all', async () => {
-  const container = await renderColumn(true, { floating: true })
-  // A floating player left as the active layer would stay over the door.
-  // Parked offscreen with its pane, it does not.
-  const stub = paneLayer(container)
-  assert.equal(stub.getAttribute('data-active'), 'false', 'its panels are told they are out of sight')
-  assert.match(stub.parentElement?.style.transform ?? '', /translateX/, 'and parked offscreen')
-  assert.equal(stub.parentElement?.hasAttribute('inert'), true, 'out of the tab order')
-})
-
-test('with the door closed, the pane with a floating player is the active layer', async () => {
-  const container = await renderColumn(false, { floating: true })
-  const stub = container.querySelector<HTMLElement>(`[data-pane-stub="${WS}"]`)
-  assert.equal(stub?.getAttribute('data-active'), 'true')
-  assert.equal(stub?.parentElement?.style.transform, '')
-  assert.equal(stub?.parentElement?.hasAttribute('inert'), false)
 })

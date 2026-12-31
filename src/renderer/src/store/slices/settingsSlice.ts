@@ -672,6 +672,7 @@ const PANE_DOCK_KINDS: ReadonlySet<string> = new Set<PaneDockKind>([
   'document',
   'library',
   'extension',
+  'artifact',
   'work',
   'editor',
 ])
@@ -771,7 +772,6 @@ export const defaultAppSettings = (): AppSettings => ({
   sidebarWorkingSection: false,
   sidebarHoverReveal: true,
   autoSettleAfterDays: DEFAULT_AUTO_SETTLE_AFTER_DAYS,
-  browserAutoFloatAgentPreview: true,
   paneDocks: {},
   layoutTemplates: [],
   // A new chat opens on its conversation alone until the person picks a layout.
@@ -842,9 +842,6 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | undefined,
     // Only an explicit stored `false` turns it off: a profile from before the
     // switch existed gets the default, like every other window behaviour here.
     sidebarHoverReveal: settings?.sidebarHoverReveal !== false,
-    // Only an explicit stored `false` turns the player off: it is the
-    // feature's default, and an unreadable value should not hide an agent.
-    browserAutoFloatAgentPreview: settings?.browserAutoFloatAgentPreview !== false,
     paneDocks: normalizePaneDocks(settings?.paneDocks),
     layoutTemplates: normalizeLayoutTemplates(settings?.layoutTemplates),
     lastLayoutTemplateId: normalizeLastLayoutTemplateId(settings?.lastLayoutTemplateId),
@@ -1169,7 +1166,6 @@ export interface SettingsSliceActions {
   /** Show the collapsed sidebar while the pointer rests at the window's left edge. */
   setSidebarHoverReveal: (enabled: boolean) => void
   setAutoSettleAfterDays: (days: number) => void
-  setBrowserAutoFloatAgentPreview: (enabled: boolean) => void
   setPaneDock: (kind: PaneDockKind, dock: PaneDock) => void
   /** Keep a chat's layout as a template that New chat offers. */
   addLayoutTemplate: (template: ChatLayoutTemplate) => void
@@ -1862,11 +1858,6 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     setAutoSettleAfterDays: (days) =>
       set((state) => {
         state.appSettings.autoSettleAfterDays = normalizeAutoSettleAfterDays(days)
-      }),
-
-    setBrowserAutoFloatAgentPreview: (enabled) =>
-      set((state) => {
-        state.appSettings.browserAutoFloatAgentPreview = enabled === true
       }),
 
     setPaneDock: (kind, dock) =>

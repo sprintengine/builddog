@@ -1,8 +1,3 @@
-import { forwardRef, memo, useEffect, useLayoutEffect, useRef, useState, type JSX, type RefObject } from 'react'
-import { createPortal } from 'react-dom'
-import { GhostButton, Tooltip } from '../../ui'
-import { QuoteGlyph } from '../../ui/QuoteGlyph'
-import { OVERLAY_SURFACE_CLASS } from '../../ui/tokens'
 import { selectionClipboard } from '../../../utils/selectionToMarkdown'
 import { showToast } from '../../../store/toastStore'
 import { quoteAsMarkdown, type QuotePage, type QuoteVisual } from '../../../../../shared/chat-quotes'
@@ -10,7 +5,8 @@ import { ancestorElement, citationForRange, type QuoteCitation } from './quoteAn
 import { copy as appCopy } from '../../../../../shared/copy'
 
 // Quote a stretch of the conversation back into the composer: select text in
-// the transcript and a small toolbar (or the quote shortcut) carries it down,
+// the transcript and the comment box that opens under it (quoteBox.tsx), or the
+// quote shortcut, carries it down,
 // so the follow-up says which sentence it is about.
 //
 // A passage of one reply is cited: it goes into the composer as a chip
@@ -51,21 +47,27 @@ const VIEWPORT_MARGIN = 8
  * the caret ends its line and a blank line follows it, text after the caret
  * starts a new paragraph below. The caret lands on a fresh line after the
  * quote with a blank line between — a line typed straight under a `>` line
- * would join the quote (markdown's lazy continuation).
+ * would join the quote (markdown's lazy continuation). A `comment` on it goes
+ * there, and the caret after it.
  */
-export function insertQuoteIntoDraft(draft: string, quote: string, caret: number): { text: string; caret: number } {
+export function insertQuoteIntoDraft(
+  draft: string,
+  quote: string,
+  caret: number,
+  comment = '',
+): { text: string; caret: number } {
   if (!quote) return { text: draft, caret }
   const at = Math.max(0, Math.min(caret, draft.length))
   const head = draft.slice(0, at).replace(/\s+$/u, '')
   const tail = draft.slice(at).replace(/^\s+/u, '')
-  const before = `${head ? `${head}\n\n` : ''}${quote}\n\n`
+  const before = `${head ? `${head}\n\n` : ''}${quote}\n\n${comment}`
   return { text: `${before}${tail ? `\n\n${tail}` : ''}`, caret: before.length }
 }
 
 /** The screen box a selection occupies: its first line's top-left, its last line's bottom-right. */
 export type SelectionAnchor = { left: number; right: number; top: number; bottom: number }
 
-type QuotableSelection = { text: string; anchor: SelectionAnchor }
+export type QuotableSelection = { text: string; anchor: SelectionAnchor }
 
 /**
  * The selection when it is conversation inside `root` that a quote can carry,
@@ -85,10 +87,25 @@ export function readQuotableSelection(root: HTMLElement, selection: Selection | 
   if (selection.rangeCount === 1 && ancestor?.closest('[data-copy-exclude]')) return null
   const text = selection.toString().trim()
   if (!text) return null
+  return {
+    text,
+    anchor: anchorOfRange(first, last) ?? boxAnchor(first.getBoundingClientRect(), last.getBoundingClientRect()),
+  }
+}
+
+const boxAnchor = (top: DOMRect, bottom: DOMRect): SelectionAnchor => ({
+  left: top.left,
+  right: bottom.right,
+  top: top.top,
+  bottom: bottom.bottom,
+})
+
+/** Where words sit on screen, from the start of `first` to the end of `last`; null where none of them is drawn. */
+export function anchorOfRange(first: Range, last: Range = first): SelectionAnchor | null {
   const rects = (range: Range) => Array.from(range.getClientRects()).filter((rect) => rect.width > 0 || rect.height > 0)
-  const top = rects(first)[0] ?? first.getBoundingClientRect()
-  const bottom = rects(last).at(-1) ?? last.getBoundingClientRect()
-  return { text, anchor: { left: top.left, right: bottom.right, top: top.top, bottom: bottom.bottom } }
+  const top = rects(first)[0]
+  const bottom = rects(last).at(-1)
+  return top && bottom ? boxAnchor(top, bottom) : null
 }
 
 /**
@@ -96,6 +113,9 @@ export function readQuotableSelection(root: HTMLElement, selection: Selection | 
  * again. A passage of a web page in the browser pane carries its page too.
  */
 export type SelectionCitation = QuoteCitation & { quote: string; page?: QuotePage; visual?: QuoteVisual }
+
+/** What was written on a passage before it was quoted, and whether the message goes with it. */
+export type WrittenComment = { comment: string; send: boolean }
 
 export type SelectionQuote =
   | { kind: 'quote'; markdown: string }
@@ -156,30 +176,30 @@ export function quoteSelectionInto(
 const BAND_CLEAR = 44
 
 /**
- * Where the toolbar goes for a selection: over its first line, starting where
- * the selection starts, since a message's own actions stand under its last one.
- * With no room there clear of the window's top band it goes under the last
- * line, right-aligned to where the selection ends. Either way it never
- * sits on the words it offers to quote. Only a selection taller than the
- * window leaves no free edge, and then the toolbar keeps to the window's
- * bottom margin rather than leaving the screen.
+ * Where a box goes for a selection, on the side that is preferred where there
+ * is room for it, and else on the other. `above` is over its first line,
+ * starting where the selection starts, clear of the window's top band. `below`
+ * is under its last line. Either way it never sits on the words that it is
+ * about. Only a selection taller than the window leaves no free edge, and then
+ * the box keeps to the window's bottom margin rather than leaving the screen.
  */
 export function placeQuoteToolbar(
   anchor: SelectionAnchor,
   size: { width: number; height: number },
   viewport: { width: number; height: number },
+  prefer: 'above' | 'below' = 'above',
 ): { left: number; top: number; side: 'below' | 'above' } {
   const clampX = (x: number) => Math.max(VIEWPORT_MARGIN, Math.min(x, viewport.width - size.width - VIEWPORT_MARGIN))
-  const above = anchor.top - TOOLBAR_GAP - size.height
-  if (above >= BAND_CLEAR) return { left: clampX(anchor.left), top: above, side: 'above' }
-  const below = anchor.bottom + TOOLBAR_GAP
-  if (below + size.height <= viewport.height - VIEWPORT_MARGIN)
-    return { left: clampX(anchor.right - size.width), top: below, side: 'below' }
-  return {
-    left: clampX(anchor.right - size.width),
-    top: Math.max(VIEWPORT_MARGIN, viewport.height - size.height - VIEWPORT_MARGIN),
-    side: 'below',
-  }
+  const lowest = viewport.height - size.height - VIEWPORT_MARGIN
+  // A box that is first of all under the words starts where they do, as a comment's editor does.
+  const under = clampX(prefer === 'below' ? anchor.left : anchor.right - size.width)
+  const above = { left: clampX(anchor.left), top: anchor.top - TOOLBAR_GAP - size.height, side: 'above' as const }
+  const below = { left: under, top: anchor.bottom + TOOLBAR_GAP, side: 'below' as const }
+  const fits = { above: above.top >= BAND_CLEAR, below: below.top <= lowest }
+  if (fits[prefer]) return prefer === 'above' ? above : below
+  if (fits.above) return above
+  if (fits.below) return below
+  return { ...below, top: Math.max(VIEWPORT_MARGIN, lowest) }
 }
 
 /**
@@ -201,197 +221,3 @@ export function selectionAfterScroll(
   )
   return moved ? next : previous
 }
-
-/**
- * The floating "Quote" action for a selection in the transcript. It appears
- * once the selection settles — after the pointer is released, or as a
- * keyboard selection changes — and never while a drag is still extending it.
- * Pressing it keeps the selection alive (the press does not move focus) until
- * the quote has been read, then clears it; Escape, the reader scrolling, or a
- * selection elsewhere dismisses it. A scroll the reader did not make — the
- * transcript following a streaming reply — carries it along with the selection
- * instead.
- */
-export const QuoteSelectionToolbar = memo(function QuoteSelectionToolbar({
-  rootRef,
-  enabled,
-  onQuote,
-  onCite,
-  shortcut,
-}: {
-  rootRef: RefObject<HTMLElement | null>
-  enabled: boolean
-  onQuote: (markdown: string) => void
-  /** A passage of one reply, cited; without it a citation is quoted as a blockquote too. */
-  onCite?: (citation: SelectionCitation, anchor: SelectionAnchor) => void
-  /** The quote shortcut as the platform writes it, for the tooltip. */
-  shortcut?: string | null
-}): JSX.Element | null {
-  const [selection, setSelection] = useState<QuotableSelection | null>(null)
-  const toolbarRef = useRef<HTMLDivElement | null>(null)
-  const draggingRef = useRef(false)
-
-  useEffect(() => {
-    if (!enabled) {
-      setSelection(null)
-      return
-    }
-    let frame = 0
-    const read = () => {
-      frame = 0
-      const root = rootRef.current
-      setSelection(root && !draggingRef.current ? readQuotableSelection(root, document.getSelection()) : null)
-    }
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(read)
-    }
-    // A press on a button is an action, not the end of a selection. Chromium
-    // keeps the selection through it, so reading it again on the release put
-    // the toolbar back beside the words, under whatever the button opened.
-    let pressedControl = false
-    const onPointerDown = (event: PointerEvent) => {
-      if (toolbarRef.current?.contains(event.target as Node)) return
-      draggingRef.current = true
-      pressedControl = Boolean((event.target as Element | null)?.closest?.('button, [role="button"]'))
-      setSelection(null)
-    }
-    const onPointerUp = () => {
-      draggingRef.current = false
-      if (pressedControl) {
-        pressedControl = false
-        return
-      }
-      schedule()
-    }
-    // A selection that changed somewhere else — a caret moving in a text
-    // field, a selection in another pane — is not this transcript's to read.
-    const onSelectionChange = () => {
-      if (draggingRef.current) return
-      const anchor = document.getSelection()?.anchorNode
-      if (anchor && !rootRef.current?.contains(anchor) && !toolbarRef.current) return
-      schedule()
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !toolbarRef.current) return
-      event.preventDefault()
-      setSelection(null)
-    }
-    document.addEventListener('pointerdown', onPointerDown, true)
-    document.addEventListener('pointerup', onPointerUp, true)
-    document.addEventListener('selectionchange', onSelectionChange)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      if (frame) cancelAnimationFrame(frame)
-      document.removeEventListener('pointerdown', onPointerDown, true)
-      document.removeEventListener('pointerup', onPointerUp, true)
-      document.removeEventListener('selectionchange', onSelectionChange)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [enabled, rootRef])
-
-  // The toolbar is placed in window coordinates, so a scroll under it is read
-  // again on the next frame and the toolbar follows the selection. The
-  // reader's own wheel or swipe means they have moved on, and it goes. Only
-  // while it is showing: every scroll anywhere in the window would otherwise
-  // wake every mounted chat.
-  const showing = selection !== null
-  useEffect(() => {
-    if (!showing) return
-    let scrollFrame = 0
-    const follow = () => {
-      scrollFrame = 0
-      const root = rootRef.current
-      const next = root && !draggingRef.current ? readQuotableSelection(root, document.getSelection()) : null
-      setSelection((previous) => selectionAfterScroll(previous, next, window.innerHeight))
-    }
-    const onScroll = () => {
-      if (!scrollFrame) scrollFrame = requestAnimationFrame(follow)
-    }
-    const onUserScroll = () => setSelection(null)
-    document.addEventListener('scroll', onScroll, true)
-    document.addEventListener('wheel', onUserScroll, { capture: true, passive: true })
-    document.addEventListener('touchmove', onUserScroll, { capture: true, passive: true })
-    return () => {
-      if (scrollFrame) cancelAnimationFrame(scrollFrame)
-      document.removeEventListener('scroll', onScroll, true)
-      document.removeEventListener('wheel', onUserScroll, true)
-      document.removeEventListener('touchmove', onUserScroll, true)
-    }
-  }, [showing, rootRef])
-
-  if (!selection) return null
-  return (
-    <QuoteToolbar
-      ref={toolbarRef}
-      anchor={selection.anchor}
-      shortcut={shortcut ?? null}
-      onQuote={() => {
-        const root = rootRef.current
-        if (root) quoteSelectionInto(root, document.getSelection(), onQuote, onCite)
-        setSelection(null)
-      }}
-    />
-  )
-})
-
-/**
- * The floating Quote button itself, beside a selection's box on screen: the
- * transcript's toolbar draws it, and so does the browser pane for words
- * selected on a page. Placed before it paints, under the selection's last line
- * where there is room and over its first line where there is not. A press
- * does not take focus, so the selection is still there when it is read.
- */
-export const QuoteToolbar = forwardRef<
-  HTMLDivElement,
-  { anchor: SelectionAnchor; onQuote: () => void; shortcut?: string | null }
->(function QuoteToolbar({ anchor, onQuote, shortcut }, forwarded) {
-  const ownRef = useRef<HTMLDivElement | null>(null)
-  const setRef = (node: HTMLDivElement | null) => {
-    ownRef.current = node
-    if (typeof forwarded === 'function') forwarded(node)
-    else if (forwarded) forwarded.current = node
-  }
-  useLayoutEffect(() => {
-    const toolbar = ownRef.current
-    if (!toolbar) return
-    const rect = toolbar.getBoundingClientRect()
-    const place = placeQuoteToolbar(
-      anchor,
-      { width: rect.width, height: rect.height },
-      { width: window.innerWidth, height: window.innerHeight },
-    )
-    toolbar.style.left = `${place.left}px`
-    toolbar.style.top = `${place.top}px`
-    toolbar.dataset.side = place.side
-  }, [anchor])
-  return createPortal(
-    <div
-      ref={setRef}
-      role="toolbar"
-      aria-label={appCopy.panels.agentChat.quoteSelection.selection}
-      data-quote-toolbar=""
-      className={`fixed z-[var(--z-popover)] p-0.5 ${OVERLAY_SURFACE_CLASS}`}
-      style={{ left: anchor.right, top: anchor.bottom + TOOLBAR_GAP }}
-    >
-      <Tooltip
-        content={
-          shortcut
-            ? appCopy.panels.agentChat.quoteSelection.quoteInReply(shortcut)
-            : appCopy.panels.agentChat.quoteSelection.quoteInReply2
-        }
-      >
-        <GhostButton
-          size="xs"
-          // Keep the selection: a press that took focus would collapse it first.
-          onPointerDown={(event) => event.preventDefault()}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={onQuote}
-        >
-          <QuoteGlyph className="icon-xs shrink-0" />
-          {appCopy.panels.agentChat.quoteSelection.quote}
-        </GhostButton>
-      </Tooltip>
-    </div>,
-    document.body,
-  )
-})

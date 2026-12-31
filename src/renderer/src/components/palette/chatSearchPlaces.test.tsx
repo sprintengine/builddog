@@ -7,9 +7,14 @@ import { fakePairedStudios, PAIRED_STUDIO_CAPABILITIES } from '../../studio/envi
 import { clearConversationJump, usePendingConversationJump } from '../../utils/conversationHistoryNavigation'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { readSubagentViews, resetSubagentViews } from '../panels/agentChat/subagentViewStack'
 import { chatSearchPlaces } from './chatSearchPlaces'
 import { createConversationHistoryProvider } from './conversationHistoryProvider'
 import type { RemoteSessionOpenSpec } from '../workspace/otherMachines/remoteSessionsModel'
+
+/** The agents above the one that a match is in, as its machine says them. */
+let above: string[] | null = null
+vi.mock('../workspace/otherMachines/pairedSubagents', () => ({ agentsAboveOnRoute: async () => above }))
 
 // The palette asks a followed environment's own Studio what was said in its
 // chats, and a match opens the chat as its row does, at the message.
@@ -94,7 +99,7 @@ test("a followed environment's chats are searched through its Studio, and a matc
 
   rows[0]!.run()
   // Opened as its row opens it, on the agent the match is in, which its list did not name.
-  expect(opened).toHaveLength(1)
+  await vi.waitFor(() => expect(opened).toHaveLength(1))
   expect(opened[0]).toMatchObject({ route: 'tailnet:c1', chatId: 'rw1' })
   expect(opened[0]!.agent?.agentId).toBe('agent-2')
   // Asked for, so it comes to the front even in a chat already laid out here.
@@ -112,6 +117,15 @@ test("a followed environment's chats are searched through its Studio, and a matc
   await act(async () => root.render(React.createElement(Probe)))
   expect(pending).toBe(7)
   await act(async () => root.unmount())
+
+  // A match in what a thread said opens the thread at the side of the chat that it works for.
+  above = ['agent-1']
+  rows[0]!.run()
+  await vi.waitFor(() => expect(opened).toHaveLength(2))
+  expect(opened[1]!.agent?.agentId).toBe('agent-1')
+  expect(readSubagentViews('w-here', 'agent-1')).toEqual([{ kind: 'chat', agentId: 'agent-2' }])
+  resetSubagentViews()
+  above = null
 })
 
 test("a match in a thread of another machine's project opens beside that project, at its message", async () => {

@@ -13,7 +13,10 @@ import {
 } from '../../studio/residents'
 import { useWindowPageVisible } from '../../utils/windowActivity'
 import { BrowserSettingsIcon, ChatGlyph, ScheduleGlyph } from '../AppIcons'
+import { ArtifactPane } from '../panels/agentChat/artifacts/ArtifactPane'
+import { closeArtifactAlone, useArtifactAlone } from '../panels/agentChat/artifacts/openArtifact'
 import { ChatViewErrorBoundary } from '../panels/agentChat/ChatViewErrorBoundary'
+import { openLinkedSubagent } from '../panels/agentChat/subagentViewStack'
 import { GhostButton, IconButton, OutlineButton, Popover, Spinner, Tooltip } from '../ui'
 import { ComputerProblemActions, useComputerCheck } from './ComputerCheck'
 import { ResidentAskCards } from './ResidentAsks'
@@ -215,11 +218,33 @@ function ResidentChatPane({
   title: string
 }): JSX.Element {
   const chat = useMemo(() => ({ environment, chatId, listed: { title } }), [environment, chatId, title])
+  const artifact = useArtifactAlone(chatId)
+  useEffect(() => closeArtifactAlone, [])
   return (
     <ChatViewErrorBoundary chatKey={`${environment.route}:${chatId}:${agentId}`}>
-      <Suspense fallback={null}>
-        <AgentChatView workspaceId={chatId} agentId={agentId} chat={chat} />
-      </Suspense>
+      {/* The chat stays drawn behind an open artifact, whose comments go into its message box. */}
+      <div className={artifact ? 'hidden' : 'h-full'}>
+        <Suspense fallback={null}>
+          <AgentChatView workspaceId={chatId} agentId={agentId} chat={chat} />
+        </Suspense>
+      </div>
+      {artifact ? (
+        <ArtifactPane
+          owner={{ workspaceId: chatId, rootAgentId: agentId, chat }}
+          opened={artifact}
+          onOpenAgent={() => {
+            closeArtifactAlone()
+            openLinkedSubagent(chatId, [artifact.rootAgentId, ...artifact.under], artifact.agentId)
+          }}
+          leading={
+            <Tooltip content={words.backToTheChat} placement="bottom">
+              <IconButton size="sm" aria-label={words.backToTheChat} onClick={closeArtifactAlone}>
+                <ChatGlyph className="icon-sm" />
+              </IconButton>
+            </Tooltip>
+          }
+        />
+      ) : null}
     </ChatViewErrorBoundary>
   )
 }

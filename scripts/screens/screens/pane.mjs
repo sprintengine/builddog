@@ -118,7 +118,9 @@ export default [
       await installExtension(ui)
       await ui.openChat('reply')
       await openPane(ui, 'Token count')
-      await ui.page.frameLocator('iframe').getByText('src/lexer.ts has 84 tokens.').waitFor({ timeout: 10_000 })
+      // An artifact that is open in another tab keeps its frame too, out of view.
+      const frame = ui.page.locator('iframe').filter({ visible: true }).contentFrame()
+      await frame.getByText('src/lexer.ts has 84 tokens.').waitFor({ timeout: 10_000 })
     },
     after: async (ui) => {
       await closeTool(ui)

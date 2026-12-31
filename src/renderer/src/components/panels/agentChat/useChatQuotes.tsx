@@ -57,6 +57,8 @@ type Editing = {
   spaces: { before: boolean; after: boolean }
   /** Made in a visual's viewer, which keeps the keyboard when the editor closes. */
   away: boolean
+  /** Closed by a click elsewhere with nothing written, it takes its quote with it. */
+  emptyGoes: boolean
 }
 
 type Placed = Omit<Editing, 'initial'>
@@ -87,7 +89,7 @@ export type ChatQuotesInput = {
   openPage?: (url: string) => void
 }
 
-type CiteOptions = { above?: boolean; away?: boolean }
+type CiteOptions = { above?: boolean; away?: boolean; emptyGoes?: boolean }
 
 export type ChatQuotes = {
   /**
@@ -96,6 +98,13 @@ export type ChatQuotes = {
    * with no box on screen opens over the composer).
    */
   cite: (citation: SelectionCitation, anchor: SelectionAnchor, options?: CiteOptions) => void
+  /**
+   * Put a passage into the draft at the caret with the comment that was already
+   * written on it, and send the draft when `send`. False when there is no room.
+   */
+  quote: (citation: SelectionCitation, comment: string, send: boolean) => boolean
+  /** Send the draft as it is once it has rendered. */
+  sendNext: () => void
   /**
    * Put an extension's text into the draft at the caret as a quote, with the
    * keyboard after it. False when it is too long, or the draft has no room.
@@ -187,17 +196,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
     // its length; one that will not fit, or would crowd the draft past its
     // cap, is refused out loud rather than cut.
     const token = quoteToken({ ...citation, n: numberFor(draft), comment: '' })
-    if (token.length > QUOTE_TOKEN_MAX_CHARS || draft.length + token.length + 2 > MAX_DRAFT_CHARS) {
-      showToast({
-        tone: 'neutral',
-        title: copy.panels.agentChat.useChatQuotes.selectionTooLongToQuote,
-        description:
-          token.length > QUOTE_TOKEN_MAX_CHARS
-            ? copy.panels.agentChat.useChatQuotes.selectAShorterPassage
-            : copy.panels.agentChat.useChatQuotes.noRoomLeftInThe,
-      })
-      return
-    }
+    if (!quoteFits(token, token, draft)) return
     const caret = options?.away ? undefined : composerRef.current?.selectionEnd
     // Worked out from the draft the edit is applied to, which may be newer
     // than the one this render saw.
@@ -215,9 +214,27 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
         fresh: true,
         spaces: { before: lead, after: true },
         away: options?.away ?? false,
+        emptyGoes: options?.emptyGoes ?? false,
       }
       return text
     })
+  }, [])
+
+  const sendAfterSaveRef = useRef(false)
+  const sendNext = useCallback(() => void (sendAfterSaveRef.current = true), [])
+  const quote = useCallback((citation: SelectionCitation, comment: string, send: boolean): boolean => {
+    const { draft, setDraft, composerRef, pendingCaretRef } = latest.current
+    const tokenFor = (current: string, words: string) =>
+      quoteToken({ ...citation, n: numberFor(current), comment: words })
+    if (!quoteFits(tokenFor(draft, ''), tokenFor(draft, comment), draft)) return false
+    const caret = composerRef.current?.selectionEnd
+    sendAfterSaveRef.current = send
+    setDraft((current) => {
+      const placed = withTokenAt(current, tokenFor(current, comment), caret)
+      if (!send) pendingCaretRef.current = placed.end
+      return placed.text
+    })
+    return true
   }, [])
 
   const insertFromExtension = useCallback((text: string): boolean => {
@@ -263,6 +280,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
       initial: quote.comment,
       anchor: { left: rect.left, bottom: rect.bottom },
       fresh,
+      emptyGoes: false,
       spaces: { before: fresh && latest.current.draft[quote.from - 1] === ' ', after: true },
       away,
     })
@@ -303,7 +321,6 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
 
   // ⌘/Ctrl+Enter in the editor saves and sends; the send reads the draft the
   // save wrote, so it waits for that draft to render.
-  const sendAfterSaveRef = useRef(false)
   useEffect(() => {
     if (!sendAfterSaveRef.current) return
     sendAfterSaveRef.current = false
@@ -372,7 +389,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
     () => ({
       subscribe: visualStore.subscribe,
       read: visualStore.read,
-      comment: (citation, anchor) => cite(citation, anchor, { away: true }),
+      comment: (citation, anchor, options) => cite(citation, anchor, { away: true, ...options }),
       edit: (token, from, options) => edit(token, from, true, options?.fresh),
       send: () => sendRef.current(),
     }),
@@ -459,6 +476,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
       n={editing.n}
       initial={editing.initial}
       anchor={editing.anchor}
+      emptyGoes={editing.emptyGoes}
       onSave={(comment, send) => save(editing, comment, send)}
       onCancel={() => cancel(editing)}
     />
@@ -467,7 +485,18 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
   // The number that the next quote takes, from everything the chat holds now:
   // what a page quote is numbered from once the chat is no longer drawn.
   const nextNumber = () => numberFor(latest.current.draft)
-  return { cite, insertFromExtension, renderQuoteChip, goToSource, highlights, visualComments, editor, nextNumber }
+  return {
+    cite,
+    quote,
+    sendNext,
+    insertFromExtension,
+    renderQuoteChip,
+    goToSource,
+    highlights,
+    visualComments,
+    editor,
+    nextNumber,
+  }
 }
 
 /** The draft with a quote's token at the caret, and where the caret goes after it. */
@@ -482,6 +511,25 @@ function withTokenAt(
   const lead = Boolean(before) && !/\s$/u.test(before)
   const head = `${before}${lead ? ' ' : ''}${token} `
   return { text: `${head}${draft.slice(at)}`, lead, end: head.length }
+}
+
+/** Whether a quote goes into the draft whole, said out loud where it does not. `bare` is its token without a comment. */
+function quoteFits(bare: string, token: string, draft: string): boolean {
+  const tooLong = bare.length > QUOTE_TOKEN_MAX_CHARS
+  if (!tooLong && draft.length + token.length + 2 <= MAX_DRAFT_CHARS) return true
+  return sayQuoteTooLong(tooLong)
+}
+
+/** Says why a quote was refused: it is too long by itself, or for the room that is left. */
+export function sayQuoteTooLong(byItself: boolean): false {
+  showToast({
+    tone: 'neutral',
+    title: copy.panels.agentChat.useChatQuotes.selectionTooLongToQuote,
+    description: byItself
+      ? copy.panels.agentChat.useChatQuotes.selectAShorterPassage
+      : copy.panels.agentChat.useChatQuotes.noRoomLeftInThe,
+  })
+  return false
 }
 
 function stripPosition({ from: _from, to: _to, token: _token, ...quote }: ChatQuoteToken): ChatQuote {

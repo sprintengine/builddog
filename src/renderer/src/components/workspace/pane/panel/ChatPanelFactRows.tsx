@@ -3,7 +3,6 @@ import React from 'react'
 import { pullRequestSlotChoice, CreatePullRequestControl } from '../../../panels/agentChat/createPullRequest'
 import type { ChatPanelFacts } from '../../../panels/agentChat/chatPanelStore'
 import { PullRequestGlyph } from '../../../ui'
-import { PermissionFooter } from '../../agentComposer/spawnFooter'
 import { LocalServerGlyph, UsageGlyph } from '../../../AppIcons'
 import { localServersStripCopy } from '../../LocalServerMarks'
 import { LocalServersMenu, LocalServerStateWord } from '../../LocalServersMenu'
@@ -82,50 +81,6 @@ export function ServerRow({ localServers }: { localServers: NonNullable<ChatPane
         />
       )}
     />
-  )
-}
-
-export function PermissionsRow({ facts }: { facts: ChatPanelFacts }) {
-  const { permissions } = facts
-  if (!permissions)
-    return facts.permissionLabel ? (
-      <PanelRow
-        glyph={<ShieldGlyph className="icon-sm" />}
-        label={appCopy.workspace.pane.panel.chatPanelFactRows.permissions}
-        meta={facts.permissionLabel}
-      />
-    ) : null
-  return (
-    <PanelRow
-      glyph={<ShieldGlyph className="icon-sm" />}
-      label={appCopy.workspace.pane.panel.chatPanelFactRows.permissions}
-      meta={
-        <PermissionFooter
-          options={permissions.options}
-          preset={permissions.preset}
-          mode={permissions.mode}
-          disabled={permissions.disabled}
-          disabledReasons={permissions.disabledReasons}
-          onSelect={permissions.onSelect}
-          // Below the card: above, it would hide the card it was opened from.
-          placement="bottom-end"
-          clearOf="[data-chat-panel]"
-        />
-      }
-    />
-  )
-}
-
-function ShieldGlyph({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M8 2.2 13 4v3.8c0 3-2 5-5 6.2-3-1.2-5-3.2-5-6.2V4l5-1.8Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-    </svg>
   )
 }
 

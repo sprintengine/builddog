@@ -4,7 +4,7 @@ import { copy } from '../../../../../shared/copy'
 import { IconButton, Tooltip } from '../../ui'
 import { StopGlyph } from './stopGlyph'
 
-// In a file of its own because the agent's card draws it at launch, and the
+// In a file of its own because the Work tab draws it at launch, and the
 // transcript's rows, which draw it too, arrive with the chat view's chunk
 // (scripts/lint-startup-graph.mjs).
 

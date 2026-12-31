@@ -3,7 +3,7 @@ import { useEffect, useMemo, useReducer, useSyncExternalStore } from 'react'
 import { deriveChatActivity } from './chatActivity'
 import type { TranscriptEntry } from './conversationProjection'
 
-// What each open chat says about the files it changed, for the agent's card,
+// What each open chat says about the files it changed, for the Work tab,
 // which draws it outside the chat: whether an agent is editing now, and
 // whether the changes moved since the person last opened them. The chat view
 // publishes; nothing that reads this reads a transcript.

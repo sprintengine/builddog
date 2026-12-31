@@ -37,7 +37,23 @@ const family = (over: Partial<SubagentFamily> = {}): SubagentFamily => ({
   ...over,
 })
 
+const List = ({ family: shown }: { family: SubagentFamily }) => (
+  <ChatPanelSubagents workspaceId="w" family={shown} artifacts={made} openArtifact={openArtifact} />
+)
+
 const HARNESS_LOGO = 'path[fill="#D97757"]' // design-tokens-allow: the harness's own brand colour, as its logo draws it
+
+const openArtifact = vi.fn()
+const made = [
+  {
+    agentId: 'sub-1',
+    artifact: { id: 'new', title: 'The new page', format: 'page', versions: [{ version: 3, at: 9 }] },
+  },
+  {
+    agentId: 'sub-1',
+    artifact: { id: 'old', title: 'The old page', format: 'page', versions: [{ version: 1, at: 2 }] },
+  },
+].map((each) => ({ ...each, transport: { readArtifact: () => new Promise(() => undefined) }, key: {} })) as never
 
 let root: Root | null = null
 let host: HTMLElement
@@ -63,18 +79,18 @@ afterEach(() => {
 // lane's glyph reads, so without the parent's harness every row fell back to
 // the generic glyph while the same agent wore its logo in the transcript.
 test("a lane wears its parent chat's harness logo, though the panel is outside the chat", () => {
-  render(<ChatPanelSubagents family={family()} />)
+  render(<List family={family()} />)
   expect(host.querySelector(HARNESS_LOGO)).not.toBeNull()
 })
 
 test('a lane of a chat whose harness is unknown keeps the generic glyph', () => {
-  render(<ChatPanelSubagents family={family({ children: [member({ cli: null })] })} />)
+  render(<List family={family({ children: [member({ cli: null })] })} />)
   expect(host.querySelector(HARNESS_LOGO)).toBeNull()
 })
 
 test('a row goes where the family says', () => {
   const open = vi.fn()
-  render(<ChatPanelSubagents family={family({ children: [member({ open })] })} />)
+  render(<List family={family({ children: [member({ open })] })} />)
   act(() => host.querySelector<HTMLElement>('[data-panel-row="action"]')!.click())
   expect(open).toHaveBeenCalledOnce()
 })
@@ -82,7 +98,7 @@ test('a row goes where the family says', () => {
 test('a child at work has a Stop beside its row, which stops it and does not open it', () => {
   const open = vi.fn()
   const stop = vi.fn(async () => true)
-  render(<ChatPanelSubagents family={family({ children: [member({ open, stop })] })} />)
+  render(<List family={family({ children: [member({ open, stop })] })} />)
   const button = host.querySelector<HTMLButtonElement>('button[aria-label="Stop this agent"]')
   expect(button).not.toBeNull()
   expect(host.querySelector('[data-panel-row="action"] button')).toBeNull()
@@ -92,12 +108,12 @@ test('a child at work has a Stop beside its row, which stops it and does not ope
 })
 
 test('a child that cannot be stopped from here has no Stop', () => {
-  render(<ChatPanelSubagents family={family()} />)
+  render(<List family={family()} />)
   expect(host.querySelector('button[aria-label="Stop this agent"]')).toBeNull()
 })
 
 test('no children and nothing unread: nothing at all', () => {
-  render(<ChatPanelSubagents family={family({ children: [] })} />)
+  render(<List family={family({ children: [] })} />)
   expect(host.textContent).toBe('')
 })
 
@@ -129,4 +145,48 @@ test('the way back up names the main chat by what it goes by, and a parent agent
     />,
   )
   expect(host.textContent).toBe('Find itParent agent')
+})
+
+const chatMember = (state: SubagentFamilyMember['state'], over: object = {}) =>
+  member({
+    key: 'chat:sub-1',
+    kind: 'chat',
+    name: 'Find the router',
+    state,
+    words: state === 'done' ? 'Done' : 'Stopped',
+    source: {
+      kind: 'chat',
+      subagent: {
+        id: 'sub-1',
+        name: 'Find the router',
+        cli: 'codex',
+        readOnly: true,
+        status: state === 'done' ? 'completed' : 'stopped',
+        task: '',
+        startedAt: 0,
+        endedAt: 90_000,
+        error: null,
+        pullRequests: [{ number: 7, state: 'merged', url: 'https://example.com/7', title: 'Fix the router' }],
+        ...over,
+      },
+    },
+  })
+
+test('one that is done is its name alone, with the newest thing it made and its pull request at the end', () => {
+  render(<List family={family({ children: [chatMember('done')] })} />)
+  expect(host.textContent).toBe('Find the router')
+  expect(host.querySelector('[data-panel-row]')!.getAttribute('aria-label')).toBe(
+    'Find the router. Done. Read-only: it can’t change anything',
+  )
+  expect(host.querySelectorAll('[data-thread-artifact]')).toHaveLength(1)
+  act(() => host.querySelector<HTMLElement>('[data-thread-artifact="new"]')!.click())
+  expect(openArtifact).toHaveBeenCalledWith(expect.objectContaining({ agentId: 'sub-1' }))
+  expect(host.querySelector('[data-thread-pull-request="merged"]')!.getAttribute('aria-label')).toBe(
+    'Fix the router. Pull request merged',
+  )
+})
+
+test('one that was stopped says so in words', () => {
+  render(<List family={family({ children: [chatMember('stopped')] })} />)
+  expect(host.textContent).toContain('Stopped')
 })

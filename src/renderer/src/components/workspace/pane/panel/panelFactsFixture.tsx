@@ -4,7 +4,7 @@ import type { ChatPanelFacts } from '../../../panels/agentChat/chatPanelStore'
 import { CreatePullRequestDialogHost, useCreatePullRequestFlow } from '../../../panels/agentChat/createPullRequest'
 import type { PullRequestHost } from '../../../panels/agentChat/pullRequestHost'
 import type { PullRequestForge } from '../../../../../../shared/git/pr-url'
-import { PermissionsRow, PullRequestRow, ServerRow } from './ChatPanelFactRows'
+import { PullRequestRow, ServerRow } from './ChatPanelFactRows'
 import { copy } from '../../../../../../shared/copy'
 
 // For tests: the panel's control rows, drawn from the facts a chat publishes,
@@ -19,15 +19,12 @@ export const panelFacts = (patch: Partial<ChatPanelFacts> = {}): ChatPanelFacts 
   harnessLabel: copy.workspace.pane.panel.panelFactsFixture.claudeCode,
   modelLabel: copy.workspace.pane.panel.panelFactsFixture.opus55,
   machine: null,
-  environmentLabel: null,
   project: null,
   branch: null,
   changes: null,
   pullRequests: NO_PULL_REQUESTS,
   createPullRequest: null,
   localServers: null,
-  permissions: null,
-  permissionLabel: null,
   ...patch,
 })
 
@@ -64,7 +61,6 @@ export function PanelFactRows({
     <>
       <PullRequestRow facts={facts} {...(now !== undefined ? { now: () => now } : {})} />
       {facts.localServers ? <ServerRow localServers={facts.localServers} /> : null}
-      <PermissionsRow facts={facts} />
       <CreatePullRequestDialogHost flow={flow} forge={forge} />
     </>
   )

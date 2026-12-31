@@ -1,17 +1,17 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 
-import { showChatCard } from '../../workspace/pane/panel/chatCardStore'
-import { readProjectSide, showWork } from '../../workspace/pane/projectSide'
+import { readChatSide, showWork } from '../../workspace/pane/chatSide'
 import { useConversationLinkContext } from './conversationLinkContext'
 
-// The subagents a chat's tab shows with the chat: a stack of the ones the
-// person went into, the newest on top, keyed by the workspace and the chat the
-// tab holds. Where the tab has the room, the top one stands at the chat's
-// right and the chat stays where it is; where it does not, it covers the chat
-// until it is closed (`placeSubagentViews`, which `SubagentChatHost` says). A
-// project's threads stand in neither place: they open in its Work tab
-// (WorkTab.tsx), at the right side of its chat. It
-// is one stack either way, so a window that is made narrower loses nothing.
+// The subagents a chat shows: a stack of the ones the person went into, the
+// newest on top, keyed by the workspace and the chat the tab holds. They open in
+// the Work tab at the right side of the chat (WorkTab.tsx), and the chat stays
+// where it is. A workflow's board takes the chat's whole tab instead, with what
+// is opened from it, for its columns; a project's stays in the Work tab. A chat
+// with no right side, a dog bot's, has them at its right where there is the
+// room, and over it until they are closed where there is not
+// (`placeSubagentViews`, which `SubagentChatHost` says). It is one stack
+// wherever it is drawn, so a window that is made narrower loses nothing.
 // Back pops one level. It is never a layout tab, which would make
 // a subagent a line in the sidebar and survive a restart; nothing here is saved,
 // and after a restart the tab opens on its chat.
@@ -50,8 +50,8 @@ function subscribe(listener: () => void): () => void {
 }
 
 /**
- * How many of a project's threads stay drawn, out of sight, after the person
- * left them. A thread that is opened again is then there in the first frame, at
+ * How many sub-agents of a Work tab stay drawn, out of sight, after the person
+ * left them. One that is opened again is then there in the first frame, at
  * the place where it was left. One left longer ago is drawn anew, from the
  * events that the window kept (`useConversationSession.ts`).
  */
@@ -74,7 +74,7 @@ function keepThreads(key: string, threads: readonly KeptThread[]): void {
 const workTabs = new Map<string, { open: boolean; lostPlace: SubagentView | undefined }>()
 
 /**
- * A project's Work tab is open, until what this returns is called. Hiding the
+ * A chat's Work tab is open, until what this returns is called. Hiding the
  * side, another tab in front and a move of the tab leave it open. Closing it
  * takes the threads off the page, where they lose their place in their scroll.
  * So the kept ones are let go of, and the one that stood open is not kept when
@@ -90,9 +90,38 @@ export function openWorkTab(workspaceId: string, rootAgentId: string): () => voi
   }
 }
 
-/** The threads that a project's Work tab keeps drawn while they are not open. */
+/** The threads that a Work tab keeps drawn while they are not open. */
 export function useKeptThreads(workspaceId: string, rootAgentId: string): readonly KeptThread[] {
   const read = () => kept.get(stackKey(workspaceId, rootAgentId)) ?? NO_THREADS
+  return useSyncExternalStore(subscribe, read, read)
+}
+
+/**
+ * The sub-agents that a chat keeps drawn, out of sight, because what they made
+ * is open beside it: an artifact is read through the chat that made it, and
+ * what is said about it goes into that chat's message box.
+ */
+export type NeededThread = { agentId: string; parentAgentId: string }
+const NONE_NEEDED: readonly NeededThread[] = []
+const wanted = new Map<string, (readonly NeededThread[])[]>()
+let needed: ReadonlyMap<string, readonly NeededThread[]> = new Map()
+
+/** Keeps the sub-agent at the end of `path`, and each one above it, drawn until what this returns is called. */
+export function needThreads(workspaceId: string, rootAgentId: string, path: readonly string[]): () => void {
+  const key = stackKey(workspaceId, rootAgentId)
+  const asked = path.map((agentId, index) => ({ agentId, parentAgentId: path[index - 1] ?? rootAgentId }))
+  const settle = (all: (readonly NeededThread[])[]) => {
+    wanted.set(key, all)
+    const each = new Map(all.flat().map((thread) => [thread.agentId, thread]))
+    needed = new Map(needed).set(key, [...each.values()])
+    for (const listener of listeners) listener()
+  }
+  settle([...(wanted.get(key) ?? []), asked])
+  return () => settle((wanted.get(key) ?? []).filter((threads) => threads !== asked))
+}
+
+export function useNeededThreads(workspaceId: string, rootAgentId: string): readonly NeededThread[] {
+  const read = () => needed.get(stackKey(workspaceId, rootAgentId)) ?? NONE_NEEDED
   return useSyncExternalStore(subscribe, read, read)
 }
 
@@ -100,7 +129,7 @@ function write(workspaceId: string, rootAgentId: string, views: readonly Subagen
   const next = new Map(stacks)
   const key = stackKey(workspaceId, rootAgentId)
   if (placements.get(key) === 'work') {
-    // Only a thread of the project itself: one opened from inside another is drawn as a part of that one.
+    // Only a sub-agent of the chat itself: one opened from inside another is drawn as a part of that one.
     const left = stacks.get(key)?.[0]
     const threads = (kept.get(key) ?? []).filter((thread) => !left || !sameView(thread, left))
     const tab = workTabs.get(key)
@@ -119,7 +148,7 @@ function write(workspaceId: string, rootAgentId: string, views: readonly Subagen
   for (const listener of listeners) listener()
 }
 
-/** Where a stack is drawn: at its chat's right in the chat's own tab, in a project's Work tab, or over its chat. */
+/** Where a stack is drawn: at its chat's right in the chat's own tab, in the Work tab, or over its chat. */
 export type SubagentPlacement = 'beside' | 'work' | 'over'
 
 /** Where each stack stands. One with no word of it covers its chat. */
@@ -139,8 +168,8 @@ export function placeSubagentViews(workspaceId: string, rootAgentId: string, at:
 
 /**
  * The stacks that a person just opened something on. The host that draws one
- * takes it, and brings a project's Work tab forward for it. It waits for a
- * host that is not drawn yet: a link may open the project's chat first.
+ * takes it, and brings the Work tab forward for it. It waits for a host
+ * that is not drawn yet: a link may open the chat first.
  */
 const opened = new Set<string>()
 
@@ -211,6 +240,24 @@ export function standsBeside(workspaceId: string, agentId: string): boolean {
   )
 }
 
+/**
+ * Whether this is a subagent's chat that nobody opened: it is drawn out of
+ * sight for an artifact of its own that is open (`needThreads`), and for
+ * nothing else.
+ */
+export function drawnForArtifactOnly(workspaceId: string, agentId: string): boolean {
+  const prefix = `${workspaceId}\0`
+  return (
+    [...needed].some(
+      ([key, threads]) => key.startsWith(prefix) && threads.some((thread) => thread.agentId === agentId),
+    ) &&
+    ![...stacks].some(
+      ([key, views]) =>
+        key.startsWith(prefix) && views.some((view) => view.kind === 'chat' && view.agentId === agentId),
+    )
+  )
+}
+
 /** Whether a subagent's chat is the one that its stack shows now, wherever the stack stands. */
 export function subagentInView(workspaceId: string, agentId: string): boolean {
   const prefix = `${workspaceId}\0`
@@ -227,7 +274,7 @@ export function uncoverChat(workspaceId: string, rootAgentId: string): void {
 }
 
 /**
- * Opens a subagent, from anywhere: a row in the chat, the agent's card, a
+ * Opens a subagent, from anywhere: a row in the chat, the Work tab, a
  * question, a link, a search. It is the only way one is opened, so where it is
  * drawn is decided in one place.
  *
@@ -349,12 +396,14 @@ export function resetSubagentViews(): void {
   stacks = new Map()
   placements = new Map()
   kept = new Map()
+  wanted.clear()
+  needed = new Map()
   workTabs.clear()
   opened.clear()
   for (const listener of listeners) listener()
 }
 
-/** True in a thread that was left, and that its project's Work tab keeps drawn out of sight. */
+/** True in a thread that is drawn out of sight: one that was left, or whose artifact is open. */
 const ThreadLeftContext = createContext(false)
 export const ThreadLeftProvider = ThreadLeftContext.Provider
 export const useThreadLeft = (): boolean => useContext(ThreadLeftContext)
@@ -377,19 +426,15 @@ export function useSubagentStackScope(): SubagentStackScope | null {
 }
 
 /**
- * The list of a chat's subagents: the agent's card, at its subagents, which
- * follows the agent in view, or, for a project, the home page of its Work tab.
- * Every "See subagents" comes through here.
+ * The list of a chat's subagents: the home page of its Work tab. Every "See
+ * subagents" comes through here.
  */
 export function openSubagentList(workspaceId: string): void {
-  if (readProjectSide(workspaceId)) {
-    const prefix = `${workspaceId}\0`
-    for (const [key, at] of placements)
-      if (at === 'work' && key.startsWith(prefix)) write(workspaceId, key.slice(prefix.length), [])
-    showWork(workspaceId)
-    return
-  }
-  showChatCard(workspaceId, 'subagents')
+  if (!readChatSide(workspaceId)) return
+  const prefix = `${workspaceId}\0`
+  for (const [key, at] of placements)
+    if (at === 'work' && key.startsWith(prefix)) write(workspaceId, key.slice(prefix.length), [])
+  showWork(workspaceId)
 }
 
 /**

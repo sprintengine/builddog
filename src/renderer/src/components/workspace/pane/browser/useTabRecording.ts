@@ -2,17 +2,17 @@ import { useEffect } from 'react'
 
 import { errorMessage } from '../../../../../../shared/errors'
 import { readRecordingTheme, startGuestRecording, type GuestRecording } from './browserRecording'
-import { useRecordingTabsStore } from './recordingTabs'
+import { usePaintingTabsStore } from './paintingTabs'
 
 /**
  * Record this tab when main asks (an agent's `browser.record_start`), and
  * stop when main says. A recording belongs to the tab's component: when the
  * tab closes, its recording ends with it and what was captured is kept.
- * While it runs, the pane keeps the tab painting out of view (`recordingTabs.ts`).
+ * While it runs, the pane keeps the tab painting out of view (`paintingTabs.ts`).
  */
 export function useTabRecording(tabId: string, workspaceId: string): void {
   useEffect(() => {
-    const { begin, end } = useRecordingTabsStore.getState()
+    const { begin, end } = usePaintingTabsStore.getState()
     const running = new Map<string, GuestRecording>()
     /** This tab's recordings still starting, and those of them already asked to stop. */
     const starting = new Set<string>()

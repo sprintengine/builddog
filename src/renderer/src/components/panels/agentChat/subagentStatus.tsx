@@ -1,4 +1,4 @@
-// Where a spawned agent stands, as its lane and the agent's card show it: the
+// Where a spawned agent stands, as its lane and the Work tab show it: the
 // model's mark beside it and the words that say working, done, failed or
 // stopped. The mark says who, so the words have to say how it is doing.
 
@@ -273,8 +273,8 @@ export function AgentLaneSummary({ lane }: { lane: TranscriptToolEntry }): JSX.E
 }
 
 /**
- * Opens the list of this chat's subagents: the agent's card, or a project's
- * home page. Null where that page does not list them: it has a project's
+ * Opens the list of this chat's subagents: the home page of its Work tab.
+ * Null where that page does not list them: a project's has its
  * threads and what its own agent runs, and nothing that a thread, or a second
  * agent in its chat, runs. Going there would close the thread for nothing.
  */

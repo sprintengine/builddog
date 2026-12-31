@@ -6,7 +6,12 @@ import { MAX_DRAFT_CHARS, composerDraftStore } from './draftStore'
 import { showToast } from '../../../store/toastStore'
 import { copy } from '../../../../../shared/copy'
 import { mountedChatViewFor, rememberedChatQuotes } from './mountedChatViews'
-import { insertQuoteIntoDraft, type SelectionAnchor, type SelectionCitation } from './quoteSelection'
+import {
+  insertQuoteIntoDraft,
+  type SelectionAnchor,
+  type SelectionCitation,
+  type WrittenComment,
+} from './quoteSelection'
 import {
   QUOTE_TOKEN_MAX_CHARS,
   collectQuotes,
@@ -69,12 +74,16 @@ function chatAgentOf(workspaceId: string, named?: string): string | null {
   return tabChat
 }
 
-export function deliverQuoteToWorkspaceChat(workspaceId: string, text: string, chatAgentId?: string): string | null {
+export function deliverQuoteToWorkspaceChat(
+  workspaceId: string,
+  text: string,
+  chatAgentId?: string,
+): string | null | false {
   if (!text.trim()) return null
   // A page quote from a browser tab out in a window of its own comes the way
   // the diff window's words do, as its token alone, and is cited as one.
   const page = loneQuoteToken(text)
-  if (page) return deliverPageQuoteToWorkspaceChat(workspaceId, page, null)
+  if (page) return deliverPageQuoteToWorkspaceChat(workspaceId, page.citation, null, page.written)
   const agentId = chatAgentOf(workspaceId, chatAgentId)
   if (!agentId) return null
   const view = mountedChatViewFor(workspaceId, agentId)
@@ -95,37 +104,43 @@ export function deliverQuoteToWorkspaceChat(workspaceId: string, text: string, c
 }
 
 /** The page quote that `text` is, when it is one token and nothing else, as a citation. */
-function loneQuoteToken(text: string): SelectionCitation | null {
+function loneQuoteToken(text: string): { citation: SelectionCitation; written?: WrittenComment } | null {
   const found = collectQuotes(text.trim())
   const only = found.length === 1 ? found[0] : undefined
   if (!only?.page || only.token !== text.trim()) return null
-  const { turnId, quote, exact, prefix, suffix, page } = only
-  return { turnId, quote, exact, prefix, suffix, page }
+  const { turnId, quote, exact, prefix, suffix, page, comment } = only
+  return {
+    citation: { turnId, quote, exact, prefix, suffix, page },
+    ...(comment ? { written: { comment, send: false } } : {}),
+  }
 }
 
 /**
  * A passage of a web page in a workspace's browser pane, quoted into that
  * workspace's chat: the chat drawn here cites it at its caret, with its
- * number and its comment editor, as a passage of its own replies is. One that
+ * number and what was `written` on it, or its comment editor. One that
  * is not drawn has its token set into its saved draft, for when it is opened.
  * The token is numbered after every quote that the chat held when it was last
  * drawn (its sent, queued and scheduled messages) and after the draft's own.
  * A chat on a paired machine takes the token only when that machine is known
  * to read it; otherwise it gets the page quote as a blockquote. Answers the
- * agent that took it, or null when the workspace has no chat here.
+ * agent that took it, null when the workspace has no chat here, or false
+ * when it does not fit, which has been said: what was written on it is then
+ * nowhere but where it was written.
  */
 export function deliverPageQuoteToWorkspaceChat(
   workspaceId: string,
   citation: SelectionCitation,
   anchor: SelectionAnchor | null,
-): string | null {
+  written?: WrittenComment,
+): string | null | false {
   const agentId = chatAgentOf(workspaceId)
   if (!agentId) return null
   const view = mountedChatViewFor(workspaceId, agentId)
   if (view?.insertPageQuote) {
-    view.insertPageQuote(citation, anchor)
-    return agentId
+    return view.insertPageQuote(citation, anchor, written) ? agentId : false
   }
+  const comment = written?.comment ?? ''
   const pane = readRemoteChats(workspaceId).find((entry) => entry.agentId === agentId)?.key ?? null
   const chat = layerChatAddressOf(workspaceId, pane)
   if (!chat) return null
@@ -136,30 +151,30 @@ export function deliverPageQuoteToWorkspaceChat(
   // its raw address, so a paired chat gets one only when its view has said
   // that it reads them.
   if (citation.page && !(remembered ? remembered.browserQuotes : pane === null)) {
-    const markdown = pageQuoteAsMarkdown({ quote: citation.quote, comment: '', page: citation.page })
+    const markdown = pageQuoteAsMarkdown({ quote: citation.quote, comment, page: citation.page })
     const next = insertQuoteIntoDraft(draft.text, markdown, draft.text.length)
     // The draft store would cut a draft past its cap, and the quote with it.
-    if (next.text.length > MAX_DRAFT_CHARS) return noRoomForTheQuote(agentId)
+    if (next.text.length > MAX_DRAFT_CHARS) return noRoomForTheQuote()
     drafts.put(chat, agentId, { ...draft, text: next.text })
     return agentId
   }
   const n = Math.max(remembered?.nextNumber ?? 1, nextQuoteNumber([draft.text]))
-  const token = quoteToken({ ...citation, n, comment: '' })
+  const token = quoteToken({ ...citation, n, comment })
   const head = draft.text.replace(/\s+$/u, '')
   if (token.length > QUOTE_TOKEN_MAX_CHARS || head.length + token.length + 2 > MAX_DRAFT_CHARS)
-    return noRoomForTheQuote(agentId)
+    return noRoomForTheQuote()
   drafts.put(chat, agentId, { ...draft, text: `${head}${head ? ' ' : ''}${token} ` })
   return agentId
 }
 
 /** A quote that is too long for the draft is refused out loud, never cut. */
-function noRoomForTheQuote(agentId: string): string {
+function noRoomForTheQuote(): false {
   showToast({
     tone: 'neutral',
     title: copy.panels.agentChat.useChatQuotes.selectionTooLongToQuote,
     description: copy.panels.agentChat.useChatQuotes.noRoomLeftInThe,
   })
-  return agentId
+  return false
 }
 
 /**
@@ -168,12 +183,14 @@ function noRoomForTheQuote(agentId: string): string {
  * the workspace has a chat, bring that chat forward, and ack. Silence is the
  * refusal: main then asks the next window, and the diff window says nobody
  * took it when none does. The ack is the last thing, and only on the path
- * that set the quote into a composer.
+ * that set the quote into a composer. A chat that is there and has no room for
+ * the quote acks with `noRoom`, so that what was written on it is kept where it
+ * was written.
  */
 export function answerDiffToChat(
   request: { requestId: string; workspaceId: string; text: string },
   windowId: string,
-  ack: (requestId: string) => void,
+  ack: (requestId: string, noRoom?: true) => void,
 ): boolean {
   const state = useWorkspaceStore.getState()
   // A record's chat, or another machine's chat this desktop holds by address (a layer by its view's key).
@@ -182,7 +199,12 @@ export function answerDiffToChat(
   // An unregistered window list (the single-window default) holds everything.
   const windowState = state.workspaceWindows.find((entry) => entry.id === windowId)
   if (windowState && !workspaceIdsOfWindow(state, windowState).includes(request.workspaceId)) return false
-  if (!deliverQuoteToWorkspaceChat(request.workspaceId, request.text)) return false
+  const taken = deliverQuoteToWorkspaceChat(request.workspaceId, request.text)
+  if (taken === null) return false
+  if (taken === false) {
+    ack(request.requestId, true)
+    return true
+  }
   state.setActiveWorkspaceForWindow(windowId, request.workspaceId)
   ack(request.requestId)
   return true

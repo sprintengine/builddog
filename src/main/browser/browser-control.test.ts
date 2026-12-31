@@ -759,7 +759,7 @@ function dataUrlFixture() {
     },
     notePointer: () => {},
   })
-  return { control, debuggerStub, tell: (download: BrowserDownload) => tell('t1', download) }
+  return { control, wc, debuggerStub, tell: (download: BrowserDownload) => tell('t1', download) }
 }
 
 test('a download from a data: URL is in the action history by its media type, without its contents', async () => {
@@ -808,4 +808,22 @@ test('a console message from a page URL keeps its location as it was', async () 
   })
   const result = await control.console('t1', {})
   assert.equal(result.ok && result.entries[0]?.location, 'http://localhost:5173/data:app.js:5')
+})
+
+test('a screenshot of a page that is only just painting again waits for its first frame', async () => {
+  const { control, wc } = dataUrlFixture()
+  const picture = (width: number) => ({
+    isEmpty: () => width === 0,
+    getSize: () => ({ width, height: width }),
+    toJPEG: () => Buffer.from('page'),
+  })
+  const answers = [
+    () => Promise.reject(new Error('UnknownVizError')),
+    () => Promise.resolve(picture(0)),
+    () => Promise.resolve(picture(600)),
+  ]
+  Object.assign(wc, { capturePage: () => answers.shift()!() })
+  const shot = await control.screenshot('t1')
+  assert.equal(shot.ok && shot.width, 600)
+  assert.equal(answers.length, 0)
 })

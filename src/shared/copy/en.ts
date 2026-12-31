@@ -824,6 +824,8 @@ export const en = {
         routines: (count: number) => (count === 1 ? '1 routine' : `${count} routines`),
         opensDetails: (what: string) => `${what}. Open project details.`,
       },
+      pullRequestClosed: 'Pull request closed without merging',
+      pullRequests: (count: number) => `${count} pull requests`,
       openThread: (name: string) => `Open ${name}`,
     },
     // What a project does at set times: the Work tab, and the row in its chat when one starts.
@@ -7663,10 +7665,11 @@ export const en = {
       visualViewer: {
         openVisual: 'Open visual',
       },
-      // src/renderer/src/components/panels/agentChat/artifacts: what an agent made and named, its card, its link and its dialog
+      // src/renderer/src/components/panels/agentChat/artifacts: what an agent made and named, its card, its link and its tab
       artifacts: {
         artifact: 'Artifact',
         artifacts: 'Artifacts',
+        chat: 'Chat',
         showAll: (count: number) => `Show all ${count}`,
         version: (n: number) => `Version ${n}`,
         versionWithNote: (n: number, note: string) => `Version ${n}: ${note}`,
@@ -7677,9 +7680,10 @@ export const en = {
         couldNotShow: "Couldn't show this",
         gone: 'It is no longer kept with its chat.',
         machineAway: "The machine that has this isn't connected",
-        chat: 'Chat',
-        itsChat: (name: string) => `Made in ${name}`,
-        back: 'Back to it',
+        chatNotOpen: 'The chat that this belongs to isn’t open',
+        openChat: 'Open the chat',
+        sideFull: 'There are too many tabs open here',
+        closeATab: 'Close one, then open this again.',
         versions: 'Versions',
         pickVersion: (n: number) => `Version ${n}, pick another`,
         commentsGoTo: (name: string) => `Comments go to ${name}.`,
@@ -8013,10 +8017,7 @@ export const en = {
         selectionTooLongToQuote: 'Selection too long to quote',
         limitIsCharactersThisIs: (toLocaleString: unknown, toLocaleString2: unknown) =>
           `Limit is ${toLocaleString} characters; this is ${toLocaleString2}.`,
-        selection: 'Selection',
-        quoteInReply: (shortcut: unknown) => `Quote in reply (${shortcut})`,
-        quoteInReply2: 'Quote in reply',
-        quote: 'Quote',
+        commentOnSelection: 'Comment on the selected words',
       },
       // src/renderer/src/components/panels/agentChat/listedChat.ts
       listedChat: {
@@ -12136,7 +12137,6 @@ export const en = {
       builtInBrowser: 'Built-in browser',
       letAgentsUseTheBuilt: 'Let agents use the built-in browser',
       agentsCanOpenReadAnd: 'Agents that are already running won’t see this until you restart them.',
-      showThePageWhileAn: 'Show the page while an agent uses it',
       closeUnusedTabs: 'Close tabs left unused',
       closeUnusedTabsAfter: 'Close browser tabs left unused after',
       afterHours: (hours: number) =>
@@ -21049,8 +21049,6 @@ export const en = {
           focusDevTools: 'Focus DevTools',
           openDevTools: 'Open DevTools',
           openSeparateWindow: 'Open separate window',
-          dockInPane: 'Dock in pane',
-          floatOverWorkspace: 'Float over workspace',
           hideDeviceToolbar: 'Hide device toolbar',
           showDeviceToolbar: 'Show device toolbar',
           appearance: 'Appearance',
@@ -21104,12 +21102,6 @@ export const en = {
           couldnTOpenThisDocument: "Couldn't open this document.",
         },
       },
-      // src/renderer/src/components/workspace/pane/FloatingPlayer.tsx
-      floatingPlayer: {
-        open: 'Open',
-        close: 'Close',
-        closeTheFloatingBrowser: 'Close the floating browser',
-      },
       library: {
         // src/renderer/src/components/workspace/pane/library/LibraryTab.tsx
         libraryTab: {
@@ -21160,7 +21152,6 @@ export const en = {
       panel: {
         // src/renderer/src/components/workspace/pane/panel/ChatPanel.tsx
         chatPanel: {
-          agentDetails: 'Agent details',
           changes: 'Changes',
           changes2: (phrase: unknown) => `Changes, ${phrase}`,
           branch: 'Branch',
@@ -21173,18 +21164,15 @@ export const en = {
           localServer: (title: unknown) => `Local server ${title}`,
           localServersFromThisConversation: 'Local servers from this conversation',
           server: 'Server',
-          permissions: 'Permissions',
           tokens: 'Tokens',
         },
         // src/renderer/src/components/workspace/pane/panel/chatPanelLaneFacts.ts
         chatPanelLaneFacts: {
-          setByItsParent: 'Set by its parent',
           subagent: 'Subagent',
         },
         // src/renderer/src/components/workspace/pane/panel/ChatPanelSubagents.tsx
         chatPanelSubagents: {
           readOnlyItCannotChange: 'Read-only: it can’t change anything',
-          readOnly: 'Read-only',
           subagents: 'Subagents',
           theMainChat: (name: unknown) => `the main chat, ${name}`,
           backTo: (value: unknown) => `Back to ${value}`,
@@ -22065,9 +22053,6 @@ export const en = {
     },
     // src/renderer/src/components/workspace/BandPanelToggle.tsx
     bandPanelToggle: {
-      hideCard: 'Hide agent details',
-      showCard: 'Show agent details',
-      // In a project's chat the button is for the whole right side.
       hideSide: 'Hide the right side',
       showSide: 'Show the right side',
     },

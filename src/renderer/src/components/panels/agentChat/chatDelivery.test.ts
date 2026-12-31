@@ -6,9 +6,9 @@ import { registerMountedChatView } from './mountedChatViews'
 import { openLinkedSubagent, putSubagentViews, readSubagentViews } from './subagentViewStack'
 
 const uncovered = vi.hoisted(() => [] as string[])
-vi.mock('../../workspace/pane/projectSide', async (importOriginal) => ({
+vi.mock('../../workspace/pane/chatSide', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  uncoverProjectChat: (workspaceId: string) => void uncovered.push(workspaceId),
+  giveChatItsPlace: (workspaceId: string) => void uncovered.push(workspaceId),
 }))
 
 const unmounts: (() => void)[] = []

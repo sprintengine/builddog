@@ -1,5 +1,5 @@
 import { JSDOM } from 'jsdom'
-import { forwardRef, Fragment, memo, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
+import { forwardRef, Fragment, memo, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
 import { expect, test, vi } from 'vitest'
 import type {
   ConversationEvent,
@@ -130,7 +130,7 @@ type SendTurn = (input: {
 // Mounts the whole chat view against a scripted conversation API, the way a
 // person meets it: a transcript arrives over the session subscription and the
 // composer and rows are driven through the DOM.
-// The agent's card, over the chat as the window has it, for the tests of
+// The Work tab's home page, beside the chat, for the tests of
 // what a chat publishes. Its own reading of a checkout is the terminal's path.
 vi.mock('../../workspace/pane/panel/useWorkspaceCheckoutFacts', () => ({
   useWorkspaceCheckoutFacts: () => ({ branch: null, changes: null }),
@@ -154,7 +154,6 @@ async function mountChat({
   worktree,
   beforeRender,
   confirmDialogs = false,
-  withArtifacts = false,
 }: {
   events?: ConversationEvent[]
   capabilities?: Record<string, unknown>
@@ -170,7 +169,7 @@ async function mountChat({
   cliModelCatalog?: Record<string, unknown>
   /** Draw the chat only while it is the window's active one, as the window does. */
   whenActive?: boolean
-  /** Draw the agent's card with the chat. */
+  /** Draw the Work tab's home page with the chat. */
   withPanel?: boolean
   /** The chat's folder, which keys the transcript the window keeps for it. */
   folderPath?: string | null
@@ -181,7 +180,6 @@ async function mountChat({
   /** Around the view, as the app has it: what "Edit from here" asks through. */
   confirmDialogs?: boolean
   /** Draw the chat beside an artifact too while one is open, as the window's dialog does. */
-  withArtifacts?: boolean
 }) {
   const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost', pretendToBeVisual: true })
   const previous = Object.getOwnPropertyDescriptors(globalThis)
@@ -299,38 +297,18 @@ async function mountChat({
   function FrontChat() {
     return useWorkspaceStore(selectActiveWorkspaceId) === 'workspace' ? chatView() : null
   }
-  const artifacts = await import('./artifacts/openArtifact')
-  function ChatAndDialog() {
-    const opened = artifacts.useOpenedArtifact() !== null
-    // The dialog draws the chat only once its own place has let it go.
-    const [drawn, setDrawn] = useState(false)
-    useEffect(() => setDrawn(opened), [opened])
-    const beside = opened && drawn
-    return createElement(
-      Fragment,
-      null,
-      chatView(),
-      beside ? createElement(artifacts.InArtifactContext.Provider, { value: true }, chatView()) : null,
-    )
-  }
   if (whenActive) useWorkspaceStore.setState({ activeChat: null })
-  const { ChatPanel } = await import('../../workspace/pane/panel/ChatPanel')
+  const { WorkHome } = await import('../../workspace/pane/panel/WorkHome')
   useWorkspaceStore.setState({ focusedAgentByWorkspaceId: { workspace: 'agent' } } as never)
   const panel = withPanel
-    ? createElement(ChatPanel, {
+    ? createElement(WorkHome, {
         workspaceId: 'workspace',
-        agentId: 'agent',
+        rootAgentId: 'agent',
+        shows: true,
       })
     : null
   await act(async () =>
-    root.render(
-      createElement(
-        Fragment,
-        null,
-        whenActive ? createElement(FrontChat) : withArtifacts ? createElement(ChatAndDialog) : chatView(),
-        panel,
-      ),
-    ),
+    root.render(createElement(Fragment, null, whenActive ? createElement(FrontChat) : chatView(), panel)),
   )
   await act(async () => {
     frames.at(-1)?.({ type: 'snapshot', page: { events, hasMore: false, beforeCursor: null } })
@@ -3599,61 +3577,6 @@ test('the "+" schedules the next message: Enter hands it to the chat\'s Studio f
   }
 })
 
-test('a time that was picked for the draft is still set once an artifact is opened and closed, and Enter schedules it', async () => {
-  const sendTurn = vi.fn<SendTurn>(async () => ({ ok: true }))
-  const studio = heldStudio(() => ({ ok: true }))
-  const chat = await mountChat({
-    capabilities: { skills: 'workspace' },
-    sendTurn,
-    api: studio.api,
-    withArtifacts: true,
-  })
-  const { closeArtifact, openArtifact } = await import('./artifacts/openArtifact')
-  const drawnAgain = async (change: () => void) => {
-    const before = chat.field()
-    await chat.act(async () => change())
-    await chat.act(async () => {
-      chat.emit({ type: 'snapshot', page: { events: [], hasMore: false, beforeCursor: null } })
-      chat.emit({ type: 'synchronized', seq: 0 })
-    })
-    await settleStudio(chat.act)
-    expect(chat.field(), 'another view draws the chat now').not.toBe(before)
-  }
-  const tag = () => chat.host.querySelector('[data-send-time-tag="true"]')
-  try {
-    await settleStudio(chat.act)
-    const doc = chat.dom.window.document
-    await chat.act(async () => doc.querySelector<HTMLElement>('button[aria-label="Options"]')!.click())
-    await chat.act(async () => doc.querySelector<HTMLElement>('[data-composer-schedule="true"]')!.click())
-    await chat.act(async () => doc.querySelector<HTMLElement>('[data-schedule-later="hour"]')!.click())
-    await chat.act(async () => chat.type('Carry on with the migration.'))
-    expect(tag()).not.toBeNull()
-
-    await drawnAgain(() =>
-      openArtifact({
-        owner: { workspaceId: 'workspace', rootAgentId: 'agent', chat: { environment: null, chatId: 'workspace' } },
-        agentId: 'agent',
-        artifactId: 'plan',
-        version: null,
-        turnId: null,
-      }),
-    )
-    expect(tag(), 'beside the artifact').not.toBeNull()
-    await drawnAgain(closeArtifact)
-    expect(tag(), 'back in its place').not.toBeNull()
-    expect(chat.draft()).toBe('Carry on with the migration.')
-
-    await chat.act(async () => chat.enter())
-    await settleStudio(chat.act)
-    expect(sendTurn).not.toHaveBeenCalled()
-    expect(studio.commands).toHaveLength(1)
-    expect(studio.commands[0]).toMatchObject({ kind: 'scheduleSend', message: 'Carry on with the migration.' })
-  } finally {
-    closeArtifact()
-    await chat.unmount()
-  }
-})
-
 test('a chat whose provider reads no images still attaches files of any kind under the "+", by path', async () => {
   const chat = await mountChat({ capabilities: { skills: 'workspace' } })
   try {
@@ -3797,7 +3720,7 @@ test('the panel names the branch the agent is on and opens Git from it; no workt
   const chat = await mountChat({ withPanel: true, api: gitApi('fix/cli-update-output') })
   try {
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-    const panel = chat.host.querySelector('[data-chat-panel]')!
+    const panel = chat.host.querySelector('[data-work-home]')!
     const branch = panel.querySelector<HTMLButtonElement>('[data-panel-branch]')
     expect(branch?.getAttribute('data-panel-branch')).toBe('fix/cli-update-output')
     expect(branch?.getAttribute('aria-label')).toBe('Branch fix/cli-update-output')
@@ -3822,7 +3745,7 @@ test('an agent in a worktree of its own says so on its branch', async () => {
   })
   try {
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-    const branch = chat.host.querySelector('[data-chat-panel] [data-panel-branch]')
+    const branch = chat.host.querySelector('[data-work-home] [data-panel-branch]')
     expect(branch?.getAttribute('aria-label')).toBe('Branch agent/rename-module, in a worktree')
   } finally {
     await chat.unmount()
@@ -3833,7 +3756,7 @@ test('the panel’s diff counts open the Diff tab, and a clean checkout draws no
   const chat = await mountChat({ withPanel: true, api: gitApi('main', { added: 1, updated: 2, removed: 2 }) })
   try {
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-    const pill = chat.host.querySelector<HTMLElement>('[data-chat-panel] [data-diff-stat-pill]')
+    const pill = chat.host.querySelector<HTMLElement>('[data-work-home] [data-diff-stat-pill]')
     expect(pill?.getAttribute('aria-label')).toBe('1 file added, 2 updated, 2 removed')
     expect(pill?.textContent).toBe('+3−2')
     const { useWorkspaceStore } = await import('../../../store/workspaceStore')

@@ -8,13 +8,16 @@ import {
   BROWSER_PICKED_CHANNEL,
   BROWSER_SELECTION_CHANNEL,
   BROWSER_SELECTION_MAX_TEXT,
+  BROWSER_QUOTE_KEY_CHANNEL,
   BROWSER_SELECTION_MOVED_CHANNEL,
+  BROWSER_TAKE_QUOTE_KEYS_CHANNEL,
   type BrowserPageSelection,
   type BrowserSelectionPlace,
   type BrowserPickTheme,
   type BrowserPickedElement,
 } from '../shared/browser'
 import { attributesOf, selectorFor, visibleTextOf } from '../shared/element-describe'
+import { quoteKeyOf } from '../shared/quote-key'
 import { readReactContext } from './browser-guest-react'
 
 // The browser guest's preload (browser-pane epic): the element picker, and
@@ -211,7 +214,7 @@ function stop(): void {
 // ── Words selected on the page ──────────────────────────────────────────
 // Reported once the selection settles (the pointer is up, or a key moved it),
 // and as null once there is none. After anything scrolls, only where it sits
-// now is sent, on the next frame, so that the host's Quote button follows the
+// now is sent, on the next frame, so that the host's comment box follows the
 // words: the host keeps the words from when the selection settled, and a
 // scroll reads neither them nor every line's box again.
 
@@ -291,6 +294,37 @@ document.addEventListener(
   },
   true,
 )
+
+// The box takes no keyboard from the page, so that copying the words still
+// works. What is typed on is for the box all the same. Only real presses count:
+// a page can make up a key, and must not write a comment with it.
+let takesQuoteKeys = false
+window.addEventListener(
+  'keydown',
+  (event) => {
+    if (!takesQuoteKeys || !selectionReported || !event.isTrusted) return
+    const mac = navigator.platform.startsWith('Mac')
+    // Inside a shadow root the event names its host; the field is the first on its path.
+    const [target] = event.composedPath()
+    const key = quoteKeyOf(event, target instanceof Element ? target : null, mac)
+    if (!key) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    ipcRenderer.sendToHost(BROWSER_QUOTE_KEY_CHANNEL, key)
+  },
+  true,
+)
+// The reader has moved on, which closes a box that nothing was written in.
+window.addEventListener(
+  'wheel',
+  (event) => {
+    if (takesQuoteKeys && event.isTrusted) ipcRenderer.sendToHost(BROWSER_QUOTE_KEY_CHANNEL, 'close')
+  },
+  { capture: true, passive: true },
+)
+ipcRenderer.on(BROWSER_TAKE_QUOTE_KEYS_CHANNEL, (_event, takes: boolean) => {
+  takesQuoteKeys = takes === true
+})
 
 ipcRenderer.on(BROWSER_CLEAR_SELECTION_CHANNEL, () => {
   document.getSelection()?.removeAllRanges()

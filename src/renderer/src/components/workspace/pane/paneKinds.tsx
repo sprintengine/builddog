@@ -3,6 +3,7 @@ import { windowPolicyAllows } from '../../../studio/policyFeatures'
 import type { WorkspacePaneTabKind } from '../../../../../shared/workspace'
 import { copy } from '../../../../../shared/copy'
 import { ExtensionsGlyph } from '../../AppIcons'
+import { MockupGlyph } from '../../ui/CommonGlyphs'
 
 // The kinds the workspace pane can open, in the order the "+" menu and the
 // empty-state launcher list them. A kind whose module is disabled is absent
@@ -171,7 +172,7 @@ function WorkGlyph({ className }: { className?: string }) {
   )
 }
 
-/** A project's threads, and what they made. Only a project's chat has any, so only it offers the tab. */
+/** The home page of a chat's right side: its agents, what they made, and what its work came to. */
 const WORK_PANE_KIND: PaneKindDefinition = {
   kind: 'work',
   label: copy.workspace.pane.paneKinds.work,
@@ -187,6 +188,8 @@ const TAB_ONLY_PANE_KINDS: readonly PaneKindDefinition[] = [
   // An extension's panel: its tab carries the panel's own title.
   { kind: 'extension', label: copy.workspace.pane.paneKinds.extension, letter: '', Glyph: ExtensionsGlyph },
   WORK_PANE_KIND,
+  // One artifact of the chat's: its tab carries its name.
+  { kind: 'artifact', label: copy.panels.agentChat.artifacts.artifact, letter: '', Glyph: MockupGlyph },
 ]
 
 // The list one pane offers: the shell's own kinds, then the panels of installed
@@ -194,11 +197,9 @@ const TAB_ONLY_PANE_KINDS: readonly PaneKindDefinition[] = [
 export function composePaneKinds(
   moduleEnabled: (moduleId: string) => boolean,
   extensionPanels: readonly ExtensionPanelRow[] = [],
-  /** The chat is a project's. */
-  ofProject = false,
 ): PaneKindDefinition[] {
   // The browser is left out where the managed policy turns it off.
-  const kinds = [...(ofProject ? [WORK_PANE_KIND] : []), ...STATIC_PANE_KINDS].filter(
+  const kinds = [WORK_PANE_KIND, ...STATIC_PANE_KINDS].filter(
     (definition) =>
       (!definition.moduleId || moduleEnabled(definition.moduleId)) &&
       (definition.kind !== 'browser' || windowPolicyAllows('browser')),
@@ -242,13 +243,13 @@ export function paneKindDefinition(kind: PaneLaunchKind): PaneKindDefinition {
 }
 
 // Kinds that keep their panel mounted while another tab is showing: a
-// terminal's buffer, a browser's page and the message being written in a
-// project's thread must survive a tab switch.
+// terminal's buffer, a browser's page, the message being written in a project's
+// thread and the place that was reached in an artifact must survive a tab switch.
 export function paneKindRetainsPanel(kind: WorkspacePaneTabKind): boolean {
-  return kind === 'terminal' || kind === 'browser' || kind === 'work'
+  return kind === 'terminal' || kind === 'browser' || kind === 'work' || kind === 'artifact'
 }
 
-/** Kinds that can go into a window of their own. A project's threads are drawn by its chat, which stays here. */
+/** Kinds that can go into a window of their own. The sub-agents and the artifacts of a chat are read through it, and it stays here. */
 export function paneKindPopsOut(kind: WorkspacePaneTabKind): boolean {
-  return kind !== 'work'
+  return kind !== 'work' && kind !== 'artifact'
 }

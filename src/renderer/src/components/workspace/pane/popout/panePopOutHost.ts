@@ -568,8 +568,7 @@ export function usePanePopOutHost(windowWorkspaceIds: ReadonlySet<WorkspaceId> |
       pushed.delete(popOutId)
       if (!record) return
       // Closing the window is how its tabs come home: the pane opens on the
-      // tab the window had in front, the way docking a floating player opens
-      // the pane on it. A Diff tab has no home in the pane to come to, so
+      // tab the window had in front. A Diff tab has no home in the pane to come to, so
       // closing its window closes it.
       const store = useWorkspaceStore.getState()
       if (diffShowsInWindow()) {

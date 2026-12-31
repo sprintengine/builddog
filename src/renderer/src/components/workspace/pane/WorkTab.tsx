@@ -4,30 +4,36 @@ import { usePaneChat } from '../../panels/agentChat/paneChat'
 import { openWorkTab, useSubagentViews } from '../../panels/agentChat/subagentViewStack'
 import { useWorkViews, workHomeShows } from '../../panels/agentChat/workTabViews'
 import { useChatProject } from '../../projects/projectsModel'
+import { useSideAgent } from './chatSide'
 import { WorkHome } from './panel/WorkHome'
 
 /**
- * The Work tab at the right side of a project's chat. Its home page is the
- * project's threads and what they made. A thread that is opened, from here or
- * from anywhere else, takes the home page's place, with a way back.
+ * The Work tab at the right side of a chat. Its home page is what the chat has
+ * going on beside itself: a project's threads and what they made, or an
+ * agent's sub-agents, what it made and where its work is. A sub-agent that is
+ * opened, from here or from anywhere else, takes the home page's place, with a
+ * way back.
  *
- * The threads are drawn by the project's chat (workTabViews.ts), so the tab is
- * the same for a project on any machine.
+ * The sub-agents are drawn by the chat (workTabViews.ts), so the tab is the
+ * same for a chat on any machine.
  */
 export function WorkTab({ workspaceId, active }: { workspaceId: string; active: boolean }) {
   const { environment, chatId } = usePaneChat(workspaceId)
   const project = useChatProject({ environment, chatId })
-  const lent = useWorkViews(workspaceId)
-  const rootAgentId = lent?.rootAgentId ?? project?.agentId ?? ''
+  const sideAgent = useSideAgent(workspaceId)
+  const rootAgentId = project?.agentId ?? sideAgent ?? ''
+  const lent = useWorkViews(workspaceId, rootAgentId)
   const open = useSubagentViews(workspaceId, rootAgentId).length > 0 && lent !== null
   const place = useRef<HTMLDivElement | null>(null)
   const element = lent?.element
   useLayoutEffect(() => {
-    if (!element) return undefined
-    place.current?.append(element)
+    const at = place.current
+    if (!element || !at) return undefined
+    at.append(element)
     const close = openWorkTab(workspaceId, rootAgentId)
     return () => {
-      element.remove()
+      // The chat may have taken it back already, to draw a board over itself.
+      if (element.parentNode === at) element.remove()
       close()
     }
   }, [element, workspaceId, rootAgentId])

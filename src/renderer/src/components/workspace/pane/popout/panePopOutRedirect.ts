@@ -29,7 +29,6 @@ type RedirectedWrites = Pick<
   | 'updatePaneTab'
   | 'notePaneRecentUrl'
   | 'setPaneOpen'
-  | 'setPaneTabFloating'
   | 'togglePaneKind'
   | 'popOutPaneTabs'
   | 'dockPaneTabs'
@@ -68,7 +67,6 @@ export function redirectPaneWrites({ workspaceId, act, select }: PanePopOutRedir
     updatePaneTab: state.updatePaneTab,
     notePaneRecentUrl: state.notePaneRecentUrl,
     setPaneOpen: state.setPaneOpen,
-    setPaneTabFloating: state.setPaneTabFloating,
     togglePaneKind: state.togglePaneKind,
     popOutPaneTabs: state.popOutPaneTabs,
     dockPaneTabs: state.dockPaneTabs,
@@ -97,11 +95,9 @@ export function redirectPaneWrites({ workspaceId, act, select }: PanePopOutRedir
     updatePaneTab: (id, tabId, patch) =>
       mine(id) ? act({ type: 'update', tabId, patch }) : own.updatePaneTab(id, tabId, patch),
     notePaneRecentUrl: (id, url) => (mine(id) ? act({ type: 'recent-url', url }) : own.notePaneRecentUrl(id, url)),
-    // No column here to open, close or toggle, no workspace to float a player
-    // over, and no pane to pop out of: for this window's workspace these are
-    // the owner's alone.
+    // No column here to open, close or toggle, and no pane to pop out of:
+    // for this window's workspace these are the owner's alone.
     setPaneOpen: (id, open) => (mine(id) ? undefined : own.setPaneOpen(id, open)),
-    setPaneTabFloating: (id, tabId, floating) => (mine(id) ? undefined : own.setPaneTabFloating(id, tabId, floating)),
     togglePaneKind: (id, kind) => (mine(id) ? false : own.togglePaneKind(id, kind)),
     popOutPaneTabs: (id, tabIds, popOutId) => (mine(id) ? undefined : own.popOutPaneTabs(id, tabIds, popOutId)),
     dockPaneTabs: (id, popOutId, options) => (mine(id) ? undefined : own.dockPaneTabs(id, popOutId, options)),

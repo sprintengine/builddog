@@ -582,7 +582,7 @@ test('typing into a long chat redraws the composer, not the transcript', async (
         'ConversationPendingDock',
         'ChatPillsRow',
         'StudioConnectionNotice',
-        'QuoteSelectionToolbar',
+        'QuoteSelectionBox',
         'QuoteHighlights',
       ])
         expect(chat.counter.renders(name), name).toBe(0)

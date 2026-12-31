@@ -4,7 +4,7 @@ import { getModel } from '../../../utils/modelRegistry'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import type { WorkspaceId } from '../../../../../shared/workspace'
-import { chatTabset, isConversationTab, paneTabIdOfNode, paneTabNodeId, revealNode } from './paneDock'
+import { chatTabset, isConversationTab, paneTabIdOfNode, paneTabNodeId } from './paneDock'
 import { closePaneTabAndItsTerminal } from './paneTerminals'
 
 /** The attribute a tool's layer carries: the pane tab it draws. */
@@ -67,28 +67,6 @@ export function closeActiveToolTab(workspaceId: WorkspaceId): boolean {
     (candidate) => candidate.id === paneTabId,
   )
   if (tab) closePaneTabAndItsTerminal(workspaceId, tab)
-  return true
-}
-
-/**
- * Brings a chat of the layout into view: the one the person was last on, or
- * else the first. False when the layout holds none.
- */
-export function bringChatForward(workspaceId: WorkspaceId): boolean {
-  const model = getModel(workspaceId)
-  if (!model) return false
-  const focused = useWorkspaceStore.getState().focusedAgentByWorkspaceId[workspaceId]
-  const chats: TabNode[] = []
-  model.visitNodes((node) => {
-    if (isConversationTab(node)) chats.push(node)
-  })
-  const agentIdOf = (node: TabNode) => {
-    const config = node.getConfig() as { agentId?: string; remoteAgentId?: string } | undefined
-    return config?.agentId ?? config?.remoteAgentId ?? node.getId()
-  }
-  const chat = chats.find((node) => agentIdOf(node) === focused) ?? chats[0]
-  if (!chat) return false
-  revealNode(model, chat.getId())
   return true
 }
 

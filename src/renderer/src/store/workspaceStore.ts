@@ -753,7 +753,7 @@ syncTerminalPolicyToStudio()
 
 // Whether this window's own record of a chat's open tools stands against the
 // registry's. The window that holds the chat has the live one, with what the
-// registry never keeps (popped out, floating). An auxiliary window is given its
+// registry never keeps (popped out). An auxiliary window is given its
 // tools by the window that opened it.
 function keepsOwnTools(windows: readonly WorkspaceWindowState[], chat: string): boolean {
   if (readAuxWindowKind() !== null) return true

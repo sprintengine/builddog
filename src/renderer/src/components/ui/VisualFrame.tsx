@@ -36,6 +36,7 @@ export function VisualFrame({
   onHeight,
   pickerRef,
   onRightClick,
+  onDoubleClick,
 }: {
   /** A complete, sanitized document carrying its own inert policy. */
   srcDoc: string
@@ -48,6 +49,8 @@ export function VisualFrame({
   pickerRef?: VisualPickerRef
   /** Told of a right-click on the document, at a point of the window. Without it the window's own menu answers. */
   onRightClick?: (at: { x: number; y: number }) => void
+  /** Told of a double-click on the document, at a point of the window. Without it a double-click selects a word. */
+  onDoubleClick?: (at: { x: number; y: number }) => void
 }) {
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const observerRef = useRef<ResizeObserver | null>(null)
@@ -71,8 +74,10 @@ export function VisualFrame({
   }, [srcDoc, onHeight])
 
   const rightClickRef = useRef(onRightClick)
+  const doubleClickRef = useRef(onDoubleClick)
   useEffect(() => {
     rightClickRef.current = onRightClick
+    doubleClickRef.current = onDoubleClick
   })
 
   // Loading a srcdoc replaces the frame's document, so the body is watched
@@ -89,6 +94,13 @@ export function VisualFrame({
         rightClickRef.current(pointInWindow(frame, at))
         return true
       })
+    body?.ownerDocument.addEventListener('dblclick', (event) => {
+      const frame = frameRef.current
+      if (!frame || !doubleClickRef.current || (event.target as Element | null)?.closest?.('a')) return
+      event.preventDefault()
+      body.ownerDocument.getSelection()?.removeAllRanges()
+      doubleClickRef.current(pointInWindow(frame, { x: event.clientX, y: event.clientY }))
+    })
     if (!body || typeof ResizeObserver !== 'function') return
     const observer = new ResizeObserver(() => measure())
     observer.observe(body)

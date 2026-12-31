@@ -148,7 +148,6 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   // Browser
   { tab: 'browser', label: words.agentBrowserSettings.builtInBrowser, terms: 'web pages' },
   { tab: 'browser', label: words.agentBrowserSettings.letAgentsUseTheBuilt, terms: 'web pages' },
-  { tab: 'browser', label: words.agentBrowserSettings.showThePageWhileAn, terms: 'web pages' },
 
   // Worktrees
   { tab: 'worktrees', label: words.worktreesSettingsTab.pool },

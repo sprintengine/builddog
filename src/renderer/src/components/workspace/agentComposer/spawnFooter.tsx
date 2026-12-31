@@ -229,7 +229,6 @@ export function PermissionFooter({
   disabled = false,
   disabledReasons,
   placement = 'top-end',
-  clearOf,
 }: {
   /** The CLI's modes, from `usePermissionModeOptions`. */
   options: readonly PermissionModeOption[]
@@ -242,9 +241,7 @@ export function PermissionFooter({
   /** Rows this agent cannot run, by row id (a preset's own mode is keyed by the preset), each with its reason. */
   disabledReasons?: Partial<Record<string, string>>
   /** Which side the menu opens on: the end of a trailing row, the start of a leading one. */
-  placement?: 'top-start' | 'top-end' | 'bottom-end'
-  /** The card that the menu opens off the edge of (`Popover`). */
-  clearOf?: string
+  placement?: 'top-start' | 'top-end'
 }): JSX.Element {
   const [open, setOpen] = React.useState(false)
   const ariaLabel = permissionAccessibleName(options, preset, mode)
@@ -256,7 +253,6 @@ export function PermissionFooter({
       ariaLabel={ariaLabel}
       popupRole="menu"
       placement={placement}
-      clearOf={clearOf}
       // The rows need the width their summaries were written for, and they land
       // focus on the checked row.
       surfaceClassName={`w-[300px] ${MENU_LIST_CLASS}`}

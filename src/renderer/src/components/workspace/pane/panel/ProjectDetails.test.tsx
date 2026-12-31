@@ -154,18 +154,18 @@ const group = (name: string) => place.querySelector(`[data-project-group="${name
 const press = (words: string) =>
   act(() => [...place.querySelectorAll('button')].find((button) => button.textContent?.startsWith(words))!.click())
 
-test('the threads stand by what the person has to do, each with one line of where it is', () => {
+test('the threads stand by what the person has to do, and each that is not done says where it is', () => {
   // Asked of the chat's own server, by its id there.
   expect(followed).toEqual([{ key: { workspaceId: 'chat-there', agentId: 'main' } }])
   expect(place.textContent).toContain('Storefrontstorefront')
   expect(group('waiting')).toBe('Waiting on youChoose a providerWhich provider?')
   expect(group('working')).toBe('WorkingFix taxRun the tests · 3 of 5')
-  expect(group('review')).toBe('Ready to reviewWrite the returns pagePull request openAdd a returns page')
+  expect(group('review')).toBe('Ready to reviewWrite the returns page')
   expect(group('done')).toBe('Done · 1')
   press('Done · 1')
   expect(group('done')).toContain('Rename a file')
   // An artifact is its picture, with no words under it.
-  const tile = place.querySelector('[data-project-artifact="plan"]')
+  const tile = place.querySelector('[data-work-artifact="plan"]')
   expect(tile?.textContent).toBe('')
   expect(tile?.getAttribute('aria-label')).toContain('Launch plan')
 })
@@ -174,7 +174,7 @@ test('a thread opens, another takes its place, and a pull request opens in the b
   press('Fix tax')
   press('Choose a provider')
   expect(readSubagentViews('w', 'main')).toEqual([{ kind: 'chat', agentId: 'ask', label: 'Choose a provider' }])
-  press('Add a returns page')
+  act(() => place.querySelector<HTMLElement>('[aria-label="Add a returns page. Pull request open"]')!.click())
   expect(opened).toEqual(['https://example.com/7'])
 })
 
@@ -182,6 +182,52 @@ test('while the home page is not there, counts above the message box say how muc
   const counts = [...place.querySelectorAll('[data-project-count]')]
   expect(counts.map((count) => count.textContent)).toEqual(['1 question', '1 working', '1 to review', '1 artifact'])
   expect(counts[0]!.getAttribute('data-attention')).toBe('warn')
+})
+
+const doneRow = (over: Partial<ConversationSubagent>) => {
+  act(() => say([thread('old', 'Rename a file', { status: 'completed', endedAt: 2, ...over })]))
+  press('Done · 1')
+  return place.querySelector('[data-project-thread="old"]')!
+}
+const pull = (number: number, state: 'open' | 'merged' | 'closed') => ({
+  number,
+  state,
+  url: `https://example.com/${number}`,
+  title: `Change ${number}`,
+})
+
+test('a thread that is done is one line, and its pull request is told by its shape and its name', () => {
+  const merged = doneRow({ pullRequests: [pull(1, 'merged')] })
+  expect(merged.textContent).toBe('Rename a file')
+  expect(merged.querySelector('[data-panel-row]')!.getAttribute('aria-label')).toBe(
+    'Open Rename a file. Pull request merged',
+  )
+  const shape = () => place.querySelector('[data-thread-pull-request] svg')!.innerHTML
+  const landed = shape()
+  act(() => say([thread('old', 'Rename a file', { status: 'completed', pullRequests: [pull(1, 'closed')] })]))
+  expect(shape()).not.toBe(landed)
+  expect(place.querySelector('[data-thread-pull-request]')!.getAttribute('aria-label')).toBe(
+    'Change 1. Pull request closed without merging',
+  )
+})
+
+test('several pull requests are one glyph, which lists them all', async () => {
+  const row = doneRow({ pullRequests: [pull(3, 'merged'), pull(2, 'closed')] })
+  expect(row.querySelectorAll('[data-thread-pull-request]')).toHaveLength(1)
+  await act(async () => row.querySelector<HTMLElement>('[data-thread-pull-request]')!.click())
+  const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  expect(items.map((item) => item.textContent)).toEqual([
+    expect.stringContaining('Change 3'),
+    expect.stringContaining('Change 2'),
+  ])
+  await act(async () => items[1]!.click())
+  expect(opened).toEqual(['https://example.com/2'])
+})
+
+test('one that was stopped, or that an error stopped, says so under its name', () => {
+  expect(doneRow({ status: 'stopped' }).textContent).toBe('Rename a fileStopped')
+  act(() => say([thread('old', 'Rename a file', { status: 'failed' })]))
+  expect(group('waiting')).toContain('Stopped by an error')
 })
 
 const choose = async (words: string) => {

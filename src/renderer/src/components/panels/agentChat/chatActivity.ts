@@ -7,7 +7,7 @@ import { STUDIO_MCP_SERVER_ID } from '../../../../../shared/product-identity'
 import { copy } from '../../../../../shared/copy'
 
 // What came out of one conversation, read off its transcript: the files that
-// its agents edited, for the agent's card (chatActivityStore.ts), and the
+// its agents edited, for the Work tab (chatActivityStore.ts), and the
 // pictures that it carries, for the Library.
 //
 // "Live" is an edit still running. That is the transcript's own word, so it

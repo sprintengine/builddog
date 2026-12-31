@@ -5,8 +5,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { ProjectAroundProvider, type WindowProject } from '../../projects/projectsModel'
 
-// Where a chat's tab draws a subagent: at the chat's right with room for both,
-// over the chat without it.
+// Where a chat's subagent is drawn: in the Work tab of a chat that has a right
+// side, and in the chat's own tab where it has none, as a dog bot's page.
 
 vi.mock('./subagentFamily', () => ({ NO_FAMILY: { children: [] }, SubagentFamilyScope: () => null }))
 vi.mock('./LaneChatView', () => ({ LaneChatView: () => <p>lane</p> }))
@@ -30,10 +30,13 @@ const {
   readSubagentViews,
   resetSubagentViews,
   useOpenSubagent,
+  needThreads,
 } = await import('./subagentViewStack')
 const { ChatLinkText } = await import('./ChatLinkText')
 const { WorkTab } = await import('../../workspace/pane/WorkTab')
-const { ArtifactOwnerContext, InArtifactContext } = await import('./artifacts/openArtifact')
+const { placeChatSide, resetChatSides } = await import('../../workspace/pane/chatSide')
+const { HasSideContext } = await import('./workTabViews')
+const { ArtifactOwnerContext } = await import('./artifacts/openArtifact')
 
 let width = 1200
 /** What the tab is drawn inside, where a test needs more than the tab. */
@@ -45,9 +48,18 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, width, 800))
   place = document.body.appendChild(document.createElement('div'))
   root = createRoot(place)
+  placeChatSide('w', {
+    narrow: false,
+    strips: true,
+    behind: false,
+    alone: false,
+    ofProject: false,
+    agentId: 'main',
+  })
 })
 afterEach(() => {
   act(() => root.unmount())
+  resetChatSides()
   place.remove()
   resetSubagentViews()
   vi.restoreAllMocks()
@@ -117,26 +129,69 @@ test('without room it covers the chat until the way back is pressed', () => {
   expect(stack()).toEqual([])
 })
 
-test('beside an open artifact it covers the chat however wide that is, so the dialog’s close is the only one', () => {
-  drawIn = (tab) => <InArtifactContext.Provider value={true}>{tab}</InArtifactContext.Provider>
-  draw()
-  press('open a')
-  expect(mainShown()).toBe(false)
-  expect(place.querySelector('button[aria-label^="Close"]')).toBeNull()
-  press('‹ Storefront')
-  expect(stack()).toEqual([])
-})
-
-test('a workflow’s board takes a chat’s whole tab', () => {
+test('a workflow’s board takes a chat’s whole tab, with what is opened from it, and gives it back', () => {
+  drawIn = inWorkTab
   draw()
   act(() => openSubagentView('w', 'main', { kind: 'workflow', ownerAgentId: 'main', taskId: 't' }))
   expect(mainShown()).toBe(false)
+  expect(homeShown()).toBe(true)
+  act(() => openSubagentView('w', 'main', { kind: 'chat', agentId: 'a' }, 1))
+  expect(mainShown()).toBe(false)
+  press('‹ Storefront')
+  expect(mainShown()).toBe(true)
+})
+
+test('a subagent whose artifact is open is drawn out of sight, and is the same view once it is opened', () => {
+  drawIn = inWorkTab
+  draw(PROJECT)
+  let letGo = () => undefined as void
+  act(() => void (letGo = needThreads('w', 'main', ['a'])))
+  const thread = threadView('Thread a')!
+  expect(thread.className).toBe('hidden')
+  expect(homeShown()).toBe(true)
+  press('open a')
+  expect(threadView('Thread a')).toBe(thread)
+  expect(thread.dataset.workView).toBe('top')
+  back()
+  act(letGo)
+  act(() => openSubagentView('w', 'main', { kind: 'chat', agentId: 'b' }))
+  act(() => void (letGo = needThreads('w', 'main', ['c'])))
+  expect(threadView('Thread b')?.dataset.workView).toBe('top')
+  expect(threadView('Thread c')).toBeTruthy()
+  act(letGo)
+  expect(threadView('Thread c')).toBeUndefined()
+})
+
+test('an ordinary chat’s subagents open in its Work tab, and its chat keeps the middle', async () => {
+  drawIn = inWorkTab
+  draw()
+  press('open a')
+  expect(mainShown()).toBe(true)
+  expect(homeShown()).toBe(false)
+  expect(threadView('Thread a')?.dataset.workView).toBe('top')
+  expect(place.querySelector('[data-subagent-beside]')).toBeNull()
+  back()
+  expect(homeShown()).toBe(true)
+  await frames()
+  expect(document.activeElement).toBe(work().querySelector('[data-work-home]'))
+})
+
+test('a thread stands in the Work tab before the window has read which chats are projects, and stays the same view', () => {
+  drawIn = inWorkTab
+  draw(null)
+  press('open a')
+  const thread = threadView('Thread a')!
+  expect(mainShown()).toBe(true)
+  draw(PROJECT)
+  expect(mainShown()).toBe(true)
+  expect(threadView('Thread a')).toBe(thread)
 })
 
 const PROJECT = { key: 'p', id: 'p', name: 'Storefront', agentId: 'main' } as WindowProject
+const hasSide = (tab: ReactNode) => <HasSideContext.Provider value={true}>{tab}</HasSideContext.Provider>
 const inWorkTab = (tab: ReactNode) => (
   <>
-    {tab}
+    {hasSide(tab)}
     <WorkTab workspaceId="w" active />
   </>
 )
@@ -154,7 +209,7 @@ test('a project’s threads open in its Work tab, one level at a time, and its c
   expect(homeShown()).toBe(false)
   expect(place.querySelector('[data-subagent-beside]')).toBeNull()
   expect(readCoveringSubagentViews('w', 'main')).toEqual([])
-  // Back and its name: the dialog’s, the card’s and the chat’s words are elsewhere.
+  // Back and its name: the chat’s words are elsewhere.
   const header = work().querySelector('[data-subagent-header]')!
   expect(header.textContent).toBe('Thread a')
   await frames()
@@ -183,7 +238,7 @@ test('a thread keeps what it holds while the Work tab is closed', () => {
   draw(PROJECT)
   press('open a')
   const thread = work().querySelector('[data-work-view]')!
-  drawIn = (tab) => <>{tab}</>
+  drawIn = (tab) => <>{hasSide(tab)}</>
   draw(PROJECT)
   expect(thread.isConnected).toBe(false)
   drawIn = inWorkTab
@@ -219,7 +274,7 @@ test('a thread that is left stays drawn out of sight, and is the same one in the
 
 test('the threads that were left are drawn anew once the Work tab was closed, which loses their place', () => {
   const withTab = (open: boolean) => {
-    drawIn = open ? inWorkTab : (tab) => <>{tab}</>
+    drawIn = open ? inWorkTab : (tab) => <>{hasSide(tab)}</>
     draw(PROJECT)
   }
   withTab(true)
@@ -259,7 +314,7 @@ test('a thread that is left stays drawn while the side is hidden or another tab 
   for (const active of [false, true]) {
     drawIn = (tab) => (
       <>
-        {tab}
+        {hasSide(tab)}
         <WorkTab workspaceId="w" active={active} />
       </>
     )

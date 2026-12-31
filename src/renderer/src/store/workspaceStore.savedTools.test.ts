@@ -12,6 +12,8 @@ import type { WorkspaceSyncCommand, WorkspaceSyncEvent } from '../../../shared/w
 import { partializeWorkspacePaneState } from './slices/workspacePaneSlice'
 import { windowChatView } from './windowChatViews'
 
+const ICON = 'data:image/png;base64,AAAA'
+
 // The tools open in a chat are saved with its layout, through the registry
 // main runs, for this computer's chat and a paired machine's alike.
 
@@ -74,7 +76,7 @@ test('the open tools are stored with the layout, and never wiped by a layout tha
     store().openPaneTab(key, { kind: 'files' })
     store().openPaneTab(key, { kind: 'terminal', terminalId: 'one' })
     const page = store().openPaneTab(key, { kind: 'browser', url: 'https://example.com/a' })!
-    store().setPaneTabFloating(key, page, true)
+    store().updatePaneTab(key, page, { faviconUrl: ICON })
     store().updateLayout(key, viewOf(key).layoutModel)
     await wait(20)
     const tools = stored(key).paneState!.tabs
@@ -82,9 +84,9 @@ test('the open tools are stored with the layout, and never wiped by a layout tha
       tools.map((tab) => tab.kind),
       ['files', 'terminal', 'browser'],
     )
-    assert.equal(tools[2]!.floating, undefined, 'what belongs to this session is left out')
+    assert.equal(tools[2]!.faviconUrl, undefined, 'what belongs to this session is left out')
     assert.equal(tools[1]!.attachOnly, true)
-    assert.equal(viewOf(key).paneState!.tabs[2]!.floating, true, 'the answer leaves the live tools alone')
+    assert.equal(viewOf(key).paneState!.tabs[2]!.faviconUrl, ICON, 'the answer leaves the live tools alone')
     assert.equal(viewOf(key).paneState!.tabs[1]!.attachOnly, undefined)
 
     // A change that moves no tab is saved too, once, when the tools are still.
@@ -141,7 +143,7 @@ test('the open tools are stored with the layout, and never wiped by a layout tha
   for (const listener of listeners) listener({ ...missed!, sequence: service.getSnapshot().sequence + 1 })
   await wait(20)
   assert.equal(viewOf(other.key).paneState?.tabs[0]?.kind, 'git')
-  assert.equal(viewOf(far.key).paneState!.tabs[2]!.floating, true)
+  assert.equal(viewOf(far.key).paneState!.tabs[2]!.faviconUrl, ICON)
 
   // Closing the last tool is a real change, and is stored as one.
   for (const tab of [...viewOf(own.key).paneState!.tabs]) store().closePaneTab(own.key, tab.id)
@@ -192,7 +194,6 @@ test('what belongs to one session is not saved with the tools', () => {
         kind: 'browser',
         url: 'https://example.com/a',
         faviconUrl: 'data:image/png;base64,AAAA',
-        floating: true,
       },
       { id: 'f', kind: 'files', poppedOut: 'pop-1' },
       {

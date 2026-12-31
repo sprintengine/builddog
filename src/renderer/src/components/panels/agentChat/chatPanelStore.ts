@@ -2,16 +2,14 @@ import { useEffect, useSyncExternalStore } from 'react'
 
 import type { BranchPullRequest } from '../../../../../shared/git/pull-request'
 import type { MachineIdentity } from '../../../../../shared/machine-identity'
-import type { CliPermissionPreset } from '../../../../../shared/electron-api'
 import type { StudioLocalServer } from '../../../../../../packages/studio-protocol/src/public'
 import type { AgentCli } from '../../../../../shared/workspace'
-import type { PermissionModeOption } from '../../workspace/agentComposer/agentSpawnShared'
 import type { CreatePullRequestSlot } from './createPullRequest'
 import type { LocalServersElsewhere } from '../../workspace/LocalServersMenu'
 
-// What each open chat says about itself, for the agent's card, which draws
+// What each open chat says about itself, for its Work tab, which draws
 // it outside the chat. `ConversationChatBody` publishes, and that one function
-// is what a chat here and a chat on a paired machine share, so the panel reads
+// is what a chat here and a chat on a paired machine share, so the tab reads
 // both the same way and knows nothing about which it is drawing. Nothing here
 // reads a transcript; `chatActivityStore` is the pattern, and holds what the
 // chat touched.
@@ -25,17 +23,6 @@ export type ChatPanelChanges = {
   phrase: string
 }
 
-export type ChatPanelPermissions = {
-  options: readonly PermissionModeOption[]
-  preset: CliPermissionPreset
-  mode?: string | null
-  /** A change is in flight. */
-  disabled: boolean
-  /** Rows this agent cannot run, by row id, each with its reason. */
-  disabledReasons?: Partial<Record<string, string>>
-  onSelect: (next: PermissionModeOption) => void
-}
-
 export type ChatPanelFacts = {
   /** The chat's name, as its tab says it. */
   name: string
@@ -46,12 +33,6 @@ export type ChatPanelFacts = {
   modelLabel: string | null
   /** Where the chat runs, when that is not this computer. */
   machine: ChatPanelMachine | null
-  /**
-   * What the person calls the environment the chat runs in, where that is not
-   * the window's own Studio (a paired machine): its checkout and terminals are
-   * over there. Null for the window's own.
-   */
-  environmentLabel: string | null
   /**
    * The chat's project on the environment that holds it, where that is not
    * the window's own Studio (whose chats the sidebar's groups name); null for
@@ -71,10 +52,6 @@ export type ChatPanelFacts = {
     servers: readonly StudioLocalServer[]
     elsewhere?: LocalServersElsewhere
   } | null
-  /** Null where this chat's preset cannot be changed. */
-  permissions: ChatPanelPermissions | null
-  /** The preset in words, where this chat has one to say. */
-  permissionLabel: string | null
   /** What it has spent, for an agent with no context reading of its own to say. */
   tokens?: number | null
 }

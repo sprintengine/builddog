@@ -70,6 +70,11 @@ export function closedPaneTabSpec(tab: WorkspacePaneTab): WorkspacePaneOpenInput
     }
     case 'document':
       return tab.document?.path ? { kind: 'document', document: { path: tab.document.path } } : null
+    case 'artifact': {
+      if (!tab.artifact) return null
+      const { rootAgentId, under, agentId, artifactId } = tab.artifact
+      return { kind: 'artifact', ...title, artifact: { rootAgentId, under: [...under], agentId, artifactId } }
+    }
     default:
       return null
   }

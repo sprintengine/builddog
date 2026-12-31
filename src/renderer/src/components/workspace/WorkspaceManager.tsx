@@ -144,7 +144,6 @@ import {
 } from './agentComposer/useAgentComposer'
 import WorkspaceLayout from './WorkspaceLayout'
 import WorkspaceSidebar from './WorkspaceSidebar'
-import { ArtifactHost } from '../panels/agentChat/artifacts/ArtifactHost'
 import { goToResidentOfLink } from '../residents/residentsPlace'
 import { watchResidentDesktops } from '../../studio/residents'
 import { workingChatsReport } from './otherMachines/workingChatsReport'
@@ -282,7 +281,7 @@ import { createNewChatStay, NEW_CHAT_STAY_WATCH_MS, type NewChatStay } from './n
 import { WorkspaceBand, WorkspaceBandGround } from './WorkspaceBand'
 import { CardCover } from './CardCover'
 import { isPaneTabOnScreen } from './pane/paneSlots'
-import { toggleChatCard } from './pane/panel/chatCardStore'
+import { toggleChatSide } from './pane/chatSide'
 import {
   activateFocusedPaneTabset,
   closeActiveToolTab,
@@ -396,6 +395,7 @@ import { paletteScopeForCommand, type PaletteScope } from '../commandPaletteSear
 import { subscribePaletteOpenRequest, type PaletteAgentTarget } from '../palette/paletteOpenRequest'
 import {
   subscribeChatLinkOpenRequest,
+  type ChatLinkOpened,
   subscribeEnvironmentChatOpenRequest,
 } from './otherMachines/environmentChatOpenRequest'
 import { isGlobalShortcutSuppressedTarget, isTerminalKeyTarget } from '../../utils/keyboard'
@@ -714,7 +714,9 @@ export default function WorkspaceManager() {
   useEffect(() => {
     if (typeof window.api.onDiffToChat !== 'function') return
     return window.api.onDiffToChat((request) =>
-      answerDiffToChat(request, workspaceWindowId, (requestId) => window.api.ackDiffToChat?.(requestId)),
+      answerDiffToChat(request, workspaceWindowId, (requestId, noRoom) =>
+        window.api.ackDiffToChat?.(requestId, noRoom),
+      ),
     )
   }, [workspaceWindowId])
   // Background mode is read by main at last-window-close, so it is mirrored
@@ -4075,9 +4077,9 @@ export default function WorkspaceManager() {
         return reopenLastClosedTab(windowActiveWorkspaceId)
       }
       if (commandId === 'pane.toggle' && windowActiveWorkspaceId) {
-        // Behind New chat or a door there is no chat to stand the card on.
+        // Behind New chat or a door there is no chat to have a side.
         if (newChatPanelOpen || activeGlobalSurface) return false
-        toggleChatCard(windowActiveWorkspaceId)
+        toggleChatSide(windowActiveWorkspaceId)
         return true
       }
       if (commandId === 'pane.maximise') {
@@ -4868,23 +4870,30 @@ export default function WorkspaceManager() {
     // This computer's chats are looked for in what its own Studio lists,
     // as every other environment's are: a link that launched the app waits
     // for that list's first answer.
-    const openOnceRead = (link: ChatLink) =>
+    const openOnceRead = (link: ChatLink, then?: ChatLinkOpened) =>
       void windowChatsRead().then(() => {
-        if (!disposed) openLink(link)
+        if (!disposed) openLink(link, then)
       })
     const unsubscribePressed = subscribeChatLinkOpenRequest(openOnceRead)
     if (clientSupports('deep-links') && typeof window.api.onChatLinkOpen === 'function')
       void workspaceRegistryReady.then(() => {
-        if (!disposed) unsubscribe = window.api.onChatLinkOpen(openOnceRead)
+        if (!disposed) unsubscribe = window.api.onChatLinkOpen((link) => openOnceRead(link))
       })
-    const openLink = (link: ChatLink) => {
+    const openLink = (link: ChatLink, then?: ChatLinkOpened) => {
       // An agent's chat is on the Dog bots page and in no list of chats.
       if (goToResidentOfLink(link)) {
         setNarrowSidebarShown(false)
         openGlobalSurface(RESIDENTS_SURFACE_ID)
+        then?.(link.chatId)
         return
       }
-      if (openThreadOfProjectRef.current(link)) return
+      const inProject = openThreadOfProjectRef.current(link)
+      if (inProject) {
+        void inProject.landed.then((shown) => {
+          if (shown) then?.(inProject.layerId)
+        })
+        return
+      }
       // The machines as this window last read them (the sidebar keeps the
       // list), for which environment is this one and which machine a
       // paired row is on. Before the first read lands, the link is matched
@@ -4941,9 +4950,10 @@ export default function WorkspaceManager() {
           }),
       })
       void opened.then((shown) => {
-        if (!shown || !under || !linkedAgentId) return
-        const layerId = layerOfAddress(useWorkspaceStore.getState(), link)
-        if (layerId) openLinkedSubagent(layerId, under, linkedAgentId)
+        const layerId = shown ? layerOfAddress(useWorkspaceStore.getState(), link) : null
+        if (!layerId) return
+        if (under && linkedAgentId) openLinkedSubagent(layerId, under, linkedAgentId)
+        then?.(layerId)
       })
     }
     return () => {
@@ -5575,8 +5585,6 @@ export default function WorkspaceManager() {
           <DiagnosticsOverlay onClose={() => setDiagnosticsOpen(false)} />
         </React.Suspense>
       )}
-
-      <ArtifactHost />
 
       {usageLimitsOpen && (
         <React.Suspense fallback={null}>

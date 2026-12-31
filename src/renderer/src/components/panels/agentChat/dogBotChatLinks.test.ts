@@ -51,7 +51,15 @@ vi.mock('../../../store/toastStore', async (original) => ({
 
 import { environmentChatSourceViews } from '../../workspace/otherMachines/environmentChatsNow'
 import { subscribeChatLinkOpenRequest } from '../../workspace/otherMachines/environmentChatOpenRequest'
-import { closeArtifact, heldByArtifact, openArtifactLink, type ArtifactOwner } from './artifacts/openArtifact'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  closeArtifactAlone,
+  openArtifactLink,
+  useArtifactAlone,
+  type ArtifactOwner,
+  type OpenedArtifact,
+} from './artifacts/openArtifact'
 import { openChatLinkFrom } from './ChatLinkText'
 import { readSubagentViews, resetSubagentViews } from './subagentViewStack'
 
@@ -76,10 +84,19 @@ const subagent = (over: Partial<ChatLink> = {}): ChatLink => ({
   under: ['biscuit'],
   ...over,
 })
+/** The artifact that the bot's page shows. */
+function openOnPage(): OpenedArtifact | null {
+  let open: OpenedArtifact | null = null
+  const Page = () => ((open = useArtifactAlone('chat-1')), null)
+  const root = createRoot(document.createElement('div'))
+  act(() => root.render(createElement(Page)))
+  act(() => root.unmount())
+  return open
+}
 const shown = () => readSubagentViews('chat-1', 'biscuit')
 
 afterEach(() => {
-  closeArtifact()
+  closeArtifactAlone()
   resetSubagentViews()
   bots.toasts.mockClear()
 })
@@ -91,14 +108,14 @@ test('no list has the chat of a dog bot', () => {
 test('a link to an artifact opens it beside the bot’s chat that the link stands in', () => {
   openArtifactLink(artifact(), from)
   expect(bots.toasts).not.toHaveBeenCalled()
-  expect(heldByArtifact(from.chat, 'biscuit')).toBe(true)
+  expect(openOnPage()).toMatchObject({ rootAgentId: 'biscuit', agentId: 'biscuit', artifactId: 'plan' })
 })
 
-test('a link to what the bot’s sub-agent made opens it, with the sub-agent beside it', () => {
+test('a link to what the bot’s sub-agent made opens it, and leaves what the chat shows alone', () => {
   openArtifactLink(artifact({ agentId: 'helper', under: ['biscuit'] }), from)
   expect(bots.toasts).not.toHaveBeenCalled()
-  expect(heldByArtifact(from.chat, 'biscuit')).toBe(true)
-  expect(shown()).toEqual([{ kind: 'chat', agentId: 'helper' }])
+  expect(openOnPage()).toMatchObject({ rootAgentId: 'biscuit', under: [], agentId: 'helper', artifactId: 'plan' })
+  expect(shown()).toEqual([])
 })
 
 test('a link to the bot’s sub-agent opens it beside the chat, and is not looked for in the lists', () => {
@@ -119,7 +136,7 @@ test('a link to a chat that this window does not reach still says so', () => {
   openArtifactLink(artifact(), null)
   expect(bots.toasts).toHaveBeenCalledTimes(3)
   expect(bots.toasts.mock.calls[0]![0]).toMatchObject({ tone: 'error' })
-  expect(heldByArtifact(from.chat, 'biscuit')).toBe(false)
+  expect(openOnPage()).toBeNull()
   openChatLinkFrom(subagent({ environmentId: 'env-away' }), from)
   stop()
   expect(asked).toHaveBeenCalledTimes(1)

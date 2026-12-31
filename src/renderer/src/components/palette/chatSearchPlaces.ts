@@ -5,6 +5,10 @@ import { windowStudioClient } from '../../studio/windowStudioClient'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import { openConversationMatch, requestConversationJump } from '../../utils/conversationHistoryNavigation'
 import { workspaceSwitchRowId } from '../commandPaletteSearch'
+import { openLinkedSubagent } from '../panels/agentChat/subagentViewStack'
+import { isProjectsChat } from '../projects/projectsModel'
+import { listedAgentsOfChat } from '../workspace/otherMachines/listedChatAgents'
+import { agentsAboveOnRoute } from '../workspace/otherMachines/pairedSubagents'
 import { environmentChatSourceViews, environmentChatsNow } from '../workspace/otherMachines/environmentChatsNow'
 import {
   environmentChatKey,
@@ -73,23 +77,38 @@ export function chatSearchPlaces(input: ChatSearchPlacesInput): ChatSearchPlace[
               (candidate) => candidate.route === source.route && candidate.workspaceId === chat.workspaceId,
             )
             if (!row) return
-            const spec = openSpecOfConversation(row, match.agentId)
-            // The pane comes forward on the agent the match is in, listed or not.
-            const opened = input.openEnvironmentChat({
-              ...spec,
-              agent:
-                spec.agent?.agentId === match.agentId
-                  ? spec.agent
+            const show = (above: readonly string[] | null) => {
+              const top = above?.[0]
+              // An agent that a project's chat has no more is no reason to put another chat in the project's middle.
+              const agentId = top ?? (above || !isProjectsChat(source.route, chat.workspaceId) ? match.agentId : null)
+              const spec = openSpecOfConversation(row, agentId ?? undefined)
+              // The pane comes forward on the agent the match is in, listed or not.
+              const opened = input.openEnvironmentChat(
+                agentId === null
+                  ? spec
                   : {
-                      agentId: match.agentId,
-                      sessionId: meshConversationSessionId(chat.workspaceId, match.agentId),
-                      // An agent the list does not name is called by its chat.
-                      title: spec.title,
-                      cli: spec.agent?.cli ?? null,
+                      ...spec,
+                      agent:
+                        spec.agent?.agentId === agentId
+                          ? spec.agent
+                          : {
+                              agentId,
+                              sessionId: meshConversationSessionId(chat.workspaceId, agentId),
+                              // An agent the list does not name is called by its chat.
+                              title: spec.title,
+                              cli: spec.agent?.cli ?? null,
+                            },
+                      agentAsked: true,
                     },
-              agentAsked: true,
-            })
-            if (opened) requestConversationJump(opened, match.agentId, match.seq)
+              )
+              if (!opened) return
+              if (above && top) openLinkedSubagent(opened, above, match.agentId)
+              requestConversationJump(opened, match.agentId, match.seq)
+            }
+            if (listedAgentsOfChat(source.route, chat.workspaceId).some((agent) => agent.agentId === match.agentId))
+              return show([])
+            // A sub-agent has no tab, and opens in the chat of the agents above it, which its machine names.
+            void agentsAboveOnRoute(source.route, chat.workspaceId, match.agentId).then(show)
           },
         }
       },

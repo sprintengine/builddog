@@ -18,8 +18,8 @@ export type VisualCommentState = { comments: readonly VisualComment[]; sends: nu
 export type VisualComments = {
   subscribe: (listener: () => void) => () => void
   read: () => VisualCommentState
-  /** Put a comment in the draft and open its editor at `anchor`. */
-  comment: (citation: SelectionCitation, anchor: SelectionAnchor) => void
+  /** Put a comment in the draft and open its editor at `anchor`. With `emptyGoes`, a click elsewhere takes an empty one out again. */
+  comment: (citation: SelectionCitation, anchor: SelectionAnchor, options?: { emptyGoes: boolean }) => void
   /** Open the editor of a comment in the draft again, under `from`. Escape takes a `fresh` one back out. */
   edit: (token: string, from: HTMLElement, options?: { fresh?: boolean }) => void
   /** Send the draft, comments and all; false when it could not go. */

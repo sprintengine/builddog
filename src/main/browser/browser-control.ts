@@ -797,7 +797,7 @@ export function createBrowserControl(manager: BrowserControlManager) {
     async screenshot(tabId: string): Promise<ScreenshotResult | BrowserControlError> {
       return act(tabId, 'screenshot', '', async (s) => {
         const image = await withDeadline(
-          s.wc.capturePage(),
+          capturePainted(s.wc),
           CAPTURE_TIMEOUT_MS,
           copy.main.browser.browserControl.thePageDidNotRender,
         )
@@ -1112,6 +1112,24 @@ function withDeadline<T>(promise: Promise<T>, ms: number, message: string): Prom
       },
     )
   })
+}
+
+/**
+ * A picture of the page. One that is out of view paints again once an agent
+ * works in it (the pane's `paintingTabs`), and a capture that comes before its
+ * first frame fails or is empty, so it is asked for again. The caller holds
+ * the deadline, and the last answer stands when that has passed.
+ */
+async function capturePainted(wc: WebContents): Promise<Electron.NativeImage> {
+  const until = Date.now() + CAPTURE_TIMEOUT_MS - 500
+  for (;;) {
+    const image = await wc.capturePage().catch((error: unknown) => {
+      if (wc.isDestroyed() || Date.now() >= until) throw error
+      return null
+    })
+    if (image && (!image.isEmpty() || wc.isDestroyed() || Date.now() >= until)) return image
+    await new Promise((resolve) => setTimeout(resolve, WAIT_POLL_MS))
+  }
 }
 
 function describeTarget(target: Target): string {

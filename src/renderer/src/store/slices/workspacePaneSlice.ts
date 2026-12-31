@@ -32,6 +32,7 @@ const WORKSPACE_PANE_TAB_KINDS: readonly WorkspacePaneTabKind[] = [
   'library',
   'extension',
   'work',
+  'artifact',
 ]
 
 // Kinds a workspace opens at most once: opening them again focuses the tab
@@ -41,6 +42,24 @@ const SINGLETON_PANE_TAB_KINDS: ReadonlySet<WorkspacePaneTabKind> = new Set(['fi
 /** What makes one extension tab the same tab as another: the extension and its panel. */
 function extensionTabKey(tab: Pick<WorkspacePaneTab, 'extension'>): string {
   return `${tab.extension?.key ?? ''}\u0000${tab.extension?.panel ?? ''}`
+}
+
+/** What makes one Artifact tab the same tab as another: the artifact, and the agent that made it. */
+function artifactTabKey(tab: Pick<WorkspacePaneTab, 'artifact'>): string {
+  return `${tab.artifact?.agentId ?? ''}\u0000${tab.artifact?.artifactId ?? ''}`
+}
+
+/** What a tab of this kind shows, where one thing has one tab; null for a kind that may show a thing twice. */
+function shownInOneTab(tab: Pick<WorkspacePaneTab, 'kind' | 'artifact' | 'document' | 'extension'>): string | null {
+  const key =
+    tab.kind === 'extension'
+      ? extensionTabKey(tab)
+      : tab.kind === 'document'
+        ? documentTabKey(tab)
+        : tab.kind === 'artifact'
+          ? artifactTabKey(tab)
+          : null
+  return key === null ? null : `${tab.kind}\u0000${key}`
 }
 
 const MAX_EXTENSION_ID_LENGTH = 200
@@ -77,27 +96,6 @@ const MAX_DOCUMENT_PATH_LENGTH = 4096
 // one main could have opened a window for.
 const POP_OUT_ID = /^[A-Za-z0-9_-]{1,64}$/
 
-// The floating player is a miniature of a fixed size (owner ruling 2026-10-10):
-// a 16:10 thumbnail, small enough to sit beside the transcript without taking
-// it over, of a page laid out at `FLOAT_PAGE_WIDTH` and scaled down to fit, so
-// what it shows is the page as a desktop window would draw it rather than the
-// page's narrow-screen layout. The floor and ceiling below only bound a stored
-// rect, which an older, resizable player wrote.
-export const FLOAT_DEFAULT_WIDTH = 320
-export const FLOAT_DEFAULT_HEIGHT = 200
-export const FLOAT_PAGE_WIDTH = 1280
-export const FLOAT_MIN_WIDTH = 240
-export const FLOAT_MIN_HEIGHT = 160
-export const FLOAT_MAX_WIDTH = 1200
-export const FLOAT_MAX_HEIGHT = 900
-
-/**
- * The kinds the floating player can show: a page. It keeps its panel mounted
- * while the pane is closed, which is what the player restyles.
- */
-export function paneKindFloats(kind: WorkspacePaneTabKind): boolean {
-  return kind === 'browser'
-}
 // A favicon data URL past this is not a favicon; the main process caps what it
 // sends at the same size.
 const MAX_FAVICON_LENGTH = 12_000
@@ -180,11 +178,6 @@ function normalizeTab(input: unknown): WorkspacePaneTab | null {
       tab.faviconUrl = raw.faviconUrl
     }
   }
-  if (paneKindFloats(tab.kind)) {
-    const float = normalizeFloatRect(raw.float)
-    if (float) tab.float = float
-    if (raw.floating === true) tab.floating = true
-  }
   if (tab.kind === 'terminal') {
     if (typeof raw.terminalId !== 'string' || raw.terminalId.trim().length === 0) return null
     tab.terminalId = raw.terminalId
@@ -212,6 +205,11 @@ function normalizeTab(input: unknown): WorkspacePaneTab | null {
     )
       return null
     tab.extension = { key, panel }
+  }
+  if (tab.kind === 'artifact') {
+    const artifact = normalizeArtifact(raw.artifact)
+    if (!artifact) return null
+    tab.artifact = artifact
   }
   if (tab.kind === 'diff' && raw.diff && typeof raw.diff === 'object') {
     const focusPath = typeof raw.diff.focusPath === 'string' && raw.diff.focusPath ? raw.diff.focusPath : null
@@ -252,6 +250,31 @@ function normalizeTab(input: unknown): WorkspacePaneTab | null {
 const pairedId = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 200
 
+const MAX_SUBAGENTS_UNDER = 20
+
+/** The artifact that a tab shows, or null for one that names none. */
+function normalizeArtifact(value: unknown): NonNullable<WorkspacePaneTab['artifact']> | null {
+  if (!value || typeof value !== 'object') return null
+  const { rootAgentId, agentId, artifactId, under, asked } = value as Record<string, unknown>
+  if (!pairedId(rootAgentId) || !pairedId(agentId) || !pairedId(artifactId)) return null
+  const { key, version, turnId } = (asked && typeof asked === 'object' ? asked : {}) as Record<string, unknown>
+  return {
+    rootAgentId,
+    under: Array.isArray(under) ? under.filter(pairedId).slice(0, MAX_SUBAGENTS_UNDER) : [],
+    agentId,
+    artifactId,
+    ...(typeof key === 'string'
+      ? {
+          asked: {
+            key,
+            version: Number.isSafeInteger(version) ? (version as number) : null,
+            turnId: typeof turnId === 'string' ? turnId : null,
+          },
+        }
+      : {}),
+  }
+}
+
 /** The chat on a paired machine a Diff tab reads the changes of, or null for one in the wrong shape. */
 function normalizeDiffPaired(value: unknown): NonNullable<NonNullable<WorkspacePaneTab['diff']>['paired']> | null {
   if (!value || typeof value !== 'object') return null
@@ -279,11 +302,10 @@ export function normalizeWorkspacePaneState(input: unknown): WorkspacePaneState 
   const raw = input as Partial<WorkspacePaneState>
   const seenIds = new Set<string>()
   const seenSingletons = new Set<WorkspacePaneTabKind>()
-  const documentTabs = new Map<string, string>()
-  const extensionTabs = new Map<string, string>()
+  const oneTabEach = new Map<string, string>()
   // Where a dropped duplicate's active-ness goes: the tab that survived for the
-  // same file. Falling back to the first tab in the strip would drop the
-  // person somewhere they did not ask to be, on a file they did not name.
+  // same thing. Falling back to the first tab in the strip would drop the
+  // person somewhere they did not ask to be, on one they did not name.
   const replacedBy = new Map<string, string>()
   const tabs: WorkspacePaneTab[] = []
   for (const candidate of Array.isArray(raw.tabs) ? raw.tabs : []) {
@@ -293,23 +315,14 @@ export function normalizeWorkspacePaneState(input: unknown): WorkspacePaneState 
       if (seenSingletons.has(tab.kind)) continue
       seenSingletons.add(tab.kind)
     }
-    if (tab.kind === 'extension') {
-      const key = extensionTabKey(tab)
-      const survivor = extensionTabs.get(key)
+    const shows = shownInOneTab(tab)
+    if (shows !== null) {
+      const survivor = oneTabEach.get(shows)
       if (survivor !== undefined) {
         replacedBy.set(tab.id, survivor)
         continue
       }
-      extensionTabs.set(key, tab.id)
-    }
-    if (tab.kind === 'document') {
-      const key = documentTabKey(tab)
-      const survivor = documentTabs.get(key)
-      if (survivor !== undefined) {
-        replacedBy.set(tab.id, survivor)
-        continue
-      }
-      documentTabs.set(key, tab.id)
+      oneTabEach.set(shows, tab.id)
     }
     seenIds.add(tab.id)
     tabs.push(tab)
@@ -324,30 +337,10 @@ export function normalizeWorkspacePaneState(input: unknown): WorkspacePaneState 
   return {
     open: raw.open === true,
     ...(raw.workSeeded === true ? { workSeeded: true as const } : {}),
+    ...(raw.sideSeeded === true ? { sideSeeded: true as const } : {}),
     activeTabId,
     tabs,
     ...(recentUrls.length > 0 ? { recentUrls } : {}),
-  }
-}
-
-/**
- * A stored float rect, or undefined.
- *
- * Sizes are clamped to the player's own bounds; the POSITION is not clamped
- * here because the window it must fit in is not known at this layer — a rect
- * saved on a wide monitor must survive being read on a laptop, and the pane
- * clamps it against the live card on render.
- */
-function normalizeFloatRect(input: unknown): { x: number; y: number; width: number; height: number } | undefined {
-  if (!input || typeof input !== 'object') return undefined
-  const raw = input as Partial<{ x: number; y: number; width: number; height: number }>
-  const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
-  if (!finite(raw.x) || !finite(raw.y) || !finite(raw.width) || !finite(raw.height)) return undefined
-  return {
-    x: Math.round(raw.x),
-    y: Math.round(raw.y),
-    width: Math.round(Math.min(Math.max(raw.width, FLOAT_MIN_WIDTH), FLOAT_MAX_WIDTH)),
-    height: Math.round(Math.min(Math.max(raw.height, FLOAT_MIN_HEIGHT), FLOAT_MAX_HEIGHT)),
   }
 }
 
@@ -365,7 +358,7 @@ function normalizeRecentUrls(input: unknown): string[] {
 
 /**
  * What is saved of the open tools. Left out is what belongs to this session:
- * the favicon, whether a tab floats or sits in a pop-out window, and in a diff
+ * the favicon, whether a tab sits in a pop-out window, and in a diff
  * what an agent pointed at, the step that was open and a tour. A terminal's
  * shell may have ended by the time that its tab is read back.
  */
@@ -374,8 +367,12 @@ export function partializeWorkspacePaneState(input: unknown): WorkspacePaneState
   if (!record) return undefined
   return {
     ...record,
-    tabs: record.tabs.map(({ faviconUrl: _favicon, floating: _floating, poppedOut: _poppedOut, ...tab }) => {
+    tabs: record.tabs.map(({ faviconUrl: _favicon, poppedOut: _poppedOut, ...tab }) => {
       if (tab.kind === 'terminal') return { ...tab, attachOnly: true }
+      if (tab.artifact) {
+        const { asked: _asked, ...artifact } = tab.artifact
+        return { ...tab, artifact }
+      }
       if (!tab.diff) return tab
       const { reveal: _reveal, kept: _kept, tour: _tour, tourOffer: _offer, ...diff } = tab.diff
       return { ...tab, diff }
@@ -393,6 +390,8 @@ export type WorkspacePaneOpenInput = {
   document?: WorkspacePaneTab['document']
   /** Extension only: the extension and panel to draw. An extension tab is not opened without one. */
   extension?: WorkspacePaneTab['extension']
+  /** Artifact only: which one. An artifact tab is not opened without one. */
+  artifact?: WorkspacePaneTab['artifact']
   // Whether the new (or found) tab becomes the active one and comes forward in
   // the layout. Default true; an agent opening a background tab passes false.
   activate?: boolean
@@ -402,7 +401,8 @@ export interface WorkspacePaneSliceActions {
   /**
    * Open a tab and return its id. A singleton kind (Files, Git, Diff) returns
    * the existing tab, patched with the input, instead of a second copy; a
-   * Document tab does the same per file, and an extension tab per panel. Null
+   * Document tab does the same per file, an extension tab per panel, and an
+   * Artifact tab per artifact. Null
    * for an unknown workspace.
    */
   openPaneTab: (id: WorkspaceId, input: WorkspacePaneOpenInput) => string | null
@@ -414,12 +414,15 @@ export interface WorkspacePaneSliceActions {
   setActivePaneTab: (id: WorkspaceId, tabId: string, options?: { reveal?: boolean }) => void
   updatePaneTab: (id: WorkspaceId, tabId: string, patch: Partial<Omit<WorkspacePaneTab, 'id' | 'kind'>>) => void
   /**
-   * Whether the person keeps the agent's card open over the chat
-   * (chatCardStore.ts), or the right side of a project's chat (projectSide.ts).
+   * Whether the person keeps the right side of the chat open (chatSide.ts).
    */
   setPaneOpen: (id: WorkspaceId, open: boolean) => void
-  /** Give a project's chat its Work tab and show its right side, the first time that the chat is drawn. */
-  seedWorkTab: (id: WorkspaceId) => void
+  /**
+   * Give a chat its Work tab, the first time that the chat is drawn. A
+   * project's right side is shown with it. Any other chat's stays as it is,
+   * unless the chat had tools in view there already (`shown`).
+   */
+  seedWorkTab: (id: WorkspaceId, as: 'project' | 'shown' | 'hidden') => void
   /**
    * The shortcut semantics of the old rail switches, for the singleton kinds.
    * When the kind's tab is on screen in the layout, its tab closes. When the
@@ -429,22 +432,6 @@ export interface WorkspacePaneSliceActions {
   togglePaneKind: (id: WorkspaceId, kind: WorkspacePaneTabKind) => boolean
   /** A browser tab finished loading `url`: remember it, newest first, deduped, capped. */
   notePaneRecentUrl: (id: WorkspaceId, url: string) => void
-  /**
-   * Float a browser tab over the workspace, or dock it back.
-   *
-   * Floating takes the tab out of the layout until it docks again. Docking
-   * puts its tab back and brings it forward.
-   *
-   * The guest is never re-parented — the panel keeps its place in the tree and
-   * is restyled — so neither direction reloads the page.
-   */
-  setPaneTabFloating: (id: WorkspaceId, tabId: string, floating: boolean) => void
-  /**
-   * Put a floating player away without docking it: the tab stops floating and
-   * goes back into the layout without coming forward. The page keeps running
-   * in its layer, so an agent driving it carries on out of sight.
-   */
-  dismissPaneTabFloat: (id: WorkspaceId, tabId: string) => void
   /**
    * Mark tabs as shown in the pop-out window `popOutId`. The tabs stay in the
    * strip; the window mounts their bodies and this pane draws a placeholder.
@@ -490,50 +477,23 @@ function nextActiveAfterClose(tabs: WorkspacePaneTab[], closedIndex: number): st
   return tabs[closedIndex]?.id ?? tabs[closedIndex - 1]?.id ?? null
 }
 
+/**
+ * Closes the artifact that was opened first, of those out of view, so that
+ * another can open in a full side. Whether it closed one. Only an artifact goes:
+ * it is saved, and opens again from its chat. Nothing that a person wrote goes
+ * with it, because a comment is in the message box of the chat that made it,
+ * and one that is still being written is on an artifact in view.
+ */
+function makeRoomForArtifact(id: WorkspaceId, pane: WorkspacePaneState): boolean {
+  const index = pane.tabs.findIndex((tab) => tab.kind === 'artifact' && !isPaneTabOnScreen(id, tab.id))
+  if (index === -1) return false
+  rememberClosedPaneTab(id, pane.tabs[index]!)
+  pane.tabs.splice(index, 1)
+  return true
+}
+
 export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceActions {
   return {
-    setPaneTabFloating: (id, tabId, floating) => {
-      let revealed: string | null = null
-      set((state) => {
-        const ws = chatViewOfWorkspace(state, id)
-        if (!ws) return
-        const pane = paneOf(ws)
-        const tab = pane.tabs.find((candidate) => candidate.id === tabId)
-        // A tab in a pop-out window is already off the pane: it has no
-        // docked panel to restyle into a player.
-        if (!tab || !paneKindFloats(tab.kind) || tab.poppedOut) return
-        if (floating) {
-          tab.floating = true
-          // No rect is fabricated here: the window's size is not known at this
-          // layer, and an absent rect means "the default corner", which the
-          // player resolves against the live viewport.
-          // Only one tab floats at a time: a second player would be a second
-          // window with no way to tell them apart in the pane strip.
-          for (const other of pane.tabs) if (other.id !== tabId) delete other.floating
-        } else {
-          delete tab.floating
-          pane.activeTabId = tabId
-          revealed = tabId
-        }
-        ws.paneState = normalizeWorkspacePaneState(pane)
-      })
-      // Docked again, the tab comes forward in its place in the layout.
-      if (revealed) requestPaneReveal(id, revealed)
-    },
-
-    dismissPaneTabFloat: (id, tabId) =>
-      set((state) => {
-        const ws = chatViewOfWorkspace(state, id)
-        const pane = ws?.paneState
-        const tab = pane?.tabs.find((candidate) => candidate.id === tabId)
-        if (!ws || !pane || !tab?.floating) return
-        delete tab.floating
-        // Docked again, it is the tab the pane shows when it next opens: the
-        // one the person was last watching.
-        pane.activeTabId = tabId
-        ws.paneState = normalizeWorkspacePaneState(pane)
-      }),
-
     popOutPaneTabs: (id, tabIds, popOutId) =>
       set((state) => {
         if (!POP_OUT_ID.test(popOutId)) return
@@ -546,10 +506,6 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
           // A tab already in another window stays there: one tab, one window.
           if (!asked.has(tab.id) || tab.poppedOut) continue
           tab.poppedOut = popOutId
-          // A floating player popped out is no longer floating: the window
-          // is where it shows now, and a float left set would pin the pane
-          // shut the next time the tab docks.
-          delete tab.floating
           marked.add(tab.id)
         }
         if (marked.size === 0) return
@@ -601,15 +557,13 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
         if (!ws) return
         const pane = paneOf(ws)
         const activate = input.activate !== false
+        const shows = shownInOneTab(input)
         const existing = SINGLETON_PANE_TAB_KINDS.has(input.kind)
           ? pane.tabs.find((tab) => tab.kind === input.kind)
-          : input.kind === 'document'
-            ? pane.tabs.find((tab) => tab.kind === 'document' && documentTabKey(tab) === documentTabKey(input))
-            : input.kind === 'extension'
-              ? pane.tabs.find((tab) => tab.kind === 'extension' && extensionTabKey(tab) === extensionTabKey(input))
-              : undefined
+          : pane.tabs.find((tab) => shows !== null && shownInOneTab(tab) === shows)
         if (existing) {
           if (input.title !== undefined) existing.title = input.title
+          if (input.artifact) existing.artifact = input.artifact
           if (input.diff !== undefined) {
             // Retargeting a Diff tab (a Git row, an agent's reveal) says where
             // to look, not "forget the tour": the tour the viewer has open and
@@ -623,9 +577,10 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
           }
           opened = existing.id
         } else {
-          if (pane.tabs.length >= MAX_PANE_TABS) return
           if (input.kind === 'document' && !input.document) return
           if (input.kind === 'extension' && !input.extension) return
+          if (input.kind === 'artifact' && !input.artifact) return
+          if (pane.tabs.length >= MAX_PANE_TABS && !(input.kind === 'artifact' && makeRoomForArtifact(id, pane))) return
           const tab: WorkspacePaneTab = { id: nanoid(8), kind: input.kind }
           if (input.title) tab.title = input.title
           if (input.kind === 'browser' && input.url) tab.url = input.url
@@ -633,6 +588,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
           if (input.kind === 'diff') tab.diff = input.diff ?? { focusPath: null, focusKind: null }
           if (input.kind === 'document' && input.document) tab.document = input.document
           if (input.kind === 'extension' && input.extension) tab.extension = input.extension
+          if (input.kind === 'artifact' && input.artifact) tab.artifact = input.artifact
           pane.tabs.push(tab)
           opened = tab.id
         }
@@ -693,14 +649,15 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
         if (pane.open !== open) pane.open = open
       }),
 
-    seedWorkTab: (id) =>
+    seedWorkTab: (id, as) =>
       set((state) => {
         const ws = chatViewOfWorkspace(state, id)
         if (!ws) return
         const pane = paneOf(ws)
-        if (pane.workSeeded) return
-        pane.workSeeded = true
-        pane.open = true
+        const mark = as === 'project' ? 'workSeeded' : 'sideSeeded'
+        if (pane[mark]) return
+        pane[mark] = true
+        if (as !== 'hidden') pane.open = true
         if (!pane.tabs.some((tab) => tab.kind === 'work') && pane.tabs.length < MAX_PANE_TABS)
           pane.tabs.push({ id: nanoid(8), kind: 'work' })
         pane.activeTabId ??= pane.tabs.at(-1)?.id ?? null

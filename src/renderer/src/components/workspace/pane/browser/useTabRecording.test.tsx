@@ -56,7 +56,7 @@ vi.mock('./browserRecording', async (original) => ({
 
 const { useTabRecording } = await import('./useTabRecording')
 const { BrowserRecordingIndicator } = await import('./BrowserRecordingIndicator')
-const { useRecordingTabsStore } = await import('./recordingTabs')
+const { usePaintingTabsStore } = await import('./paintingTabs')
 
 const sent = {
   started: [] as BrowserRecordingStarted[],
@@ -156,7 +156,7 @@ test("main's start is answered once capture runs; its stop ends it with the last
   ])
   assert.deepEqual(sent.chunks, [['rec-1', 3]])
   assert.deepEqual(
-    useRecordingTabsStore.getState().recordings,
+    usePaintingTabsStore.getState().needed,
     { 'rec-1': { tabId: 't1', workspaceId: 'ws' } },
     'the pane keeps the tab painting while it records',
   )
@@ -164,7 +164,7 @@ test("main's start is answered once capture runs; its stop ends it with the last
   await flush()
   assert.equal(capture.made[0]!.stopped, 1)
   assert.deepEqual(sent.ended, [{ recordingId: 'rec-1', durationMs: 2_000 }])
-  assert.deepEqual(useRecordingTabsStore.getState().recordings, {})
+  assert.deepEqual(usePaintingTabsStore.getState().needed, {})
 })
 
 test('a capture that cannot start says why', async () => {
@@ -174,7 +174,7 @@ test('a capture that cannot start says why', async () => {
   await flush()
   assert.deepEqual(sent.started, [{ recordingId: 'rec-1', ok: false, message: 'Permission denied' }])
   assert.deepEqual(sent.ended, [])
-  assert.deepEqual(useRecordingTabsStore.getState().recordings, {})
+  assert.deepEqual(usePaintingTabsStore.getState().needed, {})
 })
 
 test('a stop that comes while the capture is starting is kept, and ends it as soon as it runs', async () => {

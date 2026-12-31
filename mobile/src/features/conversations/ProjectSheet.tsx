@@ -6,6 +6,7 @@ import type { StudioProjectRoutine } from "../../../../packages/studio-protocol/
 import {
   PROJECT_THREAD_GROUPS,
   projectThreadLine,
+  projectThreadRowLine,
   type MadeInProject,
   type ProjectNow,
   type ProjectThreadGroup,
@@ -75,12 +76,12 @@ export function ProjectSheet({
   const openPullRequest = leaving(onOpenPullRequest);
   const rows = (group: ProjectThreadGroup) =>
     now.groups[group].map((thread) => {
-      const line = projectThreadLine(thread, now.shownOf(thread));
+      const line = projectThreadRowLine(thread);
       return (
         <OutputCard
           key={thread.agentId}
-          label={`${words.openThread(thread.title)}. ${line}`}
-          line={<Text style={group === "waiting" ? styles.waits : null}>{line}</Text>}
+          label={`${words.openThread(thread.title)}. ${projectThreadLine(thread, now.shownOf(thread))}`}
+          line={line ? <Text style={group === "waiting" ? styles.waits : null}>{line}</Text> : null}
           onPress={() => openThread(thread)}
           tile={<CliLogo cli={cliForChatProvider(thread.providerId)} size={iconSize.md} />}
           title={thread.title}

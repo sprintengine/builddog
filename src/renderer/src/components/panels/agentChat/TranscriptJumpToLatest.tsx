@@ -64,7 +64,7 @@ export function TranscriptJumpToLatest({
       size="xs"
       onClick={onJump}
       data-float-control=""
-      className="absolute bottom-full left-[calc((100%-var(--chat-card-reserve,0px))/2)] z-[var(--z-float)] mb-5 -translate-x-1/2 whitespace-nowrap"
+      className="absolute bottom-full left-1/2 z-[var(--z-float)] mb-5 -translate-x-1/2 whitespace-nowrap"
     >
       <ChevronDownIcon className="icon-xs shrink-0" />
       {questionWaiting

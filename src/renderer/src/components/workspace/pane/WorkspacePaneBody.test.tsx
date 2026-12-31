@@ -2,8 +2,7 @@ import assert from 'node:assert/strict'
 
 // Each layer is drawn over its tab's slot in the layout. A layer whose slot is
 // not on screen (another tab is in front of it, or it was never drawn) needs
-// its own mark for the idle-animation pause in assets/index.css. The floating
-// player is on screen wherever its slot is, and must not carry it.
+// its own mark for the idle-animation pause in assets/index.css.
 import { JSDOM } from 'jsdom'
 
 import React, { act } from 'react'
@@ -14,10 +13,6 @@ import type { Workspace, WorkspacePaneTab } from '../../../../../shared/workspac
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import { windowViewsOf, type SeedRecord } from '../../../utils/windowViews.test-helper'
 
-vi.mock('./FloatingPlayer', () => ({
-  FloatingPlayerChrome: () => null,
-  useFloatRect: (tab: WorkspacePaneTab | null) => (tab ? { left: 10, top: 10, width: 320, height: 200 } : null),
-}))
 vi.mock('./browser/BrowserTab', () => ({ BrowserTab: () => React.createElement('div', { 'data-page': '' }) }))
 const managed = vi.hoisted(() => ({ policy: null as unknown }))
 vi.mock('../../../studio/managedPolicy', async (original) => ({
@@ -65,7 +60,7 @@ const tabs: WorkspacePaneTab[] = [
   // A terminal tab with no terminal renders its unavailable note: a real
   // layer, with nothing lazy under it.
   { id: 'docked', kind: 'terminal' } as WorkspacePaneTab,
-  { id: 'player', kind: 'browser', floating: true } as WorkspacePaneTab,
+  { id: 'page', kind: 'browser' } as WorkspacePaneTab,
 ]
 
 // The layout measures its slots with a ResizeObserver, which JSDOM lacks.
@@ -86,10 +81,22 @@ async function layers(): Promise<Map<string, Element>> {
   return new Map([...host.querySelectorAll('[role="tabpanel"]')].map((layer) => [layer.id, layer] as const))
 }
 
-test('a layer whose slot is not on screen marks itself still, and the floating player keeps running', async () => {
+test('a layer whose slot is not on screen marks itself still', async () => {
   const drawn = await layers()
   assert.equal(drawn.get('pane-ws-panel-docked')?.hasAttribute('data-pane-collapsed'), true)
-  assert.equal(drawn.get('pane-ws-panel-player')?.hasAttribute('data-pane-collapsed'), false)
+  assert.equal(drawn.get('pane-ws-panel-page')?.hasAttribute('data-pane-collapsed'), true)
+})
+
+test('a page that was never on screen is drawn all the same, out of view and as wide as a desktop page', async () => {
+  const page = (await layers()).get('pane-ws-panel-page') as HTMLElement
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  assert.ok(page.querySelector('[data-page]'), 'it loads, for the agent that opened it')
+  assert.equal(page.style.transform, 'translateX(-100000px)')
+  assert.equal(page.style.visibility, 'visible')
+  assert.equal(page.style.width, '1280px')
+  assert.equal(page.hasAttribute('inert'), true)
 })
 
 test('a layer whose slot is on screen is drawn over the slot and marks nothing', async () => {
@@ -215,13 +222,13 @@ test('a hidden browser layer is parked outside the window, or under the app whil
 })
 
 test('a browser tab recording behind another stays in place, out of reach', async () => {
-  const { useRecordingTabsStore } = await import('./browser/recordingTabs')
+  const { usePaintingTabsStore } = await import('./browser/paintingTabs')
   const paneTabs = [
     { id: 'front', kind: 'browser' },
     { id: 'recorded', kind: 'browser' },
     { id: 'idle', kind: 'browser' },
   ] as WorkspacePaneTab[]
-  act(() => useRecordingTabsStore.getState().begin('rec-1', 'recorded', 'ws-popped'))
+  act(() => usePaintingTabsStore.getState().begin('rec-1', 'recorded', 'ws-popped'))
   try {
     const body = await renderBody(paneTabs, 'front')
     const recorded = body.querySelector<HTMLElement>('#pane-ws-popped-panel-recorded')!
@@ -232,10 +239,10 @@ test('a browser tab recording behind another stays in place, out of reach', asyn
     assert.equal(recorded.getAttribute('aria-hidden'), 'true')
     assert.equal(idle.style.transform, 'translateX(-100000px)')
 
-    act(() => useRecordingTabsStore.getState().end('rec-1'))
+    act(() => usePaintingTabsStore.getState().end('rec-1'))
     assert.equal(recorded.style.transform, 'translateX(-100000px)', 'parked again once the recording ends')
   } finally {
-    act(() => useRecordingTabsStore.getState().end('rec-1'))
+    act(() => usePaintingTabsStore.getState().end('rec-1'))
   }
 })
 
@@ -283,7 +290,7 @@ test('reordering the tabs leaves every layer where it is in the tree', async () 
 
 test('a browser tab from before a policy turned the browser off loads no page and says so', async () => {
   const pageOf = async () => {
-    const layer = (await layers()).get('pane-ws-panel-player')!
+    const layer = (await layers()).get('pane-ws-panel-page')!
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
     })

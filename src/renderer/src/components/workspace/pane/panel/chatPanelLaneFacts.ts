@@ -7,8 +7,7 @@ import { copy } from '../../../../../../shared/copy'
  * of that chat's transcript, with no record or session of its own, so nothing
  * that chat measures of itself is said of the lane. What stays is what they
  * truly share: where it runs, and the checkout and its pull requests. The chat's
- * changes and servers go, a preset it cannot set says whose it is, and what it
- * spent is its own number.
+ * changes and servers go, and what it spent is its own number.
  */
 export function laneFacts(
   chat: ChatPanelFacts,
@@ -22,8 +21,6 @@ export function laneFacts(
     changes: null,
     createPullRequest: null,
     localServers: null,
-    permissions: null,
-    permissionLabel: chat.permissionLabel ? copy.workspace.pane.panel.chatPanelLaneFacts.setByItsParent : null,
     tokens: lane?.tokens ?? null,
   }
 }

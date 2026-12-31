@@ -14,7 +14,7 @@
 import { paneSpellingOf } from '../../../../shared/machine-spelling'
 import { withoutStudioNoticePrefix } from '../../../../shared/studio-notice'
 import { limitResetSendAt } from '../../../../shared/scheduled-messages'
-import React, { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { primaryPullRequest, type BranchPullRequest } from '../../../../shared/git/pull-request'
 import type { StudioLocalServer } from '../../../../../packages/studio-protocol/src/public'
@@ -114,7 +114,6 @@ import {
   usePermissionMenuShortcut,
   usePermissionModeOptions,
 } from '../workspace/agentComposer/spawnFooter'
-import type { PermissionModeOption } from '../workspace/agentComposer/agentSpawnShared'
 import { labelForCliRuntime } from '../workspace/newWorkspace/cliRuntimeOptions'
 import {
   PRESET_CHIP_LABEL,
@@ -162,7 +161,7 @@ import {
   rememberConversationScroll,
   setConversationDisclosures,
 } from './agentChat/conversationViewState'
-import { uncoverProjectChat } from '../workspace/pane/projectSide'
+import { giveChatItsPlace } from '../workspace/pane/chatSide'
 import {
   openSubagentView,
   uncoverChat,
@@ -227,7 +226,7 @@ import { ContextComposerButton, type ContextBreakdownSource } from './agentChat/
 import { useConversationStripFacts } from './agentChat/conversationStripFacts'
 import { usePublishChatChanges } from './agentChat/chatActivityStore'
 import { SubagentWork } from './agentChat/subagentWork'
-import { usePublishChatPanelFacts, type ChatPanelPermissions } from './agentChat/chatPanelStore'
+import { usePublishChatPanelFacts } from './agentChat/chatPanelStore'
 import { localServerShareOf, type LocalServersElsewhere } from '../workspace/LocalServersMenu'
 import { shortMachineName } from '../remote/machineRowModel'
 import { machineNameOf } from '../../../../shared/machine-identity'
@@ -256,14 +255,8 @@ import { MAX_DRAFT_CHARS } from './agentChat/draftStore'
 import { useTurnNavigation } from './agentChat/turnNavigation'
 import { TimelineMinimap } from './agentChat/TimelineMinimap'
 import { TranscriptJumpToLatest } from './agentChat/TranscriptJumpToLatest'
-import {
-  QUOTE_SELECTION_COMMAND,
-  QuoteSelectionToolbar,
-  insertQuoteIntoDraft,
-  quoteSelectionInto,
-  type SelectionAnchor,
-  type SelectionCitation,
-} from './agentChat/quoteSelection'
+import { insertQuoteIntoDraft, quoteSelectionInto } from './agentChat/quoteSelection'
+import { QuoteSelectionBox, type QuoteBoxHandle, type WordsToQuote } from './agentChat/quoteBox'
 import {
   defangQuoteSyntax,
   normaliseLineBreaks,
@@ -271,21 +264,10 @@ import {
   quoteAsMarkdown,
 } from '../../../../shared/chat-quotes'
 import { openUrlInPane } from '../workspace/pane/browser/openInPane'
-import { useChatQuotes } from './agentChat/useChatQuotes'
+import { sayQuoteTooLong, useChatQuotes } from './agentChat/useChatQuotes'
 import { ChatQuoteActionsProvider } from './agentChat/chatQuotes'
 import { VisualCommentsProvider } from './agentChat/visualCommentStore'
-import {
-  ArtifactOwnerContext,
-  handOver,
-  heldByArtifact,
-  InArtifactContext,
-  lendResident,
-  lendToArtifacts,
-  NoChatBeside,
-  takeHandedOver,
-  useHeldByArtifact,
-  type PickedSendTime,
-} from './agentChat/artifacts/openArtifact'
+import { ArtifactOwnerContext, lendToArtifacts, NoChatForArtifacts } from './agentChat/artifacts/openArtifact'
 import {
   forwardPasteToComposer,
   isEditableElement,
@@ -325,7 +307,6 @@ import { errorMessage } from '../../../../shared/errors'
 import { settleDisclosureResize, useStickToBottom } from './agentChat/useStickToBottom'
 import {
   END_FOLLOW_TRIGGERS,
-  CARD_CLEAR_CLASS,
   FLOAT_CLEAR_BOTTOM_CLASS,
   sentMessageFallsInView,
   sentMessageRestOffset,
@@ -495,6 +476,7 @@ import {
   SIDE_QUESTION_COMMAND,
   DICTATE_COMMAND,
   type ChatQuoteMemory,
+  type MountedChatView,
 } from './agentChat/mountedChatViews'
 import { useChatFind, type ChatFind } from './agentChat/useChatFind'
 import { FindBar } from '../find/FindBar'
@@ -591,14 +573,7 @@ const NO_MODES: readonly string[] = []
  * off its environment's list (`useListedChat`).
  */
 export default function AgentChatView({ workspaceId, agentId, chat }: Props & { chat: PaneChat }) {
-  const inArtifact = useContext(InArtifactContext)
-  const held = useHeldByArtifact(chat, agentId)
   const owner = useMemo(() => ({ workspaceId, rootAgentId: agentId, chat }), [workspaceId, agentId, chat])
-  const resident = useResidentChat()
-  const lent = held && !inArtifact ? resident : null
-  useEffect(() => (lent ? lendResident(lent) : undefined), [lent])
-  // An open artifact of this chat draws the chat beside itself, and a chat is drawn once (openArtifact.ts).
-  if (held && !inArtifact) return <ChatShell>{null}</ChatShell>
   return (
     <ArtifactOwnerContext.Provider value={owner}>
       {chat.listed && chat.environment ? (
@@ -658,7 +633,7 @@ function RecordChat({ workspaceId, agentId, machineName }: Props & { machineName
   if (!binding)
     return (
       <ChatShell>
-        <NoChatBeside />
+        <NoChatForArtifacts workspaceId={workspaceId} agentId={agentId} />
         <InlineNotice noAction="nothing-helps" tone="error" className="mx-3 my-2">
           {appCopy.panels.agentChatView.thisAgentHasNoConversation}
         </InlineNotice>
@@ -724,6 +699,7 @@ function ListedChatView(input: ListedChatInput): React.JSX.Element {
             <ListedSubagentChat workspaceId={workspaceId} row={row} parentChat={chat} {...layer} />
           ) : (
             <NestedSubagentChat workspaceId={workspaceId} {...layer}>
+              <NoChatForArtifacts workspaceId={workspaceId} agentId={layer.agentId} />
               <SubagentGone
                 words={appCopy.panels.agentChatView.noLongerListsThisSubagent(machineName)}
                 onBack={layer.onBack}
@@ -794,7 +770,14 @@ function ListedSubagentChat({
             subagent={{ row, parentAgentId, parentName, onGoToParent }}
           />
         ) : elsewhere ? (
-          <ThreadOutOfReach row={row} place={elsewhere} />
+          <>
+            <NoChatForArtifacts
+              workspaceId={workspaceId}
+              agentId={agentId}
+              why={appCopy.panels.agentChat.artifacts.machineAway}
+            />
+            <ThreadOutOfReach row={row} place={elsewhere} />
+          </>
         ) : null}
       </div>
     </>
@@ -810,7 +793,6 @@ function ThreadOutOfReach({ row, place }: { row: MeshSubagent; place: Conversati
       data-thread-out-of-reach=""
       className="flex h-full flex-col items-center justify-center gap-1 p-6 text-center text-meta text-[color:var(--text-muted)]"
     >
-      <NoChatBeside />
       {place.chatId ? (
         <>
           <p className="max-w-[44ch] font-medium text-[color:var(--text-default)]">
@@ -886,6 +868,7 @@ function LocalSubagentChat({
       <NestedSubagentChat
         {...{ workspaceId, agentId, parentAgentId, parentName, crumbs, active, kept, onCrumb, onBack, onGoToParent }}
       >
+        <NoChatForArtifacts workspaceId={workspaceId} agentId={agentId} />
         <SubagentGone words={appCopy.panels.agentChatView.subagentGone} onBack={onBack} />
       </NestedSubagentChat>
     )
@@ -1244,7 +1227,7 @@ function ConversationChatBodyAt({
   // instead: main keeps it and sends it into this chat at that time, whether
   // or not this view is open then. `atLimitReset` says that the time picked is
   // when the usage limit resets.
-  const [sendTime, setSendTime] = useState<PickedSendTime | null>(null)
+  const [sendTime, setSendTime] = useState<{ at: number; atLimitReset: boolean } | null>(null)
   const sendAt = sendTime?.at ?? null
   const sendAtLimit = sendTime?.atLimitReset ?? false
   const setSendAt = useCallback(
@@ -1259,15 +1242,6 @@ function ConversationChatBodyAt({
   // it is read first.
   useEffect(() => {
     const left = takeQueued()
-    // Between its own place and beside an open artifact, the chat was never closed: it goes on as it was.
-    const handed = address ? takeHandedOver(address, agentId) : null
-    if (handed) {
-      setAttachments((current) => [...handed.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
-      setQueuedTurns((current) => [...handed.queuedTurns, ...current])
-      setQueueHeld(handed.queueHeld)
-      setSendTime(handed.sendTime)
-      return
-    }
     if (!left.length) return
     const picturesNotKept = left.reduce((count, turn) => count + turn.picturesNotKept, 0)
     if (left.length > 1) {
@@ -1296,15 +1270,7 @@ function ConversationChatBodyAt({
       title: appCopy.panels.agentChatView.yourQueuedMessageWasNot,
       description: appCopy.panels.agentChatView.itSBackInThe(picturesNotKept),
     })
-  }, [address, agentId, takeQueued, setDraft, setDraftMetadata])
-  const inArtifact = useContext(InArtifactContext)
-  const owner = useContext(ArtifactOwnerContext)
-  const handingOverRef = useRef<() => void>(() => undefined)
-  handingOverRef.current = () => {
-    if (address && (inArtifact || (owner && heldByArtifact(owner.chat, owner.rootAgentId))))
-      handOver(address, agentId, { attachments, queuedTurns, queueHeld, sendTime })
-  }
-  useEffect(() => () => handingOverRef.current(), [])
+  }, [takeQueued, setDraft, setDraftMetadata])
   // The queue lives in this view, and is kept in the draft store beside it,
   // so that a message waiting for a machine that is away is not lost with
   // the view (`QueuedComposerTurn`).
@@ -1874,7 +1840,7 @@ function ConversationChatBodyAt({
         if (!stackScope) return
         uncoverChat(stackScope.workspaceId, stackScope.rootAgentId)
         // A project's own chat, and not a thread in the side that covers it.
-        if (!stackDepth) uncoverProjectChat(stackScope.workspaceId)
+        if (!stackDepth) giveChatItsPlace(stackScope.workspaceId)
       },
       openFolds: (ids) => setConversationDisclosures(conversationKey, ids, true),
       openLane: stackScope
@@ -4096,10 +4062,10 @@ function ConversationChatBodyAt({
   // Declared below; read through a ref by the window's hand-offs (mountedChatViews).
   const quoteIntoComposerRef = useRef<(markdown: string) => void>(() => undefined)
   const quoteIntoComposer = useCallback(
-    (markdown: string) => {
+    (markdown: string, comment = '') => {
       const field = composerRef.current
       setDraft((current) => {
-        const next = insertQuoteIntoDraft(current, markdown, field?.selectionEnd ?? current.length)
+        const next = insertQuoteIntoDraft(current, markdown, field?.selectionEnd ?? current.length, comment)
         pendingCaretRef.current = next.caret
         return next.text
       })
@@ -4145,7 +4111,19 @@ function ConversationChatBodyAt({
   // this client, so the chip and the mark survive the wire. Any other keeps the
   // blockquote: an older release would hand its agent the address, and the
   // message would come back as words (docs/compatibility.md).
-  const citeIntoComposer = transport.capabilities.quotes ? chatQuotes.cite : undefined
+  const { quote: quotePassage, sendNext } = chatQuotes
+  const citesPassages = transport.capabilities.quotes
+  // Selected words, with what was written on them in the box under them.
+  const quoteBoxRef = useRef<QuoteBoxHandle | null>(null)
+  const quoteWords = useCallback(
+    (quote: WordsToQuote, comment: string, send: boolean): boolean => {
+      if (quote.kind === 'cite' && citesPassages) return quotePassage(quote.citation, comment, send)
+      if (send) sendNext()
+      quoteIntoComposer(quote.kind === 'cite' ? quoteAsMarkdown(quote.citation.quote) : quote.markdown, comment)
+      return true
+    },
+    [citesPassages, quotePassage, sendNext, quoteIntoComposer],
+  )
   // A comment on a mock-up, diagram or picture, made in the viewer it opens in,
   // travels as a quote does, so a chat offers the two together: not where the
   // composer is closed, since what is written there could not be sent.
@@ -4159,22 +4137,24 @@ function ConversationChatBodyAt({
     nextNumber: chatQuotes.nextNumber(),
     browserQuotes: transport.capabilities.browserQuotes,
   })
-  const insertPageQuoteRef = useRef<(citation: SelectionCitation, anchor: SelectionAnchor | null) => void>(
-    () => undefined,
-  )
-  insertPageQuoteRef.current = (citation, anchor) => {
+  const insertPageQuoteRef = useRef<NonNullable<MountedChatView['insertPageQuote']>>(() => false)
+  insertPageQuoteRef.current = (citation, anchor, written) => {
+    const comment = written?.comment ?? ''
     if (!transport.capabilities.browserQuotes || !citation.page) {
-      quoteIntoComposer(
-        citation.page
-          ? pageQuoteAsMarkdown({ quote: citation.quote, comment: '', page: citation.page })
-          : citation.quote,
-      )
+      const quote = citation.page
+        ? pageQuoteAsMarkdown({ quote: citation.quote, comment, page: citation.page })
+        : citation.quote
+      if (draft.length + quote.length + 4 > MAX_DRAFT_CHARS) return sayQuoteTooLong(false)
+      quoteIntoComposer(quote)
+      if (written?.send) sendNext()
       composerRef.current?.focus()
-      return
+      return true
     }
+    if (written) return quotePassage(citation, comment, written.send)
+    // Nothing is written on it yet, so a refusal here loses no words.
     if (anchor) {
       chatQuotes.cite(citation, anchor)
-      return
+      return true
     }
     // Handed over with no box on screen (from a browser tab in a window of its
     // own): the editor opens over the composer.
@@ -4186,6 +4166,7 @@ function ConversationChatBodyAt({
         { above: true },
       )
     else chatQuotes.cite(citation, { left: 0, right: 0, top: 0, bottom: 0 })
+    return true
   }
   // An extension's text (chatDelivery.ts): the same chip, or a blockquote for a
   // machine that does not read a quote's token.
@@ -4241,7 +4222,17 @@ function ConversationChatBodyAt({
   quoteSelectionRef.current = () => {
     const transcript = transcriptRef.current
     if (!transcript || composerInputDisabled) return false
-    return quoteSelectionInto(transcript, document.getSelection(), quoteIntoComposer, citeIntoComposer)
+    // With the box open the words are what it holds: the selection ends as it takes the keyboard.
+    if (quoteBoxRef.current) {
+      quoteBoxRef.current.quote()
+      return true
+    }
+    return quoteSelectionInto(
+      transcript,
+      document.getSelection(),
+      quoteIntoComposer,
+      citesPassages ? (citation) => void quotePassage(citation, '', false) : undefined,
+    )
   }
   // Restart agent session (`chat.restartSession`): the chat's server ends the
   // agent's session (`conversation.restartSession`), keeping the conversation,
@@ -4428,7 +4419,7 @@ function ConversationChatBodyAt({
           composerRef.current?.focus()
         },
         insertExtensionQuote: (text) => insertExtensionQuoteRef.current(text),
-        insertPageQuote: (citation, anchor) => insertPageQuoteRef.current(citation, anchor),
+        insertPageQuote: (citation, anchor, written) => insertPageQuoteRef.current(citation, anchor, written),
         quoteMemory: () => quoteMemoryRef.current(),
         restartSession: () => void restartSessionRef.current(),
         openFind: openChatFind,
@@ -4456,9 +4447,9 @@ function ConversationChatBodyAt({
       }),
     [workspaceId, agentId, stepTurn, openChatFind, takeTyping, takeWords, takePaste, exportable, exportsFromView],
   )
-  const [modelPickerShortcutLabel, dictationShortcutLabel, sideQuestionShortcutLabel, quoteShortcutLabel] = useMemo(
+  const [modelPickerShortcutLabel, dictationShortcutLabel, sideQuestionShortcutLabel] = useMemo(
     () =>
-      [MODEL_PICKER_TOGGLE_COMMAND, DICTATE_COMMAND, SIDE_QUESTION_COMMAND, QUOTE_SELECTION_COMMAND].map((command) =>
+      [MODEL_PICKER_TOGGLE_COMMAND, DICTATE_COMMAND, SIDE_QUESTION_COMMAND].map((command) =>
         getEffectiveKeybindingLabel(command, keybindingSettings, keyPlatform),
       ),
     [keybindingSettings, keyPlatform],
@@ -5596,7 +5587,7 @@ function ConversationChatBodyAt({
     listed: binding.listed ?? null,
   })
   // ── What the agent changed ───────────────────────────────────────────────
-  // Published for the agent's card, whose Changes row counts what the strip
+  // Published for the Work tab, whose Changes row counts what the strip
   // counts, so the two never disagree.
   usePublishChatChanges({
     workspaceId,
@@ -6319,47 +6310,16 @@ function ConversationChatBodyAt({
     () => ({ minimised: trayMinimised, onChange: setTrayMinimised }),
     [trayMinimised, setTrayMinimised],
   )
-  // ── What the agent's card says about this chat ──────────────────────────
-  // Published rather than drawn here: the panel stands beside the chat. Each
+  // ── What the Work tab says about this chat ──────────────────────────────
+  // Published rather than drawn here: the tab stands beside the chat. Each
   // field holds still from render to render unless it changed, so a streamed
   // token wakes nothing over there.
-  const changePermissionPresetRef = useRef(changePermissionPreset)
-  changePermissionPresetRef.current = changePermissionPreset
-  const selectPanelPermission = useCallback(
-    (next: PermissionModeOption) => void changePermissionPresetRef.current(next.value, next.mode),
-    [],
-  )
-  const permissionRefusalsKey = JSON.stringify(permissionDisabledReasons ?? null)
-  const panelPermissions = useMemo<ChatPanelPermissions | null>(
-    () =>
-      chatCli && permissionsEditable
-        ? {
-            options: permissionOptions,
-            preset: permissionPreset,
-            mode: permissionMode,
-            disabled: permissionChanging,
-            disabledReasons: JSON.parse(permissionRefusalsKey) ?? undefined,
-            onSelect: selectPanelPermission,
-          }
-        : null,
-    [
-      chatCli,
-      permissionsEditable,
-      permissionOptions,
-      permissionPreset,
-      permissionMode,
-      permissionChanging,
-      permissionRefusalsKey,
-      selectPanelPermission,
-    ],
-  )
   usePublishChatPanelFacts(workspaceId, agentId, {
     name: label,
     cli: chatCli,
     harnessLabel: chatCli ? labelForCliRuntime(chatCli) : assistantName,
     modelLabel: currentModelLabel,
     machine: stripFacts.machine,
-    environmentLabel: environment.label,
     project: chatProject,
     branch: stripFacts.branch,
     changes: stripFacts.changes,
@@ -6367,8 +6327,6 @@ function ConversationChatBodyAt({
     ...(unwatch ? { onStopWatchingPullRequest: stopWatchingPullRequest } : {}),
     createPullRequest,
     localServers: stripLocalServers,
-    permissions: panelPermissions,
-    permissionLabel: chatCli ? agentPermissionChipLabel(permissionOptions, permissionPreset, permissionMode) : null,
   })
   // What this chat's agent made is read, and commented on, through its view.
   const artifactFolder = workspaceRoot ?? ''
@@ -6486,7 +6444,7 @@ function ConversationChatBodyAt({
                   // first message; a chat with none yet only says so.
                   <div
                     data-chat-empty=""
-                    className={`flex h-full items-center justify-center ${CARD_CLEAR_CLASS} ${FLOAT_CLEAR_BOTTOM_CLASS}`}
+                    className={`flex h-full items-center justify-center ${FLOAT_CLEAR_BOTTOM_CLASS}`}
                   >
                     <p className="max-w-[280px] text-center text-meta leading-5 text-[color:var(--text-muted)]">
                       {/* Opened while its machine is away: nothing of it was ever read, which is not an empty chat. */}
@@ -6613,13 +6571,12 @@ function ConversationChatBodyAt({
                 />
               )}
               {minimap}
-              <QuoteSelectionToolbar
+              <QuoteSelectionBox
                 rootRef={transcriptRef}
+                boxRef={quoteBoxRef}
                 // A chat nobody can see has no selection to offer a quote for.
                 enabled={!composerInputDisabled && viewActive}
-                shortcut={quoteShortcutLabel}
-                onQuote={quoteIntoComposer}
-                onCite={citeIntoComposer}
+                onQuote={quoteWords}
               />
               {chatQuotes.highlights}
               {chatQuotes.editor}
@@ -6998,8 +6955,6 @@ function ConversationChatBodyAt({
               ) : null}
               {transferring ? <ChatTransferBar chat={transferChat} title={label} transfer={transfer} /> : null}
               <div
-                // The floating browser player parks clear of this box
-                // (FloatingPlayer.clearOfComposer).
                 data-chat-composer=""
                 className={`relative transition-colors ${COMPOSER_SURFACE_CLASS} ${FOCUS_RING_WITHIN_EDITOR_CLASS} ${
                   dropActive ? 'border-[color:var(--accent-primary)]' : 'border-[color:var(--border-default)]'

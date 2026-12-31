@@ -6,7 +6,7 @@ import { windowViewsOf, type SeedRecord } from '../../utils/windowViews.test-hel
 import { swapLayout } from '../../utils/modelRegistry'
 import { selectChatViewOfWorkspace } from '../../store/windowChatViews'
 import { savedLayoutWithAgentTab } from './pane/agentTabLayout.test-helper'
-import { readChatCard } from './pane/panel/chatCardStore'
+import { readChatSide } from './pane/chatSide'
 
 test('WorkspaceLayout.layoutSwap: a new arrangement swapped in keeps the body of each tab that it still has', async () => {
   // A template applied to an open chat swaps the whole layout. A tab that the
@@ -160,7 +160,7 @@ test('WorkspaceLayout.layoutSwap: a new arrangement swapped in keeps the body of
               activeTabId: 'files',
               tabs: [
                 { id: 'files', kind: 'files' },
-                { id: 'shell', kind: 'terminal' },
+                { id: 'shell', kind: 'terminal', terminalId: 'shell-1' },
               ],
             },
           },
@@ -174,21 +174,24 @@ test('WorkspaceLayout.layoutSwap: a new arrangement swapped in keeps the body of
     assert.ok(!saved.includes('"id":"right"'), 'and without its strip')
     for (const id of ['chat', 'file', 'pane-files', 'pane-shell'])
       assert.ok(saved.includes(`"id":"${id}"`), `${id} is still open`)
-    assert.equal(container.querySelectorAll('.flexlayout__tabset').length, 3, 'three strips are drawn, none empty')
+    assert.equal(
+      container.querySelectorAll('.flexlayout__tabset').length,
+      4,
+      'a strip for the Work tab is drawn beside them, and none is empty',
+    )
 
-    // A press on the chat's pill opens the agent's card, and a second puts it away.
+    // A press on the chat's pill shows the right side, and a second hides it.
     const pill = container.querySelector('[data-tab-pill="chat"]')
     assert.ok(pill, 'the chat has the pill')
     const press = () =>
       act(() => {
         pill.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }))
       })
-    assert.equal(readChatCard('w2').agentId, 'chat')
-    assert.equal(readChatCard('w2').shown, false)
+    assert.equal(readChatSide('w2')?.shown, false)
     press()
-    assert.equal(readChatCard('w2').shown, true)
+    assert.equal(readChatSide('w2')?.shown, true)
     press()
-    assert.equal(readChatCard('w2').shown, false)
+    assert.equal(readChatSide('w2')?.shown, false)
   } finally {
     act(() => root.unmount())
   }

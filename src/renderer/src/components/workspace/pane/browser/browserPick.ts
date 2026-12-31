@@ -1,3 +1,4 @@
+import type { QuoteKey } from '../../../../../../shared/quote-key'
 import {
   BROWSER_MAX_OUTER_HTML,
   BROWSER_SELECTION_MAX_TEXT,
@@ -169,6 +170,13 @@ export function normalizePageSelection(input: unknown): BrowserPageSelection | n
   return { url, title: cappedString(raw.title, MAX_TITLE) ?? '', text, ...place }
 }
 
+/** A key that the guest kept from the page for the comment box, or null when it is not that. */
+export function normalizeQuoteKey(input: unknown): QuoteKey | null {
+  if (input === 'quote' || input === 'close') return input
+  const text = input && typeof input === 'object' ? (input as { text?: unknown }).text : undefined
+  return typeof text === 'string' && [...text].length <= 1 ? { text } : null
+}
+
 /** Where the page says its selection sits now, re-typed, or null when it is malformed. */
 export function normalizeSelectionPlace(input: unknown): BrowserSelectionPlace | null {
   if (!input || typeof input !== 'object') return null
@@ -193,7 +201,7 @@ export function normalizeSelectionPlace(input: unknown): BrowserSelectionPlace |
 /**
  * A box in the guest's viewport, in the host window's coordinates: the guest
  * is drawn into `frame` (its <webview>'s box on screen, after any device
- * frame's scale or the miniature's), and `viewport` is the guest's own size
+ * frame's scale), and `viewport` is the guest's own size
  * in its CSS px, so the ratio between the two covers every zoom at once.
  */
 export function guestBoxOnScreen(

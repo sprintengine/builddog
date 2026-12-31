@@ -146,7 +146,7 @@ async function mountPanel({
   const { createRoot } = await import('react-dom/client')
   const { useWorkspaceStore } = await import('../../../../store/workspaceStore')
   const { SubagentChatHost } = await import('../../../panels/agentChat/SubagentChatHost')
-  const { ChatPanel } = await import('./ChatPanel')
+  const { WorkHome } = await import('./WorkHome')
   const { resetSubagentViews } = await import('../../../panels/agentChat/subagentViewStack')
   useWorkspaceStore.setState({
     workspaces: [
@@ -190,14 +190,15 @@ async function mountPanel({
           children: createElement('p', null, 'The main chat'),
         }),
       ),
-      createElement(ChatPanel, {
+      createElement(WorkHome, {
         workspaceId: 'workspace',
-        agentId: onScreen ? rootAgentId : null,
+        rootAgentId: onScreen ? rootAgentId : '',
+        shows: true,
       }),
     )
   await act(async () => root.render(tree()))
   await settleStudio(act)
-  const panel = () => host.querySelector<HTMLElement>('[data-chat-panel]')!
+  const panel = () => host.querySelector<HTMLElement>('[data-work-home]')!
   return {
     host,
     act,
@@ -209,7 +210,10 @@ async function mountPanel({
     row: (name: string) =>
       [...panel().querySelectorAll<HTMLElement>('[data-panel-row]')].find((item) => item.textContent?.startsWith(name)),
     names: () =>
-      [...panel().querySelectorAll<HTMLElement>('[data-panel-row]')].map((item) => item.getAttribute('aria-label')),
+      // A sub-agent's says how it is after its name.
+      [...panel().querySelectorAll<HTMLElement>('[data-panel-row]')].map(
+        (item) => item.getAttribute('aria-label')?.split('. ')[0],
+      ),
     async deliver(events: ConversationEvent[]) {
       await act(async () => {
         frames.at(-1)?.({ type: 'snapshot', page: { events, hasMore: false, beforeCursor: null } })
@@ -290,7 +294,8 @@ test('the chat’s direct children are listed working first, with live status wo
     await tab.act(() => pause(500))
     expect(tab.names().slice(0, 2)).toEqual(['Find the router', 'Plan the migration'])
     expect(tab.row('Find the router')?.textContent).toContain('Working')
-    expect(tab.row('Plan the migration')?.textContent).toContain('Done')
+    // One that is done says so to a screen reader only: its row is its name.
+    expect(tab.row('Plan the migration')?.getAttribute('aria-label')).toContain('Done')
     expect(tab.panel().textContent).not.toContain('Read the routes')
   } finally {
     await tab.unmount()
@@ -302,7 +307,6 @@ test('the panel follows a lane: its head, the way back, and only its children, a
   try {
     await chatSays(tab, 'agent', {
       name: 'Router work',
-      permissionLabel: 'Auto',
       changes: { added: 105, removed: 12, phrase: '3 files added' },
     })
     await tab.deliver([...transcript, ...nested()])
@@ -340,7 +344,6 @@ test('a lane has no record of its own, so nothing the chat measured is said of i
   try {
     await chatSays(tab, 'agent', {
       name: 'Router work',
-      permissionLabel: 'Auto',
       changes: { added: 105, removed: 12, phrase: '3 files added' },
     })
     await tab.deliver(transcript)
@@ -349,7 +352,6 @@ test('a lane has no record of its own, so nothing the chat measured is said of i
     await tab.act(async () => tab.row('Find the router')!.click())
     await tab.act(() => pause(500))
     expect(tab.row('Changes')?.textContent, 'the chat’s changes are not the lane’s').not.toContain('105')
-    expect(tab.row('Permissions')?.textContent).toContain('Set by its parent')
     expect(tab.row('Tokens')?.textContent, 'what it spent is its own').toContain('9')
   } finally {
     await tab.unmount()
@@ -379,7 +381,7 @@ const someoneElses = {
   subagentOf: { agentId: 'agent-second', startedAt: 3_000, task: 'Something else' },
 }
 
-test('Studio sub-agents are listed beside lanes, with their harness’s mark and a Read-only badge, and no other chat’s', async () => {
+test('Studio sub-agents are listed beside lanes, with their harness’s mark and what they may do, and no other chat’s', async () => {
   const tab = await mountPanel({
     subagents: { 'agent-reviewer': reviewer, 'agent-failed': failedReviewer, 'agent-other': someoneElses },
   })
@@ -388,8 +390,8 @@ test('Studio sub-agents are listed beside lanes, with their harness’s mark and
     await tab.act(() => pause(500))
     const text = tab.panel().textContent ?? ''
     expect(text).toContain('Cursor · muse-wonder-1.0')
-    expect(text).toContain('Read-only')
-    expect(text).toContain('Done in 1m 30s')
+    expect(tab.row('Cursor')?.getAttribute('aria-label')).toContain('Read-only')
+    expect(text).not.toContain('Done in')
     expect(text).toContain('Failed after 10s')
     expect(text).not.toContain('Not this chat’s')
     expect(tab.row('Cursor')?.querySelector('svg')).not.toBeNull()
@@ -554,7 +556,7 @@ test('a chat on a paired machine lists the sub-agents that machine names, live, 
     await chat.deliver(transcript)
     const text = tab.panel().textContent ?? ''
     expect(text).toContain('Cursor · grok-4.7')
-    expect(text).toContain('Read-only')
+    expect(tab.row('Cursor')?.getAttribute('aria-label')).toContain('Read-only')
     expect(text).toContain('Needs you')
     expect(text).toContain('Find the router')
     expect(tab.names()[0], 'a sub-agent waiting on the person is at the top').toBe('Cursor · grok-4.7')

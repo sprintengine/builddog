@@ -110,9 +110,7 @@ The order is the argument, and it is fixed:
   inside the viewport on both axes. The clamp bounds height as well as
   position: a surface taller than the viewport is capped to it and scrolls
   its content, so the last rows of a long menu are never off-screen. The gap
-  between trigger and surface is `4px`. A trigger that is the last thing in a
-  card names the card (`clearOf`), and the gap is measured from the card's edge
-  instead, so the surface never lies half over the card it was opened from.
+  between trigger and surface is `4px`.
 - `.ds-popover--pointer` — coordinate-anchored instead of trigger-anchored:
   opens at a viewport point (a right-click, a text caret, a drop location) and
   clamps inside the viewport. It sits at `z.menu`, one layer above the

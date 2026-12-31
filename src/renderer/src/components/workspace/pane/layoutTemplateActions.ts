@@ -123,7 +123,8 @@ function swapPlanOf(
   }
   // A template says nothing of a project's Work tab, which goes back to its place beside the chat.
   const closing = tabs.filter(
-    (tab) => !kept.has(tab.id) && !tab.poppedOut && tab.kind !== 'document' && tab.kind !== 'work',
+    (tab) =>
+      !kept.has(tab.id) && !tab.poppedOut && tab.kind !== 'document' && tab.kind !== 'artifact' && tab.kind !== 'work',
   )
   return { keptFor, closing }
 }

@@ -445,14 +445,6 @@ export type AppSettings = {
   /** How many quiet days settle a chat with Auto-settle on (Settings ▸ Settled chats), 1 to 90. */
   autoSettleAfterDays: number
   /**
-   * Float the pane's browser over the workspace when an agent opens or drives
-   * a page while the pane is closed, so the person sees what it is doing
-   * without giving up the chat's width. On by default. Off, an agent's
-   * `browser.open` opens the pane, as it did before the player existed, and
-   * driving a tab in a closed pane shows nothing.
-   */
-  browserAutoFloatAgentPreview: boolean
-  /**
    * Where each kind of tool tab was last docked in a chat's layout (Files on
    * the left, the terminal along the bottom, and so on), learnt from where the
    * person drags them. A tool opened in any chat goes to the same place. A
@@ -663,7 +655,7 @@ export const CONVERSATION_ONLY_LAYOUT_TEMPLATE_ID = 'conversation-only'
 export type PaneDockKind = WorkspacePaneTabKind | 'editor'
 
 export type WorkspacePaneTabKind =
-  'browser' | 'terminal' | 'files' | 'diff' | 'git' | 'document' | 'library' | 'extension' | 'work'
+  'browser' | 'terminal' | 'files' | 'diff' | 'git' | 'document' | 'library' | 'extension' | 'work' | 'artifact'
 
 export type WorkspacePaneTab = {
   id: string
@@ -745,19 +737,19 @@ export type WorkspacePaneTab = {
   // Extension only: the installed extension (its install key) and the panel of
   // its extension.json the tab draws. Required; one tab per panel.
   extension?: { key: string; panel: string }
+  // Artifact only: which one, and the agent of this chat that made it: the
+  // chat's own (`rootAgentId`), or one of its sub-agents, with the ones between
+  // the two in `under`. Required; one tab per artifact. `asked` is what it was
+  // last opened on, with a new key each time. It is this session's alone.
+  artifact?: {
+    rootAgentId: string
+    under: string[]
+    agentId: string
+    artifactId: string
+    asked?: { key: string; version: number | null; turnId: string | null }
+  }
   // Browser only: the device toolbar's viewport; absent means fill.
   viewport?: BrowserViewport
-  // Browser only: where the floating player sits, in viewport pixels. Persisted
-  // — the rect is the thing worth remembering across a restart. Keyed on the
-  // TAB rather than the workspace so two agents floating previews do not fight
-  // over one rectangle: a floating player is keyed per thread, and a tab is this
-  // app's equivalent grain now that agents hold tabs of their own.
-  float?: { x: number; y: number; width: number; height: number }
-  // Browser only: whether the tab is floating right now. Session-only —
-  // partialize strips it, because a cold start showing a collapsed pane and a
-  // window floating over the workspace is a confusing first frame, and the
-  // spec only promises the RECT across restarts.
-  floating?: boolean
   // Shown in a window of its own: the id of the pop-out window holding it. The
   // pane keeps the tab in its strip and draws a placeholder where the body
   // would be; the pop-out window mounts the body instead. Session-only —
@@ -767,10 +759,12 @@ export type WorkspacePaneTab = {
 }
 
 export type WorkspacePaneState = {
-  /** The agent's card floats over the chat, or, in a project's chat, the right side is shown (projectSide.ts). */
+  /** The right side of the chat is shown (chatSide.ts). */
   open: boolean
   /** A project's chat was given its Work tab, once: a person who closes it is not given it again. */
   workSeeded?: true
+  /** The same for a chat that is no project's, whose right side starts hidden. */
+  sideSeeded?: true
   activeTabId: string | null
   tabs: WorkspacePaneTab[]
   // The URLs this workspace's browser tabs visited last, newest first, for the

@@ -887,7 +887,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Shift+G'],
     availability: ['activeWorkspace'],
   }),
-  // A chat's subagents are listed on the agent's card, so this opens it there,
+  // A chat's subagents are listed in its Work tab, so this opens it there,
   // and leaves it open if it is. Unbound.
   command({
     id: 'panel.subagents.show',

@@ -3,7 +3,7 @@ import { test } from 'vitest'
 import { Actions, Model, RowNode, TabNode, TabSetNode, type IJsonModel, type IJsonTabSetNode } from 'flexlayout-react'
 
 import { savedLayoutWithAgentTab } from './agentTabLayout.test-helper'
-import { dockOfTabset, dockTab, layoutWithoutAgentCard, paneTabJson, paneTabNodeId } from './paneDock'
+import { dockOfTabset, dockTab, layoutWithoutRetiredTabs, paneTabJson, paneTabNodeId } from './paneDock'
 
 // Where a tool's tab lands in a chat's layout. These layouts are never drawn,
 // so every strip measures as nothing, and a strip's place is what it was made
@@ -34,6 +34,23 @@ function share(tabset: TabSetNode): number {
   const total = row.getChildren().reduce((sum, child) => sum + (child as TabSetNode | RowNode).getWeight(), 0)
   return tabset.getWeight() / total
 }
+
+test('a layout saved with a thread in the middle of its project opens without that tab', () => {
+  const agent = (id: string) => ({ type: 'tab', id, name: id, component: 'agent', config: { agentId: id } })
+  const saved = {
+    global: {},
+    borders: [],
+    layout: {
+      type: 'row',
+      children: [
+        { type: 'tabset', id: 'a', children: [agent('main')] },
+        { type: 'tabset', id: 'b', children: [agent('thread')] },
+      ],
+    },
+  } as IJsonModel
+  const opened = JSON.stringify(layoutWithoutRetiredTabs(saved, (id) => id === 'thread'))
+  assert.ok(opened.includes('"main"') && !opened.includes('"thread"'))
+})
 
 test('a tool docked left or right gets a strip of its own at that edge of the layout', () => {
   for (const [dock, index, expected] of [
@@ -135,17 +152,17 @@ const KEPT = {
 }
 
 test("a saved layout opens without the agent's tab, and its strip goes with it", () => {
-  const opened = layoutWithoutAgentCard(savedLayoutWithAgentTab())
+  const opened = layoutWithoutRetiredTabs(savedLayoutWithAgentTab())
   assert.ok(opened)
   assert.deepEqual(contentsOf(opened), KEPT, 'no empty strip is left, and every other tab is where it was')
-  assert.equal(layoutWithoutAgentCard(opened), null, 'the layout is changed once')
+  assert.equal(layoutWithoutRetiredTabs(opened), null, 'the layout is changed once')
   const model = Model.fromJson(opened)
   const chats = model.getNodeById('chats') as TabSetNode
   assert.ok(Math.abs(share(chats) - 50 / 70) < 0.01, 'the strips beside it take its room by their weights')
 })
 
 test("a strip that the agent's tab shared keeps its other tools, with one of them in front", () => {
-  const opened = layoutWithoutAgentCard(
+  const opened = layoutWithoutRetiredTabs(
     savedLayoutWithAgentTab([
       { id: 'web', name: 'Browser' },
       { id: 'plan', name: 'Plan' },
@@ -161,12 +178,12 @@ test("a layout saved with the agent's strip maximised opens with every strip in 
   const saved = savedLayoutWithAgentTab()
   const maximised = Model.fromJson(saved)
   maximised.doAction(Actions.maximizeToggle('right'))
-  const opened = layoutWithoutAgentCard(maximised.toJson())
+  const opened = layoutWithoutRetiredTabs(maximised.toJson())
   assert.ok(opened)
   assert.equal(Model.fromJson(opened).getMaximizedTabset(), undefined)
   assert.deepEqual(contentsOf(opened), KEPT)
 })
 
 test("a layout with no agent's tab is left as it is", () => {
-  assert.equal(layoutWithoutAgentCard(layout().toJson()), null)
+  assert.equal(layoutWithoutRetiredTabs(layout().toJson()), null)
 })
