@@ -104,6 +104,62 @@ function isNeverLongFlag(word: string): boolean {
   return name.length > 0 && NEVER_LONG_FLAGS.some((flag) => flag.startsWith(name))
 }
 
+type ProgramFlags = { short?: string; long?: string }
+
+/**
+ * The same, for one program each: the options of a program in
+ * `ARGUMENT_PROGRAMS` that its own help or manual says run a program, load
+ * code or write a file that the caller chooses. Here `short` letters are
+ * refused anywhere in a cluster. Long names are in lower case with no dashes
+ * inside them, because several of these programs accept a name in both
+ * spellings (`--outputFile` and `--output-file`). An option that fixes the
+ * checked files in place is not listed: that is what the program is for.
+ */
+// not-copy-block: these are option names that the approval check compares arguments against.
+const PROGRAM_FLAGS: Record<string, ProgramFlags> = {
+  rg: { long: 'hostnamebin' },
+  file: { short: 'C', long: 'compile' },
+  tree: { short: 'oR' },
+  eslint: {
+    short: 'ocf',
+    long: 'parser plugin format cachefile cachelocation suppressall suppressrule suppressionslocation prunesuppressions init',
+  },
+  oxlint: { short: 'c', long: 'init' },
+  prettier: { long: 'plugin cachelocation' },
+  tsc: {
+    long: 'outdir outfile declarationdir tsbuildinfofile generatetrace generatecpuprofile pprofdir runexternalcode init',
+  },
+  vitest: {
+    short: 'c',
+    long:
+      'outputfile execargv diff api.allowexec api.allowwrite typecheck.checker coverage.customprovidermodule ' +
+      'coverage.reportsdirectory fsmodulecachepath attachmentsdir experimental.vcsprovider',
+  },
+  jest: {
+    short: 'c',
+    long: 'outputfile coveragedirectory env filter reporters setupfilesafterenv testrunner testsequencer',
+  },
+  mocha: { short: 'rRn', long: 'reporter nodeoption' },
+  pytest: { short: 'pco', long: 'basetemp debug junitxml logfile overrideini pdbcls' },
+}
+
+function isProgramFlag(program: string, word: string): boolean {
+  const flags = PROGRAM_FLAGS[program]
+  if (!flags || !word.startsWith('-')) return false
+  if ([...shortFlags(word)].some((letter) => flags.short?.includes(letter))) return true
+  // `tsc` takes a long option after one dash too.
+  const name = word.split('=')[0].replace(/-/gu, '').toLowerCase()
+  if (!name) return false
+  return (flags.long?.split(' ') ?? []).some(
+    (flag) =>
+      name === flag ||
+      // `--outputFile.json=` is `--outputFile` for one reporter.
+      name.startsWith(`${flag}.`) ||
+      // `file` is built on getopt_long, so it takes a prefix of the name.
+      (program === 'file' && word.startsWith('--') && flag.startsWith(name)),
+  )
+}
+
 type Scope = { program: string; subcommand?: string }
 
 /**
@@ -517,8 +573,7 @@ function commandScope(command: string, root?: string): Scope | null {
   if (program === 'git') return gitScope(args)
   if (PACKAGE_MANAGERS.has(program)) return packageScope(program, args)
   if (ARGUMENT_PROGRAMS.has(program)) {
-    if (program === 'tree' && args.some((arg) => shortFlags(arg).includes('o'))) return null
-    if (program === 'eslint' && args.some((arg) => arg === '-o')) return null
+    if (args.some((arg) => isProgramFlag(program, arg))) return null
     if (!TEXT_PROGRAMS.has(program) && !staysInWorkspace(args, root)) return null
     return { program }
   }
