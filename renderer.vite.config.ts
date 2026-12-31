@@ -259,13 +259,17 @@ export function rendererViteConfig(options: { client: StudioClient; devBuild: bo
       // React 19 publishes unminified production builds and leaves minifying to
       // the bundler; React 18's pre-minified files had hidden that this build
       // never minified. `keepNames` keeps `fn.name` and class names intact for
-      // anything that reads them at runtime.
+      // anything that reads them at runtime. ASCII only, as main's bundle is,
+      // because V8 keeps a whole file at two bytes for each character once the
+      // file holds a single character outside Latin-1.
       minify: 'oxc',
       rollupOptions: {
-        output: { keepNames: true },
+        output: { charset: 'ascii', keepNames: true },
         input: rendererInputs(options.client),
       },
     },
+    // The web workers are built by a run of their own, which takes nothing from the options above.
+    worker: { rollupOptions: { output: { charset: 'ascii' } } },
     resolve: {
       alias: {
         '@renderer': resolve('src/renderer/src'),
