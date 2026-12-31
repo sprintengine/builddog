@@ -3841,6 +3841,39 @@ test('a scheduled message the machine could not keep stays in the composer, and 
   }
 })
 
+test('a message is scheduled over there once however often Enter is pressed, and words typed on meanwhile stay', async () => {
+  const chat = await mountRemote({ access: 'operate', scheduledSends: true })
+  try {
+    let answer = () => undefined as void
+    chat.far['conversation.scheduleSend'].mockImplementationOnce(
+      () => new Promise((resolve) => (answer = () => resolve({}))) as never,
+    )
+    await chat.act(async () => chat.host.querySelector<HTMLButtonElement>('[data-composer-options]')!.click())
+    const menu = '[role="menu"][aria-label="Options"]'
+    await chat.act(async () =>
+      chat.document.querySelector<HTMLElement>(`${menu} [data-composer-schedule="true"]`)!.click(),
+    )
+    await chat.act(async () =>
+      chat.document.querySelector<HTMLElement>(`${menu} [data-schedule-later="hour"]`)!.click(),
+    )
+    await chat.act(async () => chat.type('Later, the docs.'))
+    await chat.act(async () => chat.enter())
+    await chat.act(async () => chat.enter())
+    await chat.act(async () => chat.type('Later, the docs. And the tests.'))
+    await chat.act(async () => chat.enter())
+    expect(chat.far['conversation.scheduleSend']).toHaveBeenCalledOnce()
+    expect(chat.draft(), 'the box can be typed in while the machine answers').toBe('Later, the docs. And the tests.')
+
+    await chat.act(async () => answer())
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(chat.draft()).toBe('And the tests.')
+    expect(chat.host.querySelector('[data-send-time-tag="true"]'), 'the time went with its message').toBeNull()
+    await chat.act(async () => chat.type(''))
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('no Schedule for a machine that does not keep scheduled messages, or a pairing that may only follow', async () => {
   for (const options of [
     { access: 'operate' as const, scheduledSends: false },

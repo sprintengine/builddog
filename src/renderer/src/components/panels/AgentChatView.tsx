@@ -2563,6 +2563,10 @@ function ConversationChatBodyAt({
   // Set further down, once the chat's identity and draft are in hand: hands
   // the draft to main to send at `sendAt`.
   const scheduleDraftRef = useRef<() => Promise<void>>(async () => undefined)
+  // A draft is on its way to be scheduled: another press schedules nothing, and
+  // the box is typed in as usual. The ref is what a second press reads at once.
+  const schedulingRef = useRef(false)
+  const [scheduling, setScheduling] = useState(false)
   // A chat on another machine that holds its own queue (`hostQueue`): a
   // message queued while its turn runs is handed to that machine at once, and
   // that machine sends it when the turn ends, so it goes even if this one is
@@ -2747,6 +2751,7 @@ function ConversationChatBodyAt({
       if (!hasDraft) return false
       // A time is picked: the draft is scheduled, whatever the turn is doing.
       if (sendAt !== null) {
+        if (schedulingRef.current) return false
         void scheduleDraftRef.current()
         return true
       }
@@ -5735,6 +5740,8 @@ function ConversationChatBodyAt({
     // it says it keeps.
     const untilLimitReset = sendAtLimit && scheduleLimitProvider ? scheduleLimitProvider : undefined
     let kept: { ok: true } | { ok: false; message: string }
+    schedulingRef.current = true
+    setScheduling(true)
     try {
       kept = (await transport.scheduleSend?.({
         key: chatKey,
@@ -5744,6 +5751,9 @@ function ConversationChatBodyAt({
       })) ?? { ok: false, message: appCopy.panels.agentChatView.itDoesNotScheduleMessages }
     } catch (err) {
       kept = { ok: false, message: errorMessage(err, appCopy.panels.agentChatView.itDidNotAnswer2) }
+    } finally {
+      schedulingRef.current = false
+      setScheduling(false)
     }
     if (!kept.ok) {
       setActionError(
@@ -5752,8 +5762,16 @@ function ConversationChatBodyAt({
       return
     }
     setActionError(null)
-    clearDraft()
-    setSendAt(null)
+    // Only what was scheduled leaves the box: the person may have typed on, or
+    // picked another time, while the server answered.
+    setDraft((now) => (now.startsWith(draft) ? now.slice(draft.length).trimStart() : now))
+    setDraftMetadata((now) => ({
+      ...now,
+      skillIds: now.skillIds.filter((id) => !draftMetadata.skillIds.includes(id)),
+      mentions: now.mentions.filter((mention) => !draftMetadata.mentions.includes(mention)),
+    }))
+    flushDraft()
+    setSendTime((now) => (now && now.atLimitReset === sendAtLimit && (sendAtLimit || now.at === sendAt) ? null : now))
   }
   // The pull requests this conversation opened and the local servers its
   // agents started, as the chat's server lists them (`binding.listed`).
@@ -7303,7 +7321,8 @@ function ConversationChatBodyAt({
                     <SendButton
                       size="sm"
                       onClick={submitComposer}
-                      disabled={!draft.trim()}
+                      disabled={!draft.trim() || scheduling}
+                      busy={scheduling}
                       // not-copy: aria-keyshortcuts takes a key name that assistive technology parses, not words.
                       aria-keyshortcuts="Enter"
                       data-composer-schedule-send="true"
