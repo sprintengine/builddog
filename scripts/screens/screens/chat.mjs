@@ -339,9 +339,11 @@ export default [
       await page.click({ button: 'right', position: { x: 60, y: 40 } })
       await ui.waitFor(ui.page.getByRole('menuitem', { name: 'Leave a comment' }))
     },
+    // An artifact left open would cover every screen after this one.
     leave: async (ui) => {
-      await ui.page.keyboard.press('Escape')
-      await ui.page.keyboard.press('Escape')
+      await ui.press('Escape')
+      await ui.click('Close')
+      await ui.page.locator('[data-artifact-open]').waitFor({ state: 'detached' })
     },
   }),
   ownChat({
