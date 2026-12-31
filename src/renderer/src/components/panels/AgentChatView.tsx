@@ -1150,6 +1150,8 @@ function ConversationChatBodyAt({
     commandIdFor,
     keepQueued,
     takeQueued,
+    takeIntoQueue,
+    putBackInQueue,
   } = useComposerDraft(address, agentId, '')
   const draftMetadata = useMemo<ComposerDraftMetadata>(
     () => ({
@@ -1309,6 +1311,7 @@ function ConversationChatBodyAt({
   useEffect(() => {
     keepQueued(queuedTurns)
   }, [keepQueued, queuedTurns])
+  useEffect(() => takeIntoQueue((turn) => setQueuedTurns((current) => [...current, turn])), [takeIntoQueue])
   // Nothing left to hold back.
   useEffect(() => {
     if (queueHeld && !queuedTurns.length) setQueueHeld(false)
@@ -2629,9 +2632,10 @@ function ConversationChatBodyAt({
       // A Stop took it back: it is in the queue here already.
       if (!left && !notLeftRef.current.delete(turn)) return false
       // Not held there: it waits here, whole, ahead of anything written since,
-      // and is never lost. Nothing is said above the composer: its row already
+      // and is never lost, though this view may have closed since it was sent.
+      // Nothing is said above the composer: its row already
       // shows it waiting. Why it stayed is for the diagnostics log.
-      setQueuedTurns((current) => [...current, turn])
+      putBackInQueue(turn)
       publishDiagnosticSync({
         level: 'info',
         source: 'workspace',
@@ -2642,7 +2646,7 @@ function ConversationChatBodyAt({
       })
       return false
     },
-    [transport, chatKey, serverName],
+    [transport, chatKey, serverName, putBackInQueue],
   )
   // Whether a commit while the turn runs is handed to the machine running the chat.
   const handsQueueToHost =

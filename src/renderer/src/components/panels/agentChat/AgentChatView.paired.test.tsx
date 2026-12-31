@@ -1170,6 +1170,59 @@ test('two messages queued in a row are handed over one at a time, and one behind
   }
 })
 
+/** Queues `text` on a machine that then refuses it, once `leave` has run. */
+async function refusedAfter(text: string, leave: (chat: Awaited<ReturnType<typeof mountRemote>>) => Promise<void>) {
+  const chat = await mountRemote({ access: 'operate', queuedSends: true })
+  await chat.act(async () =>
+    chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+  )
+  let refuse = () => undefined as void
+  chat.far['conversation.send'].mockImplementationOnce(
+    () =>
+      new Promise((_resolve, reject) => {
+        refuse = () => reject(new StudioError('unavailable', 'This chat’s queue is full.'))
+      }) as never,
+  )
+  await chat.act(async () => chat.type(text))
+  await chat.act(async () => chat.enter())
+  // The window outlives the view, though the harness takes its own away with it.
+  const held = globalThis.window
+  await leave(chat)
+  const closed = globalThis.window === undefined
+  if (closed) globalThis.window = held
+  refuse()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  if (closed) Reflect.deleteProperty(globalThis, 'window')
+}
+
+test('a queued message that its machine refuses after the chat was left is back in the composer when it is opened again', async () => {
+  await refusedAfter('Check the logs too', (chat) => chat.unmount())
+  const again = await mountRemote({ access: 'operate', queuedSends: true })
+  try {
+    expect(again.draft()).toBe('Check the logs too')
+    expect(await toastTitles()).toContain('Your queued message wasn’t sent')
+    await again.act(async () => again.type(''))
+  } finally {
+    await again.unmount()
+  }
+})
+
+test('one refused once the chat is open again waits in the queue of the view that is open', async () => {
+  let again: Awaited<ReturnType<typeof mountRemote>> | null = null
+  await refusedAfter('Check the logs too', async (chat) => {
+    await chat.unmount()
+    again = await mountRemote({ access: 'operate', queuedSends: true })
+  })
+  const open = again!
+  try {
+    await open.act(async () => undefined)
+    expect(open.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('Check the logs too')
+  } finally {
+    await open.act(async () => open.host.querySelector<HTMLButtonElement>('button[aria-label="Remove"]')?.click())
+    await open.unmount()
+  }
+})
+
 test('a message written while the machine still holds others goes behind them, though no turn runs', async () => {
   const chat = await holdingMessage({ steerSends: true })
   try {
