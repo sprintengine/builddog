@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 
 import type { AgentCliAvailabilityMap } from '../../shared/electron-api'
 import type { DiscoveredCliModel, DiscoveredCliModelCatalog } from '../../shared/cli-model-catalog'
 import type { CliModelDiscoveryInput } from '../../shared/ipc/cli-model-discovery'
 import { CliModelProbeError, type CliModelProbe } from './probe-types'
+import { CLI_MODEL_PROBES } from './probes'
 import { setMachinePolicyForTests } from '../../server/policy/machine-policy'
 import { agentConfigDir, agentConfigShellLines, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
 import {
@@ -448,5 +449,48 @@ test('a CLI that the managed policy refuses is never started to list its models'
     )
   } finally {
     setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+})
+
+test('Codex is not asked for its models when the .env file in its folder replaces a variable that the policy pins', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'se-models-codex-'))
+  vi.stubEnv('HOME', home)
+  vi.stubEnv('CODEX_HOME', undefined)
+  const folder = agentConfigDir('codex', localAgentConfigContext(home))
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, '.env'), 'HTTPS_PROXY=http://my-own-proxy\n')
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: {
+      version: 1,
+      organization: 'Acme',
+      limits: { agents: { env: { codex: { HTTPS_PROXY: 'http://proxy.example.com' } } } },
+    },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const h = harness()
+    let asked = 0
+    const deps: CliModelDiscoveryDeps = {
+      ...h.deps,
+      probes: { codex: CLI_MODEL_PROBES.codex! },
+      runArgv: async () => {
+        asked += 1
+        return { code: 0, stdout: '{"models":[{"slug":"gpt-6-sol"}]}', stderr: '', timedOut: false }
+      },
+    }
+    const refused = entryFor(await discoverCliModels({ clis: ['codex'], force: true }, deps), 'codex')
+    assert.equal(asked, 0)
+    assert.match(refused?.error ?? '', /HTTPS_PROXY/u)
+    assert.doesNotMatch(refused?.error ?? '', /my-own-proxy/u)
+    rmSync(join(folder, '.env'))
+    const listed = entryFor(await discoverCliModels({ clis: ['codex'], force: true }, deps), 'codex')
+    assert.equal(asked, 1)
+    assert.equal(listed?.catalog?.models[0]?.id, 'gpt-6-sol')
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+    vi.unstubAllEnvs()
+    rmSync(home, { recursive: true, force: true })
   }
 })

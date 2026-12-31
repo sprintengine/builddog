@@ -77,6 +77,9 @@ test('a variable that the policy pins and the .env file of Codex sets stops the 
   const refused = codexEnvFileRefusal(root)!
   assert.ok(refused.includes('PINNED_KEY') && refused.includes(file))
   assert.doesNotMatch(refused, /secret/u)
+  writeFileSync(file, 'CODEX_API_KEY=mine\ncodex_pinned=mine\n')
+  pin({ CODEX_API_KEY: 'the-policy-secret', CODEX_PINNED: 'yes' })
+  assert.equal(codexEnvFileRefusal(root), null, 'Codex ignores the names in the file that start with CODEX_')
   rmSync(file)
   assert.equal(codexEnvFileRefusal(root), null)
 })

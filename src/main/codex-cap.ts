@@ -52,7 +52,8 @@ export function codexFolder(env: Readonly<Record<string, string | undefined>>): 
  * Why Codex does not start with this folder of its own, in words, or null when
  * it may. Codex reads a `.env` file there and lays it over the environment that
  * it was started with, so a name that the policy pins would get the person's
- * value. Only the names in the file are looked at, and no value leaves here.
+ * value. Codex ignores the names there that start with `CODEX_`, so those do no
+ * harm. Only the names in the file are looked at, and no value leaves here.
  */
 export function codexEnvFileRefusal(folder: string): string | null {
   const pinned = pinnedNames()
@@ -66,7 +67,7 @@ export function codexEnvFileRefusal(folder: string): string | null {
     return null
   }
   const set = new Set([...text.matchAll(/^\s*(?:export\s+)?([\w.]+)\s*=/gmu)].map((match) => match[1]!.toUpperCase()))
-  const both = pinned.filter((name) => set.has(name.toUpperCase()))
+  const both = pinned.filter((name) => !/^CODEX_/iu.test(name) && set.has(name.toUpperCase()))
   if (both.length === 0) return null
   return copy.main.agentPolicy.codexEnvFileSetsPinned(machinePolicy()!.organization, both, file)
 }

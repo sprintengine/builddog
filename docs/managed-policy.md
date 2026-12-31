@@ -650,7 +650,8 @@ bots, SSH machines and agents that a person adds do not.
   page says otherwise. In Claude Code, those files cannot replace a variable
   that the policy sets. Codex reads a `.env` file in its own folder, so when
   that file sets a name that the policy sets for `codex`, Codex does not start,
-  and BuildDog names the file.
+  and BuildDog names the file. Codex ignores the names in that file that start
+  with `CODEX_`, so those do not stop it.
 - These gaps between the policy and an agent CLI's own files are known and still
   open. Where one matters to you, leave the CLI out of `limits.agents.allow`:
   - **Allow rules in Grok and Codex.** A person's own allow rules, in Grok's
