@@ -8,10 +8,10 @@ const test = require("node:test");
 // what the desktop's say.
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
-const { cronFromEditorState, editorStateFromCron, switchTab } = require(
+const { cronFromEditorState, editorStateFromCron, nextFreeTime, switchTab } = require(
   path.join(buildRoot, "../src/shared/schedule-editor.js"),
 );
-const { DEFAULT_SCHEDULE_CRON, nextFreeTime, readPickedSchedule, readSchedule, typedTime } = require(
+const { DEFAULT_SCHEDULE_CRON, readPickedSchedule, readSchedule, typedTime } = require(
   path.join(buildRoot, "src/features/scheduled/schedulePick.js"),
 );
 const {

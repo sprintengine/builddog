@@ -195,3 +195,13 @@ export function formatRunTimes(instants: number[], timeZone: string, now: number
 export function localTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 }
+
+/**
+ * A time the list does not have yet: an hour after the last one, wrapping at
+ * midnight, so "+ Time" never adds a duplicate a person then has to fix.
+ */
+export function nextFreeTime(times: readonly ScheduleTime[]): ScheduleTime {
+  let candidate = ((times[times.length - 1] ?? 8 * 60) + 60) % (24 * 60)
+  while (times.includes(candidate)) candidate = (candidate + 60) % (24 * 60)
+  return candidate
+}

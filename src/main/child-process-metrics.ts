@@ -113,7 +113,8 @@ export function collectChildProcessMetrics(
   return result
 }
 
-function defaultRunPs(): Promise<string> {
+/** Every process as `ps` lists it, for `parsePsProcessRows`; empty when it could not be asked. */
+export function defaultRunPs(): Promise<string> {
   return new Promise((resolve) => {
     execFile(
       'ps',

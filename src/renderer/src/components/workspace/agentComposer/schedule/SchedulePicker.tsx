@@ -11,10 +11,10 @@ import {
   cronFromEditorState,
   editorStateFromCron,
   formatRunTimes,
+  nextFreeTime,
   switchTab,
   type ScheduleEditorState,
   type ScheduleTab,
-  type ScheduleTime,
 } from '../../../../../../shared/schedule-editor'
 import { SendTimeEditor } from './SendTimeEditor'
 import { defaultSendAt, sendTimeWords } from './sendTime'
@@ -408,14 +408,6 @@ function ScheduleSection({ label, children }: { label: string; children: React.R
       {children}
     </div>
   )
-}
-
-// A time the list does not have yet: an hour after the last one, wrapping at
-// midnight, so "+ Time" never adds a duplicate a person then has to fix.
-function nextFreeTime(times: ScheduleTime[]): ScheduleTime {
-  let candidate = ((times[times.length - 1] ?? 8 * 60) + 60) % (24 * 60)
-  while (times.includes(candidate)) candidate = (candidate + 60) % (24 * 60)
-  return candidate
 }
 
 function CronField({

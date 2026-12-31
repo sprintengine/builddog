@@ -55,7 +55,6 @@ import type { PluginAgentStateSpec } from '../../shared/plugin-manifest'
 import { buildLauncherHookCommand, mergeAgentStateHooks, removeWorkspaceAgentStateRegistration } from '../agent-state'
 import { agentConfigDir, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
 import { withConfigFileLock } from '../config-file-write'
-import { runGitCommand } from '../git-utils'
 import { CLAUDE_SETTINGS_RELATIVE_PATH } from './install-plugin'
 import { readJsonObject, writeJsonObject } from './json-settings'
 import { isRecord } from '../../shared/records'
@@ -724,18 +723,6 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
     hookSettingsPath,
     warnings,
   }
-}
-
-/**
- * Whether git tracks anything under `name` in `cwd`. Fails closed, like the
- * quit removal's own check: any answer but "not a repository" or an empty
- * listing counts as tracked, because the wrong guess deletes committed files.
- */
-export async function gitTracksPath(cwd: string, name: string): Promise<boolean> {
-  const result = await runGitCommand(cwd, ['ls-files', '--', name]).catch(() => null)
-  if (!result) return true
-  if (result.ok) return result.stdout.trim() !== ''
-  return !/not a git repository/iu.test(`${result.stderr}\n${result.message ?? ''}`)
 }
 
 // ── Claude Code settings ────────────────────────────────────────────────────

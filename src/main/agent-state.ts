@@ -2303,7 +2303,7 @@ export async function removeWorkspaceAgentStateRegistration(
   if (!claudeSettings && !existsSync(path)) return changed
   // Unwritable: the stale entry stays, and the next launch tries again.
   const outcome = await removeAgentStateRegistrationAt(path, registration.kind, {
-    deleteIfEmpty: claudeSettings || !(await gitTracksFile(dirname(path), basename(path))),
+    deleteIfEmpty: claudeSettings || !(await gitTracksPath(dirname(path), basename(path))),
   }).catch(() => 'skipped' as const)
   if (outcome === 'removed') changed.push(registration.path)
   if (!claudeSettings) return changed
@@ -2321,10 +2321,12 @@ export async function removeWorkspaceAgentStateRegistration(
   return changed
 }
 
-// Fails closed, like the quit removal's check: an answer other than "not a
-// repository" or an empty listing counts as tracked, and a tracked file is
-// only ever edited, never deleted.
-async function gitTracksFile(cwd: string, name: string): Promise<boolean> {
+/**
+ * Whether git tracks anything under `name` in `cwd`. Fails closed, like the
+ * quit removal's own check: any answer but "not a repository" or an empty
+ * listing counts as tracked, because the wrong guess deletes committed files.
+ */
+export async function gitTracksPath(cwd: string, name: string): Promise<boolean> {
   const result = await runGitCommand(cwd, ['ls-files', '--', name]).catch(() => null)
   if (!result) return true
   if (result.ok) return result.stdout.trim() !== ''

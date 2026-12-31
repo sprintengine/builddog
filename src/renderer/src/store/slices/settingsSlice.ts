@@ -27,7 +27,7 @@ import {
   normalizeWritingStyle,
   type TextGenerationWritingStyle,
 } from '../../../../shared/text-generation/writing-style'
-import { normalizeMcpSourceRef } from '../../../../shared/mcp/normalize-server'
+import { normalizeMcpSourceRef, normalizeStringRecord } from '../../../../shared/mcp/normalize-server'
 import { normalizeProjectKnowledgeRoots } from '../../../../shared/knowledge-base'
 import { launchSettingsClient } from '../launchSettingsClient'
 import { isProjectColorSetting, type ProjectColorSetting } from '../../utils/projectColor'
@@ -237,14 +237,6 @@ function normalizeMcpStringList(value: unknown): string[] {
     .filter(Boolean)
 }
 
-function normalizeMcpRecord(value: unknown): Record<string, string> | undefined {
-  if (!value || typeof value !== 'object') return undefined
-  const entries = Object.entries(value as Record<string, unknown>)
-    .filter((entry): entry is [string, string] => typeof entry[1] === 'string' && Boolean(entry[0].trim()))
-    .map(([key, item]) => [key.trim(), item] as const)
-  return entries.length ? Object.fromEntries(entries) : undefined
-}
-
 export function normalizeMcpServer(value: unknown): McpServerConfig | null {
   if (!value || typeof value !== 'object') return null
   const candidate = value as Partial<McpServerConfig>
@@ -285,9 +277,9 @@ export function normalizeMcpServer(value: unknown): McpServerConfig | null {
     args: Array.isArray(candidate.args) ? candidate.args.filter((arg) => typeof arg === 'string') : [],
     ...(typeof candidate.argsLine === 'string' ? { argsLine: candidate.argsLine } : {}),
     ...(typeof candidate.url === 'string' && candidate.url.trim() ? { url: candidate.url.trim() } : {}),
-    ...(normalizeMcpRecord(candidate.env) ? { env: normalizeMcpRecord(candidate.env) } : {}),
+    ...(normalizeStringRecord(candidate.env) ? { env: normalizeStringRecord(candidate.env) } : {}),
     envVarNames: normalizeMcpStringList(candidate.envVarNames),
-    ...(normalizeMcpRecord(candidate.headers) ? { headers: normalizeMcpRecord(candidate.headers) } : {}),
+    ...(normalizeStringRecord(candidate.headers) ? { headers: normalizeStringRecord(candidate.headers) } : {}),
     // Kept when they are empty: none of the server's values is saved then, which a client from before them cannot say.
     ...(Array.isArray(candidate.savedEnvNames)
       ? { savedEnvNames: normalizeMcpStringList(candidate.savedEnvNames) }

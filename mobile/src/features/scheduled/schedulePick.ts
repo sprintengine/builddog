@@ -48,16 +48,6 @@ export function readPickedSchedule(schedule: PickedSchedule, timezone: string, n
 }
 
 /**
- * A time the list does not have yet: an hour after the last one, wrapping at
- * midnight, so "+ Time" never adds a duplicate a person then has to fix.
- */
-export function nextFreeTime(times: readonly ScheduleTime[]): ScheduleTime {
-  let candidate = ((times[times.length - 1] ?? 8 * 60) + 60) % (24 * 60);
-  while (times.includes(candidate)) candidate = (candidate + 60) % (24 * 60);
-  return candidate;
-}
-
-/**
  * The time that typed text stands for, in a field that held `from`: a bare
  * hour keeps its AM/PM, and text that does not read is `from` itself.
  */
