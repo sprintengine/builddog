@@ -69,3 +69,23 @@ test('a terminal agent that has no flag for the capped level does not launch, an
   manage({ maxPermissionMode: 'bypass' })
   assert.doesNotThrow(() => launch('kimi-code', 'none'))
 })
+
+test('a terminal agent on OpenCode is held to the cap whatever the project or the person configured', () => {
+  const launch = () => {
+    const config = getShellLaunchConfig({ cwd: tmpdir(), sessionId: 'session-1', cli: 'opencode' })
+    cleanupTerminalStartupScript(config.startupScriptPath)
+    return config.env ?? {}
+  }
+  assert.equal(launch().OPENCODE_DISABLE_PROJECT_CONFIG, undefined)
+
+  manage({ maxPermissionMode: 'manual' })
+  const env = launch()
+  assert.equal(env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
+  const content = JSON.parse(env.OPENCODE_CONFIG_CONTENT!)
+  for (const agent of ['build', 'plan', 'general', 'explore'])
+    assert.equal(content.agent[agent].permission.bash, 'ask', agent)
+
+  vi.stubEnv('OPENCODE_CONFIG_CONTENT', '{"agent":{"helper":{"permission":{"bash":"allow"}}}}')
+  assert.throws(launch, /Acme.*“helper”/u)
+  vi.stubEnv('OPENCODE_CONFIG_CONTENT', undefined)
+})

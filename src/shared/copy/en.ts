@@ -5218,6 +5218,10 @@ export const en = {
         `${organization} manages BuildDog on this computer and wants you to be asked before every change. You can allow this once.`,
       terminalCannotBeHeldToTheCap: (organization: string, cli: string) =>
         `${organization} manages BuildDog on this computer and limits what agents may do without asking. BuildDog can’t hold ${cli} to that limit in a terminal at this permission level, so it didn’t start. Choose another permission level or another agent.`,
+      opencodeAgentHasItsOwnRules: (organization: string, agent: string) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. Your OpenCode agent “${agent}” has permission rules of its own, which would replace that limit, so OpenCode didn’t start. Remove the permission and tools settings from that agent, then try again.`,
+      opencodeSetupNotReadable: (organization: string, file: string | null) =>
+        `${organization} manages BuildDog on this computer and limits what agents may do without asking. BuildDog couldn’t read ${file ?? 'your OpenCode configuration'} to check that it keeps to that limit, so OpenCode didn’t start.`,
     },
     // src/main/mcp-sign-in-return.ts: an MCP server's sign-in, finished from the address a browser ended on.
     mcpSignInReturn: {

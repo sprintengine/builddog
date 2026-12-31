@@ -122,7 +122,7 @@ createInterface({input:process.stdin}).on('line',async line=>{
  prompt=m.id;const text=p.prompt[0].text;
  if(text.startsWith('/')){if(text==='/refresh')update({sessionUpdate:'available_commands_update',availableCommands:[{name:'fresh',description:'Replaced list'}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:'ran '+text}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  if(text.includes('inspect history')){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text}});result(m.id,{stopReason:'end_turn'});return}
- if(text==='argv'){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:JSON.stringify({argv:process.argv.slice(2),opened,model,mode,pid:process.pid,permission:process.env.OPENCODE_PERMISSION??null,configContent:process.env.OPENCODE_CONFIG_CONTENT??null,autoUpdateOff:process.env.AGY_CLI_DISABLE_AUTO_UPDATE??null})}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
+ if(text==='argv'){update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:JSON.stringify({argv:process.argv.slice(2),opened,model,mode,pid:process.pid,projectLeftOut:process.env.OPENCODE_DISABLE_PROJECT_CONFIG??null,permission:process.env.OPENCODE_PERMISSION??null,configContent:process.env.OPENCODE_CONFIG_CONTENT??null,autoUpdateOff:process.env.AGY_CLI_DISABLE_AUTO_UPDATE??null})}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // As Kimi Code asks its AskUserQuestion with no form support: a permission request, one option per answer.
  if(text==='question'){const asked=await request('session/request_permission',{sessionId:'native',toolCall:{toolCallId:'1:ask',title:'AskUserQuestion',content:[{type:'content',content:{type:'text',text:'Which suite?'}}]},options:[{optionId:'q0_opt_0',name:'Unit',kind:'allow_once'},{optionId:'q0_opt_1',name:'End to end',kind:'allow_once'},{optionId:'q0_skip',name:'Skip',kind:'reject_once'}]});update({sessionUpdate:'agent_message_chunk',content:{type:'text',text:asked.outcome?.optionId??asked.outcome?.outcome}});result(m.id,{stopReason:'end_turn'});prompt=null;return}
  // 'play <steps>' sends the steps as given, so a test can use the exact messages an agent sends: an update, or a permission request ('ask').
@@ -308,6 +308,7 @@ async function launched(f: { provider: ReturnType<typeof createAcpConversationPr
     pid: number
     permission: string | null
     configContent: string | null
+    projectLeftOut: string | null
     autoUpdateOff: string | null
   }
 }
@@ -1770,7 +1771,13 @@ test('every OpenCode preset carries its rule set in the config document OpenCode
   for (const preset of ['manual', 'auto', 'bypass'] as const) {
     const env = acpLaunchEnv(opencode, preset)
     const content = JSON.parse(env.OPENCODE_CONFIG_CONTENT!) as { permission: Record<string, string> }
-    expect(content).toEqual({ permission: JSON.parse(env.OPENCODE_PERMISSION!) })
+    // An agent's own rules come after the global ones, so OpenCode's own agents are given them as well.
+    const held = { permission: JSON.parse(env.OPENCODE_PERMISSION!) }
+    expect(content).toEqual({
+      ...held,
+      agent: { build: held, plan: held, general: held, explore: held },
+      mode: { build: held, plan: held },
+    })
     // Key order is the rule order: the wildcard still leads.
     expect(Object.keys(content.permission)[0]).toBe('*')
   }
@@ -1825,7 +1832,7 @@ test('an OpenCode chat and an OpenCode terminal agent are held to the same rule 
     for (const name of ['OPENCODE_PERMISSION', 'OPENCODE_CONFIG_CONTENT'])
       expect(JSON.parse(manifest.permissionPresets[preset]!.env![name]!)).toEqual(
         // A chat alone has the short list of our tools, whose search asks nothing.
-        JSON.parse(acpLaunchEnv(opencode, preset)[name]!.replace('"builddog_tool_search":"allow",', '')),
+        JSON.parse(acpLaunchEnv(opencode, preset)[name]!.replaceAll('"builddog_tool_search":"allow",', '')),
       )
 })
 
@@ -3577,5 +3584,32 @@ test('an agent that the managed policy refuses is not started to list its models
     expect(detect).not.toHaveBeenCalled()
   } finally {
     setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+})
+
+test('under a permission cap, an OpenCode chat leaves the configuration of the project out, and does not start on an agent of the person that has its own rules', async () => {
+  const setup = await mkdtemp(join(tmpdir(), 'opencode-setup-'))
+  vi.stubEnv('HOME', setup)
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { agents: { maxPermissionMode: 'manual' } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const f = await presetFixture('opencode-agent', 'manual')
+    try {
+      expect((await launched(f)).projectLeftOut).toBe('1')
+    } finally {
+      await f.cleanup()
+    }
+    const own = { agent: { helper: { mode: 'primary', permission: { bash: 'allow' } } } }
+    await expect(
+      presetFixture('opencode-agent', 'manual', { OPENCODE_CONFIG_CONTENT: JSON.stringify(own) }),
+    ).rejects.toThrow(/Acme.*“helper”/u)
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+    vi.unstubAllEnvs()
+    await rm(setup, { recursive: true, force: true })
   }
 })

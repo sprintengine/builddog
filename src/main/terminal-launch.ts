@@ -35,6 +35,8 @@ import { resolveAgentStateSocketPath } from './agent-state-service'
 import { installedStudioPlatform, studioPlatform } from '../server/platform/platform'
 import {
   agentConfigShellLines,
+  builddogAgentConfigDir,
+  globalAgentConfigDir,
   localAgentConfigContext,
   prepareAgentConfigLaunchEnv,
 } from '../server/platform/agent-config-dirs'
@@ -45,7 +47,8 @@ import { getColorScheme } from './color-scheme-store'
 import { ensureManagedRuntimeShims, withManagedRuntimePath } from './managed-runtime'
 import { AGENT_IDENTITY_ENV_KEYS, MCP_CHANNEL_TOKEN_ENV, studioEnvEntry, withoutStudioEnv } from '../shared/studio-env'
 import { withoutInheritedSessionEnv } from './inherited-session-env'
-import { mergeJsonEnvValue } from './json-env-value'
+import { mergeJsonEnv, mergeJsonEnvValue } from './json-env-value'
+import { localOpencodeSetup, opencodeUnderCap } from './opencode-cap'
 import {
   lastKnownLoginShellPath,
   lastKnownLoginShellEnv,
@@ -1385,6 +1388,34 @@ export function applyHostContextToPrompt(
 
 type WslLaunchTarget = Extract<HostLaunchTarget, { kind: 'wsl' }>
 
+/** The launch's variables with what holds OpenCode to the managed policy's cap (opencode-cap.ts), or a refusal. */
+function withOpencodeCap(
+  env: Record<string, string>,
+  cwd: string,
+  host: HostLaunchTarget,
+  setup: AgentSetupMode | undefined,
+): Record<string, string> {
+  const wslHome = host.kind === 'wsl' ? host.integration?.home : undefined
+  const wslContext = wslHome && { home: wslHome.native, env: wslHome.env ?? {}, platform: process.platform }
+  const held = opencodeUnderCap(
+    cwd,
+    host.kind !== 'wsl'
+      ? localOpencodeSetup(mergeProviderLaunchEnv(getTerminalEnv(), env), setup)
+      : wslContext
+        ? {
+            folders: [
+              globalAgentConfigDir('opencode', wslContext),
+              join(wslContext.home, '.opencode'),
+              builddogAgentConfigDir('opencode', wslContext),
+            ],
+          }
+        : null,
+    host.kind === 'wsl' ? toWslPath : undefined,
+  )
+  if ('refused' in held) throw new Error(held.refused)
+  return mergeJsonEnv(env, held.env)
+}
+
 const DEFAULT_WSL_TARGET: WslLaunchTarget = { kind: 'wsl', distro: null, env: {} }
 
 /**
@@ -1557,10 +1588,12 @@ export function getShellLaunchConfig(input: AgentLaunchConfigInput): ShellLaunch
   // rendered by the same call, so it rides the same injection.
   // The managed policy's variables ride with the manifest's, so they are set
   // last on every kind of launch host and win over the person's own.
-  const manifestLaunchEnv = withPolicyAgentEnv(
+  const pinnedLaunchEnv = withPolicyAgentEnv(
     cli,
     renderCliLaunchEnv({ ...launch, initialPrompt: launchPrompt, secretToken: input.cliAuthToken }),
   )
+  const manifestLaunchEnv =
+    cli === 'opencode' ? withOpencodeCap(pinnedLaunchEnv, cwd, launchHost, input.agentSetup) : pinnedLaunchEnv
   // The agent's config folder is BuildDog's own (`agentConfigDir`), set
   // through the runtime's variable, unless the chat runs in the person's
   // global setup, where nothing is set. It rides with the manifest's

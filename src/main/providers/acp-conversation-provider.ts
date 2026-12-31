@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { agentPolicyRefusal, withPolicyAgentEnv } from '../agent-policy'
+import { localOpencodeSetup, opencodeUnderCap } from '../opencode-cap'
 import { randomUUID } from 'node:crypto'
 import { Readable, Writable } from 'node:stream'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -282,10 +283,21 @@ function opencodePermission(edit: 'allow' | 'ask'): Record<string, string> {
 // `shell` and `subagent`. Measured live against 1.18.32 and 2.0.32 on
 // 2026-10-17. The document is merged with whatever else says to it (the
 // person's own export), never replaced: see the launch below.
+//
+// An agent's own rules come after these global ones, and a repository or the
+// person can give OpenCode's own agents such rules. So each of those agents is
+// given the rules too, and so is the older `mode` table, which 1.x lays over
+// `agent`. An agent with a name of its own keeps its rules, except under a
+// managed policy (opencode-cap.ts). Measured on 1.18.32 on 2026-12-31.
 function opencodeRules(rules: OpencodeRules): Record<string, string> {
+  const held = { permission: rules }
   return {
     OPENCODE_PERMISSION: JSON.stringify(rules),
-    OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission: rules }),
+    OPENCODE_CONFIG_CONTENT: JSON.stringify({
+      permission: rules,
+      agent: { build: held, plan: held, general: held, explore: held },
+      mode: { build: held, plan: held },
+    }),
   }
 }
 
@@ -2262,6 +2274,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     // A JSON document the preset sets (OpenCode's config content) joins the
     // person's own rather than replacing it.
     mergeEnv(env, acpLaunchEnv(profile, state.input.permissionPreset, state.input.permissionMode))
+    if (profile.cli === 'opencode') {
+      const held = opencodeUnderCap(state.input.workspaceRoot!, localOpencodeSetup(env, state.setup))
+      if ('refused' in held) throw new Error(held.refused)
+      mergeEnv(env, held.env)
+    }
     mergeEnv(env, side?.env)
     const secrets = secretValues(profile, env)
     const clean: CleanText = (text) => withoutValues(text, secrets)

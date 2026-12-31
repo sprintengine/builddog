@@ -229,6 +229,9 @@
   "src/main/modules/user-module-watch.ts": {
     "fs": 2
   },
+  "src/main/opencode-cap.ts": {
+    "fs": 6
+  },
   "src/main/plugin-registry-instance.ts": {
     "fs": 2
   },
