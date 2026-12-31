@@ -35,6 +35,10 @@ import { errorMessage } from '../../../shared/errors'
 // record forgets the chat, so that Settings lists it with Delete, and it is
 // stopped. Nothing is removed. A server that does not answer, or a list that
 // could not be read, changes nothing.
+//
+// A container that Docker did not stop, because it was slow or not running, is
+// asked for again on its own, since its server is not connected any more and
+// cannot be asked how its chat stands. That ends once it stops or is used.
 
 export const CHAT_CONTAINER_REST = {
   idleMs: 30 * 60_000,
@@ -118,15 +122,39 @@ export type ChatContainerRestDeps = {
   timing?: Partial<typeof CHAT_CONTAINER_REST>
 }
 
+/** The longest wait before a container that did not stop is tried again. Each wait is twice the one before. */
+const STOP_RETRY_MAX_MS = 60 * 60_000
+
 /** The check that stops each chat's container while its chat rests, on a clock. Returns the stopper. */
 export function startChatContainerRest(deps: ChatContainerRestDeps): { check(): Promise<void>; stop(): void } {
   const timing = { ...CHAT_CONTAINER_REST, ...deps.timing }
   const now = deps.now ?? Date.now
   const upSince = new Map<string, number>()
-  deps.onConnected((connection) => upSince.set(connection.id, now()))
-  deps.onUsed?.((id) => upSince.set(id, now()))
+  /** The containers that did not stop, and when each is tried again. */
+  const retries = new Map<string, { at: number; waitMs: number }>()
+  const used = (id: string): void => {
+    upSince.set(id, now())
+    retries.delete(id)
+  }
+  deps.onConnected((connection) => used(connection.id))
+  deps.onUsed?.(used)
   let checking: Promise<void> | null = null
+  const stopOrRetry = async (id: string, stop: (id: string) => Promise<{ ok: boolean }>): Promise<boolean> => {
+    const before = retries.get(id)
+    const { ok } = await stop(id)
+    if (ok) retries.delete(id)
+    else {
+      const waitMs = before ? Math.min(before.waitMs * 2, STOP_RETRY_MAX_MS) : timing.checkEveryMs
+      retries.set(id, { at: now() + waitMs, waitMs })
+    }
+    return ok
+  }
   const checkOne = async (saved: SavedSshEnvironment): Promise<void> => {
+    const retry = retries.get(saved.id)
+    if (retry) {
+      if (now() >= retry.at && (await stopOrRetry(saved.id, deps.stop))) upSince.delete(saved.id)
+      return
+    }
     // A container whose chat is still being started names no chat yet, so it is never asked about one.
     const workspaceId = saved.container?.chat?.workspaceId
     if (!workspaceId || saved.container?.stopped || saved.container?.provisioning) return
@@ -158,8 +186,7 @@ export function startChatContainerRest(deps: ChatContainerRestDeps): { check(): 
       deps.disown(saved.id)
     } else
       deps.log?.(`Stopping ${saved.container!.name}: its chat is ${chat?.settledAt !== null ? 'settled' : 'idle'}.`)
-    const stopped = await deps.stop(saved.id)
-    if (stopped.ok) upSince.delete(saved.id)
+    if (await stopOrRetry(saved.id, deps.stop)) upSince.delete(saved.id)
   }
   const check = (): Promise<void> => {
     checking ??= Promise.all(

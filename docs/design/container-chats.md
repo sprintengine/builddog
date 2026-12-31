@@ -571,7 +571,9 @@ resets, a compaction that is due, and a shell open in one of the chat's
 terminals. A repeating schedule therefore keeps its container running. Both times
 count from the later of that and the last use: a connection, or a window
 that has the chat open, which says so every minute. A stopped container is
-marked so, and nothing connects to it in the background. Sending a message
+marked so once Docker says that it stopped, and nothing connects to it in the
+background. When Docker does not stop it, the shell asks again after a minute,
+and then less and less often, until it stops or its chat is used. Sending a message
 to the chat starts it again first, and the message goes once this window's
 connection to it is open. The chat's tray says "Starting this chat's
 container…" meanwhile. An agent's message, or its read, starts it too (Agents, below). The server's run lock lives in the home volume, so it

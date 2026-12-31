@@ -32,6 +32,7 @@ function setup() {
     inDocker: false,
     buildFails: null as string | null,
     runFails: false,
+    stopFails: false,
     loginsStay: false,
     docker: { state: 'ready', words: '', imageReady: false, canStart: null } as DockerStatus,
     beforeRun: async () => {},
@@ -79,6 +80,10 @@ function setup() {
     },
     stopResidentsContainer: async () => {
       calls.push('stop')
+      if (world.stopFails) {
+        set({}, 'idle')
+        return { ok: false, message: 'no answer' }
+      }
       set({ stopped: true }, 'idle')
       return { ok: true }
     },
@@ -295,6 +300,26 @@ test('it stays up while an agent waits for a pull request, for a scheduled run o
     await computer.check()
     expect(calls).toEqual([...MADE, 'close the browser', 'stop'])
   }
+})
+
+test('one that Docker did not stop is tried again at the next look, and left alone once it is used', async () => {
+  const { computer, world, calls } = setup()
+  await computer.ensure()
+  world.stopFails = true
+  calls.length = 0
+  world.now += 31 * 60_000
+  await computer.check()
+  await computer.check()
+  expect(calls.filter((call) => call === 'stop')).toHaveLength(2)
+  expect((await computer.ensure()).ok).toBe(true)
+  await computer.check()
+  expect(calls.filter((call) => call === 'stop')).toHaveLength(2)
+  world.now += 31 * 60_000
+  world.stopFails = false
+  await computer.check()
+  await computer.check()
+  expect(calls.filter((call) => call === 'stop')).toHaveLength(3)
+  expect(computer.state().state).toBe('stopped')
 })
 
 test('while agents are off it is not woken, and one that runs is stopped', async () => {
