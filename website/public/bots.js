@@ -57,7 +57,6 @@ function page(body, url) { const p = document.createElement('div'); p.className 
 const put = (hole) => { hole.append(S.page); fitPage(S.page) }
 function picture(reason) { const el = html(S.thr, `<div class="pl pic pop"><div class="hole"></div>${reason ? `<div class="ask1"><span>${reason}</span><span class="pb">Take control</span></div>` : ''}</div>`); S.hole = $('.hole', el); put(S.hole); return el }
 const goto = (body, url) => { $('.in', S.page).innerHTML = body; $('.in', S.page).style.transform = ''; if (url) $('.adr span', bw).textContent = url }
-const scroll = (y) => { $('.in', S.page).style.transform = `translateY(${-y}px)` }
 function watch(on) { bw.classList.toggle('watch', on); $('.net', bw).innerHTML = on ? chat : globe; put(on ? $('.frm .hole', bw) : S.hole) }
 function control(on) { S.web.classList.toggle('mine', on); $('.st', bw).textContent = on ? 'You’re in control' : `${name(S.id)} is browsing`; const b = $('.hnd .pb', bw); b.textContent = on ? 'Hand back' : 'Take control'; b.classList.toggle('out', !on) }
 const away = () => $('.cur', bw).classList.remove('on')
