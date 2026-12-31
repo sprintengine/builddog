@@ -2327,7 +2327,7 @@
           "$extensions": {
             "com.builddog": {
               "role": "motion",
-              "use": "The single play of a change pulse \u2014 a count that just moved, a status icon that just flipped. Long enough to be noticed after the eye arrives, where a transition only has to keep up with a pointer already there. Value taken from the shipped .status-icon-pulse, which hard-coded 620ms.",
+              "use": "The single play of a change pulse \u2014 a row that just started to need you, a chat that just settled. Long enough to be noticed after the eye arrives, where a transition only has to keep up with a pointer already there.",
               "doNotUse": "Transitions and state changes \u2014 those take fast / normal / deliberate. A 620ms hover is a control that feels broken. Never loop it either: the pulse means \"this just changed\", and a loop means \"this is still happening\".",
               "components": ["liveness"]
             }

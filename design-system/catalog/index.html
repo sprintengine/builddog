@@ -15514,51 +15514,6 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   width: var(--icon-lg);
   height: var(--icon-lg);
 }
-@keyframes card-just-moved-pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(124, 92, 242, 0.55);
-    background-color: rgba(124, 92, 242, 0.18);
-  }
-  100% {
-    box-shadow: 0 0 0 12px rgba(124, 92, 242, 0);
-    background-color: transparent;
-  }
-}
-@keyframes card-just-moved-pulse-gold {
-  0% {
-    box-shadow: 0 0 0 0 rgba(255, 191, 47, 0.55);
-    background-color: rgba(255, 191, 47, 0.16);
-  }
-  100% {
-    box-shadow: 0 0 0 12px rgba(255, 191, 47, 0);
-    background-color: transparent;
-  }
-}
-.ds-surface-stage .card-just-moved {
-  animation: card-just-moved-pulse var(--motion-pulse) var(--motion-ease);
-}
-.ds-surface-stage .card-just-moved-gold {
-  animation: card-just-moved-pulse-gold var(--motion-pulse) var(--motion-ease);
-}
-@media (prefers-reduced-motion: reduce) {
-.ds-surface-stage .card-just-moved, .ds-surface-stage .card-just-moved-gold {
-    animation: none;
-  }
-}
-@keyframes status-icon-pulse {
-  0% {
-    color: var(--pulse-tint);
-    filter: drop-shadow(0 0 5px var(--pulse-tint));
-  }
-}
-.ds-surface-stage .status-icon-pulse {
-  animation: status-icon-pulse var(--motion-pulse) var(--motion-ease);
-}
-@media (prefers-reduced-motion: reduce) {
-.ds-surface-stage .status-icon-pulse {
-    animation: none;
-  }
-}
 .ds-surface-stage .settle-mark {
   color: var(--tone-good);
 }
@@ -16983,8 +16938,11 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   background: linear-gradient(to bottom, var(--agent-surface) 40%, transparent);
   pointer-events: none;
 }
-.ds-surface-stage .band-clear:has(.xterm):not(:has([data-chat-composer])) {
+.ds-surface-stage .band-clear:has(.xterm):not(:has([data-chat-composer])), .ds-surface-stage .band-clear:has([data-pane-ground='terminal']) {
   background-color: var(--terminal-bg);
+}
+.ds-surface-stage .band-clear:has([data-pane-ground='work']) {
+  background-color: var(--agent-surface);
 }
 .ds-surface-stage .band-clear [data-subagent-header] {
   margin-top: var(--band-clearance, 0px);
@@ -17006,6 +16964,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 }
 .ds-surface-stage [data-band-covered] .flexlayout__tabset_tabbar_outer, .ds-surface-stage [data-band-covered] .flexlayout__tabset_tabbar_outer *, .ds-surface-stage [data-layer-state="warm"] .flexlayout__tabset_tabbar_outer *, .ds-surface-stage [data-layer-state="cold"] .flexlayout__tabset_tabbar_outer * {
   visibility: hidden !important;
+}
+.ds-surface-stage [data-project-side='hidden'] .flexlayout__tabset_container:has([data-side-strip]), .ds-surface-stage [data-project-side='hidden'] .flexlayout__row:has([data-side-strip]):not(:has([data-main-strip])), .ds-surface-stage [data-project-side='over'] .flexlayout__tabset_container:has([data-main-strip]), .ds-surface-stage [data-project-side='over'] .flexlayout__row:has([data-main-strip]):not(:has([data-side-strip])) {
+  display: none !important;
+}
+.ds-surface-stage [data-project-side='hidden'] :is(.flexlayout__tabset_container, .flexlayout__row):has([data-side-strip]):not(:has([data-main-strip])) + .flexlayout__splitter, .ds-surface-stage [data-project-side='hidden'] .flexlayout__splitter:has(+ :is(.flexlayout__tabset_container, .flexlayout__row) [data-side-strip]):not( :has(+ :is(.flexlayout__tabset_container, .flexlayout__row) [data-main-strip]) ), .ds-surface-stage [data-project-side='over'] :is(.flexlayout__tabset_container, .flexlayout__row):has([data-main-strip]):not(:has([data-side-strip])) + .flexlayout__splitter, .ds-surface-stage [data-project-side='over'] .flexlayout__splitter:has(+ :is(.flexlayout__tabset_container, .flexlayout__row) [data-main-strip]):not( :has(+ :is(.flexlayout__tabset_container, .flexlayout__row) [data-side-strip]) ) {
+  display: none !important;
 }
 .ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_inner:has([data-tab-pill]) {
   justify-content: center;
@@ -17174,8 +17138,6 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):has([data-tool-strip]) {
   pointer-events: auto;
   padding-left: calc(var(--band-inset-left, 0px) + var(--sem-space-xs));
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
 }
 .ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-tool-strip]) .flexlayout__tabset_tabbar_inner {
   justify-content: flex-start;
@@ -17195,6 +17157,8 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 }
 .ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):has([data-tool-strip]) .flexlayout__tab_button--selected {
   padding: 0 10px 0 8px;
+  border-color: var(--border-default);
+  background: var(--composer-surface);
 }
 .ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):has([data-tool-strip]) .flexlayout__tab_toolbar {
   opacity: 1;
@@ -22250,7 +22214,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <div class="catalog-token-row"><span class="catalog-specimen-blank"></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.motion.duration.fast</code><code class="catalog-token-value">120ms</code><span class="catalog-badge">motion</span></p><p class="catalog-token-meta">Hover, focus, and small state flips. Hover and focus transitions, small state flips.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-specimen-blank"></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.motion.duration.normal</code><code class="catalog-token-value">180ms</code><span class="catalog-badge">motion</span></p><p class="catalog-token-meta">Reorder and popover enter. Popover enters and list reorders.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-specimen-blank"></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.motion.duration.deliberate</code><code class="catalog-token-value">260ms</code><span class="catalog-badge">motion</span></p><p class="catalog-token-meta">Drawer enter/exit. Drawer and large-surface enter/exit.</p></div></div>
-<div class="catalog-token-row"><span class="catalog-specimen-blank"></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.motion.duration.pulse</code><code class="catalog-token-value">620ms</code><span class="catalog-badge">motion</span></p><p class="catalog-token-meta">A one-shot attention pulse. Not a transition step. The single play of a change pulse — a count that just moved, a status icon that just flipped. Long enough to be noticed after the eye arrives, where a transition only has to keep up with a pointer already there. Value taken from the shipped .status-icon-pulse, which hard-coded 620ms. <strong>Do not:</strong> Transitions and state changes — those take fast / normal / deliberate. A 620ms hover is a control that feels broken. Never loop it either: the pulse means &quot;this just changed&quot;, and a loop means &quot;this is still happening&quot;.</p></div></div>
+<div class="catalog-token-row"><span class="catalog-specimen-blank"></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.motion.duration.pulse</code><code class="catalog-token-value">620ms</code><span class="catalog-badge">motion</span></p><p class="catalog-token-meta">A one-shot attention pulse. Not a transition step. The single play of a change pulse — a row that just started to need you, a chat that just settled. Long enough to be noticed after the eye arrives, where a transition only has to keep up with a pointer already there. <strong>Do not:</strong> Transitions and state changes — those take fast / normal / deliberate. A 620ms hover is a control that feels broken. Never loop it either: the pulse means &quot;this just changed&quot;, and a loop means &quot;this is still happening&quot;.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-specimen-blank"></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.motion.duration.progress-pulse</code><code class="catalog-token-value">1400ms</code><span class="catalog-badge">motion</span></p><p class="catalog-token-meta">One breath of a progress segment whose work still runs. The one looping motion. One full breath of a running segment in a workflow's progress bar, on its board and its pill's card (owner, 2026-12-03: the pulsing progress segments stay). The loop says &quot;this is still happening&quot;, which is what a running agent is. Under reduced motion it stops, and the running segments hold steady at half strength. <strong>Do not:</strong> Anything that changed once (that is pulse), transitions, or any surface but a progress segment whose work runs. Never on a control.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-specimen-blank"></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.motion.ease.standard</code><code class="catalog-token-value">cubic-bezier(0.2, 0.8, 0.2, 1)</code><span class="catalog-badge">motion</span></p><p class="catalog-token-meta">The single easing curve for all UI motion. Every transition and animation — one ease, no exceptions. <strong>Do not:</strong> Introducing a second easing curve.</p></div></div>
 <div class="catalog-token-row"><span class="catalog-specimen-blank"></span><div class="catalog-token-text"><p class="catalog-token-name"><code>sem.opacity.dimmed</code><code class="catalog-token-value">0.42</code><span class="catalog-badge">emphasis</span></p><p class="catalog-token-meta">How much of itself content keeps when it is set back so one region can lead — the code around a diff tour step. Ink opacity of content that stays readable but steps back while a guided walkthrough points at one region (a diff tour: every line outside the step). Reached as the resting value of an animated custom property, so the dim eases in rather than snapping. <strong>Do not:</strong> Disabled controls (they take text.disabled), placeholder text, or hiding anything: dimmed content is still content and must stay legible. Never on the region being pointed at.</p></div></div>

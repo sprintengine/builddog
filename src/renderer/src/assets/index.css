@@ -1371,74 +1371,12 @@ samp,
   height: var(--icon-lg);
 }
 
-@keyframes card-just-moved-pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(124, 92, 242, 0.55);
-    background-color: rgba(124, 92, 242, 0.18);
-  }
-  100% {
-    box-shadow: 0 0 0 12px rgba(124, 92, 242, 0);
-    background-color: transparent;
-  }
-}
-
-@keyframes card-just-moved-pulse-gold {
-  0% {
-    box-shadow: 0 0 0 0 rgba(255, 191, 47, 0.55);
-    background-color: rgba(255, 191, 47, 0.16);
-  }
-  100% {
-    box-shadow: 0 0 0 12px rgba(255, 191, 47, 0);
-    background-color: transparent;
-  }
-}
-
-.card-just-moved {
-  animation: card-just-moved-pulse var(--motion-pulse) var(--motion-ease);
-}
-
-.card-just-moved-gold {
-  animation: card-just-moved-pulse-gold var(--motion-pulse) var(--motion-ease);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card-just-moved,
-  .card-just-moved-gold {
-    animation: none;
-  }
-}
-
-/* Status-count "just changed" pulse — a one-shot tint+glow that sweeps through
- * a status icon when the number it represents changes (unread notifications,
- * live sessions, git change count). The consuming element supplies its own
- * status colour through the `--pulse-tint` custom property, so a failure count pulses
- * red, Sessions green, etc. — the icon flashes its existing status hue rather
- * than introducing a new accent. It is deliberately one-shot (not ambient): a
- * single 620ms ease-back from tint+glow to the icon's resting colour, in the
- * same "just changed" family as `.card-just-moved`. */
-@keyframes status-icon-pulse {
-  0% {
-    color: var(--pulse-tint);
-    filter: drop-shadow(0 0 5px var(--pulse-tint));
-  }
-}
-
-.status-icon-pulse {
-  animation: status-icon-pulse var(--motion-pulse) var(--motion-ease);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .status-icon-pulse {
-    animation: none;
-  }
-}
-
 /* A settled row's seat (WorkspaceSidebar): a tick inside a ring, in the good
  * tone. `.settle-mark-flourish` is the one-shot that plays when the row comes
  * to rest under the person's hand: the full-size grey tick the Settle button
  * wore shrinks into place as it turns green, the ring draws itself round from
  * twelve o'clock, and a green glow blooms and fades — the same "just changed"
- * family and length as `.status-icon-pulse`. It starts from `--text-default`
+ * family and length as `attention-row-pulse` below. It starts from `--text-default`
  * because that is the ink the quiet button wears under the pointer that just
  * clicked it. Reduced motion lands on the final state with no travel. */
 .settle-mark {
@@ -1499,15 +1437,13 @@ samp,
 }
 
 /* One-shot "this row has just changed state" flash, for the sidebar's
-   needs-input rows (gold) and its unseen-done rows (green). Same grammar as
-   .status-icon-pulse above — the "just changed" half of what motion is allowed
-   to mean — but a row is a surface rather than an icon, so it flashes its own
-   tint and edge instead of ink and a drop shadow. Like .status-icon-pulse the
-   tint rides `--pulse-tint`, and it is always the status colour the row is
-   ALREADY wearing, never a new accent. It plays ONCE on arrival and then
-   stops: the tinted fill, ring and title ink are what keep the row loud while
-   it waits, because motion is not emphasis and an ambient loop stops meaning
-   anything (design-system/components/liveness). Rendered as a keyed,
+   needs-input rows (gold) and its unseen-done rows (green). It is the "just
+   changed" half of what motion is allowed to mean: the row flashes its own tint
+   and edge. The tint rides `--pulse-tint`, and it is always the status colour
+   the row is ALREADY wearing, never a new accent. It plays ONCE on arrival and
+   then stops: the tinted fill, ring and title ink are what keep the row loud
+   while it waits, because motion is not emphasis and an ambient loop stops
+   meaning anything (design-system/components/liveness). Rendered as a keyed,
    pointer-inert sibling so replaying it never remounts a row mid-drag. */
 @keyframes attention-row-pulse {
   0% {
