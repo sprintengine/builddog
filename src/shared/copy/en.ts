@@ -15838,6 +15838,7 @@ export const en = {
       severalAgents: 'Only a chat with one agent can move to another machine.',
       wentTo: (machine: string) => `This chat went to ${machine}. Continue it there.`,
       onItsWayTo: (machine: string) => `This chat is on its way to ${machine}.`,
+      stillArriving: 'This chat is still arriving from another machine.',
       messageWaits: 'A message is still waiting to go to the agent.',
       messageScheduled: 'This chat has a scheduled message. Send it now or delete it, then move the chat.',
       startAgain: 'The move was cut short. Try again.',

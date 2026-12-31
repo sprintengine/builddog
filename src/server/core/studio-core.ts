@@ -1442,6 +1442,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     database,
     dataDir: () => dataDir,
     record: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
+    records: () => workspaceRegistry.getRecords(),
     runtime: conversationRuntime,
     readPictures: (events) => readChatPictures(conversationRuntime, events),
     environmentId: () => ownEnvironmentId,

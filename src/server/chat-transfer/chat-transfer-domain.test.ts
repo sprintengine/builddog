@@ -89,6 +89,9 @@ function agent(sent: Sent[], hold: { until?: Promise<void> }): ConversationProvi
   }
 }
 
+/** What an arrival had made last when the server stopped. */
+type Step = 'worktree' | 'workspace' | 'transcript'
+
 async function machine(dir: string, name: string, origin: string) {
   const root = join(dir, name)
   await git(dir, 'clone', '--quiet', origin, root)
@@ -103,6 +106,9 @@ async function machine(dir: string, name: string, origin: string) {
     scheduled: false,
     project: false,
     secretAsked: false,
+    /** This machine runs a build that lets a chat take messages while it arrives. */
+    olderBuild: false,
+    unreadable: false,
     artifactBytes: 1024 * 1024,
     surfaceBytes: 1024 * 1024,
   }
@@ -115,7 +121,7 @@ async function machine(dir: string, name: string, origin: string) {
     getProviderById: () => undefined,
     attachmentStore: new ConversationAttachmentStore(dataDir),
     uploadRoots: [join(dataDir, TAILNET_UPLOADS_DIRNAME)],
-    chatAway: (chat) => transfers.away(chat),
+    chatAway: async (chat) => (flags.olderBuild ? null : transfers.away(chat)),
     personAwaitedSince: () => (flags.secretAsked ? 1 : undefined),
     secretStore: { getStatus: async () => ({ ok: false, message: 'unused' }) },
   })
@@ -133,7 +139,7 @@ async function machine(dir: string, name: string, origin: string) {
     logWarning: () => undefined,
   })
   /** While set, the server stops at this step of an arrival, as if it was killed there. */
-  const stop: { at?: 'artifacts'; reached: boolean } = { reached: false }
+  const stop: { at?: Step; reached: boolean } = { reached: false }
   const stopped = () => {
     stop.reached = true
     return new Promise<never>(() => undefined)
@@ -144,15 +150,24 @@ async function machine(dir: string, name: string, origin: string) {
       database,
       dataDir: () => dataDir,
       record: (id) => records.get(id) ?? null,
-      runtime,
+      records: () => [...records.values()],
+      runtime: {
+        departChat: (...args) => runtime.departChat(...args),
+        markTransfer: (...args) => runtime.markTransfer(...args),
+        receiveTranscript: (input) => runtime.receiveTranscript(input),
+        readTranscript: async (...args) =>
+          flags.unreadable ? { ok: false, message: 'No.' } : runtime.readTranscript(...args),
+        usableSkills: (input) => (stop.at === 'worktree' ? stopped() : runtime.usableSkills(input)),
+      },
       readPictures: (events) => readChatPictures(runtime, events),
       environmentId: () => `env-${name}`,
       packArtifacts: (chat) => artifacts.pack(chat, flags.artifactBytes),
-      keepArtifacts: (chat, moved) => (stop.at === 'artifacts' ? stopped() : artifacts.unpack(chat, moved)),
+      keepArtifacts: (chat, moved) => (stop.at === 'workspace' ? stopped() : artifacts.unpack(chat, moved)),
       packSurfaces: (chat) => surfaces.pack(chat, flags.surfaceBytes),
       keepSurfaces: (chat, moved) => surfaces.unpack(chat, moved),
       packPullRequests: (chat) => pullRequests.pack(chat),
-      keepPullRequests: (chat, moved, left) => pullRequests.receive(chat, moved, left),
+      keepPullRequests: (chat, moved, left) =>
+        stop.at === 'transcript' ? stopped() : pullRequests.receive(chat, moved, left),
       messageWaiting: () => false,
       messageScheduled: () => flags.scheduled,
       ofProject: () => flags.project,
@@ -232,6 +247,7 @@ async function machine(dir: string, name: string, origin: string) {
     get transfers() {
       return transfers
     },
+    database,
     stop,
     restart: () => {
       Object.assign(stop, { at: undefined, reached: false })
@@ -299,6 +315,41 @@ async function move(from: Machine, to: Machine, chat: { workspaceId: string; age
   assert.ok((await from.transfers.finish(transferId, { ...to.place, ...there })).ok)
   return { transferId, bytes, chat: there, missing: arrived.value.missingFiles, arrived: arrived.value }
 }
+
+/** A move whose arrival a stop of the other machine's server cut short, before that server starts again. */
+async function cutShort(step: Step) {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  // Its skills are looked up between its worktree and its workspace.
+  laptop.records.get('chat')!.agents.agent!.conversationSkills = ['none']
+  await laptop.say(chat, 'Hello')
+  await writeFile(join(laptop.root, 'wip.txt'), 'unsaved')
+  const begun = await laptop.transfers.begin(chat, desk.place)
+  assert.ok(begun.ok)
+  const { transferId, bytes } = begun.value
+  const input = { transferId, workspaceId: 'project', from: laptop.place }
+  await carry(laptop, desk, transferId, bytes)
+  desk.stop.at = step
+  void desk.transfers.arrive({ ...input, bytes })
+  await until(() => desk.stop.reached)
+  return {
+    laptop,
+    desk,
+    chat,
+    transferId,
+    half: () => [...desk.records.values()].at(-1)!,
+    tryAgain: async () => {
+      const again = await laptop.transfers.begin(chat, desk.place)
+      assert.ok(again.ok)
+      assert.equal(again.value.transferId, transferId)
+      await carry(laptop, desk, transferId, again.value.bytes)
+      const arrived = await desk.transfers.arrive({ ...input, bytes: again.value.bytes })
+      assert.ok(arrived.ok, JSON.stringify(arrived))
+      return arrived.value
+    },
+  }
+}
+
 async function until(done: () => boolean): Promise<void> {
   for (let tries = 0; !done(); tries++) {
     if (tries > 400) throw new Error('it never happened')
@@ -548,30 +599,113 @@ test('arriving twice makes one chat, and a move that was cut short goes on under
 })
 
 test('work that was done in a chat whose move was cut short is there after the move is tried again', async () => {
+  const { desk, half, tryAgain } = await cutShort('workspace')
+  desk.restart()
+  const work = join(half().folderPath!, 'work.txt')
+  await writeFile(work, 'an hour of work')
+
+  const arrived = await tryAgain()
+  assert.equal(await readFile(work, 'utf8'), 'an hour of work')
+  assert.notEqual(desk.records.get(arrived.workspaceId)!.folderPath, dirname(work))
+})
+
+test.each<Step>(['worktree', 'workspace', 'transcript'])(
+  'a server that stops after the %s of an arriving chat was made takes the half-made chat away, and the next try makes one chat',
+  async (step) => {
+    const { laptop, desk, chat, transferId, tryAgain } = await cutShort(step)
+    const before = await laptop.read(chat)
+    const branch = await git(desk.root, 'rev-parse', 'feat/x')
+    desk.restart()
+
+    assert.equal((await desk.transfers.check(transferId)).arrived, null)
+    await desk.transfers.away(chat)
+    assert.deepEqual([...desk.records.keys()], ['project'])
+    // The branch stays where the arrival put it, and the first machine keeps all of the chat, locked.
+    assert.equal(await git(desk.root, 'rev-parse', 'feat/x'), branch)
+    assert.deepEqual(await laptop.read(chat), before)
+    assert.equal(await readFile(join(laptop.root, 'wip.txt'), 'utf8'), 'unsaved')
+    assert.match((await laptop.transfers.away(chat)) ?? '', /on its way to desk/u)
+
+    const arrived = await tryAgain()
+    assert.equal(desk.records.size, 2)
+    assert.equal(arrived.branch, 'feat/x')
+    assert.equal((await git(desk.root, 'worktree', 'list')).split('\n').length, 2)
+    const folder = desk.records.get(arrived.workspaceId)!.folderPath!
+    assert.equal(await readFile(join(folder, 'wip.txt'), 'utf8'), 'unsaved')
+    // It has arrived, so another start leaves it alone.
+    desk.restart()
+    assert.equal(await desk.transfers.away(arrived), null)
+    assert.equal(desk.records.size, 2)
+  },
+)
+
+test('a chat takes no messages and does not move on while it is still arriving', async () => {
+  const { laptop, desk, half } = await cutShort('transcript')
+  const chat = { workspaceId: half().id, agentId: Object.keys(half().agents)[0]! }
+  const said = await desk.say(chat, 'Too early')
+  assert.ok(said && !said.ok && /still arriving/u.test(said.message ?? ''))
+  const begun = await desk.transfers.begin(chat, laptop.place)
+  assert.ok(!begun.ok && begun.code === 'busy')
+})
+
+test('a half-made chat that somebody has written in stays, and keeps its folder when the move is tried again', async () => {
+  const { desk, half, tryAgain } = await cutShort('transcript')
+  const kept = half()
+  desk.flags.olderBuild = true
+  const chat = { workspaceId: kept.id, agentId: Object.keys(kept.agents)[0]! }
+  assert.ok((await desk.say(chat, 'Carry on'))?.ok)
+  await settledTurns(desk, 1)
+  desk.flags.olderBuild = false
+  desk.restart()
+
+  assert.equal(await desk.transfers.away(chat), null)
+  assert.equal(desk.records.get(kept.id), kept)
+  const arrived = await tryAgain()
+  assert.equal(desk.records.get(kept.id), kept)
+  assert.notEqual(desk.records.get(arrived.workspaceId)!.folderPath, kept.folderPath)
+  assert.ok(await there(kept.folderPath!))
+})
+
+test('a half-made chat stays when its transcript cannot be read, or when an older build made it', async () => {
+  const unread = await cutShort('transcript')
+  unread.desk.flags.unreadable = true
+  unread.desk.restart()
+  await unread.desk.transfers.away(unread.chat)
+  assert.equal(unread.desk.records.size, 2)
+
+  const older = await cutShort('transcript')
+  await older.desk.database.run("DELETE FROM chat_transfers WHERE direction = 'arriving'")
+  older.desk.restart()
+  await older.desk.transfers.away(older.chat)
+  assert.equal(older.desk.records.size, 2)
+})
+
+test('a stop while a chat comes back leaves the worktree that it had left, and the chat in it', async () => {
   const { laptop, desk } = await setup()
   const chat = laptop.newChat()
   await laptop.say(chat, 'Hello')
-  const begun = await laptop.transfers.begin(chat, desk.place)
-  assert.ok(begun.ok)
+  await writeFile(join(laptop.root, 'wip.txt'), 'unsaved')
+  const out = await move(laptop, desk, chat)
+  await settledTurns(desk, 1)
+  await until(() => {
+    const listed = desk.runtime.listSessions()
+    return listed.ok && listed.sessions.every((session) => session.phase !== 'running')
+  })
+  const begun = await desk.transfers.begin(out.chat, laptop.place)
+  assert.ok(begun.ok, JSON.stringify(begun))
   const { transferId, bytes } = begun.value
-  const input = { transferId, workspaceId: 'project', from: laptop.place }
-  await carry(laptop, desk, transferId, bytes)
-  desk.stop.at = 'artifacts'
-  void desk.transfers.arrive({ ...input, bytes })
-  await until(() => desk.stop.reached)
-  const half = [...desk.records.values()].at(-1)!
-  desk.restart()
-  const work = join(half.folderPath!, 'work.txt')
-  await writeFile(work, 'an hour of work')
+  await carry(desk, laptop, transferId, bytes)
+  laptop.stop.at = 'workspace'
+  void laptop.transfers.arrive({ transferId, bytes, workspaceId: 'project', from: desk.place })
+  await until(() => laptop.stop.reached)
+  const half = [...laptop.records.values()].at(-1)!
+  assert.equal(await realpath(half.folderPath!), await realpath(laptop.root), 'the old worktree was taken up again')
 
-  const again = await laptop.transfers.begin(chat, desk.place)
-  assert.ok(again.ok)
-  assert.equal(again.value.transferId, transferId)
-  await carry(laptop, desk, transferId, again.value.bytes)
-  const arrived = await desk.transfers.arrive({ ...input, bytes: again.value.bytes })
-  assert.ok(arrived.ok, JSON.stringify(arrived))
-  assert.equal(await readFile(work, 'utf8'), 'an hour of work')
-  assert.notEqual(desk.records.get(arrived.value.workspaceId)!.folderPath, half.folderPath)
+  laptop.restart()
+  await laptop.transfers.away(chat)
+  assert.deepEqual([...laptop.records.keys()], ['project', 'chat'])
+  assert.equal(await readFile(join(laptop.root, 'wip.txt'), 'utf8'), 'unsaved')
+  assert.equal(await git(laptop.root, 'branch', '--show-current'), 'feat/x')
 })
 
 test('a chat whose move fails there leaves nothing behind, and goes on here', async () => {
@@ -589,6 +723,7 @@ test('a chat whose move fails there leaves nothing behind, and goes on here', as
   assert.ok(!failed.ok && /disk is full/u.test(failed.message))
   assert.equal((await git(desk.root, 'worktree', 'list')).split('\n').length, 1)
   assert.equal(await git(desk.root, 'branch', '--list', 'feat/x'), '')
+  assert.deepEqual(await desk.database.all('SELECT * FROM chat_transfers'), [])
 
   assert.ok((await laptop.transfers.cancel(chat)).ok)
   assert.ok((await laptop.say(chat, 'Go on'))?.ok)

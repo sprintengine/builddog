@@ -53,7 +53,10 @@ import { errorMessage } from '../../shared/errors'
 // taking messages here (`away`), across a restart too. It also remembers the
 // worktree that the chat left and what it held, so that a chat that comes
 // back can take it up again. The `in` row is what makes `arrive` safe to ask
-// twice: it answers with the chat that the first one made.
+// twice: it answers with the chat that the first one made. An `arriving` row
+// stands from before anything is made for a chat until its `in` row is written.
+// One that is there when the server starts is a move that a stop cut short, and
+// it names the agent whose half-made chat is taken away again.
 //
 // The transcript says the same to everyone who draws the chat
 // (`chat_transferred`), and the settled record keeps it out of the way.
@@ -72,7 +75,12 @@ export type ChatTransferDeps = {
   database: StudioDatabase
   dataDir: () => string
   record(workspaceId: string): ChatTransferChatRecord | null
+  records(): readonly ChatTransferChatRecord[]
   runtime: {
+    readTranscript(
+      key: ConversationKey,
+      options: { all: true; closeOpenTurns: false },
+    ): Promise<{ ok: true; events: ConversationEvent[] } | { ok: false; message: string }>
     departChat(
       key: ConversationKey,
       transfer: ConversationTransferPayload,
@@ -176,6 +184,8 @@ type OutBody = {
 }
 type Row<B> = { id: string; workspaceId: string; agentId: string; state: string; body: B }
 
+type Direction = 'out' | 'in' | 'arriving'
+
 const chatKey = (chat: Chat) => `chat:${chat.workspaceId}:${chat.agentId}`
 
 function refused<C extends string>(code: C, message: string): Refusal<C> {
@@ -226,7 +236,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
           body: JSON.parse(row.body) as B,
         }
       : null
-  const byId = async <B>(id: string, direction: 'out' | 'in') =>
+  const byId = async <B>(id: string, direction: Direction) =>
     read<B>(await database.get<Stored>('SELECT * FROM chat_transfers WHERE id = ? AND direction = ?', [id, direction]))
   const byChat = async <B>(chat: Chat, direction: 'out' | 'in') =>
     read<B>(
@@ -235,12 +245,51 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
         [chat.workspaceId, chat.agentId, direction],
       ),
     )
-  const write = (direction: 'out' | 'in', row: Row<unknown>) =>
-    database.run(
-      `INSERT INTO chat_transfers (id, direction, workspace_id, agent_id, state, body) VALUES (?, ?, ?, ?, ?, ?)
+  const written = (direction: Direction, row: Row<unknown>) => ({
+    sql: `INSERT INTO chat_transfers (id, direction, workspace_id, agent_id, state, body) VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (id, direction) DO UPDATE SET state = excluded.state, body = excluded.body`,
-      [row.id, direction, row.workspaceId, row.agentId, row.state, JSON.stringify(row.body)],
-    )
+    params: [row.id, direction, row.workspaceId, row.agentId, row.state, JSON.stringify(row.body)],
+  })
+  const write = (direction: Direction, row: Row<unknown>) => database.batch([written(direction, row)])
+  const dropped = (direction: Direction, id: string) => ({
+    sql: 'DELETE FROM chat_transfers WHERE id = ? AND direction = ?',
+    params: [id, direction],
+  })
+
+  /** The agents of the chats that are arriving now. They take no messages until all of the chat is here. */
+  const arriving = new Set<string>()
+
+  /** Whether a half-made chat holds nothing but what its move put there. What cannot be read counts as used. */
+  async function unused(record: ChatTransferChatRecord, agentId: string): Promise<boolean> {
+    const agent = record.agents[agentId]
+    const workspaceRoot = agent && conversationWorkingRoot(agent, record.folderPath)
+    if (!workspaceRoot || Object.keys(record.agents).length > 1) return false
+    const chat = { workspaceId: record.id, agentId }
+    if (deps.messageWaiting(record.id) || deps.messageScheduled(chat)) return false
+    const read = await runtime.readTranscript({ ...chat, workspaceRoot }, { all: true, closeOpenTurns: false })
+    if (!read.ok) return false
+    // A transcript arrives whole or not at all, and ends with the note that the chat came here.
+    const last = read.events.at(-1)
+    return !last || (last.type === 'context_handed_off' && last.sessionId === 'transferred')
+  }
+
+  /**
+   * Take away the chat that a stop of this server left half made. One that
+   * somebody has written in stays, as a chat of its own. Its worktree and its
+   * branch stay in either case: trying the move again decides about them.
+   */
+  async function takeBack(row: Row<unknown>): Promise<void> {
+    // Found by its agent, because the row is older than the workspace.
+    const record = deps.records().find((each) => Object.hasOwn(each.agents, row.agentId))
+    if (record && (await unused(record, row.agentId))) deps.removeWorkspace(record.id)
+    await database.batch([dropped('arriving', row.id)])
+  }
+
+  // Every step that a half-made chat could answer waits for this.
+  const tidied = (async () => {
+    const rows = await database.all<Stored>("SELECT * FROM chat_transfers WHERE direction = 'arriving'")
+    for (const row of rows) await takeBack(read(row)!)
+  })().catch((error: unknown) => deps.log(`A move that was cut short was not cleared away: ${errorMessage(error)}`))
 
   function chatOf(chat: Chat) {
     const record = deps.record(chat.workspaceId)
@@ -261,6 +310,8 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
     const found = chatOf(chat)
     if (!found) return refused('not_found', words().noSuchChat)
     const { record, agent, folder, conversation, key } = found
+    await tidied
+    if (arriving.has(chat.agentId)) return refused('busy', words().stillArriving)
     const cli = cliForConversationProvider(conversation.providerId)
     if (!cli || agent.subagentOf || agent.resident || deps.ofProject(chat.workspaceId))
       return refused('conflict', words().staysHere)
@@ -363,6 +414,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
 
   async function arrive(input: Parameters<ChatTransferDomain['arrive']>[0]): ReturnType<ChatTransferDomain['arrive']> {
     const { transferId, from } = input
+    await tidied
     const arrived = await byId<StudioChatTransferArrival>(transferId, 'in')
     if (arrived) return { ok: true, value: arrived.body }
     const project = deps.record(input.workspaceId)
@@ -373,6 +425,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
     if (held?.size !== input.bytes) return refused('conflict', words().unreadable)
     const bundle = await fileOf('in', transferId, 'bundle')
     let undo: (() => Promise<void>) | null = null
+    let arrivingAs: string | null = null
     let workspaceId: string | null = null
     let discardFiles: (() => void) | null = null
     try {
@@ -391,6 +444,11 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       const worktreePath = join(worktreeContainerPath(main), `${slug}-${transferId.slice(0, 8)}`)
       const before = manifest.cameBy ? await byId<OutBody>(manifest.cameBy, 'out') : null
       const left = before?.state === 'moved' ? before.body.left : undefined
+      const half = await byId(transferId, 'arriving')
+      if (half) await takeBack(half)
+      arriving.add(agentId)
+      arrivingAs = agentId
+      await write('arriving', { id: transferId, workspaceId: '', agentId, state: 'arriving', body: {} })
       const unpacked = await unpackWork({
         projectFolder,
         id: transferId,
@@ -458,7 +516,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       await deps.keepSurfaces(here, manifest.surfaces)
       const [first] = placed.events
       const cameAlong = new Set(manifest.artifacts?.map(({ id }) => id))
-      const written = await runtime.receiveTranscript({
+      const received = await runtime.receiveTranscript({
         key: { workspaceRoot: folderPath, workspaceId, agentId },
         providerId: chat.providerId,
         modelId: chat.modelId,
@@ -473,7 +531,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
         attachments: manifest.attachments,
         fromMachine: from.name,
       })
-      if (!written.ok) throw new ChatTransferError(written.message)
+      if (!received.ok) throw new ChatTransferError(received.message)
       const unlinked = await keepPullRequests(here, manifest.pullRequests)
       const value: StudioChatTransferArrival = {
         workspaceId,
@@ -484,7 +542,12 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
         ...(manifest.missingSurfaces ? { missingSurfaces: manifest.missingSurfaces } : {}),
         ...(unlinked.length ? { missingPullRequests: unlinked } : {}),
       }
-      await write('in', { id: transferId, workspaceId, agentId, state: 'arrived', body: value })
+      await database.batch([
+        written('in', { id: transferId, workspaceId, agentId, state: 'arrived', body: value }),
+        dropped('arriving', transferId),
+      ])
+      arriving.delete(agentId)
+      arrivingAs = null
       undo = null
       workspaceId = null
       discardFiles = null
@@ -501,6 +564,13 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       discardFiles?.()
       if (workspaceId) deps.removeWorkspace(workspaceId)
       if (undo) await undo().catch((error: unknown) => deps.log(`A move was not taken back whole: ${String(error)}`))
+      if (arrivingAs) {
+        // The row last: a stop before this is cleared away at the next start.
+        await database
+          .batch([dropped('arriving', transferId)])
+          .catch((error: unknown) => deps.log(`A move that failed is still noted: ${errorMessage(error)}`))
+        arriving.delete(arrivingAs)
+      }
       await rm(bundle, { force: true }).catch(() => undefined)
     }
   }
@@ -569,6 +639,8 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       }),
     arrive: (input) => once(`arrive:${input.transferId}`, () => arrive(input)),
     async away(chat) {
+      await tidied
+      if (arriving.has(chat.agentId)) return words().stillArriving
       const row = await byChat<OutBody>(chat, 'out')
       if (!row) return null
       return row.state === 'moved' ? words().wentTo(row.body.to.name) : words().onItsWayTo(row.body.to.name)
