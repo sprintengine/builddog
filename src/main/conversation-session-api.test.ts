@@ -37,13 +37,17 @@ function event(
     payload,
   }
 }
-async function fixture(adapter = createMockConversationProvider()) {
+async function fixture(
+  adapter = createMockConversationProvider(),
+  options: Partial<ConstructorParameters<typeof ConversationRuntime>[0]> = {},
+) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'conversation-session-'))
   const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
   const runtime = new ConversationRuntime({
     database: testChatDatabase(),
     adapters: [adapter],
     getProviderById: () => undefined,
+    ...options,
   })
   const started = await runtime.startSession({ ...key, providerId: adapter.id, modelId: adapter.listModels()[0] })
   assert.equal(started.ok, true)
@@ -165,6 +169,19 @@ test('tool details preserve large outputs and edit inputs, redact secrets, and d
     await f.runtime.stopSession({ sessionId: f.sessionId })
     await f.runtime.deleteTranscript(f.key)
     assert.equal((await f.runtime.getToolDetail({ ...f.key, toolUseId: 'edit' })).ok, false)
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('deleting a transcript for good says so, and one that is refused does not', async () => {
+  const deleted: unknown[] = []
+  const f = await fixture(undefined, { transcriptDeleted: async (chat) => void deleted.push(chat) })
+  try {
+    assert.equal((await f.runtime.deleteTranscript({ ...f.key, agentId: '' })).ok, false)
+    assert.deepEqual(deleted, [])
+    assert.equal((await f.runtime.deleteTranscript(f.key)).ok, true)
+    assert.deepEqual(deleted, [{ workspaceId: 'workspace', agentId: 'agent' }])
   } finally {
     await f.cleanup()
   }

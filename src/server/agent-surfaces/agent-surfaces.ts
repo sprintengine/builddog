@@ -226,6 +226,8 @@ type Entry = {
 }
 
 const keyOf = (chat: AgentSurfaceChat, surfaceId: string) => JSON.stringify([chat.workspaceId, chat.agentId, surfaceId])
+/** What the keys of a chat's surfaces, and of no other chat's, all start with. */
+const keysStart = (chat: AgentSurfaceChat) => `${JSON.stringify([chat.workspaceId, chat.agentId]).slice(0, -1)},`
 const sameChat = (a: AgentSurfaceChat, b: AgentSurfaceChat) =>
   a.workspaceId === b.workspaceId && a.agentId === b.agentId
 
@@ -740,8 +742,7 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
       maxBytes = MAX_MOVED_SURFACE_BYTES,
     ): Promise<{ packed: MovedSurface[]; missing: string[] }> {
       await Promise.all([...entries.values()].map((entry) => sameChat(entry.record.chat, chat) && entry.turn))
-      // The keys of a chat's surfaces all start alike (`keyOf`).
-      const start = `${JSON.stringify([chat.workspaceId, chat.agentId]).slice(0, -1)},`
+      const start = keysStart(chat)
       const rows = await deps.database.all<{ body: string }>(
         'SELECT body FROM agent_surfaces WHERE substr(id, 1, ?) = ? ORDER BY updated_at DESC',
         [start.length, start],
@@ -782,6 +783,27 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
         if (await entryOf(chat, surface.surfaceId)) continue
         await keepNew(hold(key, { version: RECORD_VERSION, chat, ...surface, revision: 1, updatedAt: now() }))
       }
+    },
+
+    /** Delete a chat's surfaces, as its transcript is deleted for good. */
+    async remove(chat: AgentSurfaceChat): Promise<void> {
+      const held = [...entries.values()].filter((entry) => sameChat(entry.record.chat, chat))
+      for (const entry of held) {
+        settleWaiters(entry, { kind: 'closed' })
+        for (const viewer of entry.viewers.values()) {
+          // It follows nothing from here on, so a press of it goes nowhere.
+          viewers.set(viewer.id, { viewer, entry: null })
+          send(viewer, { type: 'unavailable', message: said.gone })
+        }
+        entry.viewers.clear()
+      }
+      // After every change under way, whose save would bring its row back.
+      await Promise.all(held.map((entry) => entry.turn))
+      for (const entry of held) entries.delete(entry.key)
+      const start = keysStart(chat)
+      await deps.database.batch([
+        { sql: 'DELETE FROM agent_surfaces WHERE substr(id, 1, ?) = ?', params: [start.length, start] },
+      ])
     },
 
     /** Resolves once every change asked for so far is done. For tests. */

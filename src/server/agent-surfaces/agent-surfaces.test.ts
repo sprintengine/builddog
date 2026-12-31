@@ -378,3 +378,25 @@ test('a surface goes to another machine with the person’s answer, and without 
   assert.deepEqual(waited.choice.context, { env: 'staging' })
   assert.deepEqual((await there.surfaces.pack({ workspaceId: 'ws-1', agentId: 'agent-10' })).packed, [])
 })
+
+test('a deleted chat’s surfaces go with it, for whoever follows or waits on one, and no other chat’s do', async () => {
+  const f = fixture()
+  const other = { workspaceId: 'ws-1', agentId: 'agent-10' }
+  for (const chat of [CHAT, other])
+    await f.surfaces.show(chat, { surfaceId: 'pick', components: COMPONENTS, data: { env: 'prod' }, mode: 'ask' })
+  const viewer = follow(f, 'pick')
+  await until(() => viewer.state())
+  const waiting = f.surfaces.wait(CHAT, 'pick', 60_000)
+  await tick()
+
+  await f.surfaces.remove(CHAT)
+  assert.deepEqual(await waiting, { kind: 'closed' })
+  assert.equal(viewer.pushed.at(-1)?.type, 'unavailable')
+  viewer.press('go', 'deploy')
+  await f.surfaces.settled()
+  assert.deepEqual(f.delivered, [])
+  for (const surfaces of [f.surfaces, fixture(f.dataDir).surfaces]) {
+    assert.deepEqual((await surfaces.pack(CHAT)).packed, [])
+    assert.equal((await surfaces.pack(other)).packed.length, 1)
+  }
+})

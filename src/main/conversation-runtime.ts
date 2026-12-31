@@ -643,6 +643,8 @@ export type ConversationRuntimeOptions = {
     to: { workspaceId: string; agentId: string },
     until: number,
   ) => Promise<void>
+  /** Delete what a chat has beside its transcript, as that is deleted for good: its surfaces (server/agent-surfaces). */
+  transcriptDeleted?: (chat: { workspaceId: string; agentId: string }) => Promise<void>
 }
 
 type ConversationRuntimeListener = (event: ConversationEvent) => void
@@ -5107,6 +5109,7 @@ export class ConversationRuntime {
       await this.attachmentStore.deleteConversation(input)
       await this.planStore.deleteConversation(input)
       await this.deleteHandoffFiles(input)
+      await this.options.transcriptDeleted?.({ workspaceId: input.workspaceId, agentId: input.agentId })
       await forgetUploadsSent(this.uploadRoots, path)
       this.receipts.delete(path)
       this.sequences.delete(path)
