@@ -106,7 +106,8 @@ to leave out of the lists are `StudioProject.threadsElsewhere`. The window finds
 with `src/renderer/src/components/panels/agentChat/threadPlaces.ts`, draws it with `ListedSubagentChat`
 (`src/renderer/src/components/panels/AgentChatView.tsx`), and opens the project for whatever names one
 (`projectThreadToOpen` in `src/renderer/src/components/projects/projectsModel.ts`). The phone does so in
-`mobile/src/features/conversations/`: `threadPlaces.ts`, `usePhonePlaces.ts` and `ThreadElsewhereScreen.tsx`. Doc: `docs/design/project-agents.md`. Tests: `src/server/studio-server.project-agent.test.ts` (end
+`mobile/src/features/conversations/`: `threadPlaces.ts`, `usePhonePlaces.ts` and `ThreadElsewhereScreen.tsx`. A project
+that waits for the person is on the phone's bell through `mobile/src/features/notices/noticesLogic.ts`. Doc: `docs/design/project-agents.md`. Tests: `src/server/studio-server.project-agent.test.ts` (end
 to end, with the stand-in agent in `tests/docker/bin/opencode`), `src/server/projects/project-agent.test.ts`,
 `src/server/projects/project-notes.test.ts`,
 `src/server/studio-server.project-threads-elsewhere.test.ts` (two whole servers, paired, each of them started again),

@@ -26,6 +26,7 @@ import { copy } from "../../../../src/shared/copy";
 export function NoticesScreen({
   chats,
   residents,
+  projects,
   openedAt,
   machines,
   readIds,
@@ -38,6 +39,7 @@ export function NoticesScreen({
 }: {
   chats: readonly ChatListRow[];
   residents: NoticeBuildInput["residents"];
+  projects: NoticeBuildInput["projects"];
   openedAt: Record<string, number>;
   /** Every paired machine's name by its id. */
   machines: ReadonlyMap<string, string>;
@@ -64,7 +66,7 @@ export function NoticesScreen({
   const refreshControl = useRefreshControl(refresh, refreshing);
   const [lane, setLane] = useState<NoticeLane>("needs-you");
 
-  const notices = useMemo(() => buildNotices({ chats, residents, openedAt, now, machines }), [chats, residents, now, openedAt, machines]);
+  const notices = useMemo(() => buildNotices({ chats, residents, projects, openedAt, now, machines }), [chats, residents, projects, now, openedAt, machines]);
   const lanes = splitNotices(notices, readIds);
   const rows = lane === "needs-you" ? lanes.needsYou : lanes.canWait;
   const noneAnswered = loaded && notices.length === 0 && machines.size > 0 && unanswered.length >= machines.size;

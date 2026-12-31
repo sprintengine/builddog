@@ -284,7 +284,7 @@ export function AppNavigator() {
   const residents = desktops.flatMap(({ session: { deviceId }, agents }) =>
     (agents.residents?.residents ?? []).map((resident) => ({ deviceId, resident })),
   );
-  const lanes = splitNotices(buildNotices({ chats, residents, openedAt, now: Date.now() }), notices.readIds);
+  const lanes = splitNotices(buildNotices({ chats, residents, projects, openedAt, now: Date.now() }), notices.readIds);
   // A chat's pull request opens in the phone's viewer where its desktop's
   // grant covers the reads (they ride `workspace.mobile_command`, which the
   // desktop holds to `workspace:operate`); elsewhere in the browser, as before.
@@ -878,10 +878,16 @@ export function AppNavigator() {
             machines={machines}
             onBack={() => navigation.goBack()}
             onMarkAllRead={notices.markAllRead}
-            // not-copy: this is a route name that the navigator matches, and no person reads it.
-            onOpenChat={(target) =>
-              "residentId" in target ? navigation.navigate("Resident", target) : navigation.navigate("Conversation", target)
-            }
+            onOpenChat={(target) => {
+              if ("projectId" in target) {
+                const project = projectAt(target);
+                if (project) openProject(navigation, project);
+                // not-copy: this is a route name that the navigator matches, and no person reads it.
+              } else if ("residentId" in target) navigation.navigate("Resident", target);
+              // not-copy: this is a route name that the navigator matches, and no person reads it.
+              else navigation.navigate("Conversation", target);
+            }}
+            projects={projects}
             residents={residents}
             openedAt={openedAt}
             readIds={notices.readIds}
