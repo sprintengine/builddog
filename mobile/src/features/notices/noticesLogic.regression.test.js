@@ -188,3 +188,12 @@ test("a project's thread on another machine rings while it waits, over its proje
   assert.equal(buildNotices({ chats: [chat()], openedAt: opened, now: NOW }).length, 1);
   assert.equal(buildNotices({ chats: [chat({}, { threadOf })], openedAt: opened, now: NOW }).length, 0);
 });
+
+test("a notice from a chat in a container or on a desktop's own machine says where that chat runs", () => {
+  const machines = new Map([["dev_1", "Mac mini"], ["dev_2", "build-box"]]);
+  const at = (deviceId, label) =>
+    chat({ phase: "waiting_for_input", host: { id: "env", kind: "wsl", label, color: "neutral" } }, { deviceId });
+  const chats = [at("dev_1#m:env-ubuntu", "Ubuntu"), at("dev_1#env-box", "Container on Mac mini")];
+  const notices = buildNotices({ chats, openedAt: {}, now: NOW, machines });
+  assert.deepEqual(notices.map((notice) => notice.machine).sort(), ["Container on Mac mini", "Ubuntu"]);
+});
