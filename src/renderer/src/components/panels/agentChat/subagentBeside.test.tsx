@@ -30,12 +30,13 @@ const {
   readSubagentViews,
   resetSubagentViews,
   useOpenSubagent,
+  needThreads,
 } = await import('./subagentViewStack')
 const { ChatLinkText } = await import('./ChatLinkText')
 const { WorkTab } = await import('../../workspace/pane/WorkTab')
 const { placeChatSide, resetChatSides } = await import('../../workspace/pane/chatSide')
 const { HasSideContext } = await import('./workTabViews')
-const { ArtifactOwnerContext, InArtifactContext } = await import('./artifacts/openArtifact')
+const { ArtifactOwnerContext } = await import('./artifacts/openArtifact')
 
 let width = 1200
 /** What the tab is drawn inside, where a test needs more than the tab. */
@@ -128,16 +129,6 @@ test('without room it covers the chat until the way back is pressed', () => {
   expect(stack()).toEqual([])
 })
 
-test('beside an open artifact it covers the chat however wide that is, so the dialog’s close is the only one', () => {
-  drawIn = (tab) => <InArtifactContext.Provider value={true}>{tab}</InArtifactContext.Provider>
-  draw()
-  press('open a')
-  expect(mainShown()).toBe(false)
-  expect(place.querySelector('button[aria-label^="Close"]')).toBeNull()
-  press('‹ Storefront')
-  expect(stack()).toEqual([])
-})
-
 test('a workflow’s board takes a chat’s whole tab, with what is opened from it, and gives it back', () => {
   drawIn = inWorkTab
   draw()
@@ -148,6 +139,27 @@ test('a workflow’s board takes a chat’s whole tab, with what is opened from 
   expect(mainShown()).toBe(false)
   press('‹ Storefront')
   expect(mainShown()).toBe(true)
+})
+
+test('a subagent whose artifact is open is drawn out of sight, and is the same view once it is opened', () => {
+  drawIn = inWorkTab
+  draw(PROJECT)
+  let letGo = () => undefined as void
+  act(() => void (letGo = needThreads('w', 'main', ['a'])))
+  const thread = threadView('Thread a')!
+  expect(thread.className).toBe('hidden')
+  expect(homeShown()).toBe(true)
+  press('open a')
+  expect(threadView('Thread a')).toBe(thread)
+  expect(thread.dataset.workView).toBe('top')
+  back()
+  act(letGo)
+  act(() => openSubagentView('w', 'main', { kind: 'chat', agentId: 'b' }))
+  act(() => void (letGo = needThreads('w', 'main', ['c'])))
+  expect(threadView('Thread b')?.dataset.workView).toBe('top')
+  expect(threadView('Thread c')).toBeTruthy()
+  act(letGo)
+  expect(threadView('Thread c')).toBeUndefined()
 })
 
 test('an ordinary chat’s subagents open in its Work tab, and its chat keeps the middle', async () => {
@@ -197,7 +209,7 @@ test('a project’s threads open in its Work tab, one level at a time, and its c
   expect(homeShown()).toBe(false)
   expect(place.querySelector('[data-subagent-beside]')).toBeNull()
   expect(readCoveringSubagentViews('w', 'main')).toEqual([])
-  // Back and its name: the dialog’s, the card’s and the chat’s words are elsewhere.
+  // Back and its name: the chat’s words are elsewhere.
   const header = work().querySelector('[data-subagent-header]')!
   expect(header.textContent).toBe('Thread a')
   await frames()

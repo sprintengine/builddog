@@ -96,6 +96,35 @@ export function useKeptThreads(workspaceId: string, rootAgentId: string): readon
   return useSyncExternalStore(subscribe, read, read)
 }
 
+/**
+ * The sub-agents that a chat keeps drawn, out of sight, because what they made
+ * is open beside it: an artifact is read through the chat that made it, and
+ * what is said about it goes into that chat's message box.
+ */
+export type NeededThread = { agentId: string; parentAgentId: string }
+const NONE_NEEDED: readonly NeededThread[] = []
+const wanted = new Map<string, (readonly NeededThread[])[]>()
+let needed: ReadonlyMap<string, readonly NeededThread[]> = new Map()
+
+/** Keeps the sub-agent at the end of `path`, and each one above it, drawn until what this returns is called. */
+export function needThreads(workspaceId: string, rootAgentId: string, path: readonly string[]): () => void {
+  const key = stackKey(workspaceId, rootAgentId)
+  const asked = path.map((agentId, index) => ({ agentId, parentAgentId: path[index - 1] ?? rootAgentId }))
+  const settle = (all: (readonly NeededThread[])[]) => {
+    wanted.set(key, all)
+    const each = new Map(all.flat().map((thread) => [thread.agentId, thread]))
+    needed = new Map(needed).set(key, [...each.values()])
+    for (const listener of listeners) listener()
+  }
+  settle([...(wanted.get(key) ?? []), asked])
+  return () => settle((wanted.get(key) ?? []).filter((threads) => threads !== asked))
+}
+
+export function useNeededThreads(workspaceId: string, rootAgentId: string): readonly NeededThread[] {
+  const read = () => needed.get(stackKey(workspaceId, rootAgentId)) ?? NONE_NEEDED
+  return useSyncExternalStore(subscribe, read, read)
+}
+
 function write(workspaceId: string, rootAgentId: string, views: readonly SubagentView[]): void {
   const next = new Map(stacks)
   const key = stackKey(workspaceId, rootAgentId)
@@ -349,12 +378,14 @@ export function resetSubagentViews(): void {
   stacks = new Map()
   placements = new Map()
   kept = new Map()
+  wanted.clear()
+  needed = new Map()
   workTabs.clear()
   opened.clear()
   for (const listener of listeners) listener()
 }
 
-/** True in a thread that was left, and that the Work tab keeps drawn out of sight. */
+/** True in a thread that is drawn out of sight: one that was left, or whose artifact is open. */
 const ThreadLeftContext = createContext(false)
 export const ThreadLeftProvider = ThreadLeftContext.Provider
 export const useThreadLeft = (): boolean => useContext(ThreadLeftContext)

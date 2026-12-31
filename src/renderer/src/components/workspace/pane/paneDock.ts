@@ -34,6 +34,7 @@ export const DEFAULT_PANE_DOCKS: Record<PaneDockKind, PaneDock> = {
   library: 'beside',
   extension: 'beside',
   work: 'beside',
+  artifact: 'beside',
 }
 
 /** How much of the layout a new edge column takes. */

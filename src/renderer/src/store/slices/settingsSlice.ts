@@ -672,6 +672,7 @@ const PANE_DOCK_KINDS: ReadonlySet<string> = new Set<PaneDockKind>([
   'document',
   'library',
   'extension',
+  'artifact',
   'work',
   'editor',
 ])

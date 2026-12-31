@@ -26,14 +26,24 @@ export function subscribeEnvironmentChatOpenRequest(handler: (spec: RemoteSessio
 
 const CHAT_LINK_OPEN_REQUEST_EVENT = 'builddog:chat-link-open-request'
 
+/** Told where the chat of a link is drawn, once it is on screen. */
+export type ChatLinkOpened = (workspaceId: string) => void
+
+type ChatLinkRequest = { link: ChatLink; then?: ChatLinkOpened }
+
 /** A chat's link pressed in a message: opened as one that the system hands the app. */
-export function requestChatLinkOpen(link: ChatLink): void {
-  window.dispatchEvent(new CustomEvent<ChatLink>(CHAT_LINK_OPEN_REQUEST_EVENT, { detail: link }))
+export function requestChatLinkOpen(link: ChatLink, then?: ChatLinkOpened): void {
+  window.dispatchEvent(
+    new CustomEvent<ChatLinkRequest>(CHAT_LINK_OPEN_REQUEST_EVENT, { detail: { link, ...(then ? { then } : {}) } }),
+  )
 }
 
 /** The manager subscribes on mount. Returns an unsubscribe fn. */
-export function subscribeChatLinkOpenRequest(handler: (link: ChatLink) => void): () => void {
-  const listener = (event: Event): void => handler((event as CustomEvent<ChatLink>).detail)
+export function subscribeChatLinkOpenRequest(handler: (link: ChatLink, then?: ChatLinkOpened) => void): () => void {
+  const listener = (event: Event): void => {
+    const { link, then } = (event as CustomEvent<ChatLinkRequest>).detail
+    handler(link, ...(then ? [then] : []))
+  }
   window.addEventListener(CHAT_LINK_OPEN_REQUEST_EVENT, listener)
   return () => window.removeEventListener(CHAT_LINK_OPEN_REQUEST_EVENT, listener)
 }

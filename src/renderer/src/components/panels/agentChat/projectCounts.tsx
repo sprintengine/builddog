@@ -1,4 +1,4 @@
-import { useContext, useMemo, type JSX } from 'react'
+import { useMemo, type JSX } from 'react'
 
 import { projectCountsOf, type ProjectCount } from '../../../../../shared/conversation/projectThreads'
 import { copy } from '../../../../../shared/copy'
@@ -7,7 +7,6 @@ import { useProjectAround } from '../../projects/projectsModel'
 import { ChatPill, PullRequestGlyph } from '../../ui'
 import type { ChatPillHue } from '../../ui/ChatPill'
 import { ArtifactGlyph } from './artifacts/ArtifactGlyph'
-import { InArtifactContext } from './artifacts/openArtifact'
 import { SubagentIcon } from './subagentIcon'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
 import type { AgentCli } from '../../../../../shared/workspace'
@@ -33,8 +32,7 @@ const HUE: Record<ProjectCount['id'], ChatPillHue> = {
 /** The counts to draw; none beside the project's home page, or in a chat that is no project's. */
 export function useProjectCounts(workspaceId: string, agentId: string): readonly ProjectCount[] {
   const now = useProjectThreads(workspaceId, agentId)
-  // An open artifact covers the home page, and this chat is then drawn over it, in the dialog.
-  const beside = useWorkHomeShown(workspaceId) && !useContext(InArtifactContext)
+  const beside = useWorkHomeShown(workspaceId)
   const routines = useProjectAround()?.routines?.length ?? 0
   return useMemo(() => (now && !beside ? projectCountsOf(now, routines) : NONE), [now, beside, routines])
 }

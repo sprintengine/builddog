@@ -30,6 +30,7 @@ import { defaultDiffSource } from './defaultDiffSource'
 import { useLayoutTabDragging, usePaneSlotRects } from './usePaneSlotRects'
 import { PANE_TAB_LAYER_ATTRIBUTE } from './paneDockActions'
 import { paneTabLabel } from './paneTabItem'
+import { ArtifactTab } from './ArtifactTab'
 import { WorkTab } from './WorkTab'
 import { PaneTerminal } from './PaneTerminal'
 import { useManagedPolicy } from '../../../studio/managedPolicy'
@@ -442,6 +443,8 @@ function PaneTabPanel({ workspaceId, tab, active, onDiffCountChange }: PaneTabPa
       )
     case 'work':
       return <WorkTab workspaceId={workspaceId} active={active} />
+    case 'artifact':
+      return <ArtifactTab workspaceId={workspaceId} tab={tab} active={active} />
     case 'document':
       return <DocumentTab tab={tab} active={active} />
     case 'library':

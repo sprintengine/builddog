@@ -32,6 +32,7 @@ const WORKSPACE_PANE_TAB_KINDS: readonly WorkspacePaneTabKind[] = [
   'library',
   'extension',
   'work',
+  'artifact',
 ]
 
 // Kinds a workspace opens at most once: opening them again focuses the tab
@@ -41,6 +42,24 @@ const SINGLETON_PANE_TAB_KINDS: ReadonlySet<WorkspacePaneTabKind> = new Set(['fi
 /** What makes one extension tab the same tab as another: the extension and its panel. */
 function extensionTabKey(tab: Pick<WorkspacePaneTab, 'extension'>): string {
   return `${tab.extension?.key ?? ''}\u0000${tab.extension?.panel ?? ''}`
+}
+
+/** What makes one Artifact tab the same tab as another: the artifact, and the agent that made it. */
+function artifactTabKey(tab: Pick<WorkspacePaneTab, 'artifact'>): string {
+  return `${tab.artifact?.agentId ?? ''}\u0000${tab.artifact?.artifactId ?? ''}`
+}
+
+/** What a tab of this kind shows, where one thing has one tab; null for a kind that may show a thing twice. */
+function shownInOneTab(tab: Pick<WorkspacePaneTab, 'kind' | 'artifact' | 'document' | 'extension'>): string | null {
+  const key =
+    tab.kind === 'extension'
+      ? extensionTabKey(tab)
+      : tab.kind === 'document'
+        ? documentTabKey(tab)
+        : tab.kind === 'artifact'
+          ? artifactTabKey(tab)
+          : null
+  return key === null ? null : `${tab.kind}\u0000${key}`
 }
 
 const MAX_EXTENSION_ID_LENGTH = 200
@@ -213,6 +232,11 @@ function normalizeTab(input: unknown): WorkspacePaneTab | null {
       return null
     tab.extension = { key, panel }
   }
+  if (tab.kind === 'artifact') {
+    const artifact = normalizeArtifact(raw.artifact)
+    if (!artifact) return null
+    tab.artifact = artifact
+  }
   if (tab.kind === 'diff' && raw.diff && typeof raw.diff === 'object') {
     const focusPath = typeof raw.diff.focusPath === 'string' && raw.diff.focusPath ? raw.diff.focusPath : null
     const focusKind = raw.diff.focusKind === 'staged' || raw.diff.focusKind === 'unstaged' ? raw.diff.focusKind : null
@@ -252,6 +276,31 @@ function normalizeTab(input: unknown): WorkspacePaneTab | null {
 const pairedId = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 200
 
+const MAX_SUBAGENTS_UNDER = 20
+
+/** The artifact that a tab shows, or null for one that names none. */
+function normalizeArtifact(value: unknown): NonNullable<WorkspacePaneTab['artifact']> | null {
+  if (!value || typeof value !== 'object') return null
+  const { rootAgentId, agentId, artifactId, under, asked } = value as Record<string, unknown>
+  if (!pairedId(rootAgentId) || !pairedId(agentId) || !pairedId(artifactId)) return null
+  const { key, version, turnId } = (asked && typeof asked === 'object' ? asked : {}) as Record<string, unknown>
+  return {
+    rootAgentId,
+    under: Array.isArray(under) ? under.filter(pairedId).slice(0, MAX_SUBAGENTS_UNDER) : [],
+    agentId,
+    artifactId,
+    ...(typeof key === 'string'
+      ? {
+          asked: {
+            key,
+            version: Number.isSafeInteger(version) ? (version as number) : null,
+            turnId: typeof turnId === 'string' ? turnId : null,
+          },
+        }
+      : {}),
+  }
+}
+
 /** The chat on a paired machine a Diff tab reads the changes of, or null for one in the wrong shape. */
 function normalizeDiffPaired(value: unknown): NonNullable<NonNullable<WorkspacePaneTab['diff']>['paired']> | null {
   if (!value || typeof value !== 'object') return null
@@ -279,11 +328,10 @@ export function normalizeWorkspacePaneState(input: unknown): WorkspacePaneState 
   const raw = input as Partial<WorkspacePaneState>
   const seenIds = new Set<string>()
   const seenSingletons = new Set<WorkspacePaneTabKind>()
-  const documentTabs = new Map<string, string>()
-  const extensionTabs = new Map<string, string>()
+  const oneTabEach = new Map<string, string>()
   // Where a dropped duplicate's active-ness goes: the tab that survived for the
-  // same file. Falling back to the first tab in the strip would drop the
-  // person somewhere they did not ask to be, on a file they did not name.
+  // same thing. Falling back to the first tab in the strip would drop the
+  // person somewhere they did not ask to be, on one they did not name.
   const replacedBy = new Map<string, string>()
   const tabs: WorkspacePaneTab[] = []
   for (const candidate of Array.isArray(raw.tabs) ? raw.tabs : []) {
@@ -293,23 +341,14 @@ export function normalizeWorkspacePaneState(input: unknown): WorkspacePaneState 
       if (seenSingletons.has(tab.kind)) continue
       seenSingletons.add(tab.kind)
     }
-    if (tab.kind === 'extension') {
-      const key = extensionTabKey(tab)
-      const survivor = extensionTabs.get(key)
+    const shows = shownInOneTab(tab)
+    if (shows !== null) {
+      const survivor = oneTabEach.get(shows)
       if (survivor !== undefined) {
         replacedBy.set(tab.id, survivor)
         continue
       }
-      extensionTabs.set(key, tab.id)
-    }
-    if (tab.kind === 'document') {
-      const key = documentTabKey(tab)
-      const survivor = documentTabs.get(key)
-      if (survivor !== undefined) {
-        replacedBy.set(tab.id, survivor)
-        continue
-      }
-      documentTabs.set(key, tab.id)
+      oneTabEach.set(shows, tab.id)
     }
     seenIds.add(tab.id)
     tabs.push(tab)
@@ -377,6 +416,10 @@ export function partializeWorkspacePaneState(input: unknown): WorkspacePaneState
     ...record,
     tabs: record.tabs.map(({ faviconUrl: _favicon, floating: _floating, poppedOut: _poppedOut, ...tab }) => {
       if (tab.kind === 'terminal') return { ...tab, attachOnly: true }
+      if (tab.artifact) {
+        const { asked: _asked, ...artifact } = tab.artifact
+        return { ...tab, artifact }
+      }
       if (!tab.diff) return tab
       const { reveal: _reveal, kept: _kept, tour: _tour, tourOffer: _offer, ...diff } = tab.diff
       return { ...tab, diff }
@@ -394,6 +437,8 @@ export type WorkspacePaneOpenInput = {
   document?: WorkspacePaneTab['document']
   /** Extension only: the extension and panel to draw. An extension tab is not opened without one. */
   extension?: WorkspacePaneTab['extension']
+  /** Artifact only: which one. An artifact tab is not opened without one. */
+  artifact?: WorkspacePaneTab['artifact']
   // Whether the new (or found) tab becomes the active one and comes forward in
   // the layout. Default true; an agent opening a background tab passes false.
   activate?: boolean
@@ -403,7 +448,8 @@ export interface WorkspacePaneSliceActions {
   /**
    * Open a tab and return its id. A singleton kind (Files, Git, Diff) returns
    * the existing tab, patched with the input, instead of a second copy; a
-   * Document tab does the same per file, and an extension tab per panel. Null
+   * Document tab does the same per file, an extension tab per panel, and an
+   * Artifact tab per artifact. Null
    * for an unknown workspace.
    */
   openPaneTab: (id: WorkspaceId, input: WorkspacePaneOpenInput) => string | null
@@ -605,15 +651,13 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
         if (!ws) return
         const pane = paneOf(ws)
         const activate = input.activate !== false
+        const shows = shownInOneTab(input)
         const existing = SINGLETON_PANE_TAB_KINDS.has(input.kind)
           ? pane.tabs.find((tab) => tab.kind === input.kind)
-          : input.kind === 'document'
-            ? pane.tabs.find((tab) => tab.kind === 'document' && documentTabKey(tab) === documentTabKey(input))
-            : input.kind === 'extension'
-              ? pane.tabs.find((tab) => tab.kind === 'extension' && extensionTabKey(tab) === extensionTabKey(input))
-              : undefined
+          : pane.tabs.find((tab) => shows !== null && shownInOneTab(tab) === shows)
         if (existing) {
           if (input.title !== undefined) existing.title = input.title
+          if (input.artifact) existing.artifact = input.artifact
           if (input.diff !== undefined) {
             // Retargeting a Diff tab (a Git row, an agent's reveal) says where
             // to look, not "forget the tour": the tour the viewer has open and
@@ -630,6 +674,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
           if (pane.tabs.length >= MAX_PANE_TABS) return
           if (input.kind === 'document' && !input.document) return
           if (input.kind === 'extension' && !input.extension) return
+          if (input.kind === 'artifact' && !input.artifact) return
           const tab: WorkspacePaneTab = { id: nanoid(8), kind: input.kind }
           if (input.title) tab.title = input.title
           if (input.kind === 'browser' && input.url) tab.url = input.url
@@ -637,6 +682,7 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
           if (input.kind === 'diff') tab.diff = input.diff ?? { focusPath: null, focusKind: null }
           if (input.kind === 'document' && input.document) tab.document = input.document
           if (input.kind === 'extension' && input.extension) tab.extension = input.extension
+          if (input.kind === 'artifact' && input.artifact) tab.artifact = input.artifact
           pane.tabs.push(tab)
           opened = tab.id
         }

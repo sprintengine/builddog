@@ -14,7 +14,7 @@
 import { paneSpellingOf } from '../../../../shared/machine-spelling'
 import { withoutStudioNoticePrefix } from '../../../../shared/studio-notice'
 import { limitResetSendAt } from '../../../../shared/scheduled-messages'
-import React, { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { primaryPullRequest, type BranchPullRequest } from '../../../../shared/git/pull-request'
 import type { StudioLocalServer } from '../../../../../packages/studio-protocol/src/public'
@@ -273,18 +273,7 @@ import { openUrlInPane } from '../workspace/pane/browser/openInPane'
 import { useChatQuotes } from './agentChat/useChatQuotes'
 import { ChatQuoteActionsProvider } from './agentChat/chatQuotes'
 import { VisualCommentsProvider } from './agentChat/visualCommentStore'
-import {
-  ArtifactOwnerContext,
-  handOver,
-  heldByArtifact,
-  InArtifactContext,
-  lendResident,
-  lendToArtifacts,
-  NoChatBeside,
-  takeHandedOver,
-  useHeldByArtifact,
-  type PickedSendTime,
-} from './agentChat/artifacts/openArtifact'
+import { ArtifactOwnerContext, lendToArtifacts, NoChatForArtifacts } from './agentChat/artifacts/openArtifact'
 import {
   forwardPasteToComposer,
   isEditableElement,
@@ -589,14 +578,7 @@ const NO_MODES: readonly string[] = []
  * off its environment's list (`useListedChat`).
  */
 export default function AgentChatView({ workspaceId, agentId, chat }: Props & { chat: PaneChat }) {
-  const inArtifact = useContext(InArtifactContext)
-  const held = useHeldByArtifact(chat, agentId)
   const owner = useMemo(() => ({ workspaceId, rootAgentId: agentId, chat }), [workspaceId, agentId, chat])
-  const resident = useResidentChat()
-  const lent = held && !inArtifact ? resident : null
-  useEffect(() => (lent ? lendResident(lent) : undefined), [lent])
-  // An open artifact of this chat draws the chat beside itself, and a chat is drawn once (openArtifact.ts).
-  if (held && !inArtifact) return <ChatShell>{null}</ChatShell>
   return (
     <ArtifactOwnerContext.Provider value={owner}>
       {chat.listed && chat.environment ? (
@@ -656,7 +638,7 @@ function RecordChat({ workspaceId, agentId, machineName }: Props & { machineName
   if (!binding)
     return (
       <ChatShell>
-        <NoChatBeside />
+        <NoChatForArtifacts workspaceId={workspaceId} agentId={agentId} />
         <InlineNotice noAction="nothing-helps" tone="error" className="mx-3 my-2">
           {appCopy.panels.agentChatView.thisAgentHasNoConversation}
         </InlineNotice>
@@ -722,6 +704,7 @@ function ListedChatView(input: ListedChatInput): React.JSX.Element {
             <ListedSubagentChat workspaceId={workspaceId} row={row} parentChat={chat} {...layer} />
           ) : (
             <NestedSubagentChat workspaceId={workspaceId} {...layer}>
+              <NoChatForArtifacts workspaceId={workspaceId} agentId={layer.agentId} />
               <SubagentGone
                 words={appCopy.panels.agentChatView.noLongerListsThisSubagent(machineName)}
                 onBack={layer.onBack}
@@ -792,7 +775,14 @@ function ListedSubagentChat({
             subagent={{ row, parentAgentId, parentName, onGoToParent }}
           />
         ) : elsewhere ? (
-          <ThreadOutOfReach row={row} place={elsewhere} />
+          <>
+            <NoChatForArtifacts
+              workspaceId={workspaceId}
+              agentId={agentId}
+              why={appCopy.panels.agentChat.artifacts.machineAway}
+            />
+            <ThreadOutOfReach row={row} place={elsewhere} />
+          </>
         ) : null}
       </div>
     </>
@@ -808,7 +798,6 @@ function ThreadOutOfReach({ row, place }: { row: MeshSubagent; place: Conversati
       data-thread-out-of-reach=""
       className="flex h-full flex-col items-center justify-center gap-1 p-6 text-center text-meta text-[color:var(--text-muted)]"
     >
-      <NoChatBeside />
       {place.chatId ? (
         <>
           <p className="max-w-[44ch] font-medium text-[color:var(--text-default)]">
@@ -884,6 +873,7 @@ function LocalSubagentChat({
       <NestedSubagentChat
         {...{ workspaceId, agentId, parentAgentId, parentName, crumbs, active, kept, onCrumb, onBack, onGoToParent }}
       >
+        <NoChatForArtifacts workspaceId={workspaceId} agentId={agentId} />
         <SubagentGone words={appCopy.panels.agentChatView.subagentGone} onBack={onBack} />
       </NestedSubagentChat>
     )
@@ -1242,7 +1232,7 @@ function ConversationChatBodyAt({
   // instead: main keeps it and sends it into this chat at that time, whether
   // or not this view is open then. `atLimitReset` says that the time picked is
   // when the usage limit resets.
-  const [sendTime, setSendTime] = useState<PickedSendTime | null>(null)
+  const [sendTime, setSendTime] = useState<{ at: number; atLimitReset: boolean } | null>(null)
   const sendAt = sendTime?.at ?? null
   const sendAtLimit = sendTime?.atLimitReset ?? false
   const setSendAt = useCallback(
@@ -1257,15 +1247,6 @@ function ConversationChatBodyAt({
   // it is read first.
   useEffect(() => {
     const left = takeQueued()
-    // Between its own place and beside an open artifact, the chat was never closed: it goes on as it was.
-    const handed = address ? takeHandedOver(address, agentId) : null
-    if (handed) {
-      setAttachments((current) => [...handed.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
-      setQueuedTurns((current) => [...handed.queuedTurns, ...current])
-      setQueueHeld(handed.queueHeld)
-      setSendTime(handed.sendTime)
-      return
-    }
     if (!left.length) return
     const picturesNotKept = left.reduce((count, turn) => count + turn.picturesNotKept, 0)
     if (left.length > 1) {
@@ -1294,15 +1275,7 @@ function ConversationChatBodyAt({
       title: appCopy.panels.agentChatView.yourQueuedMessageWasNot,
       description: appCopy.panels.agentChatView.itSBackInThe(picturesNotKept),
     })
-  }, [address, agentId, takeQueued, setDraft, setDraftMetadata])
-  const inArtifact = useContext(InArtifactContext)
-  const owner = useContext(ArtifactOwnerContext)
-  const handingOverRef = useRef<() => void>(() => undefined)
-  handingOverRef.current = () => {
-    if (address && (inArtifact || (owner && heldByArtifact(owner.chat, owner.rootAgentId))))
-      handOver(address, agentId, { attachments, queuedTurns, queueHeld, sendTime })
-  }
-  useEffect(() => () => handingOverRef.current(), [])
+  }, [takeQueued, setDraft, setDraftMetadata])
   // The queue lives in this view, and is kept in the draft store beside it,
   // so that a message waiting for a machine that is away is not lost with
   // the view (`QueuedComposerTurn`).

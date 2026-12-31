@@ -66,6 +66,9 @@ type Copyable = {
 
 type RightClicked = Point & { key: string; leave: LeaveComment; copyable: Copyable | null }
 
+/** What holds a visual that can be commented on: the larger view of it, or an open artifact. */
+const VIEWER = '[role="dialog"], [data-artifact-open]'
+
 const NOTHING: VisualCommentState = { comments: [], sends: 0 }
 const subscribeNothing = () => () => undefined
 const readNothing = () => NOTHING
@@ -165,7 +168,7 @@ export function useVisualComments(
     // The menu gives the keyboard back to what had it. A frame that the press
     // was in keeps every key to itself, Escape too, so the dialog takes it.
     const focused = document.activeElement
-    if (focused instanceof HTMLIFrameElement) focused.closest<HTMLElement>('[role="dialog"]')?.focus()
+    if (focused instanceof HTMLIFrameElement) focused.closest<HTMLElement>(VIEWER)?.focus()
     setRightClicked({ ...at, key, leave, copyable })
   }
 
@@ -182,7 +185,7 @@ export function useVisualComments(
       if (image && !picture) return
       event.preventDefault()
       // Words can be selected from the visual out into the room around it.
-      const words = selectionClipboard(document.getSelection(), area.closest('[role="dialog"]') ?? area)
+      const words = selectionClipboard(document.getSelection(), area.closest(VIEWER) ?? area)
       onRightClick(at, { link: messageLinkAt(under ?? null), words, picture })
       return
     }

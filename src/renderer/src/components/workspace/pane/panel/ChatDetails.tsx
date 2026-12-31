@@ -2,7 +2,6 @@ import CliIcon from '../../../CliIcon'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { openArtifact } from '../../../panels/agentChat/artifacts/openArtifact'
 import { useChatPanelFacts, type ChatPanelFacts } from '../../../panels/agentChat/chatPanelStore'
-import { usePaneChat } from '../../../panels/agentChat/paneChat'
 import type { SubagentFamily } from '../../../panels/agentChat/subagentFamilyMember'
 import { subagentViewOwner, useCoveringSubagentViews } from '../../../panels/agentChat/subagentViewStack'
 import { TruncatedText } from '../../../ui'
@@ -94,7 +93,6 @@ export function ChatDetails({
   const onLane = top?.kind === 'lane'
   const facts = onLane && chatFacts ? laneFacts(chatFacts, family.lane, top.label) : chatFacts
   const workspace = useWorkspaceStore((state) => state.workspaces.find((w) => w.id === workspaceId) ?? null)
-  const chat = usePaneChat(workspaceId)
   const artifacts = useFamilyArtifacts(workspaceId, onLane ? null : agentId, family)
 
   const record = agentId ? workspace?.agents?.[agentId] : undefined
@@ -117,7 +115,7 @@ export function ChatDetails({
         artifacts={artifacts}
         open={(made) =>
           openArtifact({
-            owner: { workspaceId, rootAgentId: rootAgentId ?? made.agentId, chat },
+            owner: { workspaceId, rootAgentId: rootAgentId ?? made.agentId },
             agentId: made.agentId,
             artifactId: made.artifact.id,
             version: null,

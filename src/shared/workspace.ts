@@ -663,7 +663,7 @@ export const CONVERSATION_ONLY_LAYOUT_TEMPLATE_ID = 'conversation-only'
 export type PaneDockKind = WorkspacePaneTabKind | 'editor'
 
 export type WorkspacePaneTabKind =
-  'browser' | 'terminal' | 'files' | 'diff' | 'git' | 'document' | 'library' | 'extension' | 'work'
+  'browser' | 'terminal' | 'files' | 'diff' | 'git' | 'document' | 'library' | 'extension' | 'work' | 'artifact'
 
 export type WorkspacePaneTab = {
   id: string
@@ -745,6 +745,17 @@ export type WorkspacePaneTab = {
   // Extension only: the installed extension (its install key) and the panel of
   // its extension.json the tab draws. Required; one tab per panel.
   extension?: { key: string; panel: string }
+  // Artifact only: which one, and the agent of this chat that made it: the
+  // chat's own (`rootAgentId`), or one of its sub-agents, with the ones between
+  // the two in `under`. Required; one tab per artifact. `asked` is what it was
+  // last opened on, with a new key each time. It is this session's alone.
+  artifact?: {
+    rootAgentId: string
+    under: string[]
+    agentId: string
+    artifactId: string
+    asked?: { key: string; version: number | null; turnId: string | null }
+  }
   // Browser only: the device toolbar's viewport; absent means fill.
   viewport?: BrowserViewport
   // Browser only: where the floating player sits, in viewport pixels. Persisted

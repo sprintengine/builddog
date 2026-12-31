@@ -7663,7 +7663,7 @@ export const en = {
       visualViewer: {
         openVisual: 'Open visual',
       },
-      // src/renderer/src/components/panels/agentChat/artifacts: what an agent made and named, its card, its link and its dialog
+      // src/renderer/src/components/panels/agentChat/artifacts: what an agent made and named, its card, its link and its tab
       artifacts: {
         artifact: 'Artifact',
         artifacts: 'Artifacts',
@@ -7677,9 +7677,6 @@ export const en = {
         couldNotShow: "Couldn't show this",
         gone: 'It is no longer kept with its chat.',
         machineAway: "The machine that has this isn't connected",
-        chat: 'Chat',
-        itsChat: (name: string) => `Made in ${name}`,
-        back: 'Back to it',
         versions: 'Versions',
         pickVersion: (n: number) => `Version ${n}, pick another`,
         commentsGoTo: (name: string) => `Comments go to ${name}.`,

@@ -22,7 +22,6 @@ import {
   OverflowMenu,
   TruncatedText,
 } from '../../ui'
-import { InArtifactContext, NoChatBeside } from './artifacts/openArtifact'
 import { useChatViewActive } from './chatViewActivity'
 import { LaneChatView } from './LaneChatView'
 import { WorkflowBoardView } from './workflowBoard'
@@ -40,6 +39,7 @@ import {
   takeOpened,
   ThreadLeftProvider,
   useKeptThreads,
+  useNeededThreads,
   useOpenedOnStack,
   useSubagentViews,
   type SubagentView,
@@ -192,11 +192,7 @@ type SubagentViewHeaderProps = {
 /** What stands over a subagent's chat. */
 export function SubagentViewHeader(props: SubagentViewHeaderProps): JSX.Element {
   const inWorkTab = useContext(InWorkTabContext)
-  // Beside its artifact too, a project's thread goes by its name alone.
-  const ofProject = useProjectAround() !== null
-  const besideArtifact = useContext(InArtifactContext)
-  if (inWorkTab) return <WorkViewHeader {...props} />
-  return <SubagentBand {...props} {...(ofProject && besideArtifact ? { facts: undefined, status: null } : {})} />
+  return inWorkTab ? <WorkViewHeader {...props} /> : <SubagentBand {...props} />
 }
 
 /**
@@ -240,8 +236,6 @@ function WorkViewHeader({ chat, crumbs, name, facts, status, action, onCrumb }: 
 function SubagentBand({ crumbs, name, facts, status, action, onCrumb }: SubagentViewHeaderProps): JSX.Element {
   // The chat it stands beside is in view, so its path starts below that chat.
   const close = useCloseSubagentBeside()
-  // Beside an open artifact, the dialog's own close stands over this header's end (ArtifactDialog.tsx).
-  const underDialogClose = useContext(InArtifactContext)
   const { first, folded, last } = foldSubagentCrumbs(close ? crumbs.filter((crumb) => crumb.depth > 0) : crumbs)
   // In a narrow band (the side panel open beside the chat) the chat it started
   // from folds too, behind the same "…", and the parent just above is the one
@@ -284,10 +278,7 @@ function SubagentBand({ crumbs, name, facts, status, action, onCrumb }: Subagent
     <div
       ref={sized}
       data-subagent-header=""
-      className={`group/band flex h-control-lg shrink-0 items-center gap-2 border-b border-[color:var(--border-subtle)] bg-[color:var(--agent-surface)] px-3 text-meta text-[color:var(--text-muted)] contain-inline-size ${
-        // design-tokens-allow: the room that the dialog's close button takes over the header
-        underDialogClose ? 'min-[900px]:pr-12' : ''
-      }`}
+      className={`group/band flex h-control-lg shrink-0 items-center gap-2 border-b border-[color:var(--border-subtle)] bg-[color:var(--agent-surface)] px-3 text-meta text-[color:var(--text-muted)] contain-inline-size`}
     >
       <nav
         aria-label={copy.panels.agentChat.subagentChatHost.backUpToTheChat}
@@ -459,6 +450,17 @@ function viewKeyOf(view: SubagentView): string {
     : `workflow:${view.ownerAgentId}:${view.taskId}`
 }
 
+type DrawnView = {
+  key: string
+  view: SubagentView
+  depth: number
+  top: boolean
+  /** Left by the person, and at rest. */
+  kept: boolean
+  /** Who started it, for one that is drawn because its artifact is open. */
+  parentAgentId?: string
+}
+
 export function SubagentChatHost({
   workspaceId,
   rootAgentId,
@@ -479,6 +481,7 @@ export function SubagentChatHost({
 }): JSX.Element {
   const views = useSubagentViews(workspaceId, rootAgentId)
   const keptThreads = useKeptThreads(workspaceId, rootAgentId)
+  const neededThreads = useNeededThreads(workspaceId, rootAgentId)
   const project = useProjectAround()
   const scope = useMemo(() => ({ workspaceId, rootAgentId }), [workspaceId, rootAgentId])
   const nameOf = (view: SubagentView) => (view.kind === 'chat' ? chatName?.(view.agentId) : undefined)
@@ -486,16 +489,13 @@ export function SubagentChatHost({
   const seen = useChatViewActive(placeRef)
   const active = useSubagentFamilyShown(workspaceId, rootAgentId) && seen
   const room = useRoomBeside(placeRef)
-  // Beside an open artifact it always covers the chat: the dialog has one close, and it closes the dialog.
-  const inArtifact = useContext(InArtifactContext)
   // Decided by where the chat stands, and not by the list of projects, which comes later than the chat.
-  const hasSide =
-    useContext(HasSideContext) && !inArtifact && (project === null || isProjectsAgent(project, rootAgentId))
+  const hasSide = useContext(HasSideContext) && (project === null || isProjectsAgent(project, rootAgentId))
   const ofProject = useIsProjectChat(workspaceId) || project !== null
   const onBoard = views.some((view) => view.kind === 'workflow')
   // A board has the whole tab, for its columns (owner ruling 2026-12-03). A project's own chat never leaves the middle.
   const inWork = hasSide && (ofProject || !onBoard)
-  const beside = room && !inArtifact && !hasSide && !onBoard
+  const beside = room && !hasSide && !onBoard
   const place = inWork ? 'work' : beside ? 'beside' : 'over'
   // Said to the stack's other readers before the paint that moves it.
   useLayoutEffect(() => placeSubagentViews(workspaceId, rootAgentId, place), [workspaceId, rootAgentId, place])
@@ -539,7 +539,7 @@ export function SubagentChatHost({
   )
   const onChatBeside = useCallback(() => goToChatBeside(workspaceId, rootAgentId), [workspaceId, rootAgentId])
   const close = useCallback(() => popSubagentViewsTo(workspaceId, rootAgentId, 0), [workspaceId, rootAgentId])
-  const drawView = (view: SubagentView, depth: number, top: boolean, kept: boolean): ReactNode => {
+  const drawView = (view: SubagentView, depth: number, top: boolean, kept: boolean, startedBy?: string): ReactNode => {
     const under = views[depth - 1]
     // A project's chat goes by the project's name, as everywhere else.
     const crumbs = subagentCrumbs(project?.name ?? rootName, views, depth, nameOf)
@@ -561,13 +561,13 @@ export function SubagentChatHost({
           onGoToParent={onGoToParent}
         />
       ) : null
-    const parentAgentId = under ? subagentViewOwner(under) : rootAgentId
+    const parentAgentId = startedBy ?? (under ? subagentViewOwner(under) : rootAgentId)
     const layer = { agentId: view.agentId, parentAgentId, parentName, crumbs, active: top, kept }
     return renderChat({ ...layer, onCrumb, onBack, onGoToParent })
   }
   // An element that moves in the page loses its place in its scroll, so each view stays where it was first drawn.
   const drawnOrder = useRef<readonly string[]>([])
-  const mounted = [
+  const mounted: DrawnView[] = [
     ...views.map((view, depth) => ({
       key: viewKeyOf(view),
       view,
@@ -577,6 +577,17 @@ export function SubagentChatHost({
     })),
     ...(inWork ? keptThreads : []).map((view) => ({ key: viewKeyOf(view), view, depth: 0, top: false, kept: true })),
   ]
+  // A thread whose artifact is open beside the chat is not at rest: what it saves next shows there.
+  const drawnNow = new Set(mounted.map(({ key, kept }) => (kept ? null : key)))
+  for (const { agentId, parentAgentId } of neededThreads) {
+    const view = { kind: 'chat' as const, agentId }
+    const key = viewKeyOf(view)
+    if (drawnNow.has(key)) continue
+    const at = mounted.findIndex((each) => each.key === key)
+    const drawn = { key, view, depth: 0, top: false, kept: false, parentAgentId }
+    if (at < 0) mounted.push(drawn)
+    else mounted[at] = drawn
+  }
   const placeOf = (key: string) => {
     const at = drawnOrder.current.indexOf(key)
     return at < 0 ? drawnOrder.current.length : at
@@ -586,15 +597,16 @@ export function SubagentChatHost({
   useLayoutEffect(() => {
     drawnOrder.current = order
   })
-  const drawnViews = mounted.map(({ key, view, depth, top, kept }) => {
-    const drawn = drawView(view, depth, top, kept)
+  const drawnViews = mounted.map(({ key, view, depth, top, kept, parentAgentId }) => {
+    const drawn = drawView(view, depth, top, kept, parentAgentId)
+    const aside = kept || parentAgentId !== undefined
     return drawn ? (
       <SubagentDepthProvider key={key} value={depth + 1}>
         <div
           className={top ? 'flex h-full min-h-0 flex-col' : 'hidden'}
-          {...(inWork ? { 'data-work-view': top ? 'top' : kept ? 'kept' : 'under' } : {})}
+          {...(inWork ? { 'data-work-view': top ? 'top' : aside ? 'kept' : 'under' } : {})}
         >
-          <ThreadLeftProvider value={kept}>{drawn}</ThreadLeftProvider>
+          <ThreadLeftProvider value={aside}>{drawn}</ThreadLeftProvider>
         </div>
       </SubagentDepthProvider>
     ) : null
@@ -630,7 +642,6 @@ export function SubagentChatHost({
 export function SubagentGone({ words, onBack }: { words: string; onBack: () => void }): JSX.Element {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-meta text-[color:var(--text-muted)]">
-      <NoChatBeside />
       <p>{words}</p>
       <GhostButton size="inline" tone="subtle" onClick={onBack}>
         {copy.panels.agentChat.subagentChatHost.goBack}

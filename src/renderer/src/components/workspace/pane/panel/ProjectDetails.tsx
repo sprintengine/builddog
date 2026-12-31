@@ -66,16 +66,14 @@ export function ProjectDetails({
       openSubagentView(workspaceId, rootAgentId, { kind: 'chat', agentId, label: title }, 0)
     },
     artifact: ({ artifact, agentId }) => {
-      openArtifact(
-        {
-          owner: { workspaceId, rootAgentId, chat },
-          agentId,
-          artifactId: artifact.id,
-          version: null,
-          turnId: null,
-        },
-        agentId === rootAgentId ? [] : [{ kind: 'chat', agentId }],
-      )
+      openArtifact({
+        owner: { workspaceId, rootAgentId },
+        agentId,
+        under: [],
+        artifactId: artifact.id,
+        version: null,
+        turnId: null,
+      })
     },
   }
   // An agent that the project's own agent runs inside its chat is no thread, and is listed while it works.
