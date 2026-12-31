@@ -132,6 +132,7 @@ import {
   type SentNewChatDraft,
   currentNewChatDraftId,
   holdsWords,
+  keepNewChatDraft,
   sentNewChatDraft,
 } from './newChatDraft'
 import { containerSetupOf, setContainerSetup, useContainerSetup } from './containerSetups'
@@ -2561,26 +2562,37 @@ export default function NewAgentPanel({
   // A ⌘⏎ launch went out: the box empties for the next task, keeping every
   // choice around it, and keeps the focus (a toast offers to open the chat).
   // Should the host say nothing started (a worktree that could not be made,
-  // which says why itself), the prompt comes back, unless the person has
-  // already typed the next one.
+  // which says why itself), the message comes back. Where the person has begun
+  // the next one, or has left New chat, it goes to Drafts instead.
   //
   // A worktree NAME belongs to the chat it was typed for: the next one asking
   // for the same name would collide with it. The chip stays on, made up at
   // start, until the person names the next one.
+  const boxEmptyRef = React.useRef<boolean | null>(null)
+  React.useEffect(() => {
+    boxEmptyRef.current = prompt === '' && images.length === 0 && files.length === 0
+  }, [prompt, images, files])
+  React.useEffect(() => () => void (boxEmptyRef.current = null), [])
   const keepOnNewChat = (started: void | Promise<boolean>, sentPrompt: string, sentImages: NewChatDraftImage[]) => {
     const sentFiles = files
     const sentWorktreeName = composer.worktreeName
     const setWorktreeName = composer.setWorktreeName
+    const sent = { ...tabDraft(), folderPath: workspaceRoot ?? null, worktreeName: sentWorktreeName }
     setPrompt('')
     setImages([])
     setFiles([])
+    boxEmptyRef.current = true
     if (sentWorktreeName) setWorktreeName('')
     window.requestAnimationFrame(() => promptRef.current?.focus())
     void Promise.resolve(started).then((ok) => {
       if (ok !== false) return
-      setPrompt((current) => (current === '' ? sentPrompt : current))
-      setImages((current) => (current.length === 0 ? sentImages : current))
-      setFiles((current) => (current.length === 0 ? sentFiles : current))
+      if (!boxEmptyRef.current) {
+        keepNewChatDraft(sent)
+        return
+      }
+      setPrompt(sentPrompt)
+      setImages(sentImages)
+      setFiles(sentFiles)
       if (sentWorktreeName) setWorktreeName((current) => (current === '' ? sentWorktreeName : current))
     })
   }

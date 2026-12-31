@@ -1125,6 +1125,42 @@ test('NewAgentPanel launch paths', async () => {
       view.unmount()
     })
 
+    await check(
+      'one that started nothing after the next was begun, or after New chat was left, goes to Drafts',
+      async () => {
+        seedStore()
+        const drafts = await import('./newChatDraft')
+        drafts.resetNewChatDraftsForTests()
+        let answer: (started: boolean) => void = () => undefined
+        const props = {
+          initialSelection: { kind: 'conversation' },
+          launchesInBackground: true,
+          draftKey: 'window-a',
+          folderPath: '/proj',
+          onLaunch: () => new Promise<boolean>((resolve) => (answer = resolve)),
+        }
+        const kept = () => drafts.listNewChatDrafts().map(({ draft }) => [draft.prompt, draft.folderPath])
+        try {
+          const view = await render(props)
+          await typePrompt(view, 'Cut a worktree for this.')
+          await pressEnter(view, { metaKey: true })
+          await typePrompt(view, 'The next task.')
+          await act(async () => answer(false))
+          assert.equal(composerText(composerField(view.container)), 'The next task.', 'what is being typed stays')
+          assert.deepEqual(kept()[0], ['Cut a worktree for this.', '/proj'])
+          assert.equal(kept().length, 2)
+
+          await typePrompt(view, 'And another.')
+          await pressEnter(view, { metaKey: true })
+          view.unmount()
+          await act(async () => answer(false))
+          assert.deepEqual(kept()[0], ['And another.', '/proj'])
+        } finally {
+          drafts.resetNewChatDraftsForTests()
+        }
+      },
+    )
+
     const nameWorktree = async (view: Harness, name: string): Promise<HTMLInputElement> => {
       const field = view.container.querySelector<HTMLInputElement>('input[aria-label^="Worktree name"]')
       assert.ok(field, 'the door offers the worktree name')
