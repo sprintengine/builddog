@@ -15,6 +15,8 @@ type Record = {
   version?: string
   origin?: string
   policy?: string | null
+  policyDelivered?: boolean
+  startedBy?: string
   backendWire?: number
   protocolVersion?: number
   minProtocolVersion?: number
@@ -154,4 +156,25 @@ test('a desktop with a managed policy uses only a server that runs under it, and
     'attach',
   )
   assert.equal(kind(locateServer(probe(null, { alive: false }), managed, 'build-box')), 'start')
+})
+
+test('a desktop whose policy was withdrawn starts its own server again without it, and no other', () => {
+  const unmanaged = { ...APP, policy: null, startedBy: 'BuildDog on build-mac' }
+  const under = (extra: Record) =>
+    server('1.5.0', [3, 2], {
+      policy: 'bbbbbbbbbbbbbbbb',
+      policyDelivered: true,
+      startedBy: 'BuildDog on build-mac',
+      ...extra,
+    })
+  const rows: Array<[string, Record, string]> = [
+    ['its own server, under a policy that it delivered', under({}), 'restart'],
+    ['a server under the policy of its own machine', under({ policyDelivered: false }), 'attach'],
+    ['a server that another desktop handed its policy to', under({ startedBy: 'BuildDog on other-mac' }), 'attach'],
+    ['a server that was started by hand', under({ origin: 'cli' }), 'attach'],
+    ['a newer server', under({ version: '1.6.0' }), 'attach'],
+    ['its own server without a policy', under({ policy: null, policyDelivered: false }), 'attach'],
+  ]
+  for (const [name, record, expected] of rows)
+    assert.equal(kind(locateServer(probe(record), unmanaged, 'build-box')), expected, name)
 })

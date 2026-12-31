@@ -20,7 +20,7 @@ import type { FrontDoorPurpose } from '../wsl/front-door-proof'
 import { SERVER_EXIT, type FrontDoorReady, type ServerBootstrapEnvelope } from './envelope'
 import { runShutdownLegs, type ServerStart } from './serve'
 import { readHostId, writeServerRecord } from './server-record'
-import { policyInForce } from '../policy/machine-policy'
+import { policyInForce, policyWasDelivered } from '../policy/machine-policy'
 import { STUDIO_PROTOCOL_MIN_SUPPORTED, STUDIO_PROTOCOL_VERSION } from '../../../packages/studio-protocol/src/public'
 import type { Duplex } from 'node:stream'
 import { copy } from '../../shared/copy'
@@ -305,6 +305,7 @@ export const startHeadlessServer: ServerStart = async ({ envelope, log, requestE
       minProtocolVersion: STUDIO_PROTOCOL_MIN_SUPPORTED,
       dataDir: envelope.dataDir,
       policy: policyInForce()?.fingerprint ?? null,
+      policyDelivered: policyWasDelivered(),
     })
   }
   return {

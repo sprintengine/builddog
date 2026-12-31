@@ -590,9 +590,13 @@ export class SshEnvironment {
         const policy = this.deps.policy ? this.deps.policy() : policyInForce()
         const located = locateServer(
           probe,
-          { version: this.deps.app.version, policy: policy?.fingerprint ?? null },
+          { version: this.deps.app.version, policy: policy?.fingerprint ?? null, startedBy: this.deps.startedBy },
           label,
         )
+        // The policy is read once, so a desktop with none hands out none. Once
+        // it has started the server again without a policy, a policy on it is
+        // another desktop's, and the server is used as it is.
+        const leftAlone = located.action === 'restart' && located.withdrawn === true && this.restartedForPolicy
         let decision = 'attach'
         let deadline = this.timing.relayMs
         /** The server starts, in place of the one running for `upgrade`, and the row says so. */
@@ -624,7 +628,7 @@ export class SshEnvironment {
               this.deps.app.version,
             ),
           )
-        } else if (located.action === 'restart') {
+        } else if (located.action === 'restart' && !leftAlone) {
           if (this.restartedForPolicy && !interactive) {
             current.kill()
             throw new PolicyRestartRefused(
@@ -633,7 +637,11 @@ export class SshEnvironment {
             )
           }
           this.restartedForPolicy = true
-          starts('upgrade', copy.main.environments.ssh.sshEnvironment.restartingForThePolicy(label))
+          const said = copy.main.environments.ssh.sshEnvironment
+          starts(
+            'upgrade',
+            located.withdrawn ? said.restartingWithoutThePolicy(label) : said.restartingForThePolicy(label),
+          )
         } else if (located.action === 'start') {
           starts('start', copy.main.environments.ssh.sshEnvironment.startingTheBuildDogServerOn(label))
         }

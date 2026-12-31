@@ -36,6 +36,13 @@ export type DetachedServerRecord = {
    * written before the field was, which reads as null.
    */
   policy?: string | null
+  /**
+   * Whether the desktop that started the server handed it that policy, in
+   * place of the machine's own. When that desktop no longer has a policy, it
+   * starts the server again without one. Absent from a record written before
+   * the field was, which reads as false.
+   */
+  policyDelivered?: boolean
 }
 
 function readText(path: string): string | null {

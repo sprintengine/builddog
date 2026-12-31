@@ -469,6 +469,12 @@ bots, SSH machines and agents that a person adds do not.
   server is the one that starts the agents. When the desktop has no policy,
   it sends none, and each of those servers keeps the policy of its own
   machine.
+- When you withdraw the desktop's policy, a server on an SSH machine or in a
+  container can still be running under it. The desktop that started that server
+  starts it again without the policy, the next time that it starts and
+  connects. Turns that are running get a minute to finish first. A server that
+  another desktop started is left as it is, until that desktop connects or the
+  server stops.
 - A server takes a delivered policy from whoever starts it, because it cannot
   tell a desktop from a person. Someone who can run programs on a machine can
   start a BuildDog server from a shell with a policy of their own, as a desktop

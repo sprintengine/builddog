@@ -2888,6 +2888,8 @@ export const en = {
             `The BuildDog server on ${label} doesn't use the policy that your organisation set for this desktop. Another desktop may be using it. If you connect, it restarts with this desktop's policy, and the chats running on it now will stop.`,
           restartingForThePolicy: (label: string) =>
             `Restarting the BuildDog server on ${label} to use your organisation's policy…`,
+          restartingWithoutThePolicy: (label: string) =>
+            `Restarting the BuildDog server on ${label} without your organisation's policy…`,
           buildDogCouldntReadSSetup: (label: unknown) => `BuildDog couldn't read ${label}'s setup.`,
           checking: (label: unknown) => `Checking ${label}…`,
           installingTheBuildDogServer: 'Installing the BuildDog server…',

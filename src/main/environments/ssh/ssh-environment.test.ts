@@ -236,10 +236,59 @@ test("an SSH machine's server runs under the desktop's managed policy: none deli
     assert.ok(!again.changes.some((line) => line.startsWith('upgrading:') || line.startsWith('starting:')))
     assert.equal(readRecord().pid, second.pid)
     again.env.disconnect()
-    await again.env.stopServer()
+
+    // The organisation withdraws the policy, and the desktop starts again without one. Another desktop
+    // that shares the machine leaves the server alone, and the desktop that started it starts it again.
+    setMachinePolicyForTests({ state: 'unmanaged' })
+    const other = harness(home, { startedBy: 'BuildDog on other-mac' })
+    await other.env.connect({ interactive: true })
+    assert.equal(readRecord().pid, second.pid)
+    other.env.disconnect()
+    const withdrawn = harness(home)
+    const free = await withdrawn.env.connect({ interactive: true })
+    assert.equal(free.owner.welcome.policy, undefined)
+    assert.ok(
+      withdrawn.changes.some((line) => line.includes("without your organisation's policy…")),
+      withdrawn.changes.join('\n'),
+    )
+    const third = readRecord()
+    pids.add(third.pid)
+    assert.notEqual(third.pid, second.pid)
+    assert.equal(third.policy, null)
+    withdrawn.env.disconnect()
+    await withdrawn.env.stopServer()
   } finally {
     setMachinePolicyForTests({ state: 'unmanaged' })
   }
+})
+
+test('a desktop with no policy starts a server again without one only once, and then uses the one that it finds', async () => {
+  const home = join(scratch, 'withdrawn-shared')
+  mkdirSync(home)
+  const recordPath = join(home, '.local', 'share', 'builddog', 'data', 'run', 'server.json')
+  const readRecord = () => JSON.parse(readFileSync(recordPath, 'utf8')) as { pid: number; policy?: string | null }
+  const document: ManagedPolicy = { version: 1, organization: 'Acme' }
+  const policy = { document, fingerprint: policyFingerprint(document) }
+  // Two desktops with the same computer name, so that neither can tell the other's server from its own.
+  const managed = harness(home, { policy: () => policy })
+  const free = harness(home, { policy: () => null })
+  await managed.env.connect({ interactive: true })
+  pids.add(readRecord().pid)
+  managed.env.rest()
+  await free.env.connect({ interactive: false })
+  pids.add(readRecord().pid)
+  assert.equal(readRecord().policy, null)
+  free.env.rest()
+  await managed.env.connect({ interactive: false })
+  const settled = readRecord()
+  pids.add(settled.pid)
+  assert.equal(settled.policy, policy.fingerprint)
+  await free.env.connect({ interactive: false })
+  assert.equal(readRecord().pid, settled.pid, 'it is not started again a second time')
+  assert.equal(free.env.summary().state, 'connected')
+  free.env.disconnect()
+  managed.env.disconnect()
+  await managed.env.stopServer()
 })
 
 test("two desktops with different policies on one machine do not keep replacing each other's server", async () => {

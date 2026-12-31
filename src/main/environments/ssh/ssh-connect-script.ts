@@ -476,8 +476,12 @@ export type Located =
   | { action: 'start' }
   | { action: 'attach'; note?: string }
   | { action: 'upgrade'; from: string }
-  /** A server of this app's version, started by a desktop, that does not run under this desktop's managed policy. */
-  | { action: 'restart' }
+  /**
+   * A server of this app's version, started by a desktop, that does not run
+   * under this desktop's managed policy. `withdrawn` when this desktop has no
+   * policy any more, and the server still runs under the one it was handed.
+   */
+  | { action: 'restart'; withdrawn?: true }
   | {
       action: 'blocked'
       reason: string
@@ -561,6 +565,8 @@ export function locateServer(
     window?: StudioProtocolWindow
     /** The fingerprint of the desktop's managed policy, or null when the desktop has none. */
     policy?: string | null
+    /** This desktop, as the record of a server that it started names it. */
+    startedBy?: string
   },
   label: string,
 ): Located {
@@ -570,17 +576,35 @@ export function locateServer(
   // A server that this app started, of this app's version, is started again
   // with the policy. Any other is refused in words.
   const record = probe.serverRecord
-  if (!app.policy || located.action !== 'attach' || !record) return located
+  if (located.action !== 'attach' || !record) return located
   const running = typeof record.policy === 'string' ? record.policy : null
-  if (running === app.policy) return located
+  if (running === (app.policy ?? null)) return located
   const origin = typeof record.origin === 'string' ? record.origin : 'bootstrap'
   const version = typeof record.version === 'string' ? record.version : '?'
-  if (origin === 'bootstrap' && compareVersions(version, app.version) === 0) return { action: 'restart' }
+  const replaceable = origin === 'bootstrap' && compareVersions(version, app.version) === 0
+  // A desktop with no policy uses a server under its machine's own policy, and
+  // one that another desktop handed a policy to. A server that this desktop
+  // handed a policy to, which has since been withdrawn, is started again
+  // without it.
+  if (!app.policy)
+    return replaceable && record.policyDelivered === true && sameDesktop(record.startedBy, app.startedBy)
+      ? { action: 'restart', withdrawn: true }
+      : located
+  if (replaceable) return { action: 'restart' }
   return {
     action: 'blocked',
     reason: copy.main.environments.ssh.sshConnectScript.runsAServerWithoutThePolicy(label),
     offerUpgrade: false,
   }
+}
+
+/**
+ * Whether a server's record names this desktop as the one that started it.
+ * The name ends in the computer's host name, and a Mac's host name takes
+ * another domain on another network, so what follows the first dot is left out.
+ */
+function sameDesktop(recorded: unknown, own: string | undefined): boolean {
+  return typeof recorded === 'string' && own !== undefined && recorded.split('.')[0] === own.split('.')[0]
 }
 
 function locateByVersion(
