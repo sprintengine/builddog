@@ -116,6 +116,8 @@ export type ChatQuotes = {
   highlights: JSX.Element
   /** What a visual's viewer comments through; the same object for the chat's life. */
   visualComments: VisualComments
+  /** The picture that a comment in the draft is on, by its key, where this window has it. */
+  pictureOf: (key: string) => string | null
   /** The comment editor, while one is open. */
   editor: JSX.Element | null
   /** The number that the next quote takes, from the sent, queued and scheduled messages and the draft. */
@@ -392,8 +394,21 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
       comment: (citation, anchor, options) => cite(citation, anchor, { away: true, ...options }),
       edit: (token, from, options) => edit(token, from, true, options?.fresh),
       send: () => sendRef.current(),
+      notePicture: visualStore.notePicture,
     }),
     [visualStore, cite, edit],
+  )
+
+  // One made before a reload is found where the transcript draws it.
+  const pictureOf = useCallback(
+    (key: string): string | null => {
+      const noted = visualStore.pictureOf(key)
+      if (noted) return noted
+      const root = latest.current.transcriptRef.current
+      const drawn = root && drawnVisual(root, key)
+      return drawn?.matches('img') ? drawn.getAttribute('src') : null
+    },
+    [visualStore],
   )
 
   // ── Back to the reply ────────────────────────────────────────────────────
@@ -494,6 +509,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
     goToSource,
     highlights,
     visualComments,
+    pictureOf,
     editor,
     nextNumber,
   }

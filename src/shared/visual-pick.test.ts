@@ -1,6 +1,15 @@
 // @vitest-environment jsdom
 import { expect, test } from 'vitest'
-import { collectQuotes, expandQuotesForAgent, quoteHasSource, quoteIsFromReply, quoteToken } from './chat-quotes'
+import {
+  collectQuotes,
+  commentedPictures,
+  expandQuotesForAgent,
+  isMarkedCopy,
+  MARKED_PICTURES_NOTE,
+  quoteHasSource,
+  quoteIsFromReply,
+  quoteToken,
+} from './chat-quotes'
 import { attributesOf, selectorFor, visibleTextOf } from './element-describe'
 import { assembleScriptedVisualDocument } from './sealed-visual-document'
 import { readVisualPick, visualCitation, visualSpot, type VisualPick } from './visual-pick'
@@ -139,4 +148,68 @@ test('a comment always has words: a name of spaces falls back to the tag, and a 
       quoteToken({ ...visualCitation({ content: 'a', name: ' ', kind: 'picture' }, null), n: 1, comment: '' }),
     ),
   ).toHaveLength(1)
+})
+
+const home = { content: 'data:image/png;base64,AAAA', name: 'home.png', kind: 'picture' as const }
+const other = { content: 'data:image/png;base64,BBBB', name: 'cart.png', kind: 'picture' as const }
+const on = (picture: typeof home, n: number, spot: { x: number; y: number } | null, comment = '') =>
+  quoteToken({ ...visualCitation(picture, spot && { spot, pick: null }), n, comment })
+
+test('the comments on one picture share one marked copy, numbered as the quotes are', () => {
+  const draft = [
+    on(home, 1, { x: 10, y: 20 }),
+    on(other, 2, { x: 5, y: 5 }),
+    on(home, 3, { x: 30, y: 40 }),
+    on(home, 4, null),
+  ].join(' ')
+  expect(commentedPictures(draft)).toMatchObject([
+    {
+      name: 'home.png',
+      imageName: 'home.png · 1, 3, 4',
+      rings: [
+        { spot: { x: 10, y: 20 }, label: '1' },
+        { spot: { x: 30, y: 40 }, label: '3' },
+      ],
+    },
+    { imageName: 'cart.png · 2', rings: [{ spot: { x: 5, y: 5 } }] },
+  ])
+  expect(commentedPictures(draft)[1]!.rings[0]).not.toHaveProperty('label')
+})
+
+test('only comments on pictures have one, and one on the whole picture has no ring', () => {
+  expect(commentedPictures(token(visualCitation(visual, { spot: { x: 1, y: 1 }, pick })))).toEqual([])
+  expect(commentedPictures(on(home, 1, null))).toMatchObject([{ rings: [] }])
+})
+
+test('the marked copy is another one once a ring moves or goes, and the same when only the words change', () => {
+  const key = (draft: string) => commentedPictures(draft)[0]?.markKey
+  const first = on(home, 1, { x: 10, y: 20 })
+  expect(key(`Look ${on(home, 1, { x: 10, y: 20 }, 'Bigger')}`)).toBe(key(first))
+  expect(key(on(home, 1, { x: 11, y: 20 }))).not.toBe(key(first))
+  expect(key(`${first} ${on(home, 2, { x: 5, y: 5 })}`)).not.toBe(key(first))
+  expect(key('No comment')).toBeUndefined()
+})
+
+test('the agent is told which image has the rings only when that image came along', () => {
+  const draft = `${on(home, 1, { x: 10, y: 20 }, 'Bigger')} ${on(home, 2, { x: 30, y: 40 }, 'Blue')}`
+  const { imageName } = commentedPictures(draft)[0]!
+  const seen = expandQuotesForAgent(draft, ['holiday.png', imageName])
+  expect(seen).toContain('"fromLeft":"10%","fromTop":"20%","attachedImage":"home.png · 1, 2","ring":"1"}')
+  expect(seen).toContain('"attachedImage":"home.png · 1, 2","ring":"2"}')
+  expect(seen).toContain(MARKED_PICTURES_NOTE)
+  for (const names of [[], ['home.png'], ['home.png · 1']]) {
+    const words = expandQuotesForAgent(draft, names)
+    expect(words).toContain('"fromLeft":"10%","fromTop":"20%"}')
+    expect(words).not.toContain('attachedImage":')
+    expect(words).not.toContain(MARKED_PICTURES_NOTE)
+  }
+  const one = on(home, 1, { x: 10, y: 20 })
+  expect(expandQuotesForAgent(one, ['home.png · 1'])).not.toContain('"ring":')
+})
+
+test('a marked copy is told from the picture itself by its name', () => {
+  expect(isMarkedCopy('home.png · 1, 12b', home)).toBe(true)
+  expect(isMarkedCopy('home.png', home)).toBe(false)
+  expect(isMarkedCopy('home.png · final', home)).toBe(false)
+  expect(isMarkedCopy(undefined, home)).toBe(false)
 })

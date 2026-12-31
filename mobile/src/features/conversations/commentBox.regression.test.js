@@ -33,7 +33,7 @@ function load(file, fakes) {
 }
 
 /** The app as it starts, with `stored` as the drafts on the disk and no chat opened yet. */
-function app(stored = {}, sendToClosedChat = async () => undefined) {
+function app(stored = {}, sendToClosedChat = async () => undefined, { takesPictures = true, uploadMarkedPictures = async () => [] } = {}) {
   const disk = Object.fromEntries(Object.entries(stored).map(([key, text]) => [key, { text, at: Date.now() }]));
   const drafts = load("storage/composerDrafts", {
     "react-native": { AppState: { addEventListener: () => ({ remove() {} }) } },
@@ -49,8 +49,9 @@ function app(stored = {}, sendToClosedChat = async () => undefined) {
   const { chatCommentBox, holdOpenChat } = load("features/conversations/commentBox", {
     "../../storage/composerDrafts": drafts,
     "./usePhoneConversation": { sendToClosedChat },
+    "./markedPictures": { uploadMarkedPictures },
   });
-  const box = chatCommentBox({ chat, name: "Checkout", desktop: null, api: {}, quoteTokens: true });
+  const box = chatCommentBox({ chat, name: "Checkout", desktop: null, api: {}, quoteTokens: true, takesPictures: () => takesPictures });
   return { drafts, box, holdOpenChat, draft: () => drafts.peekComposerDraft(draftKey(chat)) };
 }
 
@@ -124,6 +125,27 @@ test("a comment goes through the chat's own screen while it is open, and leaves 
   release();
   assert.equal((await box.sendKept([token])).ok, true);
   assert.deepEqual([closed, draft()], [[token], ""]);
+});
+
+test("a comment takes the marked copy of its picture along, to an open chat and to a closed one", async () => {
+  const closed = [];
+  const asked = [];
+  const uploadMarkedPictures = async (message) => (asked.push(message), ["marked-1"]);
+  const { box, holdOpenChat } = app({}, async (_chat, _api, _message, ids) => void closed.push(...ids), { uploadMarkedPictures });
+  const open = [];
+  const release = holdOpenChat(chat, { send: async (_message, ids) => void open.push(...ids), said: () => [] });
+  assert.equal((await box.send({ citation: cited(1), comment: "Bigger" })).ok, true);
+  release();
+  assert.equal((await box.send({ citation: cited(1), comment: "Bigger" })).ok, true);
+  assert.deepEqual([open, closed, asked.length], [["marked-1"], ["marked-1"], 2]);
+});
+
+test("a comment goes as words to an agent that takes no pictures", async () => {
+  const closed = [];
+  const uploadMarkedPictures = async () => assert.fail("nothing is drawn for it");
+  const { box } = app({}, async (_chat, _api, _message, ids) => void closed.push(ids.length), { takesPictures: false, uploadMarkedPictures });
+  assert.equal((await box.send({ citation: cited(1), comment: "Bigger" })).ok, true);
+  assert.deepEqual(closed, [0]);
 });
 
 test("words that were typed stay when the agent saves another version, and are still about the one they were put on", async () => {

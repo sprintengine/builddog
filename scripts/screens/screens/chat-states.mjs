@@ -25,6 +25,40 @@ export async function attachFiles(ui) {
   await ui.waitFor(ui.button('Remove lexer.log'))
 }
 
+/** Comments on two spots of a picture that was sent, and sends the comments: the copy that goes with them has the rings. */
+async function sendPictureComments(ui) {
+  const { page } = ui
+  const path = join(ui.world.home, 'checkout.png')
+  writeFileSync(path, stripes(1440, 900))
+  await page.locator(':has(> input[type=file]):visible').last().locator('> input[type=file]').setInputFiles(path)
+  await ui.waitFor(ui.button('Remove checkout.png'))
+  await ui.typeInComposer('What do you make of this?')
+  await page.keyboard.press('Enter')
+  const sent = page.locator('[data-sent-pictures] img')
+  await sent.first().click()
+  const viewer = page.getByRole('dialog').last()
+  await ui.waitFor(viewer.getByRole('img'))
+  await ui.wait(500)
+  const box = await viewer.getByRole('img').last().boundingBox()
+  for (const [x, y, words] of [
+    [0.8, 0.72, 'Make this green'],
+    [0.2, 0.3, 'This heading is too small'],
+  ]) {
+    await page.mouse.dblclick(box.x + box.width * x, box.y + box.height * y)
+    await ui.wait(500)
+    await page.keyboard.type(words)
+    await page.keyboard.press('Enter')
+    await ui.wait(500)
+  }
+  await viewer.getByRole('button', { name: /^Send 2 comments/ }).click()
+  await ui.waitFor(sent.nth(1))
+  await ui.waitFor(page.getByText('Attached image').last())
+  // The reply says back all that it was sent, which is taller than the window.
+  await sent.nth(1).evaluate((picture) => picture.scrollIntoView({ block: 'center' }))
+  await ui.wait(800)
+  await ui.moveMouseAway()
+}
+
 /** Sends pictures of the shapes that people paste: a window, a phone's screen, a strip and an icon. */
 async function sendPictures(ui) {
   const shapes = { window: [1440, 900], phone: [390, 844], strip: [900, 120], icon: [24, 24] }
@@ -364,6 +398,14 @@ export default [
       await removeAttachments(ui)
     },
   },
+  ownChat({
+    // What a comment on a picture sends: the picture, with a ring at each spot.
+    ...withClaude,
+    name: 'chat-picture-ringed',
+    message: 'Look at this',
+    until: 'you said',
+    show: sendPictureComments,
+  }),
   {
     // A picture of the message that is being written, opened large.
     name: 'chat-picture',

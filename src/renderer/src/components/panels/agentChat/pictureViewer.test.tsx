@@ -83,7 +83,14 @@ test('a picture on its own has nothing to walk, and still opens where it lives',
 test('the open picture’s own menu starts with a comment on the place under it, in a chat that takes one', async () => {
   const comment = vi.fn()
   const nothing = { comments: [], sends: 0 }
-  const chat = { subscribe: () => () => undefined, read: () => nothing, comment, edit: vi.fn(), send: vi.fn() }
+  const chat = {
+    subscribe: () => () => undefined,
+    read: () => nothing,
+    comment,
+    edit: vi.fn(),
+    send: vi.fn(),
+    notePicture: vi.fn(),
+  }
   const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100))
   const items = () => [...document.querySelectorAll('[role=menu] [role=menuitem]')].map((each) => each.textContent)
   const rightClick = () =>

@@ -258,13 +258,17 @@ import { TranscriptJumpToLatest } from './agentChat/TranscriptJumpToLatest'
 import { insertQuoteIntoDraft, quoteSelectionInto } from './agentChat/quoteSelection'
 import { QuoteSelectionBox, type QuoteBoxHandle, type WordsToQuote } from './agentChat/quoteBox'
 import {
+  commentedPictures,
   defangQuoteSyntax,
+  isMarkedCopy,
   normaliseLineBreaks,
   pageQuoteAsMarkdown,
   quoteAsMarkdown,
 } from '../../../../shared/chat-quotes'
 import { openUrlInPane } from '../workspace/pane/browser/openInPane'
 import { useChatQuotes } from './agentChat/useChatQuotes'
+import { useRingedPictures } from './agentChat/useRingedPictures'
+import { findArtifactPicture } from './agentChat/artifacts/chatArtifacts'
 import { ChatQuoteActionsProvider } from './agentChat/chatQuotes'
 import { VisualCommentsProvider } from './agentChat/visualCommentStore'
 import { ArtifactOwnerContext, lendToArtifacts, NoChatForArtifacts } from './agentChat/artifacts/openArtifact'
@@ -1200,6 +1204,18 @@ function ConversationChatBodyAt({
   attachmentHoldRef.current = attachmentHold
   const trackAttaching = attachmentHold.track
   const refusedAttaching = attachmentHold.refused
+  // What the message carries: those, and a marked copy of each picture that a
+  // comment in the draft is on. Set further down is where such a picture is.
+  const findPictureRef = useRef<(key: string) => Promise<string | null>>(async () => null)
+  const findPicture = useCallback((key: string) => findPictureRef.current(key), [])
+  const carriedPictures = useRingedPictures({
+    draft,
+    enabled: capabilities?.images === true && transport.capabilities.quotes && hydrated,
+    attachments,
+    setAttachments,
+    find: findPicture,
+    track: trackAttaching,
+  })
   const whileAddingFiles = <T,>(count: number, work: Promise<T>): Promise<T> => {
     setAddingFiles((current) => current + count)
     return trackAttaching(work.finally(() => setAddingFiles((current) => Math.max(0, current - count))))
@@ -2623,7 +2639,7 @@ function ConversationChatBodyAt({
     hostQueue !== null &&
     queuedTurns.length === 0 &&
     (transport.capabilities.hostQueueAttachments ||
-      (attachments.length === 0 &&
+      (carriedPictures.length === 0 &&
         !draftMetadata.mentions.length &&
         !draftMetadata.skillIds.length &&
         !draftMetadata.files.length))
@@ -2692,12 +2708,12 @@ function ConversationChatBodyAt({
   // boundary's; trimming to it is right, hiding the trim is not: the user must
   // know which images did not make the queue.
   const takeDraft = useCallback((): QueuedTurn => {
-    const { turn, dropped } = queueComposerDraft(trimMessageText(draft), attachments, draftMetadata)
+    const { turn, dropped } = queueComposerDraft(trimMessageText(draft), carriedPictures, draftMetadata)
     clearDraft()
     setAttachments([])
     setActionError(queuedDropNotice(dropped))
     return turn
-  }, [draft, attachments, draftMetadata, clearDraft])
+  }, [draft, carriedPictures, draftMetadata, clearDraft])
   const commitDraft = useCallback(
     (forceQueue: boolean): boolean => {
       if (waitsToSend(forceQueue ? 'queue' : 'send')) return false
@@ -2755,7 +2771,7 @@ function ConversationChatBodyAt({
         }
         return true
       }
-      void sendTurn(text, attachments, draftMetadata, true).then((went) => {
+      void sendTurn(text, carriedPictures, draftMetadata, true).then((went) => {
         // Back in the composer, refused: what is queued does not go ahead of it.
         if (!went) setQueueHeld(true)
       })
@@ -2767,6 +2783,7 @@ function ConversationChatBodyAt({
       startupHolding,
       waitsForMachine,
       attachments,
+      carriedPictures,
       draft,
       draftMetadata,
       hasDraft,
@@ -3539,7 +3556,10 @@ function ConversationChatBodyAt({
     setDraft((current) => [message.text, current].filter(Boolean).join('\n'))
     if (message.skills?.length || message.mentions?.length)
       setDraftMetadata((current) => metadataAhead({ skillIds: message.skills, mentions: message.mentions }, current))
-    const left = heldMessageCarries({ images: message.images, files: message.files })
+    // The marked copies of what its comments are on are made again from its words.
+    const marked = commentedPictures(message.text)
+    const images = message.images?.filter((name) => !marked.some((picture) => isMarkedCopy(name, picture)))
+    const left = heldMessageCarries({ images, files: message.files })
     if (left)
       setActionError(
         appCopy.panels.agentChatView.couldNotRestoreAttachments(
@@ -3769,7 +3789,7 @@ function ConversationChatBodyAt({
     const rest = fromDraft ? null : draftAfterRetried(draft, failedSend.text)
     if (rest !== null) setDraft(rest)
     void sendTurn(failedSend.text, failedSend.attachments, failedSend.metadata, fromDraft, rest !== null)
-    setAttachments((current) => (current === failedSend.attachments ? [] : current))
+    setAttachments((current) => (current.every((each) => failedSend.attachments.includes(each)) ? [] : current))
   }
   // The held first message goes once the agent is signed in, if it is still
   // the one that the composer holds.
@@ -4106,6 +4126,8 @@ function ConversationChatBodyAt({
       if (!openUrlInPane(workspaceId, url)) void window.api.openExternal(url)
     },
   })
+  findPictureRef.current = async (key) =>
+    chatQuotes.pictureOf(key) ?? (await findArtifactPicture(transport, chatKey, key))
   // A chat on another machine quotes as a chat here does where that machine
   // says it expands a quote's token for its agent. It sends the token back to
   // this client, so the chip and the mark survive the wire. Any other keeps the

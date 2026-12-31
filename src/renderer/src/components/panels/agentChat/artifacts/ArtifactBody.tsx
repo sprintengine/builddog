@@ -14,6 +14,7 @@ import { DiagramSvg, useDrawnDiagram } from '../conversationDiagram'
 import { useDrawnVisual, VisualsInDocumentContext, type VisualsInDocument } from '../conversationVisual'
 import { VISUAL_VIEWER_MAX_HEIGHT } from '../visualViewer'
 import type { PickOnVisual } from '../visualComments'
+import { artifactPictureSrc } from './artifactKey'
 
 // One version of an artifact, drawn by what it is: a page in the frame that a
 // ```visual block has, a document as a reply's Markdown, a diagram as a
@@ -175,7 +176,7 @@ function PictureBody({ title, read, preview, layer }: BodyProps) {
   return (
     <div className="relative mx-auto w-fit max-w-full">
       <img
-        src={`data:${read.mediaType ?? 'image/png'};base64,${read.content}`}
+        src={artifactPictureSrc(read)}
         alt={title}
         className={`block max-w-full object-contain ${preview ? 'max-h-60' : ''}`}
       />

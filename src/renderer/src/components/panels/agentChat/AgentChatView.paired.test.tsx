@@ -10,6 +10,7 @@ import type {
   StudioScope,
 } from '../../../../../../packages/studio-protocol/src/public'
 import { quoteToken } from '../../../../../shared/chat-quotes'
+import { visualCitation } from '../../../../../shared/visual-pick'
 import type { ConversationEvent, ConversationEventType } from '../../../../../shared/conversation-runtime'
 import type { MeshConversation, MeshConversationKey } from '../../../../../shared/tailnet-mesh'
 import type { ConversationThread } from '../../../../../../packages/conversation-protocol/src/public'
@@ -79,6 +80,13 @@ vi.mock('./imageAttachments', async (importOriginal) => ({
     mediaType: file.type || 'image/png',
     dataBase64: 'iVBORw0KGgo=',
     name: file.name,
+    byteLength: 8,
+  }),
+  readRingedPicture: async (_src: string, picture: { imageName: string }, id: string) => ({
+    id,
+    mediaType: 'image/png',
+    dataBase64: 'iVBORw0KGgo=',
+    name: picture.imageName,
     byteLength: 8,
   }),
 }))
@@ -4630,6 +4638,86 @@ test('a sent message that comes back with its token is drawn as the chip', async
     })
     expect(chat.host.textContent).toContain('Which pull request?')
     expect(chat.host.textContent).not.toContain('builddog-quote:')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+/** A picture that the transcript shows, and a comment on a spot of it in the draft. */
+async function commentOnPicture(chat: Awaited<ReturnType<typeof mountRemote>>) {
+  const src = 'data:image/png;base64,iVBORw0KGgo='
+  const picture = chat.document.createElement('img')
+  picture.setAttribute('data-chat-picture', 'home.png')
+  picture.src = src
+  chat.document.querySelector('[role="log"]')!.append(picture)
+  const token = quoteToken({
+    ...visualCitation({ content: src, name: 'home.png', kind: 'picture' }, { spot: { x: 10, y: 20 }, pick: null }),
+    n: 1,
+    comment: 'Bigger',
+  })
+  await chat.act(async () => chat.type(token))
+  return token
+}
+
+test('a comment on a picture goes to the machine with the marked copy of the picture', async () => {
+  const chat = await mountRemote({ access: 'operate', quotes: true })
+  try {
+    await settleTurn(chat)
+    const token = await commentOnPicture(chat)
+    expect(chat.host.querySelector('[aria-label^="Remove home.png"]'), 'it is not in the strip').toBeNull()
+    await chat.act(async () => chat.enter())
+    expect(chat.far['uploads.begin']).toHaveBeenCalledExactlyOnceWith({
+      mediaType: 'image/png',
+      byteLength: 8,
+      name: 'home.png · 1',
+    })
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      message: token,
+      uploadIds: ['upload-1'],
+      localTurnId: expect.any(String),
+    })
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a comment queued for a machine takes the marked copy along, and comes back without asking for it', async () => {
+  const chat = await mountRemote({ access: 'operate', quotes: true, queuedSends: true, queuedAttachments: true })
+  try {
+    await chat.act(async () =>
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) }),
+    )
+    const token = await commentOnPicture(chat)
+    await chat.act(async () => chat.enter())
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      message: token,
+      queue: true,
+      uploadIds: ['upload-1'],
+    })
+    const held = { id: 'sm-1', text: token, createdAt: 1_700_000_000_000, images: ['home.png · 1'] }
+    await chat.act(async () => chat.emit({ type: 'queued', messages: [held] }))
+    await chat.act(async () => chat.host.querySelector<HTMLButtonElement>('button[aria-label^="Edit: "]')!.click())
+    expect(chat.draft()).toBe(token)
+    expect(chat.host.textContent).not.toContain("Couldn't restore")
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a comment on a picture goes as words to a chat over there that takes no images', async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    quotes: true,
+    capabilities: { ...thread.capabilities!, images: false },
+  })
+  try {
+    await settleTurn(chat)
+    const token = await commentOnPicture(chat)
+    await chat.act(async () => chat.enter())
+    expect(chat.far['uploads.begin']).not.toHaveBeenCalled()
+    expect(chat.far['conversation.send'].mock.lastCall![0]).toMatchObject({ message: token })
   } finally {
     await chat.unmount()
   }

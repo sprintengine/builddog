@@ -3,7 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { quoteToken } from '../shared/chat-quotes'
+import { commentedPictures, quoteToken } from '../shared/chat-quotes'
+import { visualCitation } from '../shared/visual-pick'
 import { ConversationRuntime } from './conversation-runtime'
 import { createMockConversationProvider, type MockAdapterTurnInput } from './providers/mock-conversation-provider'
 
@@ -205,6 +206,40 @@ test('a relayed sub-agent result recorded with its token whole is still not expa
     expect(earlier!.content).not.toContain('Comment:')
   } finally {
     await second.shutdown()
+    await rm(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
+test('the agent gets the marked copy of a commented picture, and is told which image it is', async () => {
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'conversation-quotes-picture-'))
+  const turns: MockAdapterTurnInput[] = []
+  const runtime = runtimeRecording(turns)
+  const picture = { content: 'data:image/png;base64,AAAA', name: 'home.png', kind: 'picture' as const }
+  const text = quoteToken({
+    ...visualCitation(picture, { spot: { x: 10, y: 20 }, pick: null }),
+    n: 1,
+    comment: 'Make this bigger',
+  })
+  const image = {
+    id: 'image-1',
+    mediaType: 'image/png',
+    dataBase64: 'iVBORw0KGgo=',
+    name: commentedPictures(text)[0]!.imageName,
+    byteLength: 8,
+  }
+  try {
+    const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
+    const started = await runtime.startSession({ ...key, providerId: 'mock-provider', modelId: 'mock-model' })
+    if (!started.ok) throw new Error(started.message)
+    const { sessionId } = started.session
+    expect((await runtime.sendTurn({ sessionId, message: text, attachments: [image] })).ok).toBe(true)
+    expect(turns[0]!.attachments).toMatchObject([{ dataBase64: image.dataBase64 }])
+    expect(turns[0]!.message).toContain('"attachedImage":"home.png · 1"')
+    expect((await runtime.sendTurn({ sessionId, message: text })).ok).toBe(true)
+    expect(turns[1]!.message).toContain('"fromLeft":"10%","fromTop":"20%"}')
+    expect(turns[1]!.message).toContain('Comment: Make this bigger')
+  } finally {
+    await runtime.shutdown()
     await rm(workspaceRoot, { recursive: true, force: true })
   }
 })

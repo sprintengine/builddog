@@ -2054,7 +2054,10 @@ export class ConversationRuntime {
     // keeps the token, so the message is drawn with its chips again. A chat or
     // a model that the person picked with `@` is a link, and what it asks is
     // said after the words (shared/chat-reference.ts).
-    const agentMessage = expandQuotesForAgent(message)
+    const agentMessage = expandQuotesForAgent(
+      message,
+      attachments.flatMap(({ name }) => name ?? []),
+    )
     const knowledgeLine = opensWithCommand ? undefined : session.knowledgeOwed
     const providerMessage = [
       session.stateful && !opensWithCommand ? skills.invocation : undefined,

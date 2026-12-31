@@ -437,6 +437,25 @@ Element: {"tag":"button","selector":"#pay","html":"<button id=\"pay\">Pay now</b
 Comment: Make this green
 ```
 
+A commented picture also goes with the message as an image, once however many
+comments are on it. It is a copy with a ring at each spot, so that the agent
+does not have to measure the place out of the percentages. With more than one
+ring, each carries its comment's number. The sent message shows the same copy,
+and the picture or the artifact itself is never changed. A comment on the whole
+picture gets no ring. The copy is scaled and encoded as any attached picture is.
+
+```
+Visual: {"name":"home.png","kind":"picture","fromLeft":"62%","fromTop":"18%","attachedImage":"home.png · 1, 2","ring":"2"}
+```
+
+The client that sends the message draws the rings, on the desktop and on the
+phone, so a paired machine receives an ordinary picture. The image is matched to
+its comments by its name, which both ends work out from the message's text. When
+the agent takes no pictures, or the picture cannot be read, does not fit or has
+no room among the message's attachments, the comments go as words alone and the
+agent is told of no ring. A scheduled message carries words only, so it has none
+either.
+
 All of it is the visual's own words, held to the same rules as a web page's
 ("Quoting a web page"): a visual can run a script of its own, which could
 answer a click with anything.

@@ -42,6 +42,7 @@ beforeEach(() => {
       store.noteSent()
       return true
     }),
+    notePicture: store.notePicture,
   }
   container = document.createElement('div')
   document.body.appendChild(container)

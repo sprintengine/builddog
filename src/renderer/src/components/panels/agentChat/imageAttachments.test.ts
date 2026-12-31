@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 
-import { formatAttachmentBytes, MAX_ATTACHMENT_BYTES, readImageAttachment } from './imageAttachments'
+import { formatAttachmentBytes, MAX_ATTACHMENT_BYTES, readImageAttachment, readRingedPicture } from './imageAttachments'
 import { MAX_ATTACHMENT_EDGE } from '../../../../../shared/conversation-attachments'
 
 // The renderer's image pipeline, with the browser parts stood in: an image that
@@ -8,13 +8,25 @@ import { MAX_ATTACHMENT_EDGE } from '../../../../../shared/conversation-attachme
 // and a FileReader that base64-encodes what it is handed.
 type Encoded = { type: string; quality?: number; size: number }
 
-function stage(options: { width: number; height: number; encodes: Record<string, number> }) {
+function stage(options: { width: number; height: number; encodes: Record<string, number>; broken?: boolean }) {
+  const drawn: [string, ...unknown[]][] = []
+  const step =
+    (name: string) =>
+    (...args: unknown[]) =>
+      void drawn.push([name, ...args])
   const encoded: Encoded[] = []
   const read: Blob[] = []
   const canvas = {
     width: 0,
     height: 0,
-    getContext: () => ({ drawImage: () => undefined }),
+    getContext: () => ({
+      drawImage: step('image'),
+      arc: step('arc'),
+      fillText: step('text'),
+      beginPath: () => undefined,
+      fill: () => undefined,
+      stroke: () => undefined,
+    }),
     toBlob: (callback: (blob: Blob | null) => void, type: string, quality?: number) => {
       const size = options.encodes[type] ?? 0
       encoded.push({ type, quality, size })
@@ -30,7 +42,7 @@ function stage(options: { width: number; height: number; encodes: Record<string,
     onload: (() => void) | null = null
     onerror: (() => void) | null = null
     set src(_value: string) {
-      setTimeout(() => this.onload?.())
+      setTimeout(() => (options.broken ? this.onerror?.() : this.onload?.()))
     }
   }
   class StubFileReader {
@@ -51,7 +63,7 @@ function stage(options: { width: number; height: number; encodes: Record<string,
   vi.stubGlobal('FileReader', StubFileReader)
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:image')
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation((url) => revoked.push(url))
-  return { canvas, encoded, read, revoked }
+  return { canvas, drawn, encoded, read, revoked }
 }
 
 function file(name: string, type: string, size: number): File {
@@ -121,4 +133,23 @@ test('an image still over the limit after both encodes is refused, not cut short
 test('an attachment just under a megabyte reads 1.0 MB, not 1024 KB', () => {
   expect(formatAttachmentBytes(1024 * 1024 - 1)).toBe('1.0 MB')
   expect(formatAttachmentBytes(1023 * 1024)).toBe('1023 KB')
+})
+
+const ringed = { imageName: 'home.png · 1', rings: [{ spot: { x: 50, y: 25 } }] }
+
+test('a commented picture is copied at the size that is sent, with the ring over it', async () => {
+  const { canvas, drawn } = stage({ width: 3136, height: 1568, encodes: { 'image/png': 900_000 } })
+  const image = await readRingedPicture('data:image/png;base64,AAAA', ringed, 'ringed-1')
+  expect([canvas.width, canvas.height]).toEqual([MAX_ATTACHMENT_EDGE, MAX_ATTACHMENT_EDGE / 2])
+  expect(drawn.map(([name]) => name)).toEqual(['image', 'arc'])
+  expect(drawn[1]!.slice(1, 3)).toEqual([MAX_ATTACHMENT_EDGE / 2, MAX_ATTACHMENT_EDGE / 8])
+  expect(image).toMatchObject({ id: 'ringed-1', name: 'home.png · 1', mediaType: 'image/png', byteLength: 900_000 })
+})
+
+test('a commented picture that cannot be read, or that never fits, has no copy', async () => {
+  stage({ width: 400, height: 300, encodes: {}, broken: true })
+  await expect(readRingedPicture('data:image/png;base64,AAAA', ringed, 'a')).rejects.toThrow()
+  const over = MAX_ATTACHMENT_BYTES + 1
+  stage({ width: 400, height: 300, encodes: { 'image/png': over, 'image/jpeg': over } })
+  await expect(readRingedPicture('data:image/png;base64,AAAA', ringed, 'a')).rejects.toThrow()
 })

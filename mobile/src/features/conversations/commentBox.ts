@@ -1,4 +1,5 @@
 import type { CommentOutcome, VisualComments } from "../../components/document/visualComments";
+import { CONVERSATION_MAX_IMAGES } from "../../../../packages/conversation-protocol/src/public";
 import { nextQuoteNumber } from "../../../../src/shared/chat-quotes";
 import { errorMessage } from "../../../../src/shared/errors";
 import { copy } from "../../../../src/shared/copy";
@@ -7,6 +8,7 @@ import { changeComposerDraft, loadComposerDrafts, peekComposerDraft, subscribeCo
 import type { DictationDesktop } from "../dictation/useMachineDictation";
 import { commentToken, withComment, withoutComments } from "./commentLogic";
 import { draftKey } from "./composerDrafts";
+import { uploadMarkedPictures } from "./markedPictures";
 import type { LiveConversationKey } from "./liveConversation";
 import { messageForDesktop, quoteRefusalText } from "./quoteLogic";
 import { sendToClosedChat } from "./usePhoneConversation";
@@ -17,7 +19,7 @@ import { sendToClosedChat } from "./usePhoneConversation";
 // is sending; one that is not is handed to what sends a closed chat's messages.
 
 /** A chat's screen while it is open: its way to send, and what the chat already says, whose quotes keep their numbers. */
-type OpenChat = { send: (message: string) => Promise<void>; said: () => readonly string[] };
+type OpenChat = { send: (message: string, uploadIds: string[]) => Promise<void>; said: () => readonly string[] };
 const openChats = new Map<string, OpenChat[]>();
 
 export function holdOpenChat(chat: LiveConversationKey, screen: OpenChat): () => void {
@@ -43,8 +45,10 @@ export function chatCommentBox(input: {
   api: ConversationApi | null;
   /** The chat's desktop reads a quote's own form (`conversation-quote-tokens`). */
   quoteTokens: boolean;
+  /** Whether the chat's agent takes pictures: a comment on one then goes with a marked copy of it. */
+  takesPictures: () => boolean | Promise<boolean>;
 }): VisualComments {
-  const { chat, name, desktop, api, quoteTokens } = input;
+  const { chat, name, desktop, api, quoteTokens, takesPictures } = input;
   const key = draftKey(chat);
   const draft = () => peekComposerDraft(key) ?? "";
   const open = () => openChats.get(key)?.at(-1);
@@ -52,9 +56,11 @@ export function chatCommentBox(input: {
   const deliver = async (tokens: readonly string[]): Promise<CommentOutcome> => {
     const message = messageForDesktop(tokens.join("\n"), quoteTokens);
     try {
+      const pictures = api && quoteTokens && (await takesPictures());
+      const uploadIds = pictures ? await uploadMarkedPictures(message, api, chat, CONVERSATION_MAX_IMAGES) : [];
       const screen = open();
-      if (screen) await screen.send(message);
-      else if (api) await sendToClosedChat(chat, api, message);
+      if (screen) await screen.send(message, uploadIds);
+      else if (api) await sendToClosedChat(chat, api, message, uploadIds);
       else return { ok: false, message: copy.panels.agentChat.artifacts.machineAway };
       return { ok: true };
     } catch (error) {

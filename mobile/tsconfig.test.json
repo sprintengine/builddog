@@ -98,6 +98,8 @@
     "src/components/document/rich/svgSanitizer.ts",
     "src/components/document/rich/diagramSource.ts",
     "src/components/document/rich/richRenderer.ts",
+    "src/components/document/pictureMarker.ts",
+    "src/features/conversations/markedPictures.ts",
     "src/components/document/rich/visualFrame.ts",
     "src/components/formatTimestamp.ts",
     "src/components/appForeground.ts",

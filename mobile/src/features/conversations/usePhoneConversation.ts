@@ -142,11 +142,12 @@ export async function sendToClosedChat(
   chat: { deviceId: string; workspaceId: string; agentId: string },
   api: ConversationApi,
   message: string,
+  uploadIds: string[],
 ): Promise<void> {
   const { deviceId, workspaceId, agentId } = chat;
   const key = { workspaceId, agentId };
   const queuedAt = Date.now();
-  const command = { kind: "send" as const, message: plainLineBreaks(message), uploadIds: [], composedAt: queuedAt };
+  const command = { kind: "send" as const, message: plainLineBreaks(message), uploadIds, composedAt: queuedAt };
   const commandId = Crypto.randomUUID();
   const problem = conversationSendProblem(commandId, command);
   if (problem) throw new Error(problem);

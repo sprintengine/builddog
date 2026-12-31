@@ -1,5 +1,5 @@
 import { useIsFocused } from "@react-navigation/native";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { StudioArtifact } from "../../../../packages/studio-protocol/src/public";
@@ -145,12 +145,19 @@ export function ArtifactScreen({
   const shown = artifact ? shownVersion(artifact, picked) : null;
   const canComment = offers.operate && artifacts !== null && artifact !== null;
   const { quotes } = offers;
+  // The chat may still be being looked for when a comment on it is sent.
+  const ownerThread = useRef(thread);
+  ownerThread.current = thread;
+  const takesPictures = useCallback(async () => {
+    const owner = ownerThread.current ?? (await ownerInTime(looking.current))?.thread;
+    return owner?.capabilities?.images === true;
+  }, []);
   const box = useMemo(
     () =>
       canComment
-        ? chatCommentBox({ chat: { deviceId, workspaceId, agentId }, name: ownerName, desktop: session ?? null, api, quoteTokens: quotes })
+        ? chatCommentBox({ chat: { deviceId, workspaceId, agentId }, name: ownerName, desktop: session ?? null, api, quoteTokens: quotes, takesPictures })
         : null,
-    [canComment, deviceId, workspaceId, agentId, ownerName, session, api, quotes],
+    [canComment, deviceId, workspaceId, agentId, ownerName, session, api, quotes, takesPictures],
   );
   const commenting = useCommenting({
     chat: box,

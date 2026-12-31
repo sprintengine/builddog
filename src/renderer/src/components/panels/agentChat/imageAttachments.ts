@@ -8,7 +8,9 @@ import {
   MAX_ATTACHMENTS_PER_TURN,
   scaledImageDimensions,
 } from '../../../../../shared/conversation-attachments'
+import type { CommentedPicture } from '../../../../../shared/chat-quotes'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
+import { drawRings } from '../../../../../shared/picture-rings'
 import { isDngFile } from '../../../utils/imageFileTransfer'
 import { copy } from '../../../../../shared/copy'
 
@@ -78,17 +80,21 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number)
 function loadImageElement(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image()
+    // A canvas gives nothing back of a picture on the web unless its site allows it.
+    if (/^https?:/iu.test(src)) image.crossOrigin = 'anonymous'
     image.onload = () => resolve(image)
     image.onerror = () => reject(new Error(copy.panels.agentChat.imageAttachments.thatImageCouldNotBe))
     image.src = src
   })
 }
 
-// The image at `target`'s size, encoded to fit the boundary's ceiling.
+// The image at `target`'s size, encoded to fit the boundary's ceiling, with
+// what `over` draws on top of it.
 async function resampled(
   image: HTMLImageElement,
   target: { width: number; height: number },
-  file: File,
+  file: { type: string; name: string },
+  over?: (context: CanvasRenderingContext2D) => void,
 ): Promise<Blob> {
   const canvas = document.createElement('canvas')
   canvas.width = target.width
@@ -96,6 +102,7 @@ async function resampled(
   const context = canvas.getContext('2d')
   if (!context) throw new Error(copy.panels.agentChat.imageAttachments.thisWindowCannotResizeImages)
   context.drawImage(image, 0, 0, target.width, target.height)
+  over?.(context)
 
   // Keep the source encoding when it can hold the image; fall back to JPEG only
   // when the re-encode is still over budget (JPEG drops alpha, so it is the
@@ -149,4 +156,25 @@ export async function readImageAttachment(file: File, id: string): Promise<Conve
   } finally {
     URL.revokeObjectURL(source)
   }
+}
+
+/**
+ * A copy of the picture at `src` with a ring at each spot that was commented
+ * on, scaled down as any picture that is attached is. The picture itself is
+ * only read. Rejects when it cannot be read or does not fit.
+ */
+export async function readRingedPicture(
+  src: string,
+  picture: Pick<CommentedPicture, 'imageName' | 'rings'>,
+  id: string,
+): Promise<ConversationImageAttachment> {
+  const image = await loadImageElement(src)
+  const size = scaledImageDimensions(image.naturalWidth, image.naturalHeight)
+  const name = picture.imageName
+  if (!size.width || !size.height) throw new Error(copy.panels.agentChat.imageAttachments.couldNotRead(name))
+  const type = /^data:image\/jpe?g[;,]/iu.test(src) ? 'image/jpeg' : 'image/png'
+  const blob = await resampled(image, size, { type, name }, (context) => drawRings(context, size, picture.rings))
+  const payload = splitImageDataUrl(await readFileAsDataUrl(blob))
+  if (!payload) throw new Error(copy.panels.agentChat.imageAttachments.couldNotRead(name))
+  return { id, ...payload, name, byteLength: base64ByteLength(payload.dataBase64) }
 }

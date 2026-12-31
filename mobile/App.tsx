@@ -20,6 +20,7 @@ import { AppUpdateProvider } from "./src/features/updates/useAppUpdate";
 import { savedChatList, savedProjects } from "./src/storage/savedChatList";
 import { startSentPhotoCopies } from "./src/storage/sentPhotoCopies";
 import { OpeningScreen } from "./src/components/OpeningScreen";
+import { PictureMarkerHost } from "./src/components/document/PictureMarkerHost";
 import { RichRendererHost } from "./src/components/document/rich/RichRendererHost";
 import {
   createSecureDeviceNotesStore,
@@ -52,6 +53,7 @@ function BuildDogApp() {
         {/* The hidden page replies' diagrams and formulas are drawn in,
             mounted the first time one is wanted. */}
         <RichRendererHost />
+        <PictureMarkerHost />
       </SafeAreaProvider>
     </ThemeProvider>
   );

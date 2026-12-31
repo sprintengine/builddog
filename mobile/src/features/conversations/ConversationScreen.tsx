@@ -93,6 +93,7 @@ import {
 } from "./composerOptions";
 import { openingStillInBox, type ChatOpening } from "./photoLaunch";
 import { pickChatImages } from "./pickChatImage";
+import { isMarkedUpload, uploadMarkedPictures } from "./markedPictures";
 import { NeedsSettings } from "./needsSettings";
 import {
   addingAgain,
@@ -1063,11 +1064,16 @@ export function ConversationScreen({
         behavior: followUpBehavior,
         alternate,
       });
+      // A quote goes as its token where the desktop expands one, and as
+      // words everywhere else.
+      const words = messageForDesktop(message, chat.quoteTokens);
+      const marked =
+        chat.api && chat.quoteTokens && activeThread.capabilities?.images
+          ? await uploadMarkedPictures(words, chat.api, { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId }, CONVERSATION_MAX_IMAGES - uploads.length)
+          : [];
       await queue(
-        // A quote goes as its token where the desktop expands one, and as
-        // words everywhere else.
-        messageForDesktop(message, chat.quoteTokens),
-        uploads.map((upload) => upload.id),
+        words,
+        [...uploads.map((upload) => upload.id), ...marked],
         action === "steer",
         declines,
       );
@@ -1097,7 +1103,7 @@ export function ConversationScreen({
     setUploads((previous) => [
       ...previous,
       ...(item.uploads ?? [])
-        .filter((id) => !previous.some((upload) => upload.id === id))
+        .filter((id) => !previous.some((upload) => upload.id === id) && !isMarkedUpload(id))
         .map((id, index) => {
           const name = sentFileName(id);
           return name ? { id, name, file: true as const } : { id, name: appCopy.phone.conversations.conversationScreen.image(previous.length + index + 1) };
@@ -1919,8 +1925,8 @@ export function ConversationScreen({
     if (reply.trim()) setQuoting({ turn, reply: markdownPlain(reply) });
   }, []);
   // The chat's own way to send a comment that is written over something else, while this screen is open under it.
-  const sendComment = useRef<(message: string) => Promise<void>>(async () => undefined);
-  sendComment.current = async (message) => {
+  const sendComment = useRef<(message: string, uploadIds: string[]) => Promise<void>>(async () => undefined);
+  sendComment.current = async (message, uploadIds) => {
     const steers =
       followUpAction({
         turnBusy: chat.turnBusy,
@@ -1932,7 +1938,7 @@ export function ConversationScreen({
         behavior: followUpBehavior,
         alternate: false,
       }) === "steer";
-    await queue(message, [], steers);
+    await queue(message, uploadIds, steers);
   };
   const saidNow = useRef(said);
   saidNow.current = said;
@@ -1940,11 +1946,12 @@ export function ConversationScreen({
     () =>
       holdOpenChat(
         { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId },
-        { send: (message) => sendComment.current(message), said: () => saidNow.current() },
+        { send: (message, uploadIds) => sendComment.current(message, uploadIds), said: () => saidNow.current() },
       ),
     [deviceId, thread.workspaceId, thread.agentId],
   );
   const { api: chatApi, quoteTokens } = chat;
+  const takesPictures = activeThread.capabilities?.images === true;
   const visualComments = useMemo(
     () =>
       canOperate
@@ -1954,9 +1961,10 @@ export function ConversationScreen({
             desktop: session ?? null,
             api: chatApi ?? null,
             quoteTokens,
+            takesPictures: () => takesPictures,
           })
         : null,
-    [canOperate, deviceId, thread.workspaceId, thread.agentId, chatTitle, session, chatApi, quoteTokens],
+    [canOperate, deviceId, thread.workspaceId, thread.agentId, chatTitle, session, chatApi, quoteTokens, takesPictures],
   );
   const openSentQuote = useCallback((quote: ChatQuoteToken) => setShownQuote({ quote, draft: false }), []);
   // A subagent this chat started, opened over it with the way back up.

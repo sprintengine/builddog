@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 
 import type { StudioArtifact } from '../../../../../../../packages/studio-protocol/src/public'
 import type { ConversationKey } from '../../../../../../shared/conversation-runtime'
+import { visualKey } from '../../../../../../shared/chat-quotes'
 import type { ArtifactRead, ConversationTransport } from '../conversationTransport'
+import { artifactContentKey, artifactPictureSrc } from './artifactKey'
 
 // What each chat's agent saved under a name, as this window follows it: one
 // subscription for a chat however many of its cards are drawn, over the
@@ -171,6 +173,42 @@ function readVersion(
     if (!done.ok && reads.get(id) === read) reads.delete(id)
   })
   return read
+}
+
+/** How long a chat's machine has to say what the chat has, for a comment whose picture is looked for. */
+const FIND_MS = 5_000
+
+/**
+ * The picture that a comment is on, where it is a version of one of the chat's
+ * artifacts: a comment that waited in the draft while the window was closed
+ * says only the key. Null when no version has it.
+ */
+export async function findArtifactPicture(
+  transport: ConversationTransport,
+  key: ConversationKey,
+  visual: string,
+): Promise<string | null> {
+  if (!transport.followArtifacts || !transport.readArtifact) return null
+  const { artifacts } = followedOf(transport, key)
+  const listed =
+    artifacts ??
+    (await new Promise<readonly StudioArtifact[] | null>((resolve) => {
+      const done = () => {
+        clearTimeout(timer)
+        stop()
+        resolve(followedOf(transport, key).artifacts)
+      }
+      const timer = setTimeout(done, FIND_MS)
+      // Told later, never while it is still being asked: `stop` is not there yet.
+      const stop = follow(transport, key, () => queueMicrotask(done))
+    }))
+  for (const { id, format, versions } of listed ?? [])
+    for (const { version } of format === 'picture' ? versions : []) {
+      if (visualKey(artifactContentKey(id, version)) !== visual) continue
+      const read = await readVersion(transport, key, id, version)
+      return read.ok ? artifactPictureSrc(read.read) : null
+    }
+  return null
 }
 
 /** One version's content; null while it is read. `again` asks once more after a failure. */

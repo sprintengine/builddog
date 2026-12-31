@@ -346,7 +346,14 @@ async function rightClickOn(on: Element) {
 test('a right-click on an open document comments on the part under it, and only where its chat takes comments', async () => {
   const comment = vi.fn()
   const nothing = { comments: [], sends: 0 }
-  const comments = { subscribe: () => () => undefined, read: () => nothing, comment, edit: vi.fn(), send: vi.fn() }
+  const comments = {
+    subscribe: () => () => undefined,
+    read: () => nothing,
+    comment,
+    edit: vi.fn(),
+    send: vi.fn(),
+    notePicture: vi.fn(),
+  }
   const lent = { transport, key, name: 'Plan the launch', cwd: '/repo' }
   const giveBack = lendToArtifacts({ ...lent, comments: null })
   await show(pane(openAt(null)))
@@ -378,7 +385,14 @@ test('a right-click on an open document comments on the part under it, and only 
 async function openToComment(content: string, format: StudioArtifact['format'] = 'page') {
   const comment = vi.fn()
   const nothing = { comments: [], sends: 0 }
-  const comments = { subscribe: () => () => undefined, read: () => nothing, comment, edit: vi.fn(), send: vi.fn() }
+  const comments = {
+    subscribe: () => () => undefined,
+    read: () => nothing,
+    comment,
+    edit: vi.fn(),
+    send: vi.fn(),
+    notePicture: vi.fn(),
+  }
   readArtifact.mockResolvedValue({ ok: true, read: { version: 2, content } })
   const giveBack = lendToArtifacts({ transport, key, name: 'Plan the launch', cwd: '/repo', comments })
   await show(pane(openAt(null)))
