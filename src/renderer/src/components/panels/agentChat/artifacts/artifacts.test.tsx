@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
+import { Actions, DockLocation, Model, type IJsonModel, type TabNode } from 'flexlayout-react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import type { StudioArtifact } from '../../../../../../../packages/studio-protocol/src/public'
 
 import { useToastStore } from '../../../../store/toastStore'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
+import { registerModel, unregisterModel } from '../../../../utils/modelRegistry'
+import { tabsets } from '../../../workspace/pane/paneDock'
+import { notifyPaneSlotsMoved } from '../../../workspace/pane/paneSlots'
 import { subscribeChatLinkOpenRequest } from '../../../workspace/otherMachines/environmentChatOpenRequest'
 import { ConversationLinkProvider, ConversationMarkdown } from '../conversationLinks'
 import type { TranscriptToolEntry } from '../conversationProjection'
@@ -292,6 +296,95 @@ test('an artifact whose chat is not there says so', async () => {
     </>,
   )
   expect(shownText()).toContain('It is no longer kept with its chat.')
+})
+
+/** The window's layout of the chat: a strip of the agents' chats, and one with the artifact beside it. */
+function layOut(agents: readonly string[], inFront?: string) {
+  const model = Model.fromJson({
+    global: {},
+    layout: {
+      type: 'row',
+      children: [
+        ...(agents.length
+          ? [
+              {
+                type: 'tabset',
+                id: 'chats',
+                selected: Math.max(0, agents.indexOf(inFront ?? '')),
+                children: agents.map((agentId) => ({
+                  type: 'tab',
+                  name: agentId,
+                  component: 'agent',
+                  config: { agentId },
+                })),
+              },
+            ]
+          : []),
+        {
+          type: 'tabset',
+          id: 'side',
+          config: { dock: 'beside' },
+          children: [{ type: 'tab', id: 'pane-plan', component: 'pane-tab', config: { paneTabId: 'plan' } }],
+        },
+      ],
+    },
+  } as IJsonModel)
+  model.addChangeListener(() => notifyPaneSlotsMoved('view-1'))
+  registerModel('view-1', model)
+  onTestFinished(() => unregisterModel('view-1'))
+  return model
+}
+/** The agents whose chats are in front of their strips. */
+const chatsInFront = (model: Model) =>
+  tabsets(model).flatMap((strip) => {
+    const { agentId } = ((strip.getSelectedNode() as TabNode | undefined)?.getConfig() ?? {}) as { agentId?: string }
+    return agentId ?? []
+  })
+
+test.each([
+  ['its tab was closed', ['agent-2'], 'agent-2'],
+  ['its tab was closed and no other chat is open', [], undefined],
+  ['the window came up with another chat over it', ['agent-1', 'agent-2'], 'agent-2'],
+])('an artifact says that its chat is not open, and one click opens it: %s', async (_, agents, inFront) => {
+  inWindow()
+  const model = layOut(agents, inFront)
+  await show(pane(openAt(null)))
+  expect(shownText()).toContain('The chat that this belongs to isn’t open')
+  await press('Open the chat')
+  expect(chatsInFront(model)).toEqual(['agent-1'])
+  // The artifact is still in view beside it, and shows once the chat is drawn.
+  expect(tabsets(model).map((strip) => strip.getSelectedNode()?.getId())).toContain('pane-plan')
+  expect(shownText()).not.toContain('isn’t open')
+  let giveBack = () => undefined as void
+  await act(
+    async () => void (giveBack = lendToArtifacts({ transport, key, name: 'Plan', cwd: '/repo', comments: null })),
+  )
+  await act(async () => say([artifact()]))
+  expect(shownText()).toContain('The words of version 2')
+  giveBack()
+})
+
+test('a chat that is opened from its artifact does not cover it, where New chat stands in the artifact’s strip', async () => {
+  inWindow()
+  const model = layOut([])
+  const newChat = { type: 'tab', id: 'new', component: 'new-agent' }
+  model.doAction(Actions.addTab(newChat, 'side', DockLocation.CENTER, -1, false))
+  await show(pane(openAt(null)))
+  await press('Open the chat')
+  expect(chatsInFront(model)).toEqual(['agent-1'])
+  expect(tabsets(model).map((strip) => strip.getSelectedNode()?.getId())).toContain('pane-plan')
+})
+
+test('an artifact whose chat is only loading waits for it', async () => {
+  inWindow()
+  const model = layOut(['agent-1', 'agent-2'], 'agent-1')
+  await show(pane(openAt(null, { agentId: 'agent-3' })))
+  expect(shownText()).not.toContain('isn’t open')
+  // Another chat is put over it while it loads: the layout has drawn it, and it still loads.
+  const [mine, other] = tabsets(model)[0]!.getChildren() as [TabNode, TabNode]
+  ;(mine as unknown as { setRendered: (drawn: boolean) => void }).setRendered(true)
+  await act(async () => void model.doAction(Actions.selectTab(other.getId())))
+  expect(shownText()).not.toContain('isn’t open')
 })
 
 test('the version menu shows an older version, and the next version shows as it is saved', async () => {

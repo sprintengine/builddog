@@ -543,6 +543,10 @@ A chat's side holds 24 tabs. When it is full, the oldest artifact tab that is ou
 of view closes to make room for the artifact that is opened, and no other kind of
 tab does.
 
+An artifact is read through its owning chat. When that chat's tab is closed, or
+the window came up with another chat over it, the artifact's tab says so, and
+"Open the chat" brings the chat back with the artifact beside it.
+
 Comment works as it does on a visual, above, and the comments go to the owning
 chat. The quote names the artifact and its version, such as "Checkout, version
 2", so the agent knows what to change. The artifact stays open when they are
