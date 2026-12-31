@@ -343,7 +343,7 @@ test('the quote shortcut reaches the chat view whose transcript holds the select
   }
 })
 
-test('a chat with no toolbar showing is not woken by scrolls, or by selections elsewhere', async () => {
+test('a chat with no box showing is not woken by scrolls, or by selections elsewhere', async () => {
   const dom = new JSDOM('<!doctype html><body><div id="log"><p>Reply text</p></div><textarea></textarea></body>', {
     url: 'http://localhost',
   })
@@ -361,14 +361,19 @@ test('a chat with no toolbar showing is not woken by scrolls, or by selections e
   Object.assign(dom.window, { requestAnimationFrame: requestFrame, cancelAnimationFrame: () => undefined })
   const { act, createElement } = await import('react')
   const { createRoot } = await import('react-dom/client')
-  const { QuoteSelectionToolbar } = await import('./quoteSelection')
+  const { QuoteSelectionBox } = await import('./quoteBox')
   const document = dom.window.document
   const log = document.getElementById('log')!
   const root = createRoot(document.createElement('div'))
   try {
     await act(async () =>
       root.render(
-        createElement(QuoteSelectionToolbar, { rootRef: { current: log }, enabled: true, onQuote: () => {} }),
+        createElement(QuoteSelectionBox, {
+          rootRef: { current: log },
+          boxRef: { current: null },
+          enabled: true,
+          onQuote: () => true,
+        }),
       ),
     )
     document.dispatchEvent(new dom.window.Event('scroll'))
@@ -423,18 +428,23 @@ async function pressAfterSelecting(pressed: (document: Document) => Element) {
   Object.assign(dom.window, { requestAnimationFrame: requestFrame, cancelAnimationFrame: () => undefined })
   const { act, createElement } = await import('react')
   const { createRoot } = await import('react-dom/client')
-  const { QuoteSelectionToolbar } = await import('./quoteSelection')
+  const { QuoteSelectionBox } = await import('./quoteBox')
   const document = dom.window.document
   const log = document.getElementById('log')!
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
-  const toolbar = () => document.querySelector('[data-quote-toolbar]')
+  const toolbar = () => document.querySelector('[data-quote-box]')
   const flush = () => act(async () => frames.splice(0).forEach((frame) => frame(0)))
   try {
     await act(async () =>
       root.render(
-        createElement(QuoteSelectionToolbar, { rootRef: { current: log }, enabled: true, onQuote: () => {} }),
+        createElement(QuoteSelectionBox, {
+          rootRef: { current: log },
+          boxRef: { current: null },
+          enabled: true,
+          onQuote: () => true,
+        }),
       ),
     )
     const press = async (target: Element) => {
@@ -467,14 +477,14 @@ async function pressAfterSelecting(pressed: (document: Document) => Element) {
   }
 }
 
-test('pressing a button leaves the quote toolbar down', async () => {
+test('pressing a button leaves the box closed', async () => {
   expect(await pressAfterSelecting((document) => document.querySelector('button')!)).toEqual({
     shownAfterSelecting: true,
     shownAfterPress: false,
   })
 })
 
-test('pressing a control that only plays a button leaves the quote toolbar down', async () => {
+test('pressing a control that only plays a button leaves the box closed', async () => {
   expect(await pressAfterSelecting((document) => document.querySelector('[role="button"]')!)).toEqual({
     shownAfterSelecting: true,
     shownAfterPress: false,

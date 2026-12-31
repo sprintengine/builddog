@@ -8012,10 +8012,7 @@ export const en = {
         selectionTooLongToQuote: 'Selection too long to quote',
         limitIsCharactersThisIs: (toLocaleString: unknown, toLocaleString2: unknown) =>
           `Limit is ${toLocaleString} characters; this is ${toLocaleString2}.`,
-        selection: 'Selection',
-        quoteInReply: (shortcut: unknown) => `Quote in reply (${shortcut})`,
-        quoteInReply2: 'Quote in reply',
-        quote: 'Quote',
+        commentOnSelection: 'Comment on the selected words',
       },
       // src/renderer/src/components/panels/agentChat/listedChat.ts
       listedChat: {

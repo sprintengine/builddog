@@ -9,12 +9,15 @@ import { placeQuoteToolbar, type SelectionAnchor } from '../panels/agentChat/quo
 import type { DiffChatSelection } from './diffToChat'
 import { copy } from '../../../../shared/copy'
 import { isImeKey } from '../../utils/imeKey'
+import { quoteKeyOf } from '../../../../shared/quote-key'
 
 // "Add to chat" over a selection in the diff: lines selected on either side
 // raise a small toolbar under them, with a field for what to ask about them
 // and the button that sends them to the workspace's chat (diffToChat.ts). The
 // chat's own quote toolbar is the model: it follows its selection, goes when
-// the selection does, and keeps the selection when pressed.
+// the selection does, and keeps the selection when pressed. The diff cannot be
+// typed in, so what is typed over a selection goes into the field, and Enter
+// adds the lines without a note, as in the box under words in the chat.
 //
 // The diff's Monaco menu is off (diffToolbarModel), so this is how the action
 // is found. `Add selection to chat` is also a Monaco action, which the
@@ -172,6 +175,31 @@ export function DiffChatToolbar({
       setSending(false)
     }
   }
+
+  const sendRef = useRef(send)
+  useEffect(() => {
+    sendRef.current = send
+  })
+  const showing = shown !== null
+  useEffect(() => {
+    if (!showing || !diffEditor) return undefined
+    const editors = [diffEditor.getModifiedEditor(), diffEditor.getOriginalEditor()]
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || isImeKey(event) || !editors.some((editor) => editor.hasTextFocus())) return
+      const key = quoteKeyOf(event, null, window.api?.platform === 'darwin')
+      if (!key) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (key === 'close') setShown(null)
+      else if (key === 'quote') void sendRef.current()
+      else {
+        setNote((current) => current + key.text)
+        inputRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [showing, diffEditor])
 
   if (!shown) return null
   return createPortal(

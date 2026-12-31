@@ -1,7 +1,12 @@
 import { selectActiveWorkspaceId } from '../../../store/windowChatViews'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { PANEL_COMMAND_EVENT } from '../../../utils/panelCommands'
-import { QUOTE_SELECTION_COMMAND, type SelectionAnchor, type SelectionCitation } from './quoteSelection'
+import {
+  QUOTE_SELECTION_COMMAND,
+  type SelectionAnchor,
+  type SelectionCitation,
+  type WrittenComment,
+} from './quoteSelection'
 import { standsBeside } from './subagentViewStack'
 import type { ChatExportAction } from '../../../../../shared/chat-export'
 
@@ -45,11 +50,11 @@ export type MountedChatView = {
   /** Set a quote into the composer where its caret is, and put the keyboard there. */
   insertQuote?: (text: string) => void
   /**
-   * Cite a passage of a web page in the browser pane into the composer, and
-   * open its comment editor under `anchor` (the words or the element on
-   * screen), or over the composer when there is none.
+   * Cite a passage of a web page in the browser pane into the composer. With
+   * nothing `written` on it yet, its comment editor opens under `anchor` (the
+   * element on screen), or over the composer when there is none.
    */
-  insertPageQuote?: (citation: SelectionCitation, anchor: SelectionAnchor | null) => void
+  insertPageQuote?: (citation: SelectionCitation, anchor: SelectionAnchor | null, written?: WrittenComment) => void
   /**
    * Set an extension's text into the composer as a quote where its caret is,
    * and put the keyboard there. False when it is too long, or there is no room.

@@ -31,6 +31,11 @@ export const BROWSER_PICK_CANCELLED_CHANNEL = 'browser:pick:cancelled'
 // the host clears the page's selection once it has quoted it.
 export const BROWSER_SELECTION_CHANNEL = 'browser:selection'
 export const BROWSER_CLEAR_SELECTION_CHANNEL = 'browser:selection:clear'
+// While the host's comment box is open under those words, the keys that belong
+// to it (`quoteKeyOf`) are sent to the host and kept from the page: the host
+// says when with `true` or `false`, and the guest answers with the `QuoteKey`.
+export const BROWSER_TAKE_QUOTE_KEYS_CHANNEL = 'browser:selection:take-keys'
+export const BROWSER_QUOTE_KEY_CHANNEL = 'browser:selection:key'
 // Where the reported selection sits now, after the page scrolled: its box
 // alone (`BrowserSelectionPlace`), since its words have not changed.
 export const BROWSER_SELECTION_MOVED_CHANNEL = 'browser:selection:moved'

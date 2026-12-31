@@ -255,14 +255,8 @@ import { MAX_DRAFT_CHARS } from './agentChat/draftStore'
 import { useTurnNavigation } from './agentChat/turnNavigation'
 import { TimelineMinimap } from './agentChat/TimelineMinimap'
 import { TranscriptJumpToLatest } from './agentChat/TranscriptJumpToLatest'
-import {
-  QUOTE_SELECTION_COMMAND,
-  QuoteSelectionToolbar,
-  insertQuoteIntoDraft,
-  quoteSelectionInto,
-  type SelectionAnchor,
-  type SelectionCitation,
-} from './agentChat/quoteSelection'
+import { insertQuoteIntoDraft, quoteSelectionInto } from './agentChat/quoteSelection'
+import { QuoteSelectionBox, type QuoteBoxHandle, type WordsToQuote } from './agentChat/quoteBox'
 import {
   defangQuoteSyntax,
   normaliseLineBreaks,
@@ -482,6 +476,7 @@ import {
   SIDE_QUESTION_COMMAND,
   DICTATE_COMMAND,
   type ChatQuoteMemory,
+  type MountedChatView,
 } from './agentChat/mountedChatViews'
 import { useChatFind, type ChatFind } from './agentChat/useChatFind'
 import { FindBar } from '../find/FindBar'
@@ -4067,10 +4062,10 @@ function ConversationChatBodyAt({
   // Declared below; read through a ref by the window's hand-offs (mountedChatViews).
   const quoteIntoComposerRef = useRef<(markdown: string) => void>(() => undefined)
   const quoteIntoComposer = useCallback(
-    (markdown: string) => {
+    (markdown: string, comment = '') => {
       const field = composerRef.current
       setDraft((current) => {
-        const next = insertQuoteIntoDraft(current, markdown, field?.selectionEnd ?? current.length)
+        const next = insertQuoteIntoDraft(current, markdown, field?.selectionEnd ?? current.length, comment)
         pendingCaretRef.current = next.caret
         return next.text
       })
@@ -4116,7 +4111,19 @@ function ConversationChatBodyAt({
   // this client, so the chip and the mark survive the wire. Any other keeps the
   // blockquote: an older release would hand its agent the address, and the
   // message would come back as words (docs/compatibility.md).
-  const citeIntoComposer = transport.capabilities.quotes ? chatQuotes.cite : undefined
+  const { quote: quotePassage, sendNext } = chatQuotes
+  const citesPassages = transport.capabilities.quotes
+  // Selected words, with what was written on them in the box under them.
+  const quoteBoxRef = useRef<QuoteBoxHandle | null>(null)
+  const quoteWords = useCallback(
+    (quote: WordsToQuote, comment: string, send: boolean): boolean => {
+      if (quote.kind === 'cite' && citesPassages) return quotePassage(quote.citation, comment, send)
+      if (send) sendNext()
+      quoteIntoComposer(quote.kind === 'cite' ? quoteAsMarkdown(quote.citation.quote) : quote.markdown, comment)
+      return true
+    },
+    [citesPassages, quotePassage, sendNext, quoteIntoComposer],
+  )
   // A comment on a mock-up, diagram or picture, made in the viewer it opens in,
   // travels as a quote does, so a chat offers the two together: not where the
   // composer is closed, since what is written there could not be sent.
@@ -4130,17 +4137,19 @@ function ConversationChatBodyAt({
     nextNumber: chatQuotes.nextNumber(),
     browserQuotes: transport.capabilities.browserQuotes,
   })
-  const insertPageQuoteRef = useRef<(citation: SelectionCitation, anchor: SelectionAnchor | null) => void>(
-    () => undefined,
-  )
-  insertPageQuoteRef.current = (citation, anchor) => {
+  const insertPageQuoteRef = useRef<NonNullable<MountedChatView['insertPageQuote']>>(() => undefined)
+  insertPageQuoteRef.current = (citation, anchor, written) => {
+    const comment = written?.comment ?? ''
     if (!transport.capabilities.browserQuotes || !citation.page) {
       quoteIntoComposer(
-        citation.page
-          ? pageQuoteAsMarkdown({ quote: citation.quote, comment: '', page: citation.page })
-          : citation.quote,
+        citation.page ? pageQuoteAsMarkdown({ quote: citation.quote, comment, page: citation.page }) : citation.quote,
       )
+      if (written?.send) sendNext()
       composerRef.current?.focus()
+      return
+    }
+    if (written) {
+      quotePassage(citation, comment, written.send)
       return
     }
     if (anchor) {
@@ -4212,7 +4221,17 @@ function ConversationChatBodyAt({
   quoteSelectionRef.current = () => {
     const transcript = transcriptRef.current
     if (!transcript || composerInputDisabled) return false
-    return quoteSelectionInto(transcript, document.getSelection(), quoteIntoComposer, citeIntoComposer)
+    // With the box open the words are what it holds: the selection ends as it takes the keyboard.
+    if (quoteBoxRef.current) {
+      quoteBoxRef.current.quote()
+      return true
+    }
+    return quoteSelectionInto(
+      transcript,
+      document.getSelection(),
+      quoteIntoComposer,
+      citesPassages ? (citation) => void quotePassage(citation, '', false) : undefined,
+    )
   }
   // Restart agent session (`chat.restartSession`): the chat's server ends the
   // agent's session (`conversation.restartSession`), keeping the conversation,
@@ -4399,7 +4418,7 @@ function ConversationChatBodyAt({
           composerRef.current?.focus()
         },
         insertExtensionQuote: (text) => insertExtensionQuoteRef.current(text),
-        insertPageQuote: (citation, anchor) => insertPageQuoteRef.current(citation, anchor),
+        insertPageQuote: (citation, anchor, written) => insertPageQuoteRef.current(citation, anchor, written),
         quoteMemory: () => quoteMemoryRef.current(),
         restartSession: () => void restartSessionRef.current(),
         openFind: openChatFind,
@@ -4427,9 +4446,9 @@ function ConversationChatBodyAt({
       }),
     [workspaceId, agentId, stepTurn, openChatFind, takeTyping, takeWords, takePaste, exportable, exportsFromView],
   )
-  const [modelPickerShortcutLabel, dictationShortcutLabel, sideQuestionShortcutLabel, quoteShortcutLabel] = useMemo(
+  const [modelPickerShortcutLabel, dictationShortcutLabel, sideQuestionShortcutLabel] = useMemo(
     () =>
-      [MODEL_PICKER_TOGGLE_COMMAND, DICTATE_COMMAND, SIDE_QUESTION_COMMAND, QUOTE_SELECTION_COMMAND].map((command) =>
+      [MODEL_PICKER_TOGGLE_COMMAND, DICTATE_COMMAND, SIDE_QUESTION_COMMAND].map((command) =>
         getEffectiveKeybindingLabel(command, keybindingSettings, keyPlatform),
       ),
     [keybindingSettings, keyPlatform],
@@ -6551,13 +6570,12 @@ function ConversationChatBodyAt({
                 />
               )}
               {minimap}
-              <QuoteSelectionToolbar
+              <QuoteSelectionBox
                 rootRef={transcriptRef}
+                boxRef={quoteBoxRef}
                 // A chat nobody can see has no selection to offer a quote for.
                 enabled={!composerInputDisabled && viewActive}
-                shortcut={quoteShortcutLabel}
-                onQuote={quoteIntoComposer}
-                onCite={citeIntoComposer}
+                onQuote={quoteWords}
               />
               {chatQuotes.highlights}
               {chatQuotes.editor}

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useRef, useState, type JSX, type KeyboardEvent } from 'react'
+import { createContext, useCallback, useContext, useRef, useState, type JSX, type KeyboardEvent, type Ref } from 'react'
 import {
   parseQuoteHref,
   quoteHasSource,
@@ -280,26 +280,62 @@ export function QuoteCommentEditor({
         finish(() => (emptyGoes && !valueRef.current.trim() ? onCancel() : onSave(valueRef.current, false)))
       }
     >
-      <div data-quote-editor={n} className="flex w-[20rem] max-w-[calc(100vw-2rem)] flex-col gap-1 p-2">
-        <Textarea
-          ref={placeCaretAtEnd}
-          variant="composer"
-          resize="none"
-          rows={1}
+      <div data-quote-editor={n}>
+        <QuoteCommentField
+          fieldRef={placeCaretAtEnd}
           autoFocus
-          aria-label={appCopy.panels.agentChat.chatQuotes.commentOnQuote(n)}
-          placeholder={appCopy.panels.agentChat.chatQuotes.addAnOptionalComment}
+          label={appCopy.panels.agentChat.chatQuotes.commentOnQuote(n)}
           value={value}
-          onChange={(event) => setValue(event.target.value)}
+          onChange={setValue}
           onKeyDown={onKeyDown}
-          className="max-h-40 overflow-y-auto px-1 text-body"
+          onSave={() => finish(() => onSave(valueRef.current, false))}
         />
-        <div className="flex justify-end">
-          <PrimaryButton size="xs" onClick={() => finish(() => onSave(valueRef.current, false))}>
-            {appCopy.panels.agentChat.chatQuotes.save}
-          </PrimaryButton>
-        </div>
       </div>
     </PointerPopover>
+  )
+}
+
+/** The field that a comment on a quote is written in, and its Save button. */
+export function QuoteCommentField({
+  fieldRef,
+  autoFocus = false,
+  label,
+  value,
+  onChange,
+  onFocus,
+  onKeyDown,
+  onSave,
+}: {
+  fieldRef: Ref<HTMLTextAreaElement>
+  autoFocus?: boolean
+  label: string
+  value: string
+  onChange: (value: string) => void
+  onFocus?: () => void
+  onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void
+  onSave: () => void
+}): JSX.Element {
+  return (
+    <div className="flex w-[20rem] max-w-[calc(100vw-2rem)] flex-col gap-1 p-2">
+      <Textarea
+        ref={fieldRef}
+        variant="composer"
+        resize="none"
+        rows={1}
+        autoFocus={autoFocus}
+        aria-label={label}
+        placeholder={appCopy.panels.agentChat.chatQuotes.addAnOptionalComment}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onFocus={onFocus}
+        onKeyDown={onKeyDown}
+        className="max-h-40 overflow-y-auto px-1 text-body"
+      />
+      <div className="flex justify-end">
+        <PrimaryButton size="xs" onClick={onSave}>
+          {appCopy.panels.agentChat.chatQuotes.save}
+        </PrimaryButton>
+      </div>
+    </div>
   )
 }

@@ -1,3 +1,4 @@
+import type { QuoteKey } from '../../../../../../shared/quote-key'
 import {
   BROWSER_MAX_OUTER_HTML,
   BROWSER_SELECTION_MAX_TEXT,
@@ -167,6 +168,13 @@ export function normalizePageSelection(input: unknown): BrowserPageSelection | n
   const place = normalizeSelectionPlace(input)
   if (!url || !text || !place) return null
   return { url, title: cappedString(raw.title, MAX_TITLE) ?? '', text, ...place }
+}
+
+/** A key that the guest kept from the page for the comment box, or null when it is not that. */
+export function normalizeQuoteKey(input: unknown): QuoteKey | null {
+  if (input === 'quote' || input === 'close') return input
+  const text = input && typeof input === 'object' ? (input as { text?: unknown }).text : undefined
+  return typeof text === 'string' && [...text].length <= 1 ? { text } : null
 }
 
 /** Where the page says its selection sits now, re-typed, or null when it is malformed. */
