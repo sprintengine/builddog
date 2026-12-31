@@ -11,7 +11,8 @@ import type { PhonePillPullRequest } from "./chatPillsLogic";
 import { pullRequestRepository } from "./projectOutputs";
 
 // One thing to a card, in lists of what a chat or a project has: a tinted tile
-// that says what kind it is, its name, and one quiet line under it.
+// that says what kind it is, its name, and one quiet line under it where there
+// is more to say.
 
 const words = copy.phone.conversations.outputs;
 const TILE = 40;
@@ -46,9 +47,11 @@ export function OutputCard({
         <Text numberOfLines={2} style={styles.title}>
           {title}
         </Text>
-        <Text numberOfLines={2} style={styles.line}>
-          {line}
-        </Text>
+        {line ? (
+          <Text numberOfLines={2} style={styles.line}>
+            {line}
+          </Text>
+        ) : null}
       </View>
     </Pressable>
   );

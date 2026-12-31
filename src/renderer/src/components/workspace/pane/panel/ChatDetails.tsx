@@ -2,6 +2,7 @@ import CliIcon from '../../../CliIcon'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { openArtifact } from '../../../panels/agentChat/artifacts/openArtifact'
 import { useChatPanelFacts, type ChatPanelFacts } from '../../../panels/agentChat/chatPanelStore'
+import type { ProjectArtifact } from '../../../panels/agentChat/projectThreads'
 import type { SubagentFamily } from '../../../panels/agentChat/subagentFamilyMember'
 import { subagentViewOwner, useCoveringSubagentViews } from '../../../panels/agentChat/subagentViewStack'
 import { TruncatedText } from '../../../ui'
@@ -100,6 +101,14 @@ export function ChatDetails({
   const cli = facts?.cli ?? record?.cli ?? null
   const words = facts ? [...new Set([facts.harnessLabel, facts.modelLabel])].filter(Boolean).join(' · ') : null
 
+  const openMade = (made: ProjectArtifact) =>
+    openArtifact({
+      owner: { workspaceId, rootAgentId: rootAgentId ?? made.agentId },
+      agentId: made.agentId,
+      artifactId: made.artifact.id,
+      version: null,
+      turnId: null,
+    })
   return (
     <div data-chat-details="" className="flex flex-col gap-3">
       <PanelHead
@@ -110,19 +119,10 @@ export function ChatDetails({
         project={facts?.project ?? null}
       />
       {family.parent ? <ChatPanelParentLink parent={family.parent} /> : null}
-      {family.children.length > 0 || family.hasMore ? <ChatPanelSubagents family={family} /> : null}
-      <ArtifactTiles
-        artifacts={artifacts}
-        open={(made) =>
-          openArtifact({
-            owner: { workspaceId, rootAgentId: rootAgentId ?? made.agentId },
-            agentId: made.agentId,
-            artifactId: made.artifact.id,
-            version: null,
-            turnId: null,
-          })
-        }
-      />
+      {family.children.length > 0 || family.hasMore ? (
+        <ChatPanelSubagents workspaceId={workspaceId} family={family} artifacts={artifacts} openArtifact={openMade} />
+      ) : null}
+      <ArtifactTiles artifacts={artifacts} open={openMade} />
       <ChatWorkRows workspaceId={workspaceId} agentId={agentId} facts={facts} onLane={onLane} />
       {facts?.tokens ? (
         <PanelGroup>

@@ -1,11 +1,9 @@
-import { memo, useState } from 'react'
+import { useState } from 'react'
 
 import { copy } from '../../../../../../shared/copy'
-import { ArtifactBody } from '../../../panels/agentChat/artifacts/ArtifactBody'
-import { ArtifactGlyph } from '../../../panels/agentChat/artifacts/ArtifactGlyph'
-import { useArtifactContent } from '../../../panels/agentChat/artifacts/chatArtifacts'
 import type { ProjectArtifact } from '../../../panels/agentChat/projectThreads'
 import { CardButton, GhostButton, Tooltip } from '../../../ui'
+import { ArtifactPicture } from './ArtifactPicture'
 
 // What a chat and its sub-agents made and named, on its Work tab's home page.
 
@@ -41,45 +39,20 @@ export function ArtifactTiles({
   )
 }
 
-/** The width an artifact is laid out at before it is drawn small, and how small. */
-const PREVIEW_WIDTH = 560
-const PREVIEW_SCALE = 0.225
-
-/**
- * A whole document, page or diagram, so it is drawn again only when it is
- * another one: the threads say each of their steps to the page around it.
- */
-const Preview = memo(ArtifactBody)
-
 function ArtifactTile({ made, open }: { made: ProjectArtifact; open: () => void }) {
-  const { artifact, transport, key } = made
-  const version = artifact.versions[0]!.version
-  const { read } = useArtifactContent(transport, key, artifact.id, version)
+  const { artifact } = made
   return (
     // The picture alone: its name is said on hover, and to a screen reader.
     <Tooltip content={artifact.title} wrapperClassName="flex min-w-0">
       <CardButton
         variant="bordered"
         onClick={open}
-        aria-label={words.open(artifact.title, version)}
+        aria-label={words.open(artifact.title, artifact.versions[0]!.version)}
         className="flex w-full min-w-0 flex-col overflow-hidden !p-0 text-left"
         data-work-artifact={artifact.id}
       >
         <span className="relative block h-[72px] w-full overflow-hidden bg-[color:var(--bg-surface-raised)]">
-          {read?.ok ? (
-            // Drawn at a page's own width and made small, so that it is the artifact and not a cut of its corner.
-            <span
-              inert
-              className="pointer-events-none absolute left-1/2 top-0 block origin-top p-4"
-              style={{ width: PREVIEW_WIDTH, marginLeft: -PREVIEW_WIDTH / 2, transform: `scale(${PREVIEW_SCALE})` }}
-            >
-              <Preview title={artifact.title} format={artifact.format} read={read.read} preview />
-            </span>
-          ) : (
-            <span className="grid h-full place-items-center text-[color:var(--text-muted)]">
-              <ArtifactGlyph format={artifact.format} className="icon-sm" />
-            </span>
-          )}
+          <ArtifactPicture made={made} width={560} scale={0.225} />
         </span>
       </CardButton>
     </Tooltip>

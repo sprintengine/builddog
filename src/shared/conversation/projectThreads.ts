@@ -44,8 +44,10 @@ export function projectThreadGroup(thread: ConversationSubagent, shown: ProjectT
   return 'done'
 }
 
-function pullRequestLine(pullRequest: ConversationWirePullRequest): string {
-  const { watch } = pullRequest
+/** Where a pull request is, in words. */
+export function pullRequestWords({ state, watch }: ConversationWirePullRequest): string {
+  if (state === 'merged') return words.merged
+  if (state === 'closed') return words.pullRequestClosed
   if (!watch) return words.pullRequestOpen
   if (watch.waitingOn === 'checks-failed') return words.checksFailed(watch.failedChecks ?? 1)
   return words.pullRequest[watch.waitingOn]
@@ -71,7 +73,7 @@ export function projectThreadState(thread: ConversationSubagent, shown: ProjectT
   }
   if (thread.status === 'failed') return words.failed
   const open = openPullRequest(thread)
-  if (open) return pullRequestLine(open)
+  if (open) return pullRequestWords(open)
   if (thread.status === 'stopped') return words.stopped
   if (thread.pullRequests?.some((each) => each.state === 'merged')) return words.merged
   return projectThreadGroup(thread, shown) === 'review' ? words.lookAtIt : words.done
@@ -82,8 +84,19 @@ export function projectThreadState(thread: ConversationSubagent, shown: ProjectT
  * the project's server can't reach that machine, that this is what it last heard.
  */
 export function projectThreadLine(thread: ConversationSubagent, shown: ProjectThreadShown = {}): string {
-  const state = projectThreadState(thread, shown)
-  const { elsewhere } = thread
+  return onItsMachine(thread, projectThreadState(thread, shown))
+}
+
+/**
+ * What a list says under a thread's name: what it is doing, asks or was stopped
+ * by. Null for one that is done, which has no more to say than its name.
+ */
+export function projectThreadRowLine(thread: ConversationSubagent): string | null {
+  if (thread.status === 'completed') return null
+  return onItsMachine(thread, thread.status === 'stopped' ? words.stopped : projectThreadState(thread))
+}
+
+function onItsMachine({ elsewhere }: ConversationSubagent, state: string): string {
   if (!elsewhere) return state
   return (elsewhere.away ? words.machineAway : words.onMachine)(elsewhere.machine, state)
 }

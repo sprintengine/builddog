@@ -210,7 +210,10 @@ async function mountPanel({
     row: (name: string) =>
       [...panel().querySelectorAll<HTMLElement>('[data-panel-row]')].find((item) => item.textContent?.startsWith(name)),
     names: () =>
-      [...panel().querySelectorAll<HTMLElement>('[data-panel-row]')].map((item) => item.getAttribute('aria-label')),
+      // A sub-agent's says how it is after its name.
+      [...panel().querySelectorAll<HTMLElement>('[data-panel-row]')].map(
+        (item) => item.getAttribute('aria-label')?.split('. ')[0],
+      ),
     async deliver(events: ConversationEvent[]) {
       await act(async () => {
         frames.at(-1)?.({ type: 'snapshot', page: { events, hasMore: false, beforeCursor: null } })
@@ -377,7 +380,7 @@ const someoneElses = {
   subagentOf: { agentId: 'agent-second', startedAt: 3_000, task: 'Something else' },
 }
 
-test('Studio sub-agents are listed beside lanes, with their harness’s mark and a Read-only badge, and no other chat’s', async () => {
+test('Studio sub-agents are listed beside lanes, with their harness’s mark and what they may do, and no other chat’s', async () => {
   const tab = await mountPanel({
     subagents: { 'agent-reviewer': reviewer, 'agent-failed': failedReviewer, 'agent-other': someoneElses },
   })
@@ -386,8 +389,8 @@ test('Studio sub-agents are listed beside lanes, with their harness’s mark and
     await tab.act(() => pause(500))
     const text = tab.panel().textContent ?? ''
     expect(text).toContain('Cursor · muse-wonder-1.0')
-    expect(text).toContain('Read-only')
-    expect(text).toContain('Done in 1m 30s')
+    expect(tab.row('Cursor')?.getAttribute('aria-label')).toContain('Read-only')
+    expect(text).not.toContain('Done in')
     expect(text).toContain('Failed after 10s')
     expect(text).not.toContain('Not this chat’s')
     expect(tab.row('Cursor')?.querySelector('svg')).not.toBeNull()
@@ -552,7 +555,7 @@ test('a chat on a paired machine lists the sub-agents that machine names, live, 
     await chat.deliver(transcript)
     const text = tab.panel().textContent ?? ''
     expect(text).toContain('Cursor · grok-4.7')
-    expect(text).toContain('Read-only')
+    expect(tab.row('Cursor')?.getAttribute('aria-label')).toContain('Read-only')
     expect(text).toContain('Needs you')
     expect(text).toContain('Find the router')
     expect(tab.names()[0], 'a sub-agent waiting on the person is at the top').toBe('Cursor · grok-4.7')

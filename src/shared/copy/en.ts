@@ -824,6 +824,8 @@ export const en = {
         routines: (count: number) => (count === 1 ? '1 routine' : `${count} routines`),
         opensDetails: (what: string) => `${what}. Open project details.`,
       },
+      pullRequestClosed: 'Pull request closed without merging',
+      pullRequests: (count: number) => `${count} pull requests`,
       openThread: (name: string) => `Open ${name}`,
     },
     // What a project does at set times: the Work tab, and the row in its chat when one starts.
@@ -21169,7 +21171,6 @@ export const en = {
         // src/renderer/src/components/workspace/pane/panel/ChatPanelSubagents.tsx
         chatPanelSubagents: {
           readOnlyItCannotChange: 'Read-only: it can’t change anything',
-          readOnly: 'Read-only',
           subagents: 'Subagents',
           theMainChat: (name: unknown) => `the main chat, ${name}`,
           backTo: (value: unknown) => `Back to ${value}`,

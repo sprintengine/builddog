@@ -1,6 +1,7 @@
-import React from 'react'
+import { useMemo } from 'react'
 
-import { Badge, GhostButton, TruncatedText } from '../../../ui'
+import type { ConversationWirePullRequest } from '../../../../../../../packages/conversation-protocol/src/public'
+import { GhostButton, TruncatedText } from '../../../ui'
 import {
   SubagentFamilyStatus,
   type SubagentFamily,
@@ -10,8 +11,13 @@ import {
 import { SubagentIcon } from '../../../panels/agentChat/subagentIcon'
 import { LaneGlyph } from '../../../panels/agentChat/subagentStatus'
 import { StopAgentButton } from '../../../panels/agentChat/stopAgentButton'
+import type { ProjectArtifact } from '../../../panels/agentChat/projectThreads'
+import { usePullRequestsByConversation } from '../../useConversationPullRequests'
 import { PanelGroup, PanelRow } from './PanelRow'
+import { WorkAgentRow } from './WorkAgentRow'
 import { copy } from '../../../../../../shared/copy'
+
+const words = copy.workspace.pane.panel.chatPanelSubagents
 
 // The panel's way around a family: a row up to the parent of the agent in view,
 // and its own children, nothing at all when it has none. It reads
@@ -33,44 +39,38 @@ function ChevronGlyph({ className }: { className?: string }) {
   )
 }
 
-function SubagentRow({ member }: { member: SubagentFamilyMember }) {
-  const row = (
-    <PanelRow
-      glyph={
-        member.cli || member.source.kind === 'chat' ? (
-          <SubagentIcon cli={member.cli} />
-        ) : (
-          <LaneGlyph tool={member.source.lane} />
-        )
-      }
-      label={<TruncatedText as="span" text={member.name} />}
-      detail={<SubagentFamilyStatus member={member} />}
-      meta={
+function SubagentRow({
+  member,
+  artifact,
+  openArtifact,
+  pullRequests,
+}: {
+  member: SubagentFamilyMember
+  artifact: ProjectArtifact | undefined
+  openArtifact: (made: ProjectArtifact) => void
+  pullRequests: readonly ConversationWirePullRequest[]
+}) {
+  const { source, stop } = member
+  const readOnly = source.kind === 'chat' && source.subagent.readOnly ? words.readOnlyItCannotChange : null
+  const status = <SubagentFamilyStatus member={member} />
+  return (
+    <WorkAgentRow
+      icon={member.cli || source.kind === 'chat' ? <SubagentIcon cli={member.cli} /> : <LaneGlyph tool={source.lane} />}
+      title={member.name}
+      line={member.state === 'done' ? null : status}
+      about={
         <>
-          {member.source.kind === 'chat' && member.source.subagent.readOnly ? (
-            <Badge
-              tone="neutral"
-              ariaLabel={copy.workspace.pane.panel.chatPanelSubagents.readOnlyItCannotChange}
-              className="whitespace-nowrap"
-            >
-              {copy.workspace.pane.panel.chatPanelSubagents.readOnly}
-            </Badge>
-          ) : null}
-          <ChevronGlyph className="icon-xs" />
+          {status}
+          {readOnly ? <span className="block">{readOnly}</span> : null}
         </>
       }
-      onClick={member.open}
-      ariaLabel={member.name}
+      label={[member.name, member.words, readOnly].filter(Boolean).join('. ')}
+      open={member.open}
+      artifact={artifact}
+      openArtifact={openArtifact}
+      pullRequests={pullRequests}
+      end={stop ? <StopAgentButton laneId={member.key} stop={() => stop()} size="sm" /> : null}
     />
-  )
-  const stop = member.stop
-  if (!stop) return row
-  // Beside the row, not in it: the row is a button of its own.
-  return (
-    <div className="flex min-w-0 items-center gap-1" data-subagent-row="">
-      <div className="min-w-0 flex-1">{row}</div>
-      <StopAgentButton laneId={member.key} stop={() => stop()} size="sm" />
-    </div>
   )
 }
 
@@ -97,16 +97,48 @@ function LoadEarlier({ family }: { family: SubagentFamily }) {
   )
 }
 
-export function ChatPanelSubagents({ family }: { family: SubagentFamily }) {
+const NONE: readonly ConversationWirePullRequest[] = []
+
+export function ChatPanelSubagents({
+  workspaceId,
+  family,
+  artifacts,
+  openArtifact,
+}: {
+  workspaceId: string
+  family: SubagentFamily
+  /** What the chat and its sub-agents made, the newest change first. */
+  artifacts: readonly ProjectArtifact[]
+  openArtifact: (made: ProjectArtifact) => void
+}) {
+  // A machine that names its sub-agents says their pull requests with them.
+  // For the others the window asks its own record.
+  const asked = useMemo(
+    () =>
+      family.children.flatMap(({ source }) =>
+        source.kind === 'chat' && !source.subagent.pullRequests ? [{ workspaceId, agentId: source.subagent.id }] : [],
+      ),
+    [workspaceId, family.children],
+  )
+  const recorded = usePullRequestsByConversation(asked)[workspaceId]
   // Older turns may hold some, but none is known: no list yet, only the way
   // to find out.
   if (family.children.length === 0) return family.hasMore ? <LoadEarlier family={family} /> : null
   return (
-    <section aria-label={copy.workspace.pane.panel.chatPanelSubagents.subagents}>
+    <section aria-label={words.subagents}>
       <PanelGroup>
-        {subagentsInOrder(family.children).map((member) => (
-          <SubagentRow key={member.key} member={member} />
-        ))}
+        {subagentsInOrder(family.children).map((member) => {
+          const subagent = member.source.kind === 'chat' ? member.source.subagent : null
+          return (
+            <SubagentRow
+              key={member.key}
+              member={member}
+              artifact={subagent ? artifacts.find((each) => each.agentId === subagent.id) : undefined}
+              openArtifact={openArtifact}
+              pullRequests={(subagent && (subagent.pullRequests ?? recorded?.[subagent.id])) || NONE}
+            />
+          )
+        })}
       </PanelGroup>
       {family.hasMore ? <LoadEarlier family={family} /> : null}
     </section>

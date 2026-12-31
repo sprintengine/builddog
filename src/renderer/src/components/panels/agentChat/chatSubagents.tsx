@@ -8,7 +8,10 @@ import {
   subagentLiveStatusOf,
   type SubagentStatus,
 } from '../../../../../shared/conversation/subagentStatus'
-import type { ConversationSubagentPlace } from '../../../../../../packages/conversation-protocol/src/public'
+import type {
+  ConversationSubagentPlace,
+  ConversationWirePullRequest,
+} from '../../../../../../packages/conversation-protocol/src/public'
 import type { MeshSubagent } from '../../../../../shared/tailnet-mesh'
 import { useConversationSessions, type ConversationSessionEntry } from '../../../hooks/conversationSessionsStore'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -57,6 +60,8 @@ export type StudioSubagent = {
   elsewhere?: ConversationSubagentPlace
   /** What it waits on the person for, in its own words, where its machine said. */
   waitingFor?: string
+  /** What it opened, newest first, where its machine named it. Absent for one that this window keeps a record of. */
+  pullRequests?: readonly ConversationWirePullRequest[]
 }
 
 /** A sub-agent's current session: a follow-up to a rested one starts a new one, so it may have several. */
@@ -134,6 +139,7 @@ export function studioSubagentsOf(named: readonly MeshSubagent[]): StudioSubagen
     ...(subagent.resumeAt !== undefined ? { resumeAt: subagent.resumeAt } : {}),
     ...(subagent.elsewhere ? { elsewhere: subagent.elsewhere } : {}),
     ...(subagent.waitingFor ? { waitingFor: subagent.waitingFor } : {}),
+    pullRequests: subagent.pullRequests ?? [],
   }))
 }
 
