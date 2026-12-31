@@ -49,12 +49,6 @@ export interface ThemeColors {
    */
   agentSurface: string;
   /**
-   * `--agent-inset`: what sits IN the conversation and has to read as a shape
-   * on it, the person's message bubble and a command's plain output. It is the
-   * raised control's fill (`controlFill`).
-   */
-  agentInset: string;
-  /**
    * `--composer-surface`: the composer's ground, the raised paper
    * (`bgSurfaceRaised`) under its raised buttons.
    */
@@ -230,7 +224,6 @@ const darkColors: ThemeColors = {
   bgSurfaceSelected: "#181818",
 
   agentSurface: "#040404",
-  agentInset: "#1c1c1c",
   composerSurface: "#0c0c0c",
   // #141414 at 55% over #0c0c0c.
 
@@ -338,7 +331,6 @@ const lightColors: ThemeColors = {
   bgSurfaceSelected: "#ececf0",
 
   agentSurface: "#f0f0f4",
-  agentInset: "#ffffff",
   composerSurface: "#ffffff",
 
   borderSubtle: "rgba(32,36,40,0.10)",
@@ -447,7 +439,6 @@ function fromDesktopTheme(file: DesktopThemeColors, isDark: boolean) {
     bgSurfaceSelected: file.bgActive,
 
     agentSurface: file.bgApp,
-    agentInset: isDark ? file.bgHover : "#ffffff",
     composerSurface: file.bgSurfaceRaised,
     controlFill: isDark ? file.bgHover : "#ffffff",
     controlFillPressed: file.bgActive,
