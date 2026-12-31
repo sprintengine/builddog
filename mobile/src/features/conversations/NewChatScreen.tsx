@@ -354,9 +354,13 @@ export function NewChatScreen({
   // A fresh container of the chat's own on the desktop's computer, picked in
   // the "+" (`chat-containers`). Only where the desktop offers it: behind
   // the same setting there, so a desktop that offers none offers none here.
-  const [inContainer, setInContainer] = useState(false);
+  const [inContainer, setInContainer] = useState(unsent?.inContainer ?? false);
   // A container clones a project from its remote, so it is offered for a project only.
   const containerOffered = offers.chatContainers && startIn.kind === "project";
+  // One was picked and can't be made here now, as after a policy came to forbid
+  // it. The chat never runs on the desktop instead by itself: New asks. Before
+  // the desktop has said what it offers, it only waits.
+  const containerRefused = inContainer && offers.said && !containerOffered;
   // Whether New is still the screen in front. A container can take many
   // minutes to make, and a person who has left New meanwhile is not pulled
   // into the chat when it is ready: it is in the list.
@@ -369,9 +373,6 @@ export function NewChatScreen({
       };
     }, []),
   );
-  useEffect(() => {
-    if (!containerOffered) setInContainer(false);
-  }, [containerOffered]);
   const toast = useToast();
   useEffect(() => {
     if (initialSheet) setSheet(initialSheet);
@@ -542,7 +543,7 @@ export function NewChatScreen({
   const canSend =
     availability.available &&
     (scheduled ? hasWords && scheduleCarries && scheduleReads : hasContent) &&
-    !(inContainer && (images.length > 0 || scheduled)) &&
+    !(inContainer && (!containerOffered || images.length > 0 || scheduled)) &&
     state.status !== "pending" &&
     !picking;
   // What the picker leads with, and the order of its CLIs: what this phone started, then what the listed chats run on.
@@ -643,7 +644,7 @@ export function NewChatScreen({
     // `returns`: New comes to the front again by itself.
     if (!closed.current && (inFront.current || returns)) return;
     if (closed.current && !started)
-      keepUnsentChat(unsentOf, { text: draft, images, scheduled, progress: photoLaunch.current });
+      keepUnsentChat(unsentOf, { text: draft, images, scheduled, inContainer, progress: photoLaunch.current });
     const kept = started ? undefined : appCopy.phone.conversations.newChatScreen.yourMessageIsInNewChat;
     toast.show({ title, message: [message, kept].filter(Boolean).join(" "), tone: "error" });
   };
@@ -931,7 +932,11 @@ export function NewChatScreen({
   const moveTo = (next: ProjectChoice) => {
     setTarget(next);
     if (next.deviceId !== target.deviceId) movedMachine();
-    else if (state.status === "error") setState({ status: "editing" });
+    else {
+      // The person chose a place that takes no container.
+      if (next.start.kind !== "project") setInContainer(false);
+      if (state.status === "error") setState({ status: "editing" });
+    }
   };
   // A place that a screen over New came back with: a folder, a clone or a new project. The words are kept.
   const chosen = useRef(choice);
@@ -1237,6 +1242,20 @@ export function NewChatScreen({
                 {dictation.error}
               </Text>
               {dictation.needsSettings ? <OpenSettingsButton /> : null}
+            </View>
+          ) : null}
+          {containerRefused && state.status !== "pending" ? (
+            <View style={[styles.notice, styles.errorBlock]}>
+              <Text accessibilityLiveRegion="polite" style={styles.lede}>
+                {offers.chatContainers
+                  ? appCopy.phone.conversations.newChatScreen.aFreshContainerNeedsAProject
+                  : appCopy.phone.conversations.newChatScreen.noFreshContainerOn(target.desktopName)}
+              </Text>
+              <PrimaryButton
+                label={appCopy.phone.conversations.newChatScreen.runOn(target.desktopName)}
+                onPress={() => setInContainer(false)}
+                variant="secondary"
+              />
             </View>
           ) : null}
 

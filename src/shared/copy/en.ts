@@ -10704,6 +10704,10 @@ export const en = {
         startingOn: (desktop: string) => `Starting on ${desktop}…`,
         schedulingOn: (desktop: string) => `Scheduling on ${desktop}…`,
         makingItsContainer: 'Setting up its container',
+        aFreshContainerNeedsAProject: 'This was to run in a fresh container, and that needs a project.',
+        noFreshContainerOn: (desktop: string) =>
+          `This was to run in a fresh container, but ${desktop} doesn’t make them now.`,
+        runOn: (desktop: string) => `Run on ${desktop}`,
         didNotSayWhereItsContainer: (machine: string) =>
           `${machine} started the chat in a container. Find it under Chats.`,
         schedule: 'Schedule',

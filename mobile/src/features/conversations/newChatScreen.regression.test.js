@@ -55,6 +55,7 @@ function app({ upload = async () => "upload-1" } = {}) {
     },
   };
   const offers = {
+    said: true,
     chatContainers: true,
     scheduleAttachments: true,
     attachFiles: true,
@@ -71,6 +72,7 @@ function app({ upload = async () => "upload-1" } = {}) {
       createConversation: (_target, input) => ask({ chat: input }),
     },
     "../../api/chatOffers": { useChatOffers: () => offers },
+    "../../../../src/shared/copy": real("../../../../src/shared/copy/index.js"),
     "../../api/desktopConversations": {
       createDesktopConversationsApi: () => ({
         uploadImage: upload,
@@ -142,19 +144,21 @@ function app({ upload = async () => "upload-1" } = {}) {
       onScheduled: () => opened.push("scheduled"),
       ...props,
     };
-    const find = (node) => {
+    const find = (matches, node) => {
       if (!node || typeof node !== "object") return null;
-      if (Array.isArray(node)) return node.reduce((found, child) => found ?? find(child), null);
-      if (node.type === "ChatComposer") return node.props;
-      return node.props ? find(node.props.children) : null;
+      if (Array.isArray(node)) return node.reduce((found, child) => found ?? find(matches, child), null);
+      if (matches(node)) return node.props;
+      return node.props ? find(matches, node.props.children) : null;
     };
+    let screen;
     const box = () => {
       let composer;
       // Drawn until what the effects set has settled.
       for (let pass = 0; pass < 4; pass++) {
         mine.cursor = 0;
         hooks = mine;
-        composer = find(module.exports.NewChatScreen(all));
+        screen = module.exports.NewChatScreen(all);
+        composer = find((node) => node.type === "ChatComposer", screen);
         for (const run of mine.due.splice(0)) run();
       }
       assert.ok(composer, "New has its composer");
@@ -167,6 +171,14 @@ function app({ upload = async () => "upload-1" } = {}) {
       attached: () => Array.from(box().attachments, (one) => one.name),
       type: (text) => box().input.onChangeText(text),
       container: () => box().options.onContainer(),
+      inContainer: () => box().options.rows.find((row) => row.kind === "container")?.on ?? null,
+      /** What New asks when it can't make the container: the line, and the button under it. */
+      asks() {
+        box();
+        const line = find((node) => typeof node.props?.children === "string" && /fresh container/u.test(node.props.children), screen);
+        return line && { line: line.children, button: find((node) => /^Run on /u.test(node.props?.label), screen) };
+      },
+      move: (to) => (all.choice = to) && Object.assign(all, to),
       async attach() {
         box().options.onAttach("library");
         await drain();
@@ -183,7 +195,7 @@ function app({ upload = async () => "upload-1" } = {}) {
     asked.shift().answer(result);
     await drain();
   };
-  return { open, answer, asked, toasts, opened };
+  return { open, answer, asked, toasts, opened, offers };
 }
 
 const refusal = { ok: false, failure: "refused", title: "mac-mini couldn’t start the chat.", message: "The container did not build." };
@@ -293,4 +305,70 @@ test("a failure with New still in front is said there, with the words, and nowhe
   assert.deepEqual(toasts, []);
   first.back();
   assert.equal(open().words(), "");
+});
+
+/** A New that opens after a fresh container failed with the first one closed. */
+async function afterAFailedContainer(change = () => {}, props = {}) {
+  const phone = app();
+  const first = phone.open();
+  first.type("Fix the checkout");
+  first.container();
+  await first.send();
+  first.back();
+  await phone.answer(refusal);
+  change(phone.offers);
+  return { ...phone, next: phone.open(props) };
+}
+
+test("a message that was to run in a fresh container comes back with the container picked", async () => {
+  const { next, asked } = await afterAFailedContainer();
+  assert.equal(next.inContainer(), true);
+  assert.equal(next.asks(), null);
+  await next.send();
+  assert.equal(asked[0].what.chat.container, true);
+});
+
+test("until the desktop has said what it offers, that message waits", async () => {
+  const { next, offers, asked } = await afterAFailedContainer((said) => Object.assign(said, { said: false, chatContainers: false }));
+  assert.equal(next.box().action.disabled, true);
+  assert.equal(next.asks(), null, "nothing is known yet, so nothing is said");
+  Object.assign(offers, { said: true, chatContainers: true });
+  await next.send();
+  assert.equal(asked[0].what.chat.container, true);
+});
+
+test("where the desktop no longer makes containers, New says so and starts nothing until the person chooses", async () => {
+  const { next, asked } = await afterAFailedContainer((offers) => (offers.chatContainers = false));
+  assert.equal(next.words(), "Fix the checkout");
+  assert.equal(next.box().action.disabled, true);
+  next.box().action.onPress();
+  await drain();
+  assert.deepEqual(asked, []);
+  assert.match(next.asks().line, /mac-mini/u);
+  next.asks().button.onPress();
+  assert.equal(next.asks(), null);
+  await next.send();
+  assert.equal(asked[0].what.chat.container, undefined, "now it runs on the desktop, as the person said");
+});
+
+test("in a place that takes no container, New asks too, and choosing another place answers it", async () => {
+  const { next } = await afterAFailedContainer(() => {}, { start: { kind: "none" }, projectName: "No folder" });
+  assert.equal(next.box().action.disabled, true);
+  assert.match(next.asks().line, /project/u);
+  next.move({ start: { kind: "folder", folder: "/Users/dev/notes" }, projectName: "notes" });
+  assert.equal(next.asks(), null);
+  assert.equal(next.box().action.disabled, false);
+});
+
+test("a container picked in a New that is still open is not dropped without a word either", async () => {
+  const { open, answer, offers } = app();
+  const only = open();
+  only.type("Fix the checkout");
+  only.container();
+  await only.send();
+  offers.chatContainers = false;
+  await answer(refusal);
+  assert.equal(only.box().action.disabled, true);
+  only.asks().button.onPress();
+  assert.equal(only.box().action.disabled, false);
 });

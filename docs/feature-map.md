@@ -497,6 +497,7 @@ shows the same chat as starting over New (`StartingChatScreen` in
 `mobile/src/features/conversations/ConversationScreen.tsx`, `routesAfterRefusedStart` in
 `mobile/src/features/conversations/launchLogic.ts`), for a chat with no pictures or files. A start or a schedule that
 fails after the phone's New chat was closed is said in a notice, and the next New chat opens with its words
+and its fresh container, or asks where to run it when none can be made
 (`mobile/src/features/conversations/unsentChats.ts`). Tests:
 `src/renderer/src/components/workspace/manager/environmentNewChat.test.ts`,
 `src/renderer/src/components/panels/agentChat/pendingFirstMessage.test.ts`,

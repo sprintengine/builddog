@@ -15,6 +15,8 @@ export interface UnsentChat {
   images: (PickedImage & { file?: true })[];
   /** The schedule that was not made; null for a chat. */
   scheduled: PickedSchedule | null;
+  /** It was to run in a fresh container, so the next try does not run on the desktop unless the person says so. */
+  inContainer: boolean;
   /** The chat that a try with pictures did start, for the next try to go on in. */
   progress: PhotoLaunchProgress | null;
 }
