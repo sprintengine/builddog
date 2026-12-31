@@ -121,6 +121,7 @@ function Shown({ artifact, opened, owner, view, onOpenAgent, leading }: InChat &
   // The chat is beside it, so the artifact stays open when its comments go.
   const stay = useCallback(() => undefined, [])
   const turnId = asked?.version === version ? asked.turnId : null
+  const drawn = format === 'picture' || format === 'diagram'
   const visual = useMemo(
     () => ({
       content: artifactContentKey(artifact.id, version),
@@ -130,7 +131,7 @@ function Shown({ artifact, opened, owner, view, onOpenAgent, leading }: InChat &
     }),
     [artifact.id, version, title, format, turnId],
   )
-  const comments = useVisualComments(visual, stay, pick, format === 'picture' || format === 'diagram')
+  const comments = useVisualComments(visual, stay, pick, drawn)
   const says = view.comments ? words.commentsGoTo(view.name) : words.madeIn(view.name)
   return (
     <>
@@ -162,7 +163,8 @@ function Shown({ artifact, opened, owner, view, onOpenAgent, leading }: InChat &
         ) : null}
         <div className="ml-auto flex shrink-0 items-center gap-1">{read?.ok ? comments.actions : null}</div>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto px-4 pb-4">
+      {/* A pin stands over the point that it is on, so one at the top of a drawing needs room there. */}
+      <div className={`min-h-0 flex-1 overflow-auto px-4 pb-4 ${drawn ? 'pt-5' : ''}`}>
         {!read ? (
           <ArtifactWait />
         ) : !read.ok ? (
