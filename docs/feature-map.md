@@ -480,6 +480,8 @@ storage). The same list puts the CLIs used last first. A setup is kept once its 
 another machine. Tests: `src/renderer/src/components/workspace/agentComposer/recentSetups.test.ts`,
 `NewAgentPanel.test.tsx`, `src/renderer/src/components/ui/CliModelPicker.test.tsx`. The phone's own list is
 `mobile/src/features/conversations/recentSetupLogic.ts`.
+The message box of a chat that New chat just started takes the focus once it is drawn, with the words that were typed
+since Enter (`src/renderer/src/components/panels/agentChat/startedChatKeyboard.ts`).
 A chat started on another machine shows at once, before that machine answers, which it does only once it has cut the
 worktree and started the CLI. On Enter, New chat closes, and the chat's row and a pane with the message as sent are
 drawn under the create's command id (`src/renderer/src/components/workspace/manager/environmentNewChat.ts`,
