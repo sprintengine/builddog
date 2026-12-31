@@ -115,6 +115,12 @@ desktop's sidebar, and its name is in the row's spoken label; in the project
 view, where the row has no project line, the mark keeps its name beside it. Rows are filed by what the desktop's list says on each read,
 so a project renamed there regroups on the next one.
 
+A desktop that does not answer leaves the list after about two minutes, without
+a word. One that refused this phone keeps its chats as they were last listed,
+and a line above them says why: it no longer accepts the phone, or the two
+speak different versions of the protocol, and then which side to update. A
+version refusal is never drawn as a desktop out of reach (`chatListFailureKind`).
+
 The phone has no Working section and no By status view, so the desktop's
 rules for those have nothing to change here. A failed chat says Failed on its
 row and nothing on the bell, as before.

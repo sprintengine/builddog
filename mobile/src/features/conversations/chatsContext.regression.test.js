@@ -1331,3 +1331,54 @@ test("a project made or deleted here shows at once, and a refusal changes nothin
   await settle(h);
   assert.deepEqual(projectsOf(h), ["Desktop one/atlas"], "and the read after it says the same");
 });
+
+/** The refusal of a desktop that speaks `version` of the protocol, as the client raises it. */
+const versionRefusal = (version) => {
+  const { StudioError } = require(path.resolve(__dirname, "../../../.mobile-test-build/packages/client-runtime/src/public.js"));
+  return new StudioError("unsupported_protocol_version", "", undefined, undefined, { protocolVersion: version, minProtocolVersion: version });
+};
+const kinds = (h) => JSON.parse(JSON.stringify(h.value().stale.map((entry) => [entry.deviceId, entry.kind])));
+
+test("a desktop on another version keeps its chats, and the list says which side to update", async () => {
+  const h = harness({ threads: [{ workspaceId: "w", agentId: "busy", phase: "running", title: "busy" }] });
+  h.render({ sessions: [desktop("one"), desktop("two"), desktop("three")], activeDeviceId: "one" });
+  await settle(h);
+  h.desk.fail.one = versionRefusal(1);
+  h.desk.fail.two = versionRefusal(99);
+  await h.value().refresh();
+  await settle(h);
+  assert.deepEqual(kinds(h), [["one", "update-desktop"], ["two", "update-phone"]], "said at once");
+  h.later(CHAT_LIST_QUIET_MS * 3);
+  await h.value().refresh();
+  await settle(h);
+  assert.deepEqual(h.value().chats.map((row) => [row.deviceId, row.thread.phase]).sort().join(" "), "one,idle three,running two,idle");
+  assert.equal(h.value().failures.length, 0, "neither is out of reach");
+
+  h.desk.fail = {};
+  await h.value().refresh();
+  await settle(h);
+  assert.deepEqual(kinds(h), []);
+  assert.ok(h.value().chats.every((row) => row.thread.phase === "running"));
+});
+
+test("a launch whose only desktop is on another version keeps the saved chats, its machines' too, and says why", async () => {
+  const savedChats = savedList([savedRow("one", "saved"), savedRow("one#m:env-ubuntu", "in-wsl")]);
+  const h = harness();
+  h.desk.fail.one = versionRefusal(1);
+  h.render({ savedChats, sessions: [desktop("one")], activeDeviceId: "one" });
+  await settle(h);
+  h.later(CHAT_LIST_QUIET_MS * 3);
+  await h.value().refresh();
+  await settle(h);
+  assert.equal(listedIds(h), "one#m:env-ubuntu/in-wsl one/saved");
+  assert.deepEqual(kinds(h), [["one", "update-desktop"]]);
+
+  // With nothing saved either, the line stands alone and nothing says that the desktop is out of reach.
+  const bare = harness();
+  bare.desk.fail.one = versionRefusal(99);
+  bare.render({ sessions: [desktop("one")], activeDeviceId: "one" });
+  await settle(bare);
+  assert.equal(bare.value().chats.length, 0);
+  assert.deepEqual(kinds(bare), [["one", "update-phone"]]);
+  assert.equal(bare.value().failures.length, 0);
+});

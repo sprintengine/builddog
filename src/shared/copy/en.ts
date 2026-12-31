@@ -10539,6 +10539,12 @@ export const en = {
         thisDesktop: 'This desktop',
         signedOut: (desktop: unknown) => `${desktop} no longer accepts this phone.`,
         notAnswering: (desktop: unknown) => `${desktop} is offline.`,
+        updateDesktop: (desktop: unknown) =>
+          `${desktop} has an older version of BuildDog than this phone. Update BuildDog on that computer.`,
+        updatePhone: (desktop: unknown) =>
+          `${desktop} has a newer version of BuildDog than this phone. Update the app on this phone.`,
+        updateEither: (desktop: unknown) =>
+          `${desktop} and this phone have versions of BuildDog that don’t work together. Update the older one.`,
         chatsFrom: (ago: unknown) => `Its chats here are from ${ago}.`,
         pairAgain: 'Pair again',
         didNotAnswer: 'The desktop didn’t respond in time.',

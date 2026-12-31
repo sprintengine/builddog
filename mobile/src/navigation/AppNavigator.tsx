@@ -272,7 +272,7 @@ export function AppNavigator() {
     isRefreshing,
     refreshSnapshot,
   } = useSessionData();
-  const { chats, failures, loaded, openedAt, projects, refresh: refreshChats } = useChats();
+  const { chats, failures, loaded, openedAt, projects, refresh: refreshChats, stale } = useChats();
   const { lastProject, refresh: refreshLastProject } = useLastProject();
   const notices = useNotices();
 
@@ -894,6 +894,7 @@ export function AppNavigator() {
             chats={chats}
             loaded={loaded}
             onRefresh={refreshChats}
+            stale={stale}
             unanswered={failures}
           />
         )}

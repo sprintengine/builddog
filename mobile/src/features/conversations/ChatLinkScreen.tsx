@@ -9,7 +9,7 @@ import { CantReach, StateBlock } from "../../components/StateBlock";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { useChats } from "./ChatsContext";
-import { chatOpenedKey, chatRowTitle, resolveChatLink, type ChatListRow } from "./conversationListLogic";
+import { chatListNeedsUpdate, chatListStaleWords, chatOpenedKey, chatRowTitle, resolveChatLink, type ChatListRow } from "./conversationListLogic";
 import type { ChatLink } from "./conversationLogic";
 import type { HomeStackParamList } from "../../navigation/types";
 import { deviceIdOfEnvironment } from "./chatArtifacts";
@@ -50,7 +50,7 @@ export function ChatLinkScreen({
 }) {
   const styles = useThemedStyles(createStyles);
   const contentStyle = useListContentStyle();
-  const { chats, failures, markChatOpened, projects, refresh, streamingDesktops } = useChats();
+  const { chats, failures, markChatOpened, projects, refresh, stale, streamingDesktops } = useChats();
   const places = usePhonePlaces();
   // The list as it is now, not as it was last read: a chat linked from the
   // desktop is often one opened there a moment ago. Read through a ref: the
@@ -107,6 +107,8 @@ export function ChatLinkScreen({
   }, [target]);
 
   const again = () => setAttempt((value) => value + 1);
+  // The chat may be on a desktop that this phone can't read until one of the two is updated.
+  const toUpdate = stale.filter((entry) => chatListNeedsUpdate(entry.kind)).map((entry) => chatListStaleWords({ ...entry, since: null }, Date.now()));
 
   return (
     <ScreenFrame onBack={onBack} title={copy.phone.conversations.chatLinkScreen.openChat}>
@@ -133,11 +135,18 @@ export function ChatLinkScreen({
           </View>
         ) : streamingDesktops > 0 && failures.length > 0 ? (
           // It may well be on one of these, so that is said before "not found".
-          <CantReach names={failures} onRetry={again} second={{ label: words.backToChats, onPress: onBack }} />
+          <>
+            <CantReach names={failures} onRetry={again} second={{ label: words.backToChats, onPress: onBack }} />
+            {toUpdate.map((line) => (
+              <Text key={line} style={styles.lead}>
+                {line}
+              </Text>
+            ))}
+          </>
         ) : (
           <StateBlock
             action={streamingDesktops === 0 ? { label: words.pairADesktop, onPress: onPair } : { label: words.tryAgain, onPress: again }}
-            body={streamingDesktops === 0 ? words.noPairedDesktopSharesIts : words.itMayHaveBeenSettled}
+            body={streamingDesktops === 0 ? words.noPairedDesktopSharesIts : toUpdate.join(" ") || words.itMayHaveBeenSettled}
             icon={<SearchIcon size={iconSize.md} tone="textMuted" />}
             second={{ label: words.backToChats, onPress: onBack }}
             title={words.thatChatIsntOnA}

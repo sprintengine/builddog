@@ -33,6 +33,8 @@ import {
   chatRowTitle,
   CHAT_LIST_READ_TIMEOUT_MS,
   chatListFailureKind,
+  chatListNeedsUpdate,
+  chatListRefused,
   CHAT_LIST_RETRY_MS,
   chatListFailingQuietly,
   chatListPollDue,
@@ -149,12 +151,12 @@ export interface ChatsValue {
   deleteProject: (project: PhoneProject) => Promise<ApiResult<unknown>>;
   pauseProjectRoutine: (project: PhoneProject, routineId: string, paused: boolean) => Promise<ApiResult<unknown>>;
   deleteProjectRoutine: (project: PhoneProject, routineId: string) => Promise<ApiResult<unknown>>;
-  /** The desktops whose list did not answer on the last read. */
+  /** The desktops whose list did not answer on the last read, or that refused this phone's pairing. */
   failures: string[];
   /**
-   * The desktops that no longer accept this phone, each since when: their
-   * chats stay in `chats` as they were last listed, beside the way to pair
-   * again. A desktop that only did not answer is not here, and its chats are
+   * The desktops that no longer accept this phone or speak another version
+   * than it, each since when: their chats stay in `chats` as they were last
+   * listed, beside the way to pair again or the side to update. A desktop that only did not answer is not here, and its chats are
    * not in `chats` until it answers again.
    */
   stale: ChatListStale[];
@@ -749,7 +751,8 @@ export function ChatsProvider({
     // list is the chats of the machines that are up, with no line about the
     // others (owner ruling 2026-12-21). One that refused this phone keeps the
     // chats it last listed, drawn as claiming no live work
-    // (`lastKnownChatRow`), beside the way to pair again.
+    // (`lastKnownChatRow`), beside the way to pair again. So does one that
+    // speaks another version, beside the side to update.
     const readAt = Date.now();
     for (const answer of answers) {
       if (!answer.failed) listedAt.current.set(answer.session.deviceId, readAt);
@@ -793,11 +796,17 @@ export function ChatsProvider({
     const machinesUnknown = (previous: ChatListRow[], { session, machine }: (typeof chatClients)[number]) => {
       if (placesKnown.current || machine) return [];
       const answer = answers.find((candidate) => candidate.session.deviceId === session.deviceId);
-      if (answer?.failed && !quietly.has(session.deviceId)) return [];
+      const stay = !answer?.failed || quietly.has(session.deviceId) || chatListNeedsUpdate(answer.failure);
+      if (!stay) return [];
       return previous.filter(
         (row) => chatListIdOf(row.deviceId) !== session.deviceId && desktopIdOf(row.deviceId) === session.deviceId,
       );
     };
+    // Whether a server that failed keeps what it last listed. A machine that
+    // refused the pairing lists nothing: the desktop's own answer says whether
+    // this phone is still paired.
+    const keepsLast = ({ failure, machine }: (typeof answers)[number]) =>
+      machine ? chatListNeedsUpdate(failure) : chatListRefused(failure);
     const landChats = () => {
       const drawable = drawableNow();
       setChats((previous) =>
@@ -808,10 +817,7 @@ export function ChatsProvider({
               if (!askedIds.has(session.deviceId) || quietly.has(session.deviceId))
                 return previous.filter((row) => chatListIdOf(row.deviceId) === session.deviceId);
               const answer = answers.find((candidate) => candidate.session.deviceId === session.deviceId)!;
-              // A machine that did not answer lists nothing, whatever it said:
-              // the desktop's own answer says whether this phone is still paired.
-              if (answer.failed)
-                return answer.failure === "signed-out" && !answer.machine ? keptRows(previous, session.deviceId) : [];
+              if (answer.failed) return keepsLast(answer) ? keptRows(previous, session.deviceId) : [];
               // The container chats last listed, where only their read failed.
               return answer.containersFailed
                 ? [
@@ -837,10 +843,10 @@ export function ChatsProvider({
         return keepUnchanged(
           previous,
           orderedProjects([
-            ...chatClients.flatMap(({ session, machine }) => {
+            ...chatClients.flatMap(({ session }) => {
               if (!askedIds.has(session.deviceId) || quietly.has(session.deviceId)) return ofServer(session.deviceId);
               const answer = answers.find((candidate) => candidate.session.deviceId === session.deviceId)!;
-              if (answer.failed) return answer.failure === "signed-out" && !machine ? old(ofServer(session.deviceId)) : [];
+              if (answer.failed) return keepsLast(answer) ? old(ofServer(session.deviceId)) : [];
               return answer.projects ?? ofServer(session.deviceId);
             }),
             ...(placesKnown.current
@@ -864,12 +870,16 @@ export function ChatsProvider({
     // How old a kept list is; null when nothing was kept, so the line says only why.
     const sinceOf = (deviceId: string) => (kept(deviceId) ? (listedAt.current.get(deviceId) ?? null) : null);
     setStale((previous) => [
-      ...desktopChatClients.flatMap(({ session }): ChatListStale[] => {
+      ...chatClients.flatMap(({ session, machine }): ChatListStale[] => {
         if (!askedIds.has(session.deviceId)) return previous.filter((entry) => entry.deviceId === session.deviceId);
         const answer = answers.find((candidate) => candidate.session.deviceId === session.deviceId)!;
-        return answer.failure === "signed-out"
-          ? [{ deviceId: session.deviceId, desktopName: session.desktopName, kind: answer.failure, since: sinceOf(session.deviceId) }]
-          : [];
+        const { failure } = answer;
+        if (!failure || !keepsLast(answer)) return [];
+        // Its desktop's own line says what to update for both.
+        const desktopId = desktopIdOf(session.deviceId);
+        if (machine && answers.some((each) => each.session.deviceId === desktopId && chatListNeedsUpdate(each.failure))) return [];
+        const desktopName = machine?.name ?? session.desktopName;
+        return [{ deviceId: session.deviceId, desktopName, kind: failure, since: sinceOf(session.deviceId) }];
       }),
       ...revoked.map(
         (session): ChatListStale => ({
@@ -884,7 +894,9 @@ export function ChatsProvider({
       desktopChatClients
         .filter(({ session }) =>
           askedIds.has(session.deviceId)
-            ? answers.some((answer) => answer.session.deviceId === session.deviceId && answer.failed)
+            ? answers.some(
+                (answer) => answer.session.deviceId === session.deviceId && answer.failed && !chatListNeedsUpdate(answer.failure),
+              )
             : previous.includes(session.desktopName),
         )
         .map(({ session }) => session.desktopName),
