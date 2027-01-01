@@ -140,7 +140,7 @@ gives a project its Work tab once (`seedWorkTab` in `src/renderer/src/store/slic
 ordinary chat's is `src/renderer/src/components/workspace/pane/panel/ChatDetails.tsx` (what the agent is, the way up to its
 parent, its sub-agents, what they made, what changed, its branch, pull request, local servers and tokens). One agent's
 row in either is `src/renderer/src/components/workspace/pane/panel/WorkAgentRow.tsx`, and the artifacts are
-`src/renderer/src/components/workspace/pane/panel/ArtifactTiles.tsx` with `ArtifactPicture.tsx` and
+`src/renderer/src/components/workspace/pane/panel/ArtifactTiles.tsx` with `ArtifactTilePicture.tsx` and
 `useFamilyArtifacts.ts` beside it. `pane.toggle`, the button at the band's far right and a press on the chat's pill hide
 and show the side, and `panel.subagents.show` opens the Work tab. A sub-agent never gets a tab in the middle: what
 opens an agent's tab asks first (`src/renderer/src/utils/agentTabReveal.ts`). The side used to be a card, and before that a tab of the layout: a
